@@ -1,0 +1,117 @@
+"""Shared input validation.
+
+Every domain module validates through these helpers so a rule (for example
+"money is integer cents, fractional cents are refused") has exactly one
+home. Helpers raise ValidationError; they never clamp, default, or skip.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+from spanmark.errors import ValidationError
+
+_CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+
+def require_text(value: str, field: str, *, max_length: int = 200) -> str:
+    text = value.strip()
+    if not text:
+        raise ValidationError(f"{field} must not be blank")
+    if len(text) > max_length:
+        raise ValidationError(f"{field} must be at most {max_length} characters")
+    return text
+
+
+def require_code(value: str, field: str = "code") -> str:
+    code = value.strip()
+    if not _CODE_RE.match(code):
+        raise ValidationError(
+            f"{field} must start alphanumeric and contain only letters, "
+            "digits, dot, underscore or hyphen (max 64 characters)"
+        )
+    return code
+
+
+def require_actor(value: str) -> str:
+    return require_text(value, "actor", max_length=120)
+
+
+def require_choice(value: str, field: str, choices: tuple[str, ...]) -> str:
+    if value not in choices:
+        raise ValidationError(f"{field} must be one of: {', '.join(choices)}")
+    return value
+
+
+def require_int_range(value: int, field: str, low: int, high: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValidationError(f"{field} must be an integer")
+    if value < low or value > high:
+        raise ValidationError(f"{field} must be between {low} and {high}")
+    return value
+
+
+def require_positive(value: float, field: str, *, max_value: float = 1_000_000.0) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValidationError(f"{field} must be a number")
+    number = float(value)
+    if number != number or number in (float("inf"), float("-inf")):
+        raise ValidationError(f"{field} must be finite")
+    if number <= 0 or number > max_value:
+        raise ValidationError(f"{field} must be greater than 0 and at most {max_value:g}")
+    return number
+
+
+def parse_date(value: str, field: str) -> date:
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError:
+        raise ValidationError(f"{field} must be an ISO date (YYYY-MM-DD)") from None
+
+
+def parse_cents(value: str, field: str) -> int:
+    """Parse a decimal money string into integer cents, exactly.
+
+    Fractional cents are refused rather than rounded: rounding money
+    silently is how budgets drift away from invoices.
+    """
+    try:
+        amount = Decimal(value.strip())
+    except InvalidOperation:
+        raise ValidationError(f"{field} must be a decimal amount") from None
+    if not amount.is_finite():
+        raise ValidationError(f"{field} must be finite")
+    cents = amount * 100
+    if cents != cents.to_integral_value():
+        raise ValidationError(f"{field} must not contain fractional cents")
+    return int(cents)
+
+
+def require_cents(value: int, field: str, *, allow_zero: bool = True) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValidationError(f"{field} must be integer cents")
+    if value < 0 or (value == 0 and not allow_zero):
+        bound = "non-negative" if allow_zero else "positive"
+        raise ValidationError(f"{field} must be {bound} integer cents")
+    return value
+
+
+def format_cents(cents: int) -> str:
+    sign = "-" if cents < 0 else ""
+    absolute = abs(cents)
+    return f"{sign}{absolute // 100}.{absolute % 100:02d}"
+
+
+def add_months(start: date, months: int) -> date:
+    """Add calendar months, clamping the day to the target month's end."""
+    total = (start.year * 12 + (start.month - 1)) + months
+    year, month_zero = divmod(total, 12)
+    month = month_zero + 1
+    if month == 12:
+        next_month_first = date(year + 1, 1, 1)
+    else:
+        next_month_first = date(year, month + 1, 1)
+    last_day = (next_month_first - date(year, month, 1)).days
+    return date(year, month, min(start.day, last_day))
