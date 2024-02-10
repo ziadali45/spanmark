@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import sqlite3
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -63,10 +63,8 @@ class Store:
         self._depth = 0
         self._migrate()
         if str(path) != ":memory:":
-            try:
+            with suppress(OSError):
                 os.chmod(self.path, 0o600)
-            except OSError:
-                pass
 
     def _migrate(self) -> None:
         self.conn.execute(
