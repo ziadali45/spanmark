@@ -82,9 +82,10 @@ class Store:
         for version, sql in MIGRATIONS:
             if version in applied:
                 continue
-            self.conn.execute("BEGIN IMMEDIATE")
             try:
-                self.conn.executescript(sql)
+                # executescript commits any pending transaction first, so
+                # the BEGIN must live inside the script itself.
+                self.conn.executescript("BEGIN IMMEDIATE;\n" + sql)
                 self.conn.execute(
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
                     (version, utc_now()),
