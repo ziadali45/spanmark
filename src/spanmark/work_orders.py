@@ -146,3 +146,81 @@ def start_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, An
         )
         store.audit(actor, "start", "work_order", order_id, "")
         return store.require_row("work_orders", order_id, "work order")
+
+
+def complete_work_order(
+    store: Store,
+    *,
+    actor: str,
+    order_id: int,
+    actual_cents: int,
+    completed_on: str,
+) -> dict[str, Any]:
+    actor = require_actor(actor)
+    actual = require_cents(actual_cents, "actual_cents")
+    completed = parse_date(completed_on, "completed_on")
+    with store.transaction():
+        order = store.require_row("work_orders", order_id, "work order")
+        _move(store, order, "completed")
+        if order["planned_start"] is not None and completed < parse_date(
+            str(order["planned_start"]), "planned_start"
+        ):
+            raise ValidationError("completed_on must not be before planned_start")
+        store.conn.execute(
+            "UPDATE work_orders SET status = 'completed', actual_cents = ?, "
+            "completed_on = ? WHERE id = ?",
+            (actual, completed.isoformat(), order_id),
+        )
+        if order["defect_id"] is not None:
+            store.conn.execute(
+                "UPDATE defects SET status = 'repaired' WHERE id = ? AND status = 'repair_planned'",
+                (int(order["defect_id"]),),
+            )
+        store.audit(actor, "complete", "work_order", order_id, f"actual {actual}")
+        return store.require_row("work_orders", order_id, "work order")
+
+
+def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
+    actor = require_actor(actor)
+    with store.transaction():
+        order = store.require_row("work_orders", order_id, "work order")
+        _move(store, order, "cancelled")
+        store.conn.execute("UPDATE work_orders SET status = 'cancelled' WHERE id = ?", (order_id,))
+        if order["defect_id"] is not None:
+            # Cancelling the repair returns the defect to the open backlog;
+            # it must not stay "planned" behind work that will never run.
+            store.conn.execute(
+                "UPDATE defects SET status = 'open' WHERE id = ? AND status = 'repair_planned'",
+                (int(order["defect_id"]),),
+            )
+        store.audit(actor, "cancel", "work_order", order_id, "")
+        return store.require_row("work_orders", order_id, "work order")
+
+
+def list_work_orders(
+    store: Store,
+    *,
+    bridge_id: int | None = None,
+    status: str | None = None,
+    priority: str | None = None,
+) -> list[dict[str, Any]]:
+    if status is not None:
+        require_choice(status, "status", WORK_STATUSES)
+    if priority is not None:
+        require_choice(priority, "priority", PRIORITIES)
+    return store.fetch_all(
+        """
+        SELECT w.*, b.code AS bridge_code, c.code AS contractor_code
+        FROM work_orders w
+        JOIN bridges b ON b.id = w.bridge_id
+        LEFT JOIN contractors c ON c.id = w.contractor_id
+        WHERE (? IS NULL OR w.bridge_id = ?)
+          AND (? IS NULL OR w.status = ?)
+          AND (? IS NULL OR w.priority = ?)
+        ORDER BY CASE w.priority
+                   WHEN 'emergency' THEN 0 WHEN 'high' THEN 1
+                   WHEN 'normal' THEN 2 ELSE 3 END,
+                 w.planned_start, w.id
+        """,
+        (bridge_id, bridge_id, status, status, priority, priority),
+    )
