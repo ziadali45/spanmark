@@ -1,0 +1,178 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import defects, inspections, ratings
+from spanmark.errors import StateError, ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge, make_element, make_span
+
+
+def _schedule(store: Store, bridge_id: int, kind: str = "routine") -> dict:
+    return inspections.schedule_inspection(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        kind=kind,
+        inspector="ivy",
+        scheduled_on="2026-01-10",
+        due_on="2026-02-10",
+    )
+
+
+def test_complete_inspection_derives_next_due(store: Store) -> None:
+    bridge = make_bridge(store)
+    inspection = _schedule(store, bridge["id"])
+    done = inspections.complete_inspection(
+        store,
+        actor=ACTOR,
+        inspection_id=inspection["id"],
+        completed_on="2026-01-20",
+        condition=7,
+    )
+    assert done["status"] == "completed"
+    assert done["next_due_on"] == "2028-01-20"
+    with pytest.raises(StateError):
+        inspections.complete_inspection(
+            store,
+            actor=ACTOR,
+            inspection_id=inspection["id"],
+            completed_on="2026-01-21",
+            condition=7,
+        )
+
+
+def test_open_inspection_of_same_kind_clashes(store: Store) -> None:
+    bridge = make_bridge(store)
+    _schedule(store, bridge["id"])
+    with pytest.raises(ValidationError, match="already exists"):
+        _schedule(store, bridge["id"])
+    other = _schedule(store, bridge["id"], kind="underwater")
+    assert other["kind"] == "underwater"
+
+
+def test_overdue_days_computed_exactly(store: Store) -> None:
+    bridge = make_bridge(store)
+    _schedule(store, bridge["id"])
+    rows = inspections.overdue_inspections(store, as_of="2026-02-25")
+    assert len(rows) == 1
+    assert rows[0]["days_overdue"] == 15
+    assert rows[0]["bridge_code"] == "BR-001"
+    assert inspections.overdue_inspections(store, as_of="2026-02-10") == []
+
+
+def test_inspection_date_order_and_condition_range(store: Store) -> None:
+    bridge = make_bridge(store)
+    with pytest.raises(ValidationError):
+        inspections.schedule_inspection(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            kind="routine",
+            inspector="ivy",
+            scheduled_on="2026-02-10",
+            due_on="2026-01-10",
+        )
+    inspection = _schedule(store, bridge["id"])
+    with pytest.raises(ValidationError):
+        inspections.complete_inspection(
+            store,
+            actor=ACTOR,
+            inspection_id=inspection["id"],
+            completed_on="2026-01-20",
+            condition=10,
+        )
+
+
+def test_defect_lifecycle(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    defect = defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=element["id"],
+        category="crack",
+        severity=1,
+        discovered_on="2026-01-15",
+        description="Deck crack",
+        estimated_cost_cents=250_000,
+    )
+    assert defect["status"] == "open"
+    with pytest.raises(StateError):
+        defects.transition_defect(store, actor=ACTOR, defect_id=defect["id"], status="closed")
+    defects.transition_defect(store, actor=ACTOR, defect_id=defect["id"], status="repair_planned")
+    defects.transition_defect(store, actor=ACTOR, defect_id=defect["id"], status="repaired")
+    closed = defects.transition_defect(store, actor=ACTOR, defect_id=defect["id"], status="closed")
+    assert closed["status"] == "closed"
+    rows = defects.list_defects(store, bridge_id=bridge["id"], max_severity=1)
+    assert [row["id"] for row in rows] == [defect["id"]]
+
+
+def test_defect_inspection_must_match_bridge(store: Store) -> None:
+    first = make_bridge(store, code="BR-001")
+    second = make_bridge(store, code="BR-002")
+    element = make_element(store, make_span(store, first["id"])["id"])
+    inspection = _schedule(store, second["id"])
+    with pytest.raises(ValidationError, match="different bridge"):
+        defects.report_defect(
+            store,
+            actor=ACTOR,
+            element_id=element["id"],
+            category="scour",
+            severity=2,
+            discovered_on="2026-01-15",
+            description="Scour",
+            inspection_id=inspection["id"],
+        )
+
+
+def test_rating_nesting_rules(store: Store) -> None:
+    bridge = make_bridge(store)
+    with pytest.raises(ValidationError, match="inventory"):
+        ratings.record_rating(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            method="lrfd",
+            inventory_t=40.0,
+            operating_t=36.0,
+            engineer="eng",
+            effective_on="2026-01-01",
+            expires_on="2031-01-01",
+        )
+    with pytest.raises(ValidationError, match="posted"):
+        ratings.record_rating(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            method="lrfd",
+            inventory_t=30.0,
+            operating_t=36.0,
+            posted_t=40.0,
+            engineer="eng",
+            effective_on="2026-01-01",
+            expires_on="2031-01-01",
+        )
+
+
+def test_current_and_expiring_rating(store: Store) -> None:
+    bridge = make_bridge(store)
+    ratings.record_rating(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge["id"],
+        method="lfr",
+        inventory_t=30.0,
+        operating_t=36.0,
+        posted_t=32.0,
+        engineer="eng",
+        effective_on="2026-01-01",
+        expires_on="2026-03-01",
+    )
+    current = ratings.current_rating(store, bridge["id"], as_of="2026-02-01")
+    assert current is not None
+    assert current["posted_t"] == 32.0
+    assert ratings.current_rating(store, bridge["id"], as_of="2026-04-01") is None
+    expiring = ratings.expiring_ratings(store, as_of="2026-02-01", within_days=60)
+    assert len(expiring) == 1
+    assert expiring[0]["days_left"] == 28
