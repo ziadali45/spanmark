@@ -28,19 +28,23 @@ _configured = False
 
 def configure_logging(level: str = "WARNING") -> structlog.stdlib.BoundLogger:
     global _configured
+    # Reconfigure on every call: the print factory binds the current
+    # sys.stderr, and a captured stream from an earlier call may
+    # already be closed by the time a later command logs.
+    logging.basicConfig(stream=sys.stderr, level=level, format="%(message)s")
+    structlog.configure(
+        processors=[
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso"),
+            structlog.processors.JSONRenderer(),
+        ],
+        wrapper_class=structlog.make_filtering_bound_logger(
+            {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40}[level]
+        ),
+        logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
+        cache_logger_on_first_use=False,
+    )
     if not _configured:
-        logging.basicConfig(stream=sys.stderr, level=level, format="%(message)s")
-        structlog.configure(
-            processors=[
-                structlog.processors.add_log_level,
-                structlog.processors.TimeStamper(fmt="iso"),
-                structlog.processors.JSONRenderer(),
-            ],
-            wrapper_class=structlog.make_filtering_bound_logger(
-                {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40}[level]
-            ),
-            logger_factory=structlog.PrintLoggerFactory(file=sys.stderr),
-        )
         dsn = os.environ.get("SENTRY_DSN", "").strip()
         if dsn:
             sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0)
