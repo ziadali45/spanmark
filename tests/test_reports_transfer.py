@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import defects, inspections, reports
+from spanmark.errors import ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge, make_element, make_span
+
+
+def test_health_index_exact_arithmetic(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    # Element: cs3=8, cs4=2 of 100 -> deterioration 50*(4+2)/100 = 3.0
+    health = reports.bridge_health(store, bridge["id"])
+    assert health["deterioration_cost"] == 3.0
+    assert health["health_index"] == 97.0
+    defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=element["id"],
+        category="crack",
+        severity=1,
+        discovered_on="2026-01-15",
+        description="Crack",
+    )
+    health = reports.bridge_health(store, bridge["id"])
+    assert health["defect_cost"] == 8
+    assert health["health_index"] == 89.0
+
+
+def test_health_includes_low_inspection_condition(store: Store) -> None:
+    bridge = make_bridge(store)
+    make_element(store, make_span(store, bridge["id"])["id"])
+    inspection = inspections.schedule_inspection(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge["id"],
+        kind="routine",
+        inspector="ivy",
+        scheduled_on="2026-01-10",
+        due_on="2026-02-10",
+    )
+    inspections.complete_inspection(
+        store,
+        actor=ACTOR,
+        inspection_id=inspection["id"],
+        completed_on="2026-01-20",
+        condition=5,
+    )
+    health = reports.bridge_health(store, bridge["id"])
+    assert health["condition_cost"] == 8
+    assert health["health_index"] == 89.0
+    assert health["latest_condition"] == 5
+
+
+def test_network_summary_counts(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=element["id"],
+        category="scour",
+        severity=1,
+        discovered_on="2026-01-15",
+        description="Scour",
+        estimated_cost_cents=123_456,
+    )
+    inspections.schedule_inspection(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge["id"],
+        kind="routine",
+        inspector="ivy",
+        scheduled_on="2026-01-10",
+        due_on="2026-02-10",
+    )
+    summary = reports.network_summary(store, as_of="2026-03-01")
+    assert summary["total"] == 1
+    assert summary["open_count"] == 1
+    assert summary["total_length_m"] == 120.0
+    assert summary["open_defects"] == 1
+    assert summary["backlog_cents"] == 123_456
+    assert summary["severity_1"] == 1
+    assert summary["n"] == 1
+
+
+def test_condition_shares_by_kind(store: Store) -> None:
+    bridge = make_bridge(store)
+    make_element(store, make_span(store, bridge["id"])["id"])
+    rows = reports.condition_by_element_kind(store)
+    assert rows[0]["kind"] == "deck"
+    assert rows[0]["cs1_pct"] == 70.0
+    assert rows[0]["cs4_pct"] == 2.0
+
+
+def test_audit_trail_records_mutations(store: Store) -> None:
+    bridge = make_bridge(store)
+    rows = reports.audit_trail(store, entity="bridge")
+    assert rows[0]["action"] == "create"
+    assert rows[0]["actor"] == ACTOR
+    assert rows[0]["entity_id"] == bridge["id"]
+    with pytest.raises(ValidationError):
+        reports.audit_trail(store, limit=0)
