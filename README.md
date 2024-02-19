@@ -1,0 +1,112 @@
+# Spanmark
+
+Bridge inspection and maintenance operations for a small bridge
+authority: the bridge register, spans and elements with condition
+states, inspection programme, defects, load ratings, work orders
+against budgets, closures, contractors, and network reporting.
+One SQLite database, one CLI, no server to run.
+
+## Install
+
+Requires Python 3.10 or newer.
+
+```bash
+pip install -e .
+spanmark --help
+```
+
+Or with pip:
+
+```bash
+pip install .
+spanmark --help
+```
+
+## Quick start
+
+Every mutation needs `--actor` (who is doing it; recorded in the audit
+trail). Add `--json` anywhere before the command group for machine
+output. Money is written as decimal amounts (`1250.00`) and stored as
+integer cents; fractional cents are refused.
+
+```bash
+spanmark --db bridges.db --actor alice bridge add \
+  --code BR-001 --name "River Crossing" --route R9 \
+  --crossing "River A" --year-built 1985 --length-m 120 \
+  --width-m 11 --lanes 2 --owner County
+
+spanmark --db bridges.db --actor alice span add 1 \
+  --number 1 --length-m 60 --structure-type beam \
+  --material steel --clearance-m 5.5
+
+spanmark --db bridges.db --actor alice element add 1 \
+  --kind deck --quantity 100 --unit m2 \
+  --cs1 70 --cs2 20 --cs3 8 --cs4 2
+
+spanmark --db bridges.db --actor alice inspection schedule 1 \
+  --kind routine --inspector ivy \
+  --scheduled-on 2026-01-10 --due-on 2026-02-10
+
+spanmark --db bridges.db report summary --as-of 2026-03-01
+spanmark --db bridges.db report health 1
+```
+
+## Command groups
+
+| Group | Purpose |
+| --- | --- |
+| `bridge` | register, list/search, status transitions |
+| `span` | spans of a bridge (lengths may not exceed the bridge) |
+| `element` | elements with cs1-cs4 condition quantities |
+| `contractor` | contractors, licence and insurance expiry |
+| `inspection` | schedule, start, complete, cancel, overdue |
+| `defect` | report and lifecycle (open to closed via repair) |
+| `rating` | load ratings, current rating, expiring ratings |
+| `work` | work orders: approve against budget, assign, complete |
+| `closure` | full/partial/lane closures with overlap conflicts |
+| `budget` | fiscal-year budgets with committed/spent utilisation |
+| `report` | network summary, condition shares, health, audit |
+| `data` | JSON export, validated bridge import, database backup |
+
+Run `spanmark <group> <command> --help` for exact flags.
+
+## Exit codes
+
+- `0` answered
+- `1` negative or partial answer (not found, conflict, invalid state)
+- `2` unusable input or environment (validation, unreadable database)
+
+Errors print a stable code, for example `error [not_found]: ...`, or a
+JSON object with `--json`.
+
+## Rules worth knowing
+
+- Element condition states cs1..cs4 must sum to the element quantity.
+- Completing an inspection derives the next due date from the
+  completion date and the kind's interval.
+- Load ratings nest: posted <= operating and inventory <= operating.
+- Approving a work order checks the estimate against the budget's
+  remaining money inside the same transaction.
+- A contractor can only be assigned work starting while their
+  insurance is in force.
+- A full closure needs a detour and may not overlap any other closure.
+- Retired bridges leave the programme: no new spans, inspections, or
+  closures, and retirement is refused with open work orders.
+
+## Development
+
+```bash
+pip install -e '.[dev]'
+pytest
+ruff check src tests tools
+ruff format --check src tests tools
+mypy src
+python tools/check_duplication.py src
+```
+
+See `docs/architecture.md` for layering and `CONTRIBUTING.md` for the
+change process. Security notes live in `SECURITY.md`.
+
+## Licence
+
+MIT. See `LICENSE`.
