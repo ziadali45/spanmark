@@ -1,0 +1,156 @@
+"""SQLite store: one transaction boundary per multi-row write.
+
+Nested transaction() calls join the outer transaction, so a domain
+function that composes other domain functions still commits or rolls
+back as a unit. Check-then-write rules re-read inside BEGIN IMMEDIATE,
+which serialises writers and closes the check/write race.
+"""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from spanmark.errors import EnvironmentError_, NotFoundError, ValidationError
+from spanmark.schema import MIGRATIONS
+
+# Closed allowlists: SQL identifiers only ever come from these sets,
+# values are always bound parameters.
+TABLES = frozenset(
+    {
+        "bridges",
+        "spans",
+        "elements",
+        "contractors",
+        "inspections",
+        "defects",
+        "load_ratings",
+        "budgets",
+        "work_orders",
+        "closures",
+        "audit_log",
+    }
+)
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _identifier(name: str, allowed: frozenset[str], kind: str) -> str:
+    if name not in allowed:
+        raise ValidationError(f"unknown {kind}: {name}")
+    return name
+
+
+class Store:
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        try:
+            if str(path) != ":memory:":
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.conn = sqlite3.connect(str(path), isolation_level=None)
+        except (OSError, sqlite3.Error) as exc:
+            raise EnvironmentError_(f"cannot open database {path}: {exc}") from exc
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON")
+        self.conn.execute("PRAGMA journal_mode = WAL")
+        self._depth = 0
+        self._migrate()
+        if str(path) != ":memory:":
+            with suppress(OSError):
+                os.chmod(self.path, 0o600)
+
+    def _migrate(self) -> None:
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations "
+            "(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
+        )
+        applied = {
+            int(row[0]) for row in self.conn.execute("SELECT version FROM schema_migrations")
+        }
+        expected = [version for version, _ in MIGRATIONS]
+        if expected != list(range(1, len(expected) + 1)):
+            raise EnvironmentError_("migrations are not contiguous from 1")
+        for version, sql in MIGRATIONS:
+            if version in applied:
+                continue
+            try:
+                # executescript commits any pending transaction first, so
+                # the BEGIN must live inside the script itself.
+                self.conn.executescript("BEGIN IMMEDIATE;\n" + sql)
+                self.conn.execute(
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
+                    (version, utc_now()),
+                )
+                self.conn.execute("COMMIT")
+            except sqlite3.Error as exc:
+                self.conn.execute("ROLLBACK")
+                raise EnvironmentError_(f"migration {version} failed: {exc}") from exc
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        if self._depth > 0:
+            self._depth += 1
+            try:
+                yield
+            finally:
+                self._depth -= 1
+            return
+        self.conn.execute("BEGIN IMMEDIATE")
+        self._depth = 1
+        try:
+            yield
+        except BaseException:
+            self.conn.execute("ROLLBACK")
+            raise
+        else:
+            self.conn.execute("COMMIT")
+        finally:
+            self._depth = 0
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def insert(self, table: str, values: Mapping[str, Any]) -> int:
+        _identifier(table, TABLES, "table")
+        columns = list(values)
+        for column in columns:
+            if not column.replace("_", "").isalnum():
+                raise ValidationError(f"unknown column: {column}")
+        placeholders = ", ".join("?" for _ in columns)
+        sql = f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})"
+        cursor = self.conn.execute(sql, [values[column] for column in columns])
+        return int(cursor.lastrowid or 0)
+
+    def fetch_one(self, sql: str, params: Sequence[Any] = ()) -> dict[str, Any] | None:
+        row = self.conn.execute(sql, params).fetchone()
+        return dict(row) if row is not None else None
+
+    def fetch_all(self, sql: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
+        return [dict(row) for row in self.conn.execute(sql, params).fetchall()]
+
+    def require_row(self, table: str, row_id: int, label: str) -> dict[str, Any]:
+        _identifier(table, TABLES, "table")
+        row = self.fetch_one(f"SELECT * FROM {table} WHERE id = ?", (row_id,))
+        if row is None:
+            raise NotFoundError(f"{label} {row_id} not found")
+        return row
+
+    def audit(self, actor: str, action: str, entity: str, entity_id: int, detail: str) -> None:
+        self.insert(
+            "audit_log",
+            {
+                "actor": actor,
+                "action": action,
+                "entity": entity,
+                "entity_id": entity_id,
+                "detail": detail,
+                "created_at": utc_now(),
+            },
+        )

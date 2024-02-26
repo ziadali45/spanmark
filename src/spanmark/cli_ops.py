@@ -1,0 +1,439 @@
+"""CLI commands for operations: inspections, defects, ratings, work,
+closures, budgets, reports, and transfer. Registration happens on
+import; cli.build_parser imports this module before parsing."""
+
+from __future__ import annotations
+
+import argparse
+from typing import Any
+
+from spanmark import (
+    budgets,
+    closures,
+    defects,
+    inspections,
+    ratings,
+    reports,
+    transfer,
+    work_orders,
+)
+from spanmark.cli import _group, _leaf, command
+from spanmark.store import Store
+from spanmark.validation import parse_cents
+
+
+def add_inspection_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "inspection")
+    schedule = _leaf(group, "schedule", "inspection_schedule")
+    schedule.add_argument("bridge_id", type=int)
+    schedule.add_argument("--kind", required=True, choices=inspections.INSPECTION_KINDS)
+    schedule.add_argument("--inspector", required=True)
+    schedule.add_argument("--scheduled-on", required=True)
+    schedule.add_argument("--due-on", required=True)
+    for verb in ("start", "cancel"):
+        leaf = _leaf(group, verb, f"inspection_{verb}")
+        leaf.add_argument("inspection_id", type=int)
+    complete = _leaf(group, "complete", "inspection_complete")
+    complete.add_argument("inspection_id", type=int)
+    complete.add_argument("--completed-on", required=True)
+    complete.add_argument("--condition", type=int, required=True)
+    complete.add_argument("--notes", default="")
+    listing = _leaf(group, "list", "inspection_list")
+    listing.add_argument("--bridge-id", type=int)
+    listing.add_argument("--status", choices=inspections.INSPECTION_STATUSES)
+    overdue = _leaf(group, "overdue", "inspection_overdue")
+    overdue.add_argument("--as-of", required=True)
+
+
+@command("inspection_schedule")
+def _inspection_schedule(store: Store, args: argparse.Namespace) -> Any:
+    return inspections.schedule_inspection(
+        store,
+        actor=args.actor,
+        bridge_id=args.bridge_id,
+        kind=args.kind,
+        inspector=args.inspector,
+        scheduled_on=args.scheduled_on,
+        due_on=args.due_on,
+    )
+
+
+@command("inspection_start")
+def _inspection_start(store: Store, args: argparse.Namespace) -> Any:
+    return inspections.start_inspection(store, actor=args.actor, inspection_id=args.inspection_id)
+
+
+@command("inspection_cancel")
+def _inspection_cancel(store: Store, args: argparse.Namespace) -> Any:
+    return inspections.cancel_inspection(store, actor=args.actor, inspection_id=args.inspection_id)
+
+
+@command("inspection_complete")
+def _inspection_complete(store: Store, args: argparse.Namespace) -> Any:
+    return inspections.complete_inspection(
+        store,
+        actor=args.actor,
+        inspection_id=args.inspection_id,
+        completed_on=args.completed_on,
+        condition=args.condition,
+        notes=args.notes,
+    )
+
+
+@command("inspection_list")
+def _inspection_list(store: Store, args: argparse.Namespace) -> Any:
+    return inspections.list_inspections(store, bridge_id=args.bridge_id, status=args.status)
+
+
+@command("inspection_overdue")
+def _inspection_overdue(store: Store, args: argparse.Namespace) -> Any:
+    return inspections.overdue_inspections(store, as_of=args.as_of)
+
+
+def add_defect_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "defect")
+    report = _leaf(group, "report", "defect_report")
+    report.add_argument("element_id", type=int)
+    report.add_argument("--category", required=True, choices=defects.DEFECT_CATEGORIES)
+    report.add_argument("--severity", type=int, required=True)
+    report.add_argument("--discovered-on", required=True)
+    report.add_argument("--description", required=True)
+    report.add_argument("--estimated-cost", default="0")
+    report.add_argument("--inspection-id", type=int)
+    status = _leaf(group, "status", "defect_status")
+    status.add_argument("defect_id", type=int)
+    status.add_argument("status", choices=defects.DEFECT_STATUSES)
+    listing = _leaf(group, "list", "defect_list")
+    listing.add_argument("--bridge-id", type=int)
+    listing.add_argument("--status", choices=defects.DEFECT_STATUSES)
+    listing.add_argument("--max-severity", type=int)
+
+
+@command("defect_report")
+def _defect_report(store: Store, args: argparse.Namespace) -> Any:
+    return defects.report_defect(
+        store,
+        actor=args.actor,
+        element_id=args.element_id,
+        category=args.category,
+        severity=args.severity,
+        discovered_on=args.discovered_on,
+        description=args.description,
+        estimated_cost_cents=parse_cents(args.estimated_cost, "estimated_cost"),
+        inspection_id=args.inspection_id,
+    )
+
+
+@command("defect_status")
+def _defect_status(store: Store, args: argparse.Namespace) -> Any:
+    return defects.transition_defect(
+        store, actor=args.actor, defect_id=args.defect_id, status=args.status
+    )
+
+
+@command("defect_list")
+def _defect_list(store: Store, args: argparse.Namespace) -> Any:
+    return defects.list_defects(
+        store,
+        bridge_id=args.bridge_id,
+        status=args.status,
+        max_severity=args.max_severity,
+    )
+
+
+def add_rating_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "rating")
+    record = _leaf(group, "record", "rating_record")
+    record.add_argument("bridge_id", type=int)
+    record.add_argument("--method", required=True, choices=ratings.RATING_METHODS)
+    record.add_argument("--inventory-t", type=float, required=True)
+    record.add_argument("--operating-t", type=float, required=True)
+    record.add_argument("--posted-t", type=float)
+    record.add_argument("--engineer", required=True)
+    record.add_argument("--effective-on", required=True)
+    record.add_argument("--expires-on", required=True)
+    current = _leaf(group, "current", "rating_current")
+    current.add_argument("bridge_id", type=int)
+    current.add_argument("--as-of", required=True)
+    listing = _leaf(group, "list", "rating_list")
+    listing.add_argument("bridge_id", type=int)
+    expiring = _leaf(group, "expiring", "rating_expiring")
+    expiring.add_argument("--as-of", required=True)
+    expiring.add_argument("--within-days", type=int, default=90)
+
+
+@command("rating_record")
+def _rating_record(store: Store, args: argparse.Namespace) -> Any:
+    return ratings.record_rating(
+        store,
+        actor=args.actor,
+        bridge_id=args.bridge_id,
+        method=args.method,
+        inventory_t=args.inventory_t,
+        operating_t=args.operating_t,
+        posted_t=args.posted_t,
+        engineer=args.engineer,
+        effective_on=args.effective_on,
+        expires_on=args.expires_on,
+    )
+
+
+@command("rating_current")
+def _rating_current(store: Store, args: argparse.Namespace) -> Any:
+    result = ratings.current_rating(store, args.bridge_id, as_of=args.as_of)
+    if result is None:
+        return {"bridge_id": args.bridge_id, "current_rating": None}
+    return result
+
+
+@command("rating_list")
+def _rating_list(store: Store, args: argparse.Namespace) -> Any:
+    return ratings.list_ratings(store, args.bridge_id)
+
+
+@command("rating_expiring")
+def _rating_expiring(store: Store, args: argparse.Namespace) -> Any:
+    return ratings.expiring_ratings(store, as_of=args.as_of, within_days=args.within_days)
+
+
+def add_work_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "work")
+    create = _leaf(group, "create", "work_create")
+    create.add_argument("--code", required=True)
+    create.add_argument("bridge_id", type=int)
+    create.add_argument("--title", required=True)
+    create.add_argument("--priority", required=True, choices=work_orders.PRIORITIES)
+    create.add_argument("--estimated-cost", required=True)
+    create.add_argument("--defect-id", type=int)
+    create.add_argument("--budget-id", type=int)
+    create.add_argument("--planned-start")
+    create.add_argument("--planned-end")
+    for verb in ("approve", "start", "cancel"):
+        leaf = _leaf(group, verb, f"work_{verb}")
+        leaf.add_argument("order_id", type=int)
+    assign = _leaf(group, "assign", "work_assign")
+    assign.add_argument("order_id", type=int)
+    assign.add_argument("contractor_id", type=int)
+    assign.add_argument("--start-on", required=True)
+    complete = _leaf(group, "complete", "work_complete")
+    complete.add_argument("order_id", type=int)
+    complete.add_argument("--actual-cost", required=True)
+    complete.add_argument("--completed-on", required=True)
+    listing = _leaf(group, "list", "work_list")
+    listing.add_argument("--bridge-id", type=int)
+    listing.add_argument("--status", choices=work_orders.WORK_STATUSES)
+    listing.add_argument("--priority", choices=work_orders.PRIORITIES)
+
+
+@command("work_create")
+def _work_create(store: Store, args: argparse.Namespace) -> Any:
+    return work_orders.create_work_order(
+        store,
+        actor=args.actor,
+        code=args.code,
+        bridge_id=args.bridge_id,
+        title=args.title,
+        priority=args.priority,
+        estimated_cents=parse_cents(args.estimated_cost, "estimated_cost"),
+        defect_id=args.defect_id,
+        budget_id=args.budget_id,
+        planned_start=args.planned_start,
+        planned_end=args.planned_end,
+    )
+
+
+@command("work_approve")
+def _work_approve(store: Store, args: argparse.Namespace) -> Any:
+    return work_orders.approve_work_order(store, actor=args.actor, order_id=args.order_id)
+
+
+@command("work_assign")
+def _work_assign(store: Store, args: argparse.Namespace) -> Any:
+    return work_orders.assign_contractor(
+        store,
+        actor=args.actor,
+        order_id=args.order_id,
+        contractor_id=args.contractor_id,
+        start_on=args.start_on,
+    )
+
+
+@command("work_start")
+def _work_start(store: Store, args: argparse.Namespace) -> Any:
+    return work_orders.start_work_order(store, actor=args.actor, order_id=args.order_id)
+
+
+@command("work_complete")
+def _work_complete(store: Store, args: argparse.Namespace) -> Any:
+    return work_orders.complete_work_order(
+        store,
+        actor=args.actor,
+        order_id=args.order_id,
+        actual_cents=parse_cents(args.actual_cost, "actual_cost"),
+        completed_on=args.completed_on,
+    )
+
+
+@command("work_cancel")
+def _work_cancel(store: Store, args: argparse.Namespace) -> Any:
+    return work_orders.cancel_work_order(store, actor=args.actor, order_id=args.order_id)
+
+
+@command("work_list")
+def _work_list(store: Store, args: argparse.Namespace) -> Any:
+    return work_orders.list_work_orders(
+        store, bridge_id=args.bridge_id, status=args.status, priority=args.priority
+    )
+
+
+def add_closure_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "closure")
+    plan = _leaf(group, "plan", "closure_plan")
+    plan.add_argument("bridge_id", type=int)
+    plan.add_argument("--kind", required=True, choices=closures.CLOSURE_KINDS)
+    plan.add_argument("--starts-on", required=True)
+    plan.add_argument("--ends-on", required=True)
+    plan.add_argument("--reason", required=True)
+    plan.add_argument("--detour", default="")
+    for verb, target in (
+        ("activate", "active"),
+        ("lift", "lifted"),
+        ("cancel", "cancelled"),
+    ):
+        leaf = _leaf(group, verb, f"closure_{verb}")
+        leaf.add_argument("closure_id", type=int)
+        leaf.set_defaults(target_status=target)
+    listing = _leaf(group, "list", "closure_list")
+    listing.add_argument("--bridge-id", type=int)
+    listing.add_argument("--status", choices=closures.CLOSURE_STATUSES)
+    listing.add_argument("--on-date")
+
+
+@command("closure_plan")
+def _closure_plan(store: Store, args: argparse.Namespace) -> Any:
+    return closures.plan_closure(
+        store,
+        actor=args.actor,
+        bridge_id=args.bridge_id,
+        kind=args.kind,
+        starts_on=args.starts_on,
+        ends_on=args.ends_on,
+        reason=args.reason,
+        detour=args.detour,
+    )
+
+
+@command("closure_activate")
+@command("closure_lift")
+@command("closure_cancel")
+def _closure_transition(store: Store, args: argparse.Namespace) -> Any:
+    return closures.transition_closure(
+        store,
+        actor=args.actor,
+        closure_id=args.closure_id,
+        status=args.target_status,
+    )
+
+
+@command("closure_list")
+def _closure_list(store: Store, args: argparse.Namespace) -> Any:
+    return closures.list_closures(
+        store, bridge_id=args.bridge_id, status=args.status, on_date=args.on_date
+    )
+
+
+def add_budget_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "budget")
+    create = _leaf(group, "create", "budget_create")
+    create.add_argument("--fiscal-year", type=int, required=True)
+    create.add_argument("--category", required=True, choices=budgets.BUDGET_CATEGORIES)
+    create.add_argument("--allocated", required=True)
+    listing = _leaf(group, "list", "budget_list")
+    listing.add_argument("--fiscal-year", type=int)
+
+
+@command("budget_create")
+def _budget_create(store: Store, args: argparse.Namespace) -> Any:
+    return budgets.create_budget(
+        store,
+        actor=args.actor,
+        fiscal_year=args.fiscal_year,
+        category=args.category,
+        allocated_cents=parse_cents(args.allocated, "allocated"),
+    )
+
+
+@command("budget_list")
+def _budget_list(store: Store, args: argparse.Namespace) -> Any:
+    return budgets.budget_utilisation(store, fiscal_year=args.fiscal_year)
+
+
+def add_report_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "report")
+    summary = _leaf(group, "summary", "report_summary")
+    summary.add_argument("--as-of", required=True)
+    _leaf(group, "condition", "report_condition")
+    health = _leaf(group, "health", "report_health")
+    health.add_argument("bridge_id", type=int)
+    audit = _leaf(group, "audit", "report_audit")
+    audit.add_argument("--entity")
+    audit.add_argument("--limit", type=int, default=100)
+
+    data = _group(subparsers, "data")
+    _leaf(data, "export", "data_export")
+    import_leaf = _leaf(data, "import-bridges", "data_import")
+    import_leaf.add_argument("path")
+    backup = _leaf(data, "backup", "data_backup")
+    backup.add_argument("destination")
+
+
+@command("report_summary")
+def _report_summary(store: Store, args: argparse.Namespace) -> Any:
+    return reports.network_summary(store, as_of=args.as_of)
+
+
+@command("report_condition")
+def _report_condition(store: Store, args: argparse.Namespace) -> Any:
+    return reports.condition_by_element_kind(store)
+
+
+@command("report_health")
+def _report_health(store: Store, args: argparse.Namespace) -> Any:
+    return reports.bridge_health(store, args.bridge_id)
+
+
+@command("report_audit")
+def _report_audit(store: Store, args: argparse.Namespace) -> Any:
+    return reports.audit_trail(store, entity=args.entity, limit=args.limit)
+
+
+@command("data_export")
+def _data_export(store: Store, args: argparse.Namespace) -> Any:
+    return transfer.export_json(store)
+
+
+@command("data_import")
+def _data_import(store: Store, args: argparse.Namespace) -> Any:
+    document = transfer.load_json_file(args.path)
+    count = transfer.import_bridges(store, actor=args.actor, document=document)
+    return {"imported_bridges": count}
+
+
+@command("data_backup")
+def _data_backup(store: Store, args: argparse.Namespace) -> Any:
+    target = transfer.backup_database(store, args.destination)
+    return {"backup": str(target)}

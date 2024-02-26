@@ -1,0 +1,150 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import bridges, structure
+from spanmark.errors import ConflictError, NotFoundError, StateError, ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge, make_element, make_span
+
+
+def test_create_and_fetch_bridge(store: Store) -> None:
+    bridge = make_bridge(store)
+    assert bridge["id"] == 1
+    assert bridge["status"] == "open"
+    assert bridges.get_bridge_by_code(store, "BR-001")["name"] == "River Crossing"
+
+
+def test_duplicate_bridge_code_conflicts(store: Store) -> None:
+    make_bridge(store)
+    with pytest.raises(ConflictError):
+        make_bridge(store)
+
+
+def test_missing_bridge_is_not_found(store: Store) -> None:
+    with pytest.raises(NotFoundError) as caught:
+        bridges.get_bridge(store, 42)
+    assert caught.value.exit_code == 1
+
+
+def test_bridge_validation_rejects_bad_year_and_lanes(store: Store) -> None:
+    with pytest.raises(ValidationError):
+        bridges.create_bridge(
+            store,
+            actor=ACTOR,
+            code="X1",
+            name="n",
+            route="r",
+            crossing="c",
+            year_built=1600,
+            length_m=10,
+            width_m=5,
+            lanes=1,
+            owner="o",
+        )
+    with pytest.raises(ValidationError):
+        bridges.create_bridge(
+            store,
+            actor=ACTOR,
+            code="X1",
+            name="n",
+            route="r",
+            crossing="c",
+            year_built=2000,
+            length_m=10,
+            width_m=5,
+            lanes=0,
+            owner="o",
+        )
+
+
+def test_blank_actor_refused(store: Store) -> None:
+    with pytest.raises(ValidationError, match="actor"):
+        bridges.create_bridge(
+            store,
+            actor=" ",
+            code="X1",
+            name="n",
+            route="r",
+            crossing="c",
+            year_built=2000,
+            length_m=10,
+            width_m=5,
+            lanes=1,
+            owner="o",
+        )
+
+
+def test_status_transitions_and_retired_is_terminal(store: Store) -> None:
+    bridge = make_bridge(store)
+    restricted = bridges.set_bridge_status(
+        store, actor=ACTOR, bridge_id=bridge["id"], status="restricted"
+    )
+    assert restricted["status"] == "restricted"
+    with pytest.raises(StateError):
+        bridges.set_bridge_status(store, actor=ACTOR, bridge_id=bridge["id"], status="restricted")
+    bridges.set_bridge_status(store, actor=ACTOR, bridge_id=bridge["id"], status="retired")
+    with pytest.raises(StateError):
+        bridges.set_bridge_status(store, actor=ACTOR, bridge_id=bridge["id"], status="open")
+
+
+def test_list_bridges_search_escapes_like_wildcards(store: Store) -> None:
+    make_bridge(store, code="BR-001")
+    make_bridge(store, code="BR-002")
+    assert len(bridges.list_bridges(store, search="BR-00")) == 2
+    assert bridges.list_bridges(store, search="%") == []
+    assert len(bridges.list_bridges(store, status="open")) == 2
+    assert bridges.list_bridges(store, status="closed") == []
+
+
+def test_span_lengths_cannot_exceed_bridge(store: Store) -> None:
+    bridge = make_bridge(store, length_m=100.0)
+    make_span(store, bridge["id"], number=1)
+    with pytest.raises(ValidationError, match="exceed"):
+        structure.add_span(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            number=2,
+            length_m=50.0,
+            structure_type="beam",
+            material="steel",
+            clearance_m=5.0,
+        )
+
+
+def test_duplicate_span_number_conflicts(store: Store) -> None:
+    bridge = make_bridge(store)
+    make_span(store, bridge["id"], number=1)
+    with pytest.raises(ConflictError):
+        make_span(store, bridge["id"], number=1)
+
+
+def test_element_condition_states_must_sum(store: Store) -> None:
+    bridge = make_bridge(store)
+    span = make_span(store, bridge["id"])
+    with pytest.raises(ValidationError, match="sum"):
+        structure.add_element(
+            store,
+            actor=ACTOR,
+            span_id=span["id"],
+            kind="deck",
+            quantity=100.0,
+            unit="m2",
+            cs1=50.0,
+            cs2=20.0,
+            cs3=8.0,
+            cs4=2.0,
+        )
+    element = make_element(store, span["id"])
+    updated = structure.update_element_condition(
+        store,
+        actor=ACTOR,
+        element_id=element["id"],
+        cs1=60.0,
+        cs2=25.0,
+        cs3=10.0,
+        cs4=5.0,
+    )
+    assert updated["cs4"] == 5.0
+    assert [row["kind"] for row in structure.list_elements(store, bridge["id"])] == ["deck"]
