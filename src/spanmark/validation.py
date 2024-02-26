@@ -109,9 +109,6 @@ def add_months(start: date, months: int) -> date:
     total = (start.year * 12 + (start.month - 1)) + months
     year, month_zero = divmod(total, 12)
     month = month_zero + 1
-    if month == 12:
-        next_month_first = date(year + 1, 1, 1)
-    else:
-        next_month_first = date(year, month + 1, 1)
+    next_month_first = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
     last_day = (next_month_first - date(year, month, 1)).days
     return date(year, month, min(start.day, last_day))

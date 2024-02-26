@@ -1,0 +1,154 @@
+"""Append-only schema migrations.
+
+Migrations are numbered contiguously from 1 and applied atomically.
+A migration is never edited after it ships; corrections arrive as a new
+migration so an existing database and a fresh one converge.
+"""
+
+from __future__ import annotations
+
+MIGRATIONS: tuple[tuple[int, str], ...] = (
+    (
+        1,
+        """
+        CREATE TABLE bridges (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            route TEXT NOT NULL,
+            crossing TEXT NOT NULL,
+            year_built INTEGER NOT NULL,
+            length_m REAL NOT NULL,
+            width_m REAL NOT NULL,
+            lanes INTEGER NOT NULL,
+            owner TEXT NOT NULL,
+            status TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE spans (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            number INTEGER NOT NULL,
+            length_m REAL NOT NULL,
+            structure_type TEXT NOT NULL,
+            material TEXT NOT NULL,
+            clearance_m REAL NOT NULL,
+            UNIQUE (bridge_id, number)
+        );
+        CREATE TABLE elements (
+            id INTEGER PRIMARY KEY,
+            span_id INTEGER NOT NULL REFERENCES spans(id),
+            kind TEXT NOT NULL,
+            quantity REAL NOT NULL,
+            unit TEXT NOT NULL,
+            cs1 REAL NOT NULL,
+            cs2 REAL NOT NULL,
+            cs3 REAL NOT NULL,
+            cs4 REAL NOT NULL,
+            UNIQUE (span_id, kind)
+        );
+        CREATE TABLE contractors (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            licence TEXT NOT NULL,
+            insurance_expiry TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1
+        );
+        """,
+    ),
+    (
+        2,
+        """
+        CREATE TABLE inspections (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            kind TEXT NOT NULL,
+            inspector TEXT NOT NULL,
+            scheduled_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL,
+            completed_on TEXT,
+            condition INTEGER,
+            next_due_on TEXT,
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE defects (
+            id INTEGER PRIMARY KEY,
+            element_id INTEGER NOT NULL REFERENCES elements(id),
+            inspection_id INTEGER REFERENCES inspections(id),
+            category TEXT NOT NULL,
+            severity INTEGER NOT NULL,
+            status TEXT NOT NULL,
+            discovered_on TEXT NOT NULL,
+            description TEXT NOT NULL,
+            estimated_cost_cents INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE load_ratings (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            method TEXT NOT NULL,
+            inventory_t REAL NOT NULL,
+            operating_t REAL NOT NULL,
+            posted_t REAL,
+            engineer TEXT NOT NULL,
+            effective_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL
+        );
+        """,
+    ),
+    (
+        3,
+        """
+        CREATE TABLE budgets (
+            id INTEGER PRIMARY KEY,
+            fiscal_year INTEGER NOT NULL,
+            category TEXT NOT NULL,
+            allocated_cents INTEGER NOT NULL,
+            UNIQUE (fiscal_year, category)
+        );
+        CREATE TABLE work_orders (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            defect_id INTEGER REFERENCES defects(id),
+            contractor_id INTEGER REFERENCES contractors(id),
+            budget_id INTEGER REFERENCES budgets(id),
+            title TEXT NOT NULL,
+            priority TEXT NOT NULL,
+            status TEXT NOT NULL,
+            estimated_cents INTEGER NOT NULL,
+            actual_cents INTEGER,
+            planned_start TEXT,
+            planned_end TEXT,
+            completed_on TEXT
+        );
+        CREATE TABLE closures (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            kind TEXT NOT NULL,
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            detour TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL
+        );
+        CREATE TABLE audit_log (
+            id INTEGER PRIMARY KEY,
+            actor TEXT NOT NULL,
+            action TEXT NOT NULL,
+            entity TEXT NOT NULL,
+            entity_id INTEGER NOT NULL,
+            detail TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_spans_bridge ON spans(bridge_id);
+        CREATE INDEX idx_elements_span ON elements(span_id);
+        CREATE INDEX idx_inspections_bridge ON inspections(bridge_id, status);
+        CREATE INDEX idx_defects_element ON defects(element_id, status);
+        CREATE INDEX idx_work_bridge ON work_orders(bridge_id, status);
+        CREATE INDEX idx_closures_bridge ON closures(bridge_id, starts_on);
+        CREATE INDEX idx_audit_entity ON audit_log(entity, entity_id);
+        """,
+    ),
+)
