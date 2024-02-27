@@ -151,4 +151,30 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX idx_audit_entity ON audit_log(entity, entity_id);
         """,
     ),
+    (
+        4,
+        """
+        CREATE TABLE permits (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            vehicle TEXT NOT NULL,
+            gross_t REAL NOT NULL,
+            axle_t REAL NOT NULL,
+            valid_from TEXT NOT NULL,
+            valid_to TEXT NOT NULL,
+            status TEXT NOT NULL,
+            fee_cents INTEGER NOT NULL
+        );
+        CREATE TABLE findings (
+            id INTEGER PRIMARY KEY,
+            inspection_id INTEGER NOT NULL REFERENCES inspections(id),
+            element_id INTEGER NOT NULL REFERENCES elements(id),
+            condition INTEGER NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX idx_permits_bridge ON permits(bridge_id, status);
+        CREATE INDEX idx_findings_inspection ON findings(inspection_id);
+        """,
+    ),
 )
