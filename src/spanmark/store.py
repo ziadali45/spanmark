@@ -33,6 +33,8 @@ TABLES = frozenset(
         "budgets",
         "work_orders",
         "closures",
+        "permits",
+        "findings",
         "audit_log",
     }
 )
