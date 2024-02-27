@@ -10,8 +10,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ConflictError, StateError, ValidationError
+from spanmark.errors import ConflictError, ValidationError
 from spanmark.store import Store
+from spanmark.transitions import require_transition
 from spanmark.validation import parse_date, require_actor, require_choice, require_text
 
 CLOSURE_KINDS = ("full", "partial", "lane")
@@ -79,8 +80,7 @@ def transition_closure(store: Store, *, actor: str, closure_id: int, status: str
     with store.transaction():
         closure = store.require_row("closures", closure_id, "closure")
         current = str(closure["status"])
-        if status not in CLOSURE_TRANSITIONS[current]:
-            raise StateError(f"closure cannot move from {current} to {status}")
+        require_transition(CLOSURE_TRANSITIONS, label="closure", current=current, target=status)
         store.conn.execute("UPDATE closures SET status = ? WHERE id = ?", (status, closure_id))
         if status == "active" and closure["kind"] == "full":
             store.conn.execute(
