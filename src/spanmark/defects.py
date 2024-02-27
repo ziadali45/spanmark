@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import StateError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
+from spanmark.transitions import require_transition
 from spanmark.validation import (
     parse_date,
     require_actor,
@@ -84,8 +85,7 @@ def transition_defect(store: Store, *, actor: str, defect_id: int, status: str) 
     with store.transaction():
         defect = store.require_row("defects", defect_id, "defect")
         current = str(defect["status"])
-        if status not in DEFECT_TRANSITIONS[current]:
-            raise StateError(f"defect cannot move from {current} to {status}")
+        require_transition(DEFECT_TRANSITIONS, label="defect", current=current, target=status)
         store.conn.execute("UPDATE defects SET status = ? WHERE id = ?", (status, defect_id))
         store.audit(actor, "status", "defect", defect_id, f"{current} -> {status}")
         return store.require_row("defects", defect_id, "defect")
