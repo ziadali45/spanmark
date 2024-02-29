@@ -11,7 +11,9 @@ from spanmark import (
     budgets,
     closures,
     defects,
+    findings,
     inspections,
+    permits,
     ratings,
     reports,
     transfer,
@@ -437,3 +439,105 @@ def _data_import(store: Store, args: argparse.Namespace) -> Any:
 def _data_backup(store: Store, args: argparse.Namespace) -> Any:
     target = transfer.backup_database(store, args.destination)
     return {"backup": str(target)}
+
+
+def add_permit_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "permit")
+    issue = _leaf(group, "issue", "permit_issue")
+    issue.add_argument("--code", required=True)
+    issue.add_argument("bridge_id", type=int)
+    issue.add_argument("--vehicle", required=True)
+    issue.add_argument("--gross-t", type=float, required=True)
+    issue.add_argument("--axle-t", type=float, required=True)
+    issue.add_argument("--valid-from", required=True)
+    issue.add_argument("--valid-to", required=True)
+    for verb, target in (("use", "used"), ("expire", "expired"), ("revoke", "revoked")):
+        leaf = _leaf(group, verb, f"permit_{verb}")
+        leaf.add_argument("permit_id", type=int)
+        leaf.set_defaults(target_status=target)
+    listing = _leaf(group, "list", "permit_list")
+    listing.add_argument("--bridge-id", type=int)
+    listing.add_argument("--status", choices=permits.PERMIT_STATUSES)
+
+
+@command("permit_issue")
+def _permit_issue(store: Store, args: argparse.Namespace) -> Any:
+    return permits.issue_permit(
+        store,
+        actor=args.actor,
+        code=args.code,
+        bridge_id=args.bridge_id,
+        vehicle=args.vehicle,
+        gross_t=args.gross_t,
+        axle_t=args.axle_t,
+        valid_from=args.valid_from,
+        valid_to=args.valid_to,
+    )
+
+
+@command("permit_use")
+@command("permit_expire")
+@command("permit_revoke")
+def _permit_transition(store: Store, args: argparse.Namespace) -> Any:
+    return permits.transition_permit(
+        store, actor=args.actor, permit_id=args.permit_id, status=args.target_status
+    )
+
+
+@command("permit_list")
+def _permit_list(store: Store, args: argparse.Namespace) -> Any:
+    return permits.list_permits(store, bridge_id=args.bridge_id, status=args.status)
+
+
+def add_finding_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "finding")
+    record = _leaf(group, "record", "finding_record")
+    record.add_argument("inspection_id", type=int)
+    record.add_argument("element_id", type=int)
+    record.add_argument("--condition", type=int, required=True)
+    record.add_argument("--note", default="")
+    amend = _leaf(group, "amend", "finding_amend")
+    amend.add_argument("finding_id", type=int)
+    amend.add_argument("--condition", type=int, required=True)
+    amend.add_argument("--note", required=True)
+    listing = _leaf(group, "list", "finding_list")
+    listing.add_argument("inspection_id", type=int)
+    worst = _leaf(group, "worst", "finding_worst")
+    worst.add_argument("--limit", type=int, default=20)
+
+
+@command("finding_record")
+def _finding_record(store: Store, args: argparse.Namespace) -> Any:
+    return findings.record_finding(
+        store,
+        actor=args.actor,
+        inspection_id=args.inspection_id,
+        element_id=args.element_id,
+        condition=args.condition,
+        note=args.note,
+    )
+
+
+@command("finding_amend")
+def _finding_amend(store: Store, args: argparse.Namespace) -> Any:
+    return findings.amend_finding(
+        store,
+        actor=args.actor,
+        finding_id=args.finding_id,
+        condition=args.condition,
+        note=args.note,
+    )
+
+
+@command("finding_list")
+def _finding_list(store: Store, args: argparse.Namespace) -> Any:
+    return findings.list_findings(store, args.inspection_id)
+
+
+@command("finding_worst")
+def _finding_worst(store: Store, args: argparse.Namespace) -> Any:
+    return findings.worst_elements(store, limit=args.limit)
