@@ -12,8 +12,10 @@ from spanmark import (
     closures,
     defects,
     findings,
+    forecast,
     inspections,
     permits,
+    programme,
     ratings,
     reports,
     transfer,
@@ -541,3 +543,60 @@ def _finding_list(store: Store, args: argparse.Namespace) -> Any:
 @command("finding_worst")
 def _finding_worst(store: Store, args: argparse.Namespace) -> Any:
     return findings.worst_elements(store, limit=args.limit)
+
+
+def add_forecast_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "forecast")
+    element = _leaf(group, "element", "forecast_element")
+    element.add_argument("element_id", type=int)
+    element.add_argument("--years", type=int, required=True)
+    bridge = _leaf(group, "bridge", "forecast_bridge")
+    bridge.add_argument("bridge_id", type=int)
+    bridge.add_argument("--years", type=int, required=True)
+    severe = _leaf(group, "severe", "forecast_severe")
+    severe.add_argument("element_id", type=int)
+    severe.add_argument("--threshold-pct", type=float, default=10.0)
+
+    programme_group = _group(subparsers, "programme")
+    due = _leaf(programme_group, "due", "programme_due")
+    due.add_argument("--kind", required=True, choices=inspections.INSPECTION_KINDS)
+    due.add_argument("--as-of", required=True)
+    schedule = _leaf(programme_group, "schedule", "programme_schedule")
+    schedule.add_argument("--kind", required=True, choices=inspections.INSPECTION_KINDS)
+    schedule.add_argument("--inspector", required=True)
+    schedule.add_argument("--scheduled-on", required=True)
+    schedule.add_argument("--due-on", required=True)
+
+
+@command("forecast_element")
+def _forecast_element(store: Store, args: argparse.Namespace) -> Any:
+    return forecast.element_forecast(store, args.element_id, years=args.years)
+
+
+@command("forecast_bridge")
+def _forecast_bridge(store: Store, args: argparse.Namespace) -> Any:
+    return forecast.bridge_forecast(store, args.bridge_id, years=args.years)
+
+
+@command("forecast_severe")
+def _forecast_severe(store: Store, args: argparse.Namespace) -> Any:
+    return forecast.years_until_severe(store, args.element_id, threshold_pct=args.threshold_pct)
+
+
+@command("programme_due")
+def _programme_due(store: Store, args: argparse.Namespace) -> Any:
+    return programme.due_bridges(store, kind=args.kind, as_of=args.as_of)
+
+
+@command("programme_schedule")
+def _programme_schedule(store: Store, args: argparse.Namespace) -> Any:
+    return programme.schedule_programme(
+        store,
+        actor=args.actor,
+        kind=args.kind,
+        inspector=args.inspector,
+        scheduled_on=args.scheduled_on,
+        due_on=args.due_on,
+    )
