@@ -1,0 +1,150 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import findings, inspections, permits, ratings
+from spanmark.errors import ConflictError, StateError, ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge, make_element, make_span
+
+
+def _rated_bridge(store: Store) -> dict:
+    bridge = make_bridge(store)
+    ratings.record_rating(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge["id"],
+        method="lrfd",
+        inventory_t=30.0,
+        operating_t=40.0,
+        posted_t=32.0,
+        engineer="eng",
+        effective_on="2026-01-01",
+        expires_on="2031-01-01",
+    )
+    return bridge
+
+
+def _permit(store: Store, bridge_id: int, gross: float = 35.5) -> dict:
+    return permits.issue_permit(
+        store,
+        actor=ACTOR,
+        code="PER-1",
+        bridge_id=bridge_id,
+        vehicle="Crane carrier",
+        gross_t=gross,
+        axle_t=12.0,
+        valid_from="2026-03-01",
+        valid_to="2026-03-15",
+    )
+
+
+def test_permit_fee_scales_with_excess_tonnes(store: Store) -> None:
+    assert permits.fee_cents(30.0, 32.0) == 2500
+    assert permits.fee_cents(35.5, 32.0) == 4100
+    assert permits.fee_cents(40.0, None) == 2500
+
+
+def test_issue_permit_within_operating_rating(store: Store) -> None:
+    bridge = _rated_bridge(store)
+    permit = _permit(store, bridge["id"])
+    assert permit["fee_cents"] == 4100
+    used = permits.transition_permit(store, actor=ACTOR, permit_id=permit["id"], status="used")
+    assert used["status"] == "used"
+    with pytest.raises(StateError):
+        permits.transition_permit(store, actor=ACTOR, permit_id=permit["id"], status="revoked")
+
+
+def test_permit_refused_over_operating_or_without_rating(store: Store) -> None:
+    bridge = _rated_bridge(store)
+    with pytest.raises(ValidationError, match="operating"):
+        _permit(store, bridge["id"], gross=41.0)
+    unrated = make_bridge(store, code="BR-002")
+    with pytest.raises(ValidationError, match="no current load rating"):
+        permits.issue_permit(
+            store,
+            actor=ACTOR,
+            code="PER-2",
+            bridge_id=unrated["id"],
+            vehicle="Truck",
+            gross_t=20.0,
+            axle_t=10.0,
+            valid_from="2026-03-01",
+            valid_to="2026-03-02",
+        )
+
+
+def test_permit_window_and_axle_rules(store: Store) -> None:
+    bridge = _rated_bridge(store)
+    with pytest.raises(ValidationError, match="90 days"):
+        permits.issue_permit(
+            store,
+            actor=ACTOR,
+            code="PER-3",
+            bridge_id=bridge["id"],
+            vehicle="Truck",
+            gross_t=20.0,
+            axle_t=10.0,
+            valid_from="2026-01-01",
+            valid_to="2026-12-31",
+        )
+    with pytest.raises(ValidationError, match="axle"):
+        permits.issue_permit(
+            store,
+            actor=ACTOR,
+            code="PER-4",
+            bridge_id=bridge["id"],
+            vehicle="Truck",
+            gross_t=20.0,
+            axle_t=25.0,
+            valid_from="2026-03-01",
+            valid_to="2026-03-02",
+        )
+
+
+def test_finding_lifecycle_and_uniqueness(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    inspection = inspections.schedule_inspection(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge["id"],
+        kind="routine",
+        inspector="ivy",
+        scheduled_on="2026-01-10",
+        due_on="2026-02-10",
+    )
+    with pytest.raises(StateError):
+        findings.record_finding(
+            store,
+            actor=ACTOR,
+            inspection_id=inspection["id"],
+            element_id=element["id"],
+            condition=6,
+        )
+    inspections.start_inspection(store, actor=ACTOR, inspection_id=inspection["id"])
+    finding = findings.record_finding(
+        store,
+        actor=ACTOR,
+        inspection_id=inspection["id"],
+        element_id=element["id"],
+        condition=6,
+        note="Wear",
+    )
+    with pytest.raises(ConflictError):
+        findings.record_finding(
+            store,
+            actor=ACTOR,
+            inspection_id=inspection["id"],
+            element_id=element["id"],
+            condition=5,
+        )
+    amended = findings.amend_finding(
+        store, actor=ACTOR, finding_id=finding["id"], condition=5, note="Re-measured"
+    )
+    assert amended["condition"] == 5
+    rows = findings.list_findings(store, inspection["id"])
+    assert rows[0]["element_kind"] == "deck"
+    worst = findings.worst_elements(store)
+    assert worst[0]["condition"] == 5
+    assert worst[0]["bridge_code"] == "BR-001"
