@@ -270,6 +270,8 @@ def build_parser() -> argparse.ArgumentParser:
     cli_ops.add_closure_commands(subparsers)
     cli_ops.add_budget_commands(subparsers)
     cli_ops.add_report_commands(subparsers)
+    cli_ops.add_permit_commands(subparsers)
+    cli_ops.add_finding_commands(subparsers)
     return parser
 
 
