@@ -272,6 +272,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_ops.add_report_commands(subparsers)
     cli_ops.add_permit_commands(subparsers)
     cli_ops.add_finding_commands(subparsers)
+    cli_ops.add_forecast_commands(subparsers)
     return parser
 
 
