@@ -15,7 +15,9 @@ from spanmark import (
     forecast,
     inspections,
     permits,
+    prioritisation,
     programme,
+    quality,
     ratings,
     reports,
     transfer,
@@ -600,3 +602,39 @@ def _programme_schedule(store: Store, args: argparse.Namespace) -> Any:
         scheduled_on=args.scheduled_on,
         due_on=args.due_on,
     )
+
+
+def add_priority_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "priority")
+    defects_leaf = _leaf(group, "defects", "priority_defects")
+    defects_leaf.add_argument("--as-of", required=True)
+    defects_leaf.add_argument("--limit", type=int, default=50)
+    _leaf(group, "backlog", "priority_backlog")
+    work = _leaf(group, "work", "priority_work")
+    work.add_argument("--as-of", required=True)
+
+    quality_group = _group(subparsers, "quality")
+    report = _leaf(quality_group, "report", "quality_report")
+    report.add_argument("--as-of", required=True)
+
+
+@command("priority_defects")
+def _priority_defects(store: Store, args: argparse.Namespace) -> Any:
+    return prioritisation.ranked_defects(store, as_of=args.as_of, limit=args.limit)
+
+
+@command("priority_backlog")
+def _priority_backlog(store: Store, args: argparse.Namespace) -> Any:
+    return prioritisation.backlog_value(store)
+
+
+@command("priority_work")
+def _priority_work(store: Store, args: argparse.Namespace) -> Any:
+    return prioritisation.ranked_work(store, as_of=args.as_of)
+
+
+@command("quality_report")
+def _quality_report(store: Store, args: argparse.Namespace) -> Any:
+    return quality.quality_report(store, as_of=args.as_of)
