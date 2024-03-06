@@ -5,15 +5,18 @@ import; cli.build_parser imports this module before parsing."""
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 from typing import Any
 
 from spanmark import (
     budgets,
     closures,
+    csv_transfer,
     defects,
     findings,
     forecast,
     inspections,
+    performance,
     permits,
     prioritisation,
     programme,
@@ -24,6 +27,7 @@ from spanmark import (
     work_orders,
 )
 from spanmark.cli import _group, _leaf, command
+from spanmark.errors import EnvironmentError_
 from spanmark.store import Store
 from spanmark.validation import parse_cents
 
@@ -638,3 +642,60 @@ def _priority_work(store: Store, args: argparse.Namespace) -> Any:
 @command("quality_report")
 def _quality_report(store: Store, args: argparse.Namespace) -> Any:
     return quality.quality_report(store, as_of=args.as_of)
+
+
+def add_csv_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "csv")
+    _leaf(group, "bridges", "csv_bridges")
+    _leaf(group, "defects", "csv_defects")
+    _leaf(group, "work", "csv_work")
+    import_leaf = _leaf(group, "import-bridges", "csv_import")
+    import_leaf.add_argument("path")
+
+    performance_group = _group(subparsers, "performance")
+    _leaf(performance_group, "contractors", "performance_contractors")
+    _leaf(performance_group, "inspectors", "performance_inspectors")
+    history = _leaf(performance_group, "bridge-cost", "performance_bridge_cost")
+    history.add_argument("bridge_id", type=int)
+
+
+@command("csv_bridges")
+def _csv_bridges(store: Store, args: argparse.Namespace) -> Any:
+    return csv_transfer.bridges_to_csv(store).rstrip("\n")
+
+
+@command("csv_defects")
+def _csv_defects(store: Store, args: argparse.Namespace) -> Any:
+    return csv_transfer.defects_to_csv(store).rstrip("\n")
+
+
+@command("csv_work")
+def _csv_work(store: Store, args: argparse.Namespace) -> Any:
+    return csv_transfer.work_orders_to_csv(store).rstrip("\n")
+
+
+@command("csv_import")
+def _csv_import(store: Store, args: argparse.Namespace) -> Any:
+    try:
+        text = Path(args.path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise EnvironmentError_(f"cannot read {args.path}: {exc}") from exc
+    count = csv_transfer.import_bridges_csv(store, actor=args.actor, text=text)
+    return {"imported_bridges": count}
+
+
+@command("performance_contractors")
+def _performance_contractors(store: Store, args: argparse.Namespace) -> Any:
+    return performance.contractor_performance(store)
+
+
+@command("performance_inspectors")
+def _performance_inspectors(store: Store, args: argparse.Namespace) -> Any:
+    return performance.inspector_workload(store)
+
+
+@command("performance_bridge_cost")
+def _performance_bridge_cost(store: Store, args: argparse.Namespace) -> Any:
+    return performance.bridge_cost_history(store, args.bridge_id)
