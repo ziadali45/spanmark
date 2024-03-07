@@ -274,6 +274,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_ops.add_finding_commands(subparsers)
     cli_ops.add_forecast_commands(subparsers)
     cli_ops.add_priority_commands(subparsers)
+    cli_ops.add_csv_commands(subparsers)
     return parser
 
 
