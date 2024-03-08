@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import budgets, contractors, csv_transfer, performance, work_orders
+from spanmark.errors import ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+HEADER = "code,name,route,crossing,year_built,length_m,width_m,lanes,owner"
+
+
+def test_bridges_csv_round_trip(store: Store) -> None:
+    make_bridge(store)
+    text = csv_transfer.bridges_to_csv(store)
+    lines = text.strip().splitlines()
+    assert lines[0] == HEADER
+    assert lines[1].startswith("BR-001,River Crossing,R9")
+    fresh = Store(":memory:")
+    try:
+        assert csv_transfer.import_bridges_csv(fresh, actor=ACTOR, text=text) == 1
+        assert csv_transfer.bridges_to_csv(fresh) == text
+    finally:
+        fresh.close()
+
+
+def test_csv_import_rejects_bad_header_and_rows(store: Store) -> None:
+    with pytest.raises(ValidationError, match="header"):
+        csv_transfer.import_bridges_csv(store, actor=ACTOR, text="a,b,c\n1,2,3\n")
+    bad = HEADER + "\nBR-1,Name,R1,Creek,notayear,40,8,1,Town\n"
+    with pytest.raises(ValidationError, match="line 2"):
+        csv_transfer.import_bridges_csv(store, actor=ACTOR, text=bad)
+    assert csv_transfer.bridges_to_csv(store).strip() == HEADER
+
+
+def test_csv_import_is_atomic(store: Store) -> None:
+    text = (
+        HEADER
+        + "\nBR-1,One,R1,Creek,2001,40,8,1,Town"
+        + "\nBR-1,Duplicate,R1,Creek,2001,40,8,1,Town\n"
+    )
+    with pytest.raises(Exception, match="already exists"):
+        csv_transfer.import_bridges_csv(store, actor=ACTOR, text=text)
+    assert csv_transfer.bridges_to_csv(store).strip() == HEADER
+
+
+def _completed_work(store: Store) -> dict:
+    bridge = make_bridge(store)
+    budget = budgets.create_budget(
+        store,
+        actor=ACTOR,
+        fiscal_year=2026,
+        category="rehabilitation",
+        allocated_cents=1_000_000,
+    )
+    contractor = contractors.create_contractor(
+        store,
+        actor=ACTOR,
+        code="CON-1",
+        name="Build Co",
+        licence="LIC-9",
+        insurance_expiry="2027-12-31",
+    )
+    order = work_orders.create_work_order(
+        store,
+        actor=ACTOR,
+        code="WO-1",
+        bridge_id=bridge["id"],
+        title="Repair",
+        priority="high",
+        estimated_cents=100_000,
+        budget_id=budget["id"],
+        planned_start="2026-03-01",
+        planned_end="2026-03-20",
+    )
+    work_orders.approve_work_order(store, actor=ACTOR, order_id=order["id"])
+    work_orders.assign_contractor(
+        store,
+        actor=ACTOR,
+        order_id=order["id"],
+        contractor_id=contractor["id"],
+        start_on="2026-03-01",
+    )
+    work_orders.start_work_order(store, actor=ACTOR, order_id=order["id"])
+    work_orders.complete_work_order(
+        store,
+        actor=ACTOR,
+        order_id=order["id"],
+        actual_cents=110_000,
+        completed_on="2026-03-15",
+    )
+    return bridge
+
+
+def test_contractor_performance_exact(store: Store) -> None:
+    _completed_work(store)
+    rows = performance.contractor_performance(store)
+    assert rows[0]["completed"] == 1
+    assert rows[0]["variance_cents"] == 10_000
+    assert rows[0]["variance_pct"] == 10.0
+    assert rows[0]["on_time_pct"] == 100.0
+
+
+def test_bridge_cost_history(store: Store) -> None:
+    bridge = _completed_work(store)
+    history = performance.bridge_cost_history(store, bridge["id"])
+    assert history["spent_cents"] == 110_000
+    assert history["completed"] == 1
+    assert history["by_year"] == [{"year": 2026, "completed": 1, "spent_cents": 110_000}]
+    assert "WO-1" in csv_transfer.work_orders_to_csv(store)
