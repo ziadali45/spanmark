@@ -18,6 +18,8 @@ from spanmark import (
     inspections,
     performance,
     permits,
+    planning,
+    portfolio,
     prioritisation,
     programme,
     quality,
@@ -699,3 +701,74 @@ def _performance_inspectors(store: Store, args: argparse.Namespace) -> Any:
 @command("performance_bridge_cost")
 def _performance_bridge_cost(store: Store, args: argparse.Namespace) -> Any:
     return performance.bridge_cost_history(store, args.bridge_id)
+
+
+def add_portfolio_commands(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    group = _group(subparsers, "portfolio")
+    _leaf(group, "owners", "portfolio_owners")
+    _leaf(group, "routes", "portfolio_routes")
+    ages = _leaf(group, "ages", "portfolio_ages")
+    ages.add_argument("--as-of", required=True)
+    _leaf(group, "materials", "portfolio_materials")
+    oldest = _leaf(group, "oldest", "portfolio_oldest")
+    oldest.add_argument("--limit", type=int, default=10)
+    longest = _leaf(group, "longest", "portfolio_longest")
+    longest.add_argument("--limit", type=int, default=10)
+
+    planning_group = _group(subparsers, "planning")
+    burn = _leaf(planning_group, "burn", "planning_burn")
+    burn.add_argument("--fiscal-year", type=int, required=True)
+    burn.add_argument("--as-of", required=True)
+    calendar = _leaf(planning_group, "calendar", "planning_calendar")
+    calendar.add_argument("--starts-on", required=True)
+    calendar.add_argument("--ends-on", required=True)
+    digest = _leaf(planning_group, "digest", "planning_digest")
+    digest.add_argument("--as-of", required=True)
+    digest.add_argument("--horizon-days", type=int, default=90)
+
+
+@command("portfolio_owners")
+def _portfolio_owners(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.by_owner(store)
+
+
+@command("portfolio_routes")
+def _portfolio_routes(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.by_route(store)
+
+
+@command("portfolio_ages")
+def _portfolio_ages(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.age_bands(store, as_of=args.as_of)
+
+
+@command("portfolio_materials")
+def _portfolio_materials(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.by_material(store)
+
+
+@command("portfolio_oldest")
+def _portfolio_oldest(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.oldest_bridges(store, limit=args.limit)
+
+
+@command("portfolio_longest")
+def _portfolio_longest(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.longest_bridges(store, limit=args.limit)
+
+
+@command("planning_burn")
+def _planning_burn(store: Store, args: argparse.Namespace) -> Any:
+    return planning.budget_burn(store, fiscal_year=args.fiscal_year, as_of=args.as_of)
+
+
+@command("planning_calendar")
+def _planning_calendar(store: Store, args: argparse.Namespace) -> Any:
+    return planning.closure_calendar(store, starts_on=args.starts_on, ends_on=args.ends_on)
+
+
+@command("planning_digest")
+def _planning_digest(store: Store, args: argparse.Namespace) -> Any:
+    return planning.due_digest(store, as_of=args.as_of, horizon_days=args.horizon_days)
