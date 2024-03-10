@@ -177,4 +177,36 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX idx_findings_inspection ON findings(inspection_id);
         """,
     ),
+    (
+        5,
+        """
+        CREATE TABLE crews (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            home_base TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE crew_bookings (
+            id INTEGER PRIMARY KEY,
+            crew_id INTEGER NOT NULL REFERENCES crews(id),
+            work_order_id INTEGER NOT NULL REFERENCES work_orders(id),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            status TEXT NOT NULL
+        );
+        CREATE TABLE documents (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            kind TEXT NOT NULL,
+            title TEXT NOT NULL,
+            reference TEXT NOT NULL,
+            issued_on TEXT NOT NULL,
+            expires_on TEXT
+        );
+        CREATE INDEX idx_bookings_crew ON crew_bookings(crew_id, starts_on);
+        CREATE INDEX idx_documents_bridge ON documents(bridge_id, kind);
+        """,
+    ),
 )
