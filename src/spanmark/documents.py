@@ -98,18 +98,17 @@ def document_coverage(store: Store) -> list[dict[str, Any]]:
     """Bridges missing each document kind, counted per kind in SQL."""
     return store.fetch_all(
         """
-        SELECT k.kind, COUNT(b.id) AS bridges_missing
+        SELECT k.kind,
+               (SELECT COUNT(*) FROM bridges b
+                WHERE b.status != 'retired'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM documents d
+                      WHERE d.bridge_id = b.id AND d.kind = k.kind
+                  )) AS bridges_missing
         FROM (
             SELECT 'drawing' AS kind UNION ALL SELECT 'inspection_report'
             UNION ALL SELECT 'load_rating_report' UNION ALL SELECT 'certificate'
         ) k
-        CROSS JOIN bridges b
-        WHERE b.status != 'retired'
-          AND NOT EXISTS (
-              SELECT 1 FROM documents d
-              WHERE d.bridge_id = b.id AND d.kind = k.kind
-          )
-        GROUP BY k.kind
         ORDER BY bridges_missing DESC, k.kind
         """
     )
