@@ -276,6 +276,8 @@ def build_parser() -> argparse.ArgumentParser:
     cli_ops.add_priority_commands(subparsers)
     cli_ops.add_csv_commands(subparsers)
     cli_ops.add_portfolio_commands(subparsers)
+    cli_views.add_crew_commands(subparsers)
+    cli_views.add_document_commands(subparsers)
     return parser
 
 
@@ -304,6 +306,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-# Imported last: cli_ops registers its handlers against the registry
-# defined above, so it can only load once that registry exists.
-from spanmark import cli_ops  # noqa: E402
+# Imported last: command modules register their handlers against the
+# registry defined above, so they can only load once it exists.
+from spanmark import cli_ops, cli_views  # noqa: E402
