@@ -18,6 +18,7 @@ from typing import Any
 
 from spanmark.errors import EnvironmentError_, NotFoundError, ValidationError
 from spanmark.schema import MIGRATIONS
+from spanmark.validation import require_actor
 
 # Closed allowlists: SQL identifiers only ever come from these sets,
 # values are always bound parameters.
@@ -148,10 +149,13 @@ class Store:
         return row
 
     def audit(self, actor: str, action: str, entity: str, entity_id: int, detail: str) -> None:
+        # The audit write is the choke point every mutation passes, so
+        # actor validation lives here once: a blank actor fails inside
+        # the caller's transaction and the whole mutation rolls back.
         self.insert(
             "audit_log",
             {
-                "actor": actor,
+                "actor": require_actor(actor),
                 "action": action,
                 "entity": entity,
                 "entity_id": entity_id,
