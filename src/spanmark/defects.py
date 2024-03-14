@@ -9,7 +9,6 @@ from spanmark.store import Store
 from spanmark.transitions import require_transition
 from spanmark.validation import (
     parse_date,
-    require_actor,
     require_cents,
     require_choice,
     require_int_range,
@@ -52,7 +51,6 @@ def report_defect(
     estimated_cost_cents: int = 0,
     inspection_id: int | None = None,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     values: dict[str, Any] = {
         "element_id": element_id,
         "inspection_id": inspection_id,
@@ -80,7 +78,6 @@ def report_defect(
 
 
 def transition_defect(store: Store, *, actor: str, defect_id: int, status: str) -> dict[str, Any]:
-    actor = require_actor(actor)
     require_choice(status, "status", DEFECT_STATUSES)
     with store.transaction():
         defect = store.require_row("defects", defect_id, "defect")
