@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark.errors import ConflictError
 from spanmark.store import Store
-from spanmark.validation import require_actor, require_cents, require_choice, require_int_range
+from spanmark.validation import require_cents, require_choice, require_int_range
 
 BUDGET_CATEGORIES = (
     "routine_maintenance",
@@ -46,7 +46,6 @@ def create_budget(
     category: str,
     allocated_cents: int,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     values: dict[str, Any] = {
         "fiscal_year": require_int_range(fiscal_year, "fiscal_year", 2000, 2100),
         "category": require_choice(category, "category", BUDGET_CATEGORIES),
