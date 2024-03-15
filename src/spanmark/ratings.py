@@ -14,7 +14,6 @@ from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
-    require_actor,
     require_choice,
     require_positive,
     require_text,
@@ -36,7 +35,6 @@ def record_rating(
     expires_on: str,
     posted_t: float | None = None,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     inventory = require_positive(inventory_t, "inventory_t", max_value=1000.0)
     operating = require_positive(operating_t, "operating_t", max_value=1000.0)
     if inventory > operating:

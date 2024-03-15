@@ -16,7 +16,6 @@ from spanmark.store import Store
 from spanmark.validation import (
     add_months,
     parse_date,
-    require_actor,
     require_choice,
     require_int_range,
     require_text,
@@ -43,7 +42,6 @@ def schedule_inspection(
     scheduled_on: str,
     due_on: str,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     kind = require_choice(kind, "kind", INSPECTION_KINDS)
     scheduled = parse_date(scheduled_on, "scheduled_on")
     due = parse_date(due_on, "due_on")
@@ -86,13 +84,11 @@ def _transition(
 
 
 def start_inspection(store: Store, *, actor: str, inspection_id: int) -> dict[str, Any]:
-    actor = require_actor(actor)
     with store.transaction():
         return _transition(store, actor, inspection_id, ("scheduled",), "in_progress")
 
 
 def cancel_inspection(store: Store, *, actor: str, inspection_id: int) -> dict[str, Any]:
-    actor = require_actor(actor)
     with store.transaction():
         return _transition(store, actor, inspection_id, ("scheduled", "in_progress"), "cancelled")
 
@@ -106,7 +102,6 @@ def complete_inspection(
     condition: int,
     notes: str = "",
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     completed = parse_date(completed_on, "completed_on")
     condition = require_int_range(condition, "condition", 0, 9)
     with store.transaction():
