@@ -16,7 +16,6 @@ from spanmark.store import Store
 from spanmark.transitions import require_transition
 from spanmark.validation import (
     parse_date,
-    require_actor,
     require_choice,
     require_code,
     require_int_range,
@@ -34,7 +33,6 @@ BOOKING_TRANSITIONS: dict[str, tuple[str, ...]] = {
 def create_crew(
     store: Store, *, actor: str, code: str, name: str, size: int, home_base: str
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     values: dict[str, Any] = {
         "code": require_code(code),
         "name": require_text(name, "name"),
@@ -60,7 +58,6 @@ def book_crew(
     starts_on: str,
     ends_on: str,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     starts = parse_date(starts_on, "starts_on")
     ends = parse_date(ends_on, "ends_on")
     if ends < starts:
@@ -98,7 +95,6 @@ def book_crew(
 
 
 def transition_booking(store: Store, *, actor: str, booking_id: int, status: str) -> dict[str, Any]:
-    actor = require_actor(actor)
     require_choice(status, "status", BOOKING_STATUSES)
     with store.transaction():
         booking = store.require_row("crew_bookings", booking_id, "crew booking")

@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark.errors import ConflictError, StateError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_actor, require_int_range, require_text
+from spanmark.validation import require_int_range, require_text
 
 
 def record_finding(
@@ -25,7 +25,6 @@ def record_finding(
     condition: int,
     note: str = "",
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     condition = require_int_range(condition, "condition", 0, 9)
     with store.transaction():
         inspection = store.require_row("inspections", inspection_id, "inspection")
@@ -62,7 +61,6 @@ def record_finding(
 def amend_finding(
     store: Store, *, actor: str, finding_id: int, condition: int, note: str
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     condition = require_int_range(condition, "condition", 0, 9)
     note = require_text(note, "note", max_length=500)
     with store.transaction():
