@@ -17,7 +17,6 @@ from spanmark.store import Store
 from spanmark.transitions import require_transition
 from spanmark.validation import (
     parse_date,
-    require_actor,
     require_choice,
     require_code,
     require_positive,
@@ -56,7 +55,6 @@ def issue_permit(
     valid_from: str,
     valid_to: str,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     gross = require_positive(gross_t, "gross_t", max_value=500.0)
     axle = require_positive(axle_t, "axle_t", max_value=100.0)
     if axle > gross:
@@ -97,7 +95,6 @@ def issue_permit(
 
 
 def transition_permit(store: Store, *, actor: str, permit_id: int, status: str) -> dict[str, Any]:
-    actor = require_actor(actor)
     require_choice(status, "status", PERMIT_STATUSES)
     with store.transaction():
         permit = store.require_row("permits", permit_id, "permit")

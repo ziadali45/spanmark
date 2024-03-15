@@ -11,7 +11,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_actor, require_choice, require_text
+from spanmark.validation import parse_date, require_choice, require_text
 
 DOCUMENT_KINDS = (
     "drawing",
@@ -35,7 +35,6 @@ def register_document(
     issued_on: str,
     expires_on: str | None = None,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     issued = parse_date(issued_on, "issued_on")
     expires = parse_date(expires_on, "expires_on") if expires_on else None
     if expires is not None and expires <= issued:
