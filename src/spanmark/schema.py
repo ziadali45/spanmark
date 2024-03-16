@@ -209,4 +209,27 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX idx_documents_bridge ON documents(bridge_id, kind);
         """,
     ),
+    (
+        6,
+        """
+        CREATE TABLE traffic_counts (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            counted_on TEXT NOT NULL,
+            vehicles_per_day INTEGER NOT NULL,
+            trucks_pct REAL NOT NULL,
+            method TEXT NOT NULL
+        );
+        CREATE TABLE signs (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            kind TEXT NOT NULL,
+            legend TEXT NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL
+        );
+        CREATE INDEX idx_traffic_bridge ON traffic_counts(bridge_id, counted_on);
+        CREATE INDEX idx_signs_bridge ON signs(bridge_id, kind);
+        """,
+    ),
 )

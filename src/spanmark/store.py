@@ -39,6 +39,8 @@ TABLES = frozenset(
         "crews",
         "crew_bookings",
         "documents",
+        "traffic_counts",
+        "signs",
         "audit_log",
     }
 )
