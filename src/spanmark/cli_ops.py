@@ -28,15 +28,13 @@ from spanmark import (
     transfer,
     work_orders,
 )
-from spanmark.cli import _group, _leaf, command
+from spanmark.cli import Subparsers, _group, _leaf, command
 from spanmark.errors import EnvironmentError_
 from spanmark.store import Store
 from spanmark.validation import parse_cents
 
 
-def add_inspection_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_inspection_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "inspection")
     schedule = _leaf(group, "schedule", "inspection_schedule")
     schedule.add_argument("bridge_id", type=int)
@@ -104,9 +102,7 @@ def _inspection_overdue(store: Store, args: argparse.Namespace) -> Any:
     return inspections.overdue_inspections(store, as_of=args.as_of)
 
 
-def add_defect_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_defect_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "defect")
     report = _leaf(group, "report", "defect_report")
     report.add_argument("element_id", type=int)
@@ -157,9 +153,7 @@ def _defect_list(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-def add_rating_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_rating_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "rating")
     record = _leaf(group, "record", "rating_record")
     record.add_argument("bridge_id", type=int)
@@ -214,9 +208,7 @@ def _rating_expiring(store: Store, args: argparse.Namespace) -> Any:
     return ratings.expiring_ratings(store, as_of=args.as_of, within_days=args.within_days)
 
 
-def add_work_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_work_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "work")
     create = _leaf(group, "create", "work_create")
     create.add_argument("--code", required=True)
@@ -306,9 +298,7 @@ def _work_list(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-def add_closure_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_closure_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "closure")
     plan = _leaf(group, "plan", "closure_plan")
     plan.add_argument("bridge_id", type=int)
@@ -364,9 +354,7 @@ def _closure_list(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-def add_budget_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_budget_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "budget")
     create = _leaf(group, "create", "budget_create")
     create.add_argument("--fiscal-year", type=int, required=True)
@@ -392,9 +380,7 @@ def _budget_list(store: Store, args: argparse.Namespace) -> Any:
     return budgets.budget_utilisation(store, fiscal_year=args.fiscal_year)
 
 
-def add_report_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_report_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "report")
     summary = _leaf(group, "summary", "report_summary")
     summary.add_argument("--as-of", required=True)
@@ -451,9 +437,7 @@ def _data_backup(store: Store, args: argparse.Namespace) -> Any:
     return {"backup": str(target)}
 
 
-def add_permit_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_permit_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "permit")
     issue = _leaf(group, "issue", "permit_issue")
     issue.add_argument("--code", required=True)
@@ -501,9 +485,7 @@ def _permit_list(store: Store, args: argparse.Namespace) -> Any:
     return permits.list_permits(store, bridge_id=args.bridge_id, status=args.status)
 
 
-def add_finding_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_finding_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "finding")
     record = _leaf(group, "record", "finding_record")
     record.add_argument("inspection_id", type=int)
@@ -553,9 +535,7 @@ def _finding_worst(store: Store, args: argparse.Namespace) -> Any:
     return findings.worst_elements(store, limit=args.limit)
 
 
-def add_forecast_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_forecast_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "forecast")
     element = _leaf(group, "element", "forecast_element")
     element.add_argument("element_id", type=int)
@@ -610,9 +590,7 @@ def _programme_schedule(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-def add_priority_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_priority_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "priority")
     defects_leaf = _leaf(group, "defects", "priority_defects")
     defects_leaf.add_argument("--as-of", required=True)
@@ -646,9 +624,7 @@ def _quality_report(store: Store, args: argparse.Namespace) -> Any:
     return quality.quality_report(store, as_of=args.as_of)
 
 
-def add_csv_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_csv_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "csv")
     _leaf(group, "bridges", "csv_bridges")
     _leaf(group, "defects", "csv_defects")
@@ -703,9 +679,7 @@ def _performance_bridge_cost(store: Store, args: argparse.Namespace) -> Any:
     return performance.bridge_cost_history(store, args.bridge_id)
 
 
-def add_portfolio_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_portfolio_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "portfolio")
     _leaf(group, "owners", "portfolio_owners")
     _leaf(group, "routes", "portfolio_routes")

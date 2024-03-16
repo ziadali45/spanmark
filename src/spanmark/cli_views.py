@@ -10,13 +10,11 @@ import argparse
 from typing import Any
 
 from spanmark import crews, documents
-from spanmark.cli import _group, _leaf, command
+from spanmark.cli import Subparsers, _group, _leaf, command
 from spanmark.store import Store
 
 
-def add_crew_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_crew_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "crew")
     add = _leaf(group, "add", "crew_add")
     add.add_argument("--code", required=True)
@@ -81,9 +79,7 @@ def _crew_schedule(store: Store, args: argparse.Namespace) -> Any:
     return crews.crew_schedule(store, args.crew_id, starts_on=args.starts_on, ends_on=args.ends_on)
 
 
-def add_document_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_document_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "document")
     register = _leaf(group, "register", "document_register")
     register.add_argument("bridge_id", type=int)
