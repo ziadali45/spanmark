@@ -267,6 +267,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_ops.add_portfolio_commands(subparsers)
     cli_views.add_crew_commands(subparsers)
     cli_views.add_document_commands(subparsers)
+    cli_views.add_traffic_commands(subparsers)
     return parser
 
 
