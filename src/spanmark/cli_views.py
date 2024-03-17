@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from spanmark import crews, documents
+from spanmark import crews, documents, signs, traffic
 from spanmark.cli import Subparsers, _group, _leaf, command
 from spanmark.store import Store
 
@@ -124,3 +124,90 @@ def _document_expiring(store: Store, args: argparse.Namespace) -> Any:
 @command("document_coverage")
 def _document_coverage(store: Store, args: argparse.Namespace) -> Any:
     return documents.document_coverage(store)
+
+
+def add_traffic_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "traffic")
+    record = _leaf(group, "record", "traffic_record")
+    record.add_argument("bridge_id", type=int)
+    record.add_argument("--counted-on", required=True)
+    record.add_argument("--vehicles-per-day", type=int, required=True)
+    record.add_argument("--trucks-pct", type=float, required=True)
+    record.add_argument("--method", required=True, choices=traffic.COUNT_METHODS)
+    exposure = _leaf(group, "exposure", "traffic_exposure")
+    exposure.add_argument("bridge_id", type=int)
+    growth = _leaf(group, "growth", "traffic_growth")
+    growth.add_argument("bridge_id", type=int)
+    busiest = _leaf(group, "busiest", "traffic_busiest")
+    busiest.add_argument("--limit", type=int, default=10)
+
+    sign_group = _group(subparsers, "sign")
+    install = _leaf(sign_group, "install", "sign_install")
+    install.add_argument("bridge_id", type=int)
+    install.add_argument("--kind", required=True, choices=signs.SIGN_KINDS)
+    install.add_argument("--legend", required=True)
+    install.add_argument("--installed-on", required=True)
+    install.add_argument("--condition", type=int, required=True)
+    listing = _leaf(sign_group, "list", "sign_list")
+    listing.add_argument("--bridge-id", type=int)
+    listing.add_argument("--kind", choices=signs.SIGN_KINDS)
+    mismatches = _leaf(sign_group, "mismatches", "sign_mismatches")
+    mismatches.add_argument("--as-of", required=True)
+    poor = _leaf(sign_group, "poor", "sign_poor")
+    poor.add_argument("--max-condition", type=int, default=3)
+
+
+@command("traffic_record")
+def _traffic_record(store: Store, args: argparse.Namespace) -> Any:
+    return traffic.record_count(
+        store,
+        actor=args.actor,
+        bridge_id=args.bridge_id,
+        counted_on=args.counted_on,
+        vehicles_per_day=args.vehicles_per_day,
+        trucks_pct=args.trucks_pct,
+        method=args.method,
+    )
+
+
+@command("traffic_exposure")
+def _traffic_exposure(store: Store, args: argparse.Namespace) -> Any:
+    return traffic.exposure(store, args.bridge_id)
+
+
+@command("traffic_growth")
+def _traffic_growth(store: Store, args: argparse.Namespace) -> Any:
+    return traffic.count_growth(store, args.bridge_id)
+
+
+@command("traffic_busiest")
+def _traffic_busiest(store: Store, args: argparse.Namespace) -> Any:
+    return traffic.busiest_bridges(store, limit=args.limit)
+
+
+@command("sign_install")
+def _sign_install(store: Store, args: argparse.Namespace) -> Any:
+    return signs.install_sign(
+        store,
+        actor=args.actor,
+        bridge_id=args.bridge_id,
+        kind=args.kind,
+        legend=args.legend,
+        installed_on=args.installed_on,
+        condition=args.condition,
+    )
+
+
+@command("sign_list")
+def _sign_list(store: Store, args: argparse.Namespace) -> Any:
+    return signs.list_signs(store, bridge_id=args.bridge_id, kind=args.kind)
+
+
+@command("sign_mismatches")
+def _sign_mismatches(store: Store, args: argparse.Namespace) -> Any:
+    return signs.posting_mismatches(store, as_of=args.as_of)
+
+
+@command("sign_poor")
+def _sign_poor(store: Store, args: argparse.Namespace) -> Any:
+    return signs.poor_signs(store, max_condition=args.max_condition)
