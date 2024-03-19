@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from spanmark import crews, documents, signs, traffic
+from spanmark import crews, documents, economics, risk, signs, traffic
 from spanmark.cli import Subparsers, _group, _leaf, command
 from spanmark.store import Store
 
@@ -211,3 +211,56 @@ def _sign_mismatches(store: Store, args: argparse.Namespace) -> Any:
 @command("sign_poor")
 def _sign_poor(store: Store, args: argparse.Namespace) -> Any:
     return signs.poor_signs(store, max_condition=args.max_condition)
+
+
+def add_risk_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "risk")
+    bridge = _leaf(group, "bridge", "risk_bridge")
+    bridge.add_argument("bridge_id", type=int)
+    bridge.add_argument("--as-of", required=True)
+    ranking = _leaf(group, "ranking", "risk_ranking")
+    ranking.add_argument("--as-of", required=True)
+    ranking.add_argument("--limit", type=int, default=50)
+    bands = _leaf(group, "bands", "risk_bands")
+    bands.add_argument("--as-of", required=True)
+
+    value_group = _group(subparsers, "value")
+    replacement = _leaf(value_group, "bridge", "value_bridge")
+    replacement.add_argument("bridge_id", type=int)
+    _leaf(value_group, "network", "value_network")
+    lifecycle = _leaf(value_group, "lifecycle", "value_lifecycle")
+    lifecycle.add_argument("bridge_id", type=int)
+    lifecycle.add_argument("--years", type=int, required=True)
+    lifecycle.add_argument("--discount-pct", type=float, default=3.0)
+
+
+@command("risk_bridge")
+def _risk_bridge(store: Store, args: argparse.Namespace) -> Any:
+    return risk.bridge_risk(store, args.bridge_id, as_of=args.as_of)
+
+
+@command("risk_ranking")
+def _risk_ranking(store: Store, args: argparse.Namespace) -> Any:
+    return risk.risk_ranking(store, as_of=args.as_of, limit=args.limit)
+
+
+@command("risk_bands")
+def _risk_bands(store: Store, args: argparse.Namespace) -> Any:
+    return risk.risk_bands(store, as_of=args.as_of)
+
+
+@command("value_bridge")
+def _value_bridge(store: Store, args: argparse.Namespace) -> Any:
+    return economics.replacement_value(store, args.bridge_id)
+
+
+@command("value_network")
+def _value_network(store: Store, args: argparse.Namespace) -> Any:
+    return economics.network_value(store)
+
+
+@command("value_lifecycle")
+def _value_lifecycle(store: Store, args: argparse.Namespace) -> Any:
+    return economics.lifecycle_cost(
+        store, args.bridge_id, years=args.years, discount_pct=args.discount_pct
+    )
