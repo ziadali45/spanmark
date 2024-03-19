@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+from spanmark import economics, risk
+from spanmark.store import Store
+from tests.conftest import make_bridge, make_element, make_span
+
+
+def test_replacement_value_from_spans(store: Store) -> None:
+    bridge = make_bridge(store)
+    make_element(store, make_span(store, bridge["id"])["id"])
+    value = economics.replacement_value(store, bridge["id"])
+    # One 60 m beam span, 11 m wide, at 450000 cents/m2.
+    assert value["basis"] == "spans"
+    assert value["replacement_cents"] == 60 * 11 * 450_000
+    assert value["deck_area_m2"] == 1320.0
+    # Health 97.0 from the standard element fixture.
+    assert value["depreciated_cents"] == round(60 * 11 * 450_000 * 0.97)
+    assert value["annual_maintenance_cents"] == round(60 * 11 * 450_000 * 0.008)
+
+
+def test_replacement_value_without_spans_uses_default(store: Store) -> None:
+    bridge = make_bridge(store)
+    value = economics.replacement_value(store, bridge["id"])
+    assert value["basis"] == "bridge_length_default_rate"
+    assert value["replacement_cents"] == 120 * 11 * 500_000
+
+
+def test_network_value_sums_bridges(store: Store) -> None:
+    make_bridge(store, code="BR-001")
+    make_bridge(store, code="BR-002")
+    network = economics.network_value(store)
+    assert network["bridges"] == 2
+    assert network["replacement_cents"] == 2 * 120 * 11 * 500_000
+
+
+def test_lifecycle_cost_discounting(store: Store) -> None:
+    bridge = make_bridge(store)
+    result = economics.lifecycle_cost(store, bridge["id"], years=10, discount_pct=0.0)
+    assert result["present_value_cents"] == result["undiscounted_cents"]
+    discounted = economics.lifecycle_cost(store, bridge["id"], years=10, discount_pct=5.0)
+    assert discounted["present_value_cents"] < discounted["undiscounted_cents"]
+
+
+def test_bridge_risk_components(store: Store) -> None:
+    bridge = make_bridge(store)
+    make_element(store, make_span(store, bridge["id"])["id"])
+    result = risk.bridge_risk(store, bridge["id"], as_of="2026-01-01")
+    # Health 97 -> 3 points; no rating -> 20; age 41 -> 0; no traffic.
+    assert result["health_points"] == 3.0
+    assert result["rating_points"] == 20.0
+    assert result["age_points"] == 0.0
+    assert result["risk_score"] == 23.0
+    assert result["band"] == "low"
+    bands = risk.risk_bands(store, as_of="2026-01-01")
+    assert bands == {"as_of": "2026-01-01", "bridges": 1, "high": 0, "medium": 0, "low": 1}
