@@ -232,4 +232,36 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX idx_signs_bridge ON signs(bridge_id, kind);
         """,
     ),
+    (
+        7,
+        """
+        CREATE TABLE materials (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            stock REAL NOT NULL DEFAULT 0,
+            reorder_level REAL NOT NULL DEFAULT 0,
+            unit_cost_cents INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE material_moves (
+            id INTEGER PRIMARY KEY,
+            material_id INTEGER NOT NULL REFERENCES materials(id),
+            work_order_id INTEGER REFERENCES work_orders(id),
+            quantity REAL NOT NULL,
+            moved_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE scour_readings (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            pier_ref TEXT NOT NULL,
+            measured_on TEXT NOT NULL,
+            depth_m REAL NOT NULL,
+            method TEXT NOT NULL
+        );
+        CREATE INDEX idx_moves_material ON material_moves(material_id);
+        CREATE INDEX idx_scour_bridge ON scour_readings(bridge_id, measured_on);
+        """,
+    ),
 )
