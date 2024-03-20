@@ -41,6 +41,9 @@ TABLES = frozenset(
         "documents",
         "traffic_counts",
         "signs",
+        "materials",
+        "material_moves",
+        "scour_readings",
         "audit_log",
     }
 )
