@@ -9,9 +9,10 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from spanmark import crews, documents, economics, risk, signs, traffic
+from spanmark import crews, documents, economics, materials, risk, scour, signs, traffic
 from spanmark.cli import Subparsers, _group, _leaf, command
 from spanmark.store import Store
+from spanmark.validation import parse_cents
 
 
 def add_crew_commands(subparsers: Subparsers) -> None:
@@ -264,3 +265,107 @@ def _value_lifecycle(store: Store, args: argparse.Namespace) -> Any:
     return economics.lifecycle_cost(
         store, args.bridge_id, years=args.years, discount_pct=args.discount_pct
     )
+
+
+def add_material_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "material")
+    add = _leaf(group, "add", "material_add")
+    add.add_argument("--code", required=True)
+    add.add_argument("--name", required=True)
+    add.add_argument("--unit", required=True, choices=materials.MATERIAL_UNITS)
+    add.add_argument("--reorder-level", type=float, default=0.0)
+    add.add_argument("--unit-cost", default="0")
+    listing = _leaf(group, "list", "material_list")
+    listing.add_argument("--low-only", action="store_true")
+    move = _leaf(group, "move", "material_move")
+    move.add_argument("material_id", type=int)
+    move.add_argument("--quantity", type=float, required=True)
+    move.add_argument("--moved-on", required=True)
+    move.add_argument("--work-order-id", type=int)
+    move.add_argument("--note", default="")
+    history = _leaf(group, "history", "material_history")
+    history.add_argument("material_id", type=int)
+    _leaf(group, "value", "material_value")
+
+    scour_group = _group(subparsers, "scour")
+    record = _leaf(scour_group, "record", "scour_record")
+    record.add_argument("bridge_id", type=int)
+    record.add_argument("--pier-ref", required=True)
+    record.add_argument("--measured-on", required=True)
+    record.add_argument("--depth-m", type=float, required=True)
+    record.add_argument("--method", required=True, choices=scour.SCOUR_METHODS)
+    trend = _leaf(scour_group, "trend", "scour_trend")
+    trend.add_argument("bridge_id", type=int)
+    trend.add_argument("--pier-ref", required=True)
+    _leaf(scour_group, "alerts", "scour_alerts")
+    readings = _leaf(scour_group, "list", "scour_list")
+    readings.add_argument("bridge_id", type=int)
+
+
+@command("material_add")
+def _material_add(store: Store, args: argparse.Namespace) -> Any:
+    return materials.create_material(
+        store,
+        actor=args.actor,
+        code=args.code,
+        name=args.name,
+        unit=args.unit,
+        reorder_level=args.reorder_level,
+        unit_cost_cents=parse_cents(args.unit_cost, "unit_cost"),
+    )
+
+
+@command("material_list")
+def _material_list(store: Store, args: argparse.Namespace) -> Any:
+    return materials.list_materials(store, low_only=args.low_only)
+
+
+@command("material_move")
+def _material_move(store: Store, args: argparse.Namespace) -> Any:
+    return materials.move_material(
+        store,
+        actor=args.actor,
+        material_id=args.material_id,
+        quantity=args.quantity,
+        moved_on=args.moved_on,
+        work_order_id=args.work_order_id,
+        note=args.note,
+    )
+
+
+@command("material_history")
+def _material_history(store: Store, args: argparse.Namespace) -> Any:
+    return materials.material_history(store, args.material_id)
+
+
+@command("material_value")
+def _material_value(store: Store, args: argparse.Namespace) -> Any:
+    return materials.stock_value(store)
+
+
+@command("scour_record")
+def _scour_record(store: Store, args: argparse.Namespace) -> Any:
+    return scour.record_reading(
+        store,
+        actor=args.actor,
+        bridge_id=args.bridge_id,
+        pier_ref=args.pier_ref,
+        measured_on=args.measured_on,
+        depth_m=args.depth_m,
+        method=args.method,
+    )
+
+
+@command("scour_trend")
+def _scour_trend(store: Store, args: argparse.Namespace) -> Any:
+    return scour.pier_trend(store, args.bridge_id, args.pier_ref)
+
+
+@command("scour_alerts")
+def _scour_alerts(store: Store, args: argparse.Namespace) -> Any:
+    return scour.scour_alerts(store)
+
+
+@command("scour_list")
+def _scour_list(store: Store, args: argparse.Namespace) -> Any:
+    return scour.list_readings(store, args.bridge_id)
