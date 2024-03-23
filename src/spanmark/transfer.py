@@ -16,7 +16,7 @@ from typing import Any
 
 import jsonschema
 
-from spanmark import bridges
+from spanmark import bridges, structure
 from spanmark.errors import EnvironmentError_, ValidationError
 from spanmark.store import TABLES, Store
 
@@ -144,3 +144,123 @@ def load_json_file(path: str | Path) -> dict[str, Any]:
     if not isinstance(document, dict):
         raise ValidationError("import document must be a JSON object")
     return document
+
+
+def _object_schema(properties: dict[str, str]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "required": list(properties),
+        "additionalProperties": False,
+        "properties": {name: {"type": kind} for name, kind in properties.items()},
+    }
+
+
+_ELEMENT_SCHEMA = _object_schema(
+    {
+        "kind": "string",
+        "quantity": "number",
+        "unit": "string",
+        "cs1": "number",
+        "cs2": "number",
+        "cs3": "number",
+        "cs4": "number",
+    }
+)
+_SPAN_SCHEMA = _object_schema(
+    {
+        "number": "integer",
+        "length_m": "number",
+        "structure_type": "string",
+        "material": "string",
+        "clearance_m": "number",
+    }
+)
+_SPAN_SCHEMA["required"].append("elements")
+_SPAN_SCHEMA["properties"]["elements"] = {"type": "array", "items": _ELEMENT_SCHEMA}
+STRUCTURE_IMPORT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": ["bridge_code", "spans"],
+    "additionalProperties": False,
+    "properties": {
+        "bridge_code": {"type": "string"},
+        "spans": {"type": "array", "items": _SPAN_SCHEMA},
+    },
+}
+
+
+def import_structure(store: Store, *, actor: str, document: dict[str, Any]) -> dict[str, int]:
+    """Import spans and elements for one bridge, all or nothing."""
+    try:
+        jsonschema.validate(document, STRUCTURE_IMPORT_SCHEMA)
+    except jsonschema.ValidationError as exc:
+        raise ValidationError(f"import document invalid: {exc.message}") from None
+    spans_created = 0
+    elements_created = 0
+    with store.transaction():
+        bridge = bridges.get_bridge_by_code(store, document["bridge_code"])
+        for span_index, span_row in enumerate(document["spans"]):
+            try:
+                span = structure.add_span(
+                    store,
+                    actor=actor,
+                    bridge_id=int(bridge["id"]),
+                    number=span_row["number"],
+                    length_m=span_row["length_m"],
+                    structure_type=span_row["structure_type"],
+                    material=span_row["material"],
+                    clearance_m=span_row["clearance_m"],
+                )
+                spans_created += 1
+                for element_row in span_row["elements"]:
+                    structure.add_element(
+                        store,
+                        actor=actor,
+                        span_id=int(span["id"]),
+                        kind=element_row["kind"],
+                        quantity=element_row["quantity"],
+                        unit=element_row["unit"],
+                        cs1=element_row["cs1"],
+                        cs2=element_row["cs2"],
+                        cs3=element_row["cs3"],
+                        cs4=element_row["cs4"],
+                    )
+                    elements_created += 1
+            except Exception as exc:
+                raise ValidationError(f"spans[{span_index}]: {exc}") from None
+    return {"spans": spans_created, "elements": elements_created}
+
+
+def verify_backup(path: str | Path) -> dict[str, Any]:
+    """Open a backup read-only in spirit and report its contents.
+
+    Integrity is checked with SQLite's own pragma; table counts prove
+    the file is a Spanmark database rather than any SQLite file.
+    """
+    target = Path(path)
+    if not target.exists():
+        raise EnvironmentError_(f"backup not found: {target}")
+    try:
+        conn = sqlite3.connect(f"file:{target}?mode=ro", uri=True)
+    except sqlite3.Error as exc:
+        raise EnvironmentError_(f"cannot open backup {target}: {exc}") from exc
+    try:
+        integrity = conn.execute("PRAGMA integrity_check").fetchone()
+        tables = {
+            row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        }
+        missing = [table for table in EXPORT_TABLES if table not in tables]
+        counts = {}
+        for table in EXPORT_TABLES:
+            if table in tables:
+                counts[table] = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+    except sqlite3.Error as exc:
+        raise EnvironmentError_(f"backup verification failed: {exc}") from exc
+    finally:
+        conn.close()
+    return {
+        "path": str(target),
+        "integrity": integrity[0] if integrity else "unknown",
+        "missing_tables": missing,
+        "counts": counts,
+        "ok": bool(integrity and integrity[0] == "ok" and not missing),
+    }
