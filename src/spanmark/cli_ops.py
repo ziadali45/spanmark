@@ -397,6 +397,10 @@ def add_report_commands(subparsers: Subparsers) -> None:
     import_leaf.add_argument("path")
     backup = _leaf(data, "backup", "data_backup")
     backup.add_argument("destination")
+    structure_leaf = _leaf(data, "import-structure", "data_import_structure")
+    structure_leaf.add_argument("path")
+    verify = _leaf(data, "verify-backup", "data_verify_backup")
+    verify.add_argument("path")
 
 
 @command("report_summary")
@@ -435,6 +439,17 @@ def _data_import(store: Store, args: argparse.Namespace) -> Any:
 def _data_backup(store: Store, args: argparse.Namespace) -> Any:
     target = transfer.backup_database(store, args.destination)
     return {"backup": str(target)}
+
+
+@command("data_import_structure")
+def _data_import_structure(store: Store, args: argparse.Namespace) -> Any:
+    document = transfer.load_json_file(args.path)
+    return transfer.import_structure(store, actor=args.actor, document=document)
+
+
+@command("data_verify_backup")
+def _data_verify_backup(store: Store, args: argparse.Namespace) -> Any:
+    return transfer.verify_backup(args.path)
 
 
 def add_permit_commands(subparsers: Subparsers) -> None:
