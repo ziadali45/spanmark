@@ -9,7 +9,17 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from spanmark import crews, documents, economics, materials, risk, scour, signs, traffic
+from spanmark import (
+    analytics,
+    crews,
+    documents,
+    economics,
+    materials,
+    risk,
+    scour,
+    signs,
+    traffic,
+)
 from spanmark.cli import Subparsers, _group, _leaf, command
 from spanmark.store import Store
 from spanmark.validation import parse_cents
@@ -369,3 +379,40 @@ def _scour_alerts(store: Store, args: argparse.Namespace) -> Any:
 @command("scour_list")
 def _scour_list(store: Store, args: argparse.Namespace) -> Any:
     return scour.list_readings(store, args.bridge_id)
+
+
+def add_analytics_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "analytics")
+    _leaf(group, "recurrence", "analytics_recurrence")
+    _leaf(group, "estimates", "analytics_estimates")
+    trend = _leaf(group, "condition-trend", "analytics_trend")
+    trend.add_argument("bridge_id", type=int)
+    ageing = _leaf(group, "ageing", "analytics_ageing")
+    ageing.add_argument("--as-of", required=True)
+    impact = _leaf(group, "closure-impact", "analytics_closure_impact")
+    impact.add_argument("closure_id", type=int)
+
+
+@command("analytics_recurrence")
+def _analytics_recurrence(store: Store, args: argparse.Namespace) -> Any:
+    return analytics.defect_recurrence(store)
+
+
+@command("analytics_estimates")
+def _analytics_estimates(store: Store, args: argparse.Namespace) -> Any:
+    return analytics.estimate_accuracy(store)
+
+
+@command("analytics_trend")
+def _analytics_trend(store: Store, args: argparse.Namespace) -> Any:
+    return analytics.condition_trend(store, args.bridge_id)
+
+
+@command("analytics_ageing")
+def _analytics_ageing(store: Store, args: argparse.Namespace) -> Any:
+    return analytics.defect_ageing(store, as_of=args.as_of)
+
+
+@command("analytics_closure_impact")
+def _analytics_closure_impact(store: Store, args: argparse.Namespace) -> Any:
+    return analytics.closure_impact(store, args.closure_id)
