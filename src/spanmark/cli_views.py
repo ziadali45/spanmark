@@ -11,7 +11,9 @@ from typing import Any
 
 from spanmark import (
     analytics,
+    audit_report,
     crews,
+    demo,
     documents,
     economics,
     materials,
@@ -416,3 +418,44 @@ def _analytics_ageing(store: Store, args: argparse.Namespace) -> Any:
 @command("analytics_closure_impact")
 def _analytics_closure_impact(store: Store, args: argparse.Namespace) -> Any:
     return analytics.closure_impact(store, args.closure_id)
+
+
+def add_demo_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "demo")
+    _leaf(group, "seed", "demo_seed")
+
+    audit_group = _group(subparsers, "audit")
+    _leaf(audit_group, "actors", "audit_actors")
+    history = _leaf(audit_group, "history", "audit_history")
+    history.add_argument("entity")
+    history.add_argument("entity_id", type=int)
+    between = _leaf(audit_group, "between", "audit_between")
+    between.add_argument("--starts-on", required=True)
+    between.add_argument("--ends-on", required=True)
+    recent = _leaf(audit_group, "recent", "audit_recent")
+    recent.add_argument("--limit", type=int, default=50)
+
+
+@command("demo_seed")
+def _demo_seed(store: Store, args: argparse.Namespace) -> Any:
+    return demo.seed_demo(store, actor=args.actor)
+
+
+@command("audit_actors")
+def _audit_actors(store: Store, args: argparse.Namespace) -> Any:
+    return audit_report.actor_activity(store)
+
+
+@command("audit_history")
+def _audit_history(store: Store, args: argparse.Namespace) -> Any:
+    return audit_report.entity_history(store, entity=args.entity, entity_id=args.entity_id)
+
+
+@command("audit_between")
+def _audit_between(store: Store, args: argparse.Namespace) -> Any:
+    return audit_report.actions_between(store, starts_on=args.starts_on, ends_on=args.ends_on)
+
+
+@command("audit_recent")
+def _audit_recent(store: Store, args: argparse.Namespace) -> Any:
+    return audit_report.recent_actions(store, limit=args.limit)
