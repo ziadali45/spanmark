@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import audit_report, demo, reports
+from spanmark.errors import ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+
+def test_seed_demo_creates_working_network(store: Store) -> None:
+    result = demo.seed_demo(store, actor=ACTOR)
+    assert result["bridges"] == ["DEMO-001", "DEMO-002"]
+    summary = reports.network_summary(store, as_of="2026-03-01")
+    assert summary["total"] == 2
+    assert summary["open_defects"] == 1
+    with pytest.raises(ValidationError, match="empty"):
+        demo.seed_demo(store, actor=ACTOR)
+
+
+def test_actor_activity_and_history(store: Store) -> None:
+    bridge = make_bridge(store)
+    activity = audit_report.actor_activity(store)
+    assert activity[0]["actor"] == ACTOR
+    assert activity[0]["actions"] == 1
+    history = audit_report.entity_history(store, entity="bridge", entity_id=bridge["id"])
+    assert history[0]["action"] == "create"
+    recent = audit_report.recent_actions(store, limit=5)
+    assert recent[0]["entity"] == "bridge"
+    with pytest.raises(ValidationError):
+        audit_report.recent_actions(store, limit=0)
+
+
+def test_actions_between_validates_range(store: Store) -> None:
+    make_bridge(store)
+    with pytest.raises(ValidationError):
+        audit_report.actions_between(store, starts_on="2026-02-01", ends_on="2026-01-01")
+    rows = audit_report.actions_between(store, starts_on="2020-01-01", ends_on="2100-01-01")
+    assert rows[0]["entity"] == "bridge"
+    assert rows[0]["actions"] == 1
