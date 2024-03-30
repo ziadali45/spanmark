@@ -16,7 +16,9 @@ from spanmark import (
     demo,
     documents,
     economics,
+    health,
     materials,
+    observability,
     risk,
     scour,
     signs,
@@ -459,3 +461,19 @@ def _audit_between(store: Store, args: argparse.Namespace) -> Any:
 @command("audit_recent")
 def _audit_recent(store: Store, args: argparse.Namespace) -> Any:
     return audit_report.recent_actions(store, limit=args.limit)
+
+
+def add_system_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "system")
+    _leaf(group, "health", "system_health")
+    _leaf(group, "metrics", "system_metrics")
+
+
+@command("system_health")
+def _system_health(store: Store, args: argparse.Namespace) -> Any:
+    return health.health_check(store)
+
+
+@command("system_metrics")
+def _system_metrics(store: Store, args: argparse.Namespace) -> Any:
+    return observability.metrics_text().rstrip("\n")
