@@ -18,6 +18,7 @@ from spanmark import (
     economics,
     health,
     materials,
+    notifications,
     observability,
     risk,
     scour,
@@ -477,3 +478,15 @@ def _system_health(store: Store, args: argparse.Namespace) -> Any:
 @command("system_metrics")
 def _system_metrics(store: Store, args: argparse.Namespace) -> Any:
     return observability.metrics_text().rstrip("\n")
+
+
+def add_notification_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "notify")
+    digest = _leaf(group, "digest", "notify_digest")
+    digest.add_argument("--as-of", required=True)
+    digest.add_argument("--horizon-days", type=int, default=90)
+
+
+@command("notify_digest")
+def _notify_digest(store: Store, args: argparse.Namespace) -> Any:
+    return notifications.digest_text(store, as_of=args.as_of, horizon_days=args.horizon_days)
