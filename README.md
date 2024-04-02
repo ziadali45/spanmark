@@ -66,7 +66,20 @@ spanmark --db bridges.db report health 1
 | `closure` | full/partial/lane closures with overlap conflicts |
 | `budget` | fiscal-year budgets with committed/spent utilisation |
 | `report` | network summary, condition shares, health, audit |
-| `data` | JSON export, validated bridge import, database backup |
+| `data` | JSON export, validated import, backup and verification |
+| `permit` | overweight permits against the load rating |
+| `finding` | element findings per inspection |
+| `forecast` | deterioration projection, years until severe |
+| `programme` | inspection due list and bulk scheduling |
+| `priority` / `quality` | backlog ranking and data-quality checks |
+| `csv` / `performance` | CSV registers; contractor and cost history |
+| `portfolio` / `planning` | owner/route/age views; burn, calendar, digest |
+| `crew` / `document` | crew bookings; document register |
+| `traffic` / `sign` | traffic exposure; posted-sign mismatches |
+| `risk` / `value` | risk ranking; replacement and lifecycle cost |
+| `material` / `scour` | materials stock; scour readings and alerts |
+| `analytics` | recurrence, estimate accuracy, condition trend |
+| `demo` / `audit` / `system` / `notify` | demo seed, audit, health, digest |
 
 Run `spanmark <group> <command> --help` for exact flags.
 
