@@ -20,7 +20,9 @@ from spanmark import (
     materials,
     notifications,
     observability,
+    renewal,
     risk,
+    scheduling,
     scour,
     signs,
     traffic,
@@ -490,3 +492,57 @@ def add_notification_commands(subparsers: Subparsers) -> None:
 @command("notify_digest")
 def _notify_digest(store: Store, args: argparse.Namespace) -> Any:
     return notifications.digest_text(store, as_of=args.as_of, horizon_days=args.horizon_days)
+
+
+def add_scheduling_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "schedule")
+    contractor = _leaf(group, "contractor", "schedule_contractor")
+    contractor.add_argument("contractor_id", type=int)
+    contractor.add_argument("--starts-on", required=True)
+    contractor.add_argument("--ends-on", required=True)
+    _leaf(group, "overlaps", "schedule_overlaps")
+    bridge = _leaf(group, "bridge", "schedule_bridge")
+    bridge.add_argument("bridge_id", type=int)
+    bridge.add_argument("--starts-on", required=True)
+    bridge.add_argument("--ends-on", required=True)
+
+    renewal_group = _group(subparsers, "renewal")
+    candidates = _leaf(renewal_group, "candidates", "renewal_candidates")
+    candidates.add_argument("--horizon-years", type=int, default=10)
+    candidates.add_argument("--threshold-pct", type=float, default=15.0)
+    programme = _leaf(renewal_group, "programme", "renewal_programme")
+    programme.add_argument("--horizon-years", type=int, default=10)
+    programme.add_argument("--threshold-pct", type=float, default=15.0)
+
+
+@command("schedule_contractor")
+def _schedule_contractor(store: Store, args: argparse.Namespace) -> Any:
+    return scheduling.contractor_calendar(
+        store, args.contractor_id, starts_on=args.starts_on, ends_on=args.ends_on
+    )
+
+
+@command("schedule_overlaps")
+def _schedule_overlaps(store: Store, args: argparse.Namespace) -> Any:
+    return scheduling.contractor_overlaps(store)
+
+
+@command("schedule_bridge")
+def _schedule_bridge(store: Store, args: argparse.Namespace) -> Any:
+    return scheduling.bridge_work_calendar(
+        store, args.bridge_id, starts_on=args.starts_on, ends_on=args.ends_on
+    )
+
+
+@command("renewal_candidates")
+def _renewal_candidates(store: Store, args: argparse.Namespace) -> Any:
+    return renewal.renewal_candidates(
+        store, horizon_years=args.horizon_years, threshold_pct=args.threshold_pct
+    )
+
+
+@command("renewal_programme")
+def _renewal_programme(store: Store, args: argparse.Namespace) -> Any:
+    return renewal.renewal_programme(
+        store, horizon_years=args.horizon_years, threshold_pct=args.threshold_pct
+    )
