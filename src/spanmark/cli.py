@@ -274,6 +274,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_views.add_demo_commands(subparsers)
     cli_views.add_system_commands(subparsers)
     cli_views.add_notification_commands(subparsers)
+    cli_views.add_scheduling_commands(subparsers)
     return parser
 
 
