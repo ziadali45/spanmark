@@ -12,6 +12,7 @@ from typing import Any
 from spanmark import (
     analytics,
     audit_report,
+    comparison,
     crews,
     demo,
     documents,
@@ -546,3 +547,15 @@ def _renewal_programme(store: Store, args: argparse.Namespace) -> Any:
     return renewal.renewal_programme(
         store, horizon_years=args.horizon_years, threshold_pct=args.threshold_pct
     )
+
+
+def add_comparison_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "compare")
+    bridges = _leaf(group, "bridges", "compare_bridges")
+    bridges.add_argument("bridge_ids", nargs="+", type=int)
+    bridges.add_argument("--as-of", required=True)
+
+
+@command("compare_bridges")
+def _compare_bridges(store: Store, args: argparse.Namespace) -> Any:
+    return comparison.compare_bridges(store, args.bridge_ids, as_of=args.as_of)
