@@ -33,6 +33,20 @@ from spanmark.store import Store
 from spanmark.validation import parse_cents
 
 
+def _as_of(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--as-of", required=True)
+
+
+def _window(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--starts-on", required=True)
+    parser.add_argument("--ends-on", required=True)
+
+
+def _horizon(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--horizon-years", type=int, default=10)
+    parser.add_argument("--threshold-pct", type=float, default=15.0)
+
+
 def add_crew_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "crew")
     add = _leaf(group, "add", "crew_add")
@@ -44,16 +58,14 @@ def add_crew_commands(subparsers: Subparsers) -> None:
     book = _leaf(group, "book", "crew_book")
     book.add_argument("crew_id", type=int)
     book.add_argument("work_order_id", type=int)
-    book.add_argument("--starts-on", required=True)
-    book.add_argument("--ends-on", required=True)
+    _window(book)
     for verb, target in (("done", "done"), ("cancel", "cancelled")):
         leaf = _leaf(group, verb, f"crew_{verb}")
         leaf.add_argument("booking_id", type=int)
         leaf.set_defaults(target_status=target)
     schedule = _leaf(group, "schedule", "crew_schedule")
     schedule.add_argument("crew_id", type=int)
-    schedule.add_argument("--starts-on", required=True)
-    schedule.add_argument("--ends-on", required=True)
+    _window(schedule)
 
 
 @command("crew_add")
@@ -111,7 +123,7 @@ def add_document_commands(subparsers: Subparsers) -> None:
     listing.add_argument("--bridge-id", type=int)
     listing.add_argument("--kind", choices=documents.DOCUMENT_KINDS)
     expiring = _leaf(group, "expiring", "document_expiring")
-    expiring.add_argument("--as-of", required=True)
+    _as_of(expiring)
     expiring.add_argument("--within-days", type=int, default=90)
     _leaf(group, "coverage", "document_coverage")
 
@@ -171,7 +183,7 @@ def add_traffic_commands(subparsers: Subparsers) -> None:
     listing.add_argument("--bridge-id", type=int)
     listing.add_argument("--kind", choices=signs.SIGN_KINDS)
     mismatches = _leaf(sign_group, "mismatches", "sign_mismatches")
-    mismatches.add_argument("--as-of", required=True)
+    _as_of(mismatches)
     poor = _leaf(sign_group, "poor", "sign_poor")
     poor.add_argument("--max-condition", type=int, default=3)
 
@@ -236,12 +248,12 @@ def add_risk_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "risk")
     bridge = _leaf(group, "bridge", "risk_bridge")
     bridge.add_argument("bridge_id", type=int)
-    bridge.add_argument("--as-of", required=True)
+    _as_of(bridge)
     ranking = _leaf(group, "ranking", "risk_ranking")
-    ranking.add_argument("--as-of", required=True)
+    _as_of(ranking)
     ranking.add_argument("--limit", type=int, default=50)
     bands = _leaf(group, "bands", "risk_bands")
-    bands.add_argument("--as-of", required=True)
+    _as_of(bands)
 
     value_group = _group(subparsers, "value")
     replacement = _leaf(value_group, "bridge", "value_bridge")
@@ -396,7 +408,7 @@ def add_analytics_commands(subparsers: Subparsers) -> None:
     trend = _leaf(group, "condition-trend", "analytics_trend")
     trend.add_argument("bridge_id", type=int)
     ageing = _leaf(group, "ageing", "analytics_ageing")
-    ageing.add_argument("--as-of", required=True)
+    _as_of(ageing)
     impact = _leaf(group, "closure-impact", "analytics_closure_impact")
     impact.add_argument("closure_id", type=int)
 
@@ -436,8 +448,7 @@ def add_demo_commands(subparsers: Subparsers) -> None:
     history.add_argument("entity")
     history.add_argument("entity_id", type=int)
     between = _leaf(audit_group, "between", "audit_between")
-    between.add_argument("--starts-on", required=True)
-    between.add_argument("--ends-on", required=True)
+    _window(between)
     recent = _leaf(audit_group, "recent", "audit_recent")
     recent.add_argument("--limit", type=int, default=50)
 
@@ -486,7 +497,7 @@ def _system_metrics(store: Store, args: argparse.Namespace) -> Any:
 def add_notification_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "notify")
     digest = _leaf(group, "digest", "notify_digest")
-    digest.add_argument("--as-of", required=True)
+    _as_of(digest)
     digest.add_argument("--horizon-days", type=int, default=90)
 
 
@@ -499,21 +510,17 @@ def add_scheduling_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "schedule")
     contractor = _leaf(group, "contractor", "schedule_contractor")
     contractor.add_argument("contractor_id", type=int)
-    contractor.add_argument("--starts-on", required=True)
-    contractor.add_argument("--ends-on", required=True)
+    _window(contractor)
     _leaf(group, "overlaps", "schedule_overlaps")
     bridge = _leaf(group, "bridge", "schedule_bridge")
     bridge.add_argument("bridge_id", type=int)
-    bridge.add_argument("--starts-on", required=True)
-    bridge.add_argument("--ends-on", required=True)
+    _window(bridge)
 
     renewal_group = _group(subparsers, "renewal")
     candidates = _leaf(renewal_group, "candidates", "renewal_candidates")
-    candidates.add_argument("--horizon-years", type=int, default=10)
-    candidates.add_argument("--threshold-pct", type=float, default=15.0)
+    _horizon(candidates)
     programme = _leaf(renewal_group, "programme", "renewal_programme")
-    programme.add_argument("--horizon-years", type=int, default=10)
-    programme.add_argument("--threshold-pct", type=float, default=15.0)
+    _horizon(programme)
 
 
 @command("schedule_contractor")
@@ -553,7 +560,7 @@ def add_comparison_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "compare")
     bridges = _leaf(group, "bridges", "compare_bridges")
     bridges.add_argument("bridge_ids", nargs="+", type=int)
-    bridges.add_argument("--as-of", required=True)
+    _as_of(bridges)
 
 
 @command("compare_bridges")
