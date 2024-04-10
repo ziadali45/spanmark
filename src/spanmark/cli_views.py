@@ -18,6 +18,7 @@ from spanmark import (
     documents,
     economics,
     health,
+    inspection_cost,
     materials,
     notifications,
     observability,
@@ -566,3 +567,22 @@ def add_comparison_commands(subparsers: Subparsers) -> None:
 @command("compare_bridges")
 def _compare_bridges(store: Store, args: argparse.Namespace) -> Any:
     return comparison.compare_bridges(store, args.bridge_ids, as_of=args.as_of)
+
+
+def add_cost_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "cost")
+    inspection = _leaf(group, "inspection", "cost_inspection")
+    inspection.add_argument("bridge_id", type=int)
+    inspection.add_argument("--kind", required=True)
+    programme = _leaf(group, "programme", "cost_programme")
+    programme.add_argument("--kind", required=True)
+
+
+@command("cost_inspection")
+def _cost_inspection(store: Store, args: argparse.Namespace) -> Any:
+    return inspection_cost.estimate_inspection(store, args.bridge_id, kind=args.kind)
+
+
+@command("cost_programme")
+def _cost_programme(store: Store, args: argparse.Namespace) -> Any:
+    return inspection_cost.programme_cost(store, kind=args.kind)
