@@ -1,0 +1,34 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import demo, inspection_cost
+from spanmark.errors import ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+
+def test_estimate_scales_with_length(store: Store) -> None:
+    bridge = make_bridge(store)
+    estimate = inspection_cost.estimate_inspection(store, bridge["id"], kind="routine")
+    assert estimate["base_cents"] == 250_000
+    assert estimate["per_metre_cents"] == 1_500
+    assert estimate["estimated_cents"] == 250_000 + round(1_500 * float(bridge["length_m"]))
+
+
+def test_programme_cost_totals_demo(store: Store) -> None:
+    demo.seed_demo(store, actor=ACTOR)
+    programme = inspection_cost.programme_cost(store, kind="in_depth")
+    assert programme["bridges"] == 2
+    assert programme["total_estimated_cents"] == sum(
+        item["estimated_cents"] for item in programme["items"]
+    )
+    assert programme["items"][0]["bridge_code"] == "DEMO-001"
+
+
+def test_unknown_kind_refused(store: Store) -> None:
+    bridge = make_bridge(store)
+    with pytest.raises(ValidationError):
+        inspection_cost.estimate_inspection(store, bridge["id"], kind="principal")
+    with pytest.raises(ValidationError):
+        inspection_cost.programme_cost(store, kind="scour")
