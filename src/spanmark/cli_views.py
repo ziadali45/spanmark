@@ -17,6 +17,7 @@ from spanmark import (
     demo,
     documents,
     economics,
+    element_history,
     health,
     inspection_cost,
     materials,
@@ -586,3 +587,21 @@ def _cost_inspection(store: Store, args: argparse.Namespace) -> Any:
 @command("cost_programme")
 def _cost_programme(store: Store, args: argparse.Namespace) -> Any:
     return inspection_cost.programme_cost(store, kind=args.kind)
+
+
+def add_history_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "history")
+    element = _leaf(group, "element", "history_element")
+    element.add_argument("element_id", type=int)
+    bridge = _leaf(group, "bridge-elements", "history_bridge_elements")
+    bridge.add_argument("bridge_id", type=int)
+
+
+@command("history_element")
+def _history_element(store: Store, args: argparse.Namespace) -> Any:
+    return element_history.element_timeline(store, args.element_id)
+
+
+@command("history_bridge_elements")
+def _history_bridge_elements(store: Store, args: argparse.Namespace) -> Any:
+    return element_history.bridge_element_summary(store, args.bridge_id)
