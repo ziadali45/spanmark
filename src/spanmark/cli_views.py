@@ -23,6 +23,7 @@ from spanmark import (
     materials,
     notifications,
     observability,
+    outlook,
     renewal,
     risk,
     scheduling,
@@ -605,3 +606,21 @@ def _history_element(store: Store, args: argparse.Namespace) -> Any:
 @command("history_bridge_elements")
 def _history_bridge_elements(store: Store, args: argparse.Namespace) -> Any:
     return element_history.bridge_element_summary(store, args.bridge_id)
+
+
+def add_outlook_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "outlook")
+    budget = _leaf(group, "budget", "outlook_budget")
+    budget.add_argument("--fiscal-year", type=int, required=True)
+    investment = _leaf(group, "investment", "outlook_investment")
+    investment.add_argument("--fiscal-year", type=int, required=True)
+
+
+@command("outlook_budget")
+def _outlook_budget(store: Store, args: argparse.Namespace) -> Any:
+    return outlook.budget_outlook(store, fiscal_year=args.fiscal_year)
+
+
+@command("outlook_investment")
+def _outlook_investment(store: Store, args: argparse.Namespace) -> Any:
+    return outlook.investment_outlook(store, fiscal_year=args.fiscal_year)
