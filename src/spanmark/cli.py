@@ -278,6 +278,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_views.add_comparison_commands(subparsers)
     cli_views.add_cost_commands(subparsers)
     cli_views.add_history_commands(subparsers)
+    cli_views.add_outlook_commands(subparsers)
     return parser
 
 
