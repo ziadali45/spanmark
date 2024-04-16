@@ -26,6 +26,14 @@ based on Keep a Changelog, and versions follow semantic versioning.
 - Materials stock with guarded movements; scour monitoring.
 - Structure JSON import, backup verification, demo seed.
 - Audit reporting, health check, metrics, text digest.
+- Contractor/bridge work calendars and overlap detection.
+- Element renewal candidates and programme cost.
+- Side-by-side bridge comparison.
+- Inspection cost estimation and programme totals.
+- Element condition timeline and bridge element summary.
+- Budget and investment outlook against backlog.
+- Operations guide, data model, runbook, command reference.
+- Docker Compose service with named data volume.
 
 ### Changed
 
