@@ -80,6 +80,9 @@ spanmark --db bridges.db report health 1
 | `material` / `scour` | materials stock; scour readings and alerts |
 | `analytics` | recurrence, estimate accuracy, condition trend |
 | `demo` / `audit` / `system` / `notify` | demo seed, audit, health, digest |
+| `schedule` / `renewal` | work calendars; renewal candidates |
+| `compare` / `cost` | bridge comparison; inspection cost |
+| `history` / `outlook` | element timeline; budget outlook |
 
 Run `spanmark <group> <command> --help` for exact flags.
 
@@ -117,8 +120,11 @@ mypy src
 python tools/check_duplication.py src
 ```
 
-See `docs/architecture.md` for layering and `CONTRIBUTING.md` for the
-change process. Security notes live in `SECURITY.md`.
+See `docs/architecture.md` for layering, `docs/commands.md` for the
+full command map, `docs/operations.md` for the daily rhythm,
+`docs/data-model.md` for tables and derived views, and
+`docs/runbook.md` when a number looks wrong. `CONTRIBUTING.md`
+covers the change process; security notes live in `SECURITY.md`.
 
 ## Licence
 
