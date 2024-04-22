@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import materials, scour
+from spanmark.errors import ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+
+def test_stock_movements_and_guard(store: Store) -> None:
+    material = materials.create_material(
+        store,
+        actor=ACTOR,
+        code="MAT-1",
+        name="Bearing pads",
+        unit="each",
+        reorder_level=5.0,
+        unit_cost_cents=12_000,
+    )
+    materials.move_material(
+        store,
+        actor=ACTOR,
+        material_id=material["id"],
+        quantity=20.0,
+        moved_on="2026-01-05",
+        note="Delivery",
+    )
+    materials.move_material(
+        store,
+        actor=ACTOR,
+        material_id=material["id"],
+        quantity=-8.0,
+        moved_on="2026-02-01",
+    )
+    rows = materials.list_materials(store)
+    assert rows[0]["stock"] == 12.0
+    assert rows[0]["stock_value_cents"] == 144_000
+    with pytest.raises(ValidationError, match="insufficient stock"):
+        materials.move_material(
+            store,
+            actor=ACTOR,
+            material_id=material["id"],
+            quantity=-13.0,
+            moved_on="2026-02-02",
+        )
+    assert materials.list_materials(store, low_only=True) == []
+    value = materials.stock_value(store)
+    assert value["value_cents"] == 144_000
+    history = materials.material_history(store, material["id"])
+    assert [row["quantity"] for row in history] == [20.0, -8.0]
+
+
+def test_scour_trend_and_alerts(store: Store) -> None:
+    bridge = make_bridge(store)
+    scour.record_reading(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge["id"],
+        pier_ref="P1",
+        measured_on="2024-01-01",
+        depth_m=0.8,
+        method="sonar",
+    )
+    scour.record_reading(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge["id"],
+        pier_ref="P1",
+        measured_on="2026-01-01",
+        depth_m=2.4,
+        method="diver",
+    )
+    trend = scour.pier_trend(store, bridge["id"], "P1")
+    assert trend["latest_depth_m"] == 2.4
+    assert trend["alert"] is True
+    assert trend["deepening_m_per_year"] == pytest.approx(0.8, abs=0.01)
+    assert trend["rapid"] is True
+    alerts = scour.scour_alerts(store)
+    assert alerts[0]["bridge_code"] == "BR-001"
+    assert alerts[0]["pier_ref"] == "P1"
+
+
+def test_scour_validation_and_empty_trend(store: Store) -> None:
+    bridge = make_bridge(store)
+    assert scour.pier_trend(store, bridge["id"], "P9")["readings"] == 0
+    with pytest.raises(ValidationError, match="depth_m"):
+        scour.record_reading(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            pier_ref="P1",
+            measured_on="2026-01-01",
+            depth_m=-1.0,
+            method="rod",
+        )

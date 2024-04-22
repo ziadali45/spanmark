@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import forecast, inspections, programme
+from spanmark.errors import ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge, make_element, make_span
+
+
+def test_project_states_one_year_deck() -> None:
+    # Deck rate 3%: moves are 70*.03=2.1, 20*.03=0.6, 8*.03=0.24.
+    projected = forecast.project_states("deck", 70.0, 20.0, 8.0, 2.0, 1)
+    assert projected == {"cs1": 67.9, "cs2": 21.5, "cs3": 8.36, "cs4": 2.24}
+
+
+def test_project_states_conserves_quantity() -> None:
+    projected = forecast.project_states("bearing", 50.0, 30.0, 15.0, 5.0, 25)
+    assert sum(projected.values()) == pytest.approx(100.0, abs=0.01)
+    assert projected["cs4"] > 5.0
+    assert projected["cs1"] < 50.0
+
+
+def test_project_states_rejects_bad_years() -> None:
+    with pytest.raises(ValidationError):
+        forecast.project_states("deck", 1.0, 0.0, 0.0, 0.0, -1)
+    with pytest.raises(ValidationError):
+        forecast.project_states("deck", 1.0, 0.0, 0.0, 0.0, 101)
+
+
+def test_element_and_bridge_forecast(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    result = forecast.element_forecast(store, element["id"], years=10)
+    assert result["kind"] == "deck"
+    assert result["cs4_pct"] > 2.0
+    bridge_result = forecast.bridge_forecast(store, bridge["id"], years=10)
+    assert bridge_result["elements"] == 1
+    assert bridge_result["cs4"] == result["cs4"]
+
+
+def test_years_until_severe(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    result = forecast.years_until_severe(store, element["id"], threshold_pct=10.0)
+    assert result["years"] is not None
+    assert result["cs4_pct"] >= 10.0
+    before = forecast.element_forecast(store, element["id"], years=int(result["years"]) - 1)
+    assert before["cs4_pct"] < 10.0
+
+
+def test_due_bridges_never_inspected_first(store: Store) -> None:
+    first = make_bridge(store, code="BR-001")
+    make_bridge(store, code="BR-002")
+    inspection = inspections.schedule_inspection(
+        store,
+        actor=ACTOR,
+        bridge_id=first["id"],
+        kind="routine",
+        inspector="ivy",
+        scheduled_on="2024-01-10",
+        due_on="2024-02-10",
+    )
+    inspections.complete_inspection(
+        store,
+        actor=ACTOR,
+        inspection_id=inspection["id"],
+        completed_on="2024-01-20",
+        condition=7,
+    )
+    due = programme.due_bridges(store, kind="routine", as_of="2025-01-01")
+    assert [row["bridge_code"] for row in due] == ["BR-002"]
+    assert due[0]["never_inspected"] is True
+    due_later = programme.due_bridges(store, kind="routine", as_of="2026-02-01")
+    assert [row["bridge_code"] for row in due_later] == ["BR-002", "BR-001"]
+
+
+def test_schedule_programme_creates_for_due_only(store: Store) -> None:
+    make_bridge(store, code="BR-001")
+    make_bridge(store, code="BR-002")
+    result = programme.schedule_programme(
+        store,
+        actor=ACTOR,
+        kind="routine",
+        inspector="ivy",
+        scheduled_on="2026-03-01",
+        due_on="2026-04-01",
+    )
+    assert result["scheduled"] == 2
+    assert result["bridge_codes"] == ["BR-001", "BR-002"]
+    again = programme.schedule_programme(
+        store,
+        actor=ACTOR,
+        kind="routine",
+        inspector="ivy",
+        scheduled_on="2026-03-01",
+        due_on="2026-04-01",
+    )
+    assert again["scheduled"] == 0
+    assert len(inspections.list_inspections(store)) == 2

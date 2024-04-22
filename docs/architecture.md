@@ -3,18 +3,39 @@
 ## Layers
 
 ```text
-cli.py / cli_ops.py   parse -> call one domain function -> format
+cli.py                parser, handler registry, rendering, exit codes
+cli_ops.py            operations command groups
+cli_views.py          register/planning/analysis command groups
         |
 domain modules        bridges, structure, contractors, inspections,
                       defects, ratings, budgets, work_orders,
-                      closures, reports, transfer
+                      closures, reports, transfer, permits, findings,
+                      crews, documents, traffic, signs, materials,
+                      scour, csv_transfer
+analysis modules      forecast, programme, prioritisation, quality,
+                      performance, portfolio, planning, risk,
+                      economics, analytics, scheduling, renewal,
+                      comparison, inspection_cost, element_history,
+                      outlook, audit_report, notifications, health
         |
 store.py              SQLite, migrations, transaction boundary, audit
-schema.py             append-only migrations
+schema.py             append-only migrations (currently 1-7)
 validation.py         one home for text/date/money/code rules
+transitions.py        shared state-transition guard
 errors.py             typed errors with stable codes and exit codes
 observability.py      structlog, Prometheus counters, optional Sentry
 ```
+
+Command modules register handlers against the registry in `cli.py`
+on import; `build_parser` imports them after defining the registry.
+A test walks every leaf parser and asserts a handler exists, so a
+command cannot be declared without an implementation.
+
+Analysis modules never write. They compose domain reads and SQL
+aggregations, so a derived answer (risk, renewal cost, outlook)
+cannot drift from the records it summarises. Planning rates and
+transition rates live in the module that uses them, named as
+planning figures rather than measurements.
 
 Renderers format only. Derivations (next due dates, budget remaining,
 health index) live in the domain modules so the CLI, tests, and any

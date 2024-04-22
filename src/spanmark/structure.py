@@ -14,7 +14,6 @@ from typing import Any
 from spanmark.errors import ConflictError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    require_actor,
     require_choice,
     require_int_range,
     require_positive,
@@ -50,7 +49,6 @@ def add_span(
     material: str,
     clearance_m: float,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     values: dict[str, Any] = {
         "bridge_id": bridge_id,
         "number": require_int_range(number, "number", 1, 500),
@@ -108,7 +106,6 @@ def add_element(
     cs3: float,
     cs4: float,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     quantity = require_positive(quantity, "quantity")
     _check_condition_quantities(quantity, cs1, cs2, cs3, cs4)
     values = {
@@ -141,7 +138,6 @@ def update_element_condition(
     cs3: float,
     cs4: float,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     with store.transaction():
         element = store.require_row("elements", element_id, "element")
         _check_condition_quantities(float(element["quantity"]), cs1, cs2, cs3, cs4)

@@ -10,9 +10,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ConflictError, StateError, ValidationError
+from spanmark.errors import ConflictError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_actor, require_choice, require_text
+from spanmark.transitions import require_transition
+from spanmark.validation import parse_date, require_choice, require_text
 
 CLOSURE_KINDS = ("full", "partial", "lane")
 CLOSURE_STATUSES = ("planned", "active", "lifted", "cancelled")
@@ -35,7 +36,6 @@ def plan_closure(
     reason: str,
     detour: str = "",
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     kind = require_choice(kind, "kind", CLOSURE_KINDS)
     starts = parse_date(starts_on, "starts_on")
     ends = parse_date(ends_on, "ends_on")
@@ -74,13 +74,11 @@ def plan_closure(
 
 
 def transition_closure(store: Store, *, actor: str, closure_id: int, status: str) -> dict[str, Any]:
-    actor = require_actor(actor)
     require_choice(status, "status", CLOSURE_STATUSES)
     with store.transaction():
         closure = store.require_row("closures", closure_id, "closure")
         current = str(closure["status"])
-        if status not in CLOSURE_TRANSITIONS[current]:
-            raise StateError(f"closure cannot move from {current} to {status}")
+        require_transition(CLOSURE_TRANSITIONS, label="closure", current=current, target=status)
         store.conn.execute("UPDATE closures SET status = ? WHERE id = ?", (status, closure_id))
         if status == "active" and closure["kind"] == "full":
             store.conn.execute(

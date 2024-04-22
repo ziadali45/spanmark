@@ -7,8 +7,8 @@ from typing import Any
 
 from spanmark.errors import ConflictError, NotFoundError, StateError
 from spanmark.store import Store, utc_now
+from spanmark.transitions import require_transition
 from spanmark.validation import (
-    require_actor,
     require_choice,
     require_code,
     require_int_range,
@@ -41,7 +41,6 @@ def create_bridge(
     lanes: int,
     owner: str,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     values = {
         "code": require_code(code),
         "name": require_text(name, "name"),
@@ -98,15 +97,13 @@ def list_bridges(
 
 
 def set_bridge_status(store: Store, *, actor: str, bridge_id: int, status: str) -> dict[str, Any]:
-    actor = require_actor(actor)
     require_choice(status, "status", BRIDGE_STATUSES)
     with store.transaction():
         bridge = store.require_row("bridges", bridge_id, "bridge")
         current = str(bridge["status"])
         if status == current:
             raise StateError(f"bridge is already {status}")
-        if status not in STATUS_TRANSITIONS[current]:
-            raise StateError(f"bridge cannot move from {current} to {status}")
+        require_transition(STATUS_TRANSITIONS, label="bridge", current=current, target=status)
         if status == "retired":
             open_work = store.fetch_one(
                 "SELECT COUNT(*) AS n FROM work_orders WHERE bridge_id = ? "

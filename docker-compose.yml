@@ -1,0 +1,13 @@
+services:
+  spanmark:
+    build: .
+    image: spanmark:local
+    volumes:
+      - spanmark-data:/data
+    environment:
+      # Optional error tracking; leave unset to keep data local.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    command: ["system", "health"]
+
+volumes:
+  spanmark-data:

@@ -151,4 +151,117 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX idx_audit_entity ON audit_log(entity, entity_id);
         """,
     ),
+    (
+        4,
+        """
+        CREATE TABLE permits (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            vehicle TEXT NOT NULL,
+            gross_t REAL NOT NULL,
+            axle_t REAL NOT NULL,
+            valid_from TEXT NOT NULL,
+            valid_to TEXT NOT NULL,
+            status TEXT NOT NULL,
+            fee_cents INTEGER NOT NULL
+        );
+        CREATE TABLE findings (
+            id INTEGER PRIMARY KEY,
+            inspection_id INTEGER NOT NULL REFERENCES inspections(id),
+            element_id INTEGER NOT NULL REFERENCES elements(id),
+            condition INTEGER NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX idx_permits_bridge ON permits(bridge_id, status);
+        CREATE INDEX idx_findings_inspection ON findings(inspection_id);
+        """,
+    ),
+    (
+        5,
+        """
+        CREATE TABLE crews (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            home_base TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE crew_bookings (
+            id INTEGER PRIMARY KEY,
+            crew_id INTEGER NOT NULL REFERENCES crews(id),
+            work_order_id INTEGER NOT NULL REFERENCES work_orders(id),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            status TEXT NOT NULL
+        );
+        CREATE TABLE documents (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            kind TEXT NOT NULL,
+            title TEXT NOT NULL,
+            reference TEXT NOT NULL,
+            issued_on TEXT NOT NULL,
+            expires_on TEXT
+        );
+        CREATE INDEX idx_bookings_crew ON crew_bookings(crew_id, starts_on);
+        CREATE INDEX idx_documents_bridge ON documents(bridge_id, kind);
+        """,
+    ),
+    (
+        6,
+        """
+        CREATE TABLE traffic_counts (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            counted_on TEXT NOT NULL,
+            vehicles_per_day INTEGER NOT NULL,
+            trucks_pct REAL NOT NULL,
+            method TEXT NOT NULL
+        );
+        CREATE TABLE signs (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            kind TEXT NOT NULL,
+            legend TEXT NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL
+        );
+        CREATE INDEX idx_traffic_bridge ON traffic_counts(bridge_id, counted_on);
+        CREATE INDEX idx_signs_bridge ON signs(bridge_id, kind);
+        """,
+    ),
+    (
+        7,
+        """
+        CREATE TABLE materials (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            stock REAL NOT NULL DEFAULT 0,
+            reorder_level REAL NOT NULL DEFAULT 0,
+            unit_cost_cents INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE material_moves (
+            id INTEGER PRIMARY KEY,
+            material_id INTEGER NOT NULL REFERENCES materials(id),
+            work_order_id INTEGER REFERENCES work_orders(id),
+            quantity REAL NOT NULL,
+            moved_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE scour_readings (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            pier_ref TEXT NOT NULL,
+            measured_on TEXT NOT NULL,
+            depth_m REAL NOT NULL,
+            method TEXT NOT NULL
+        );
+        CREATE INDEX idx_moves_material ON material_moves(material_id);
+        CREATE INDEX idx_scour_bridge ON scour_readings(bridge_id, measured_on);
+        """,
+    ),
 )

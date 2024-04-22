@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark.errors import ConflictError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_actor, require_code, require_text
+from spanmark.validation import parse_date, require_code, require_text
 
 
 def create_contractor(
@@ -25,7 +25,6 @@ def create_contractor(
     licence: str,
     insurance_expiry: str,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     values: dict[str, Any] = {
         "code": require_code(code),
         "name": require_text(name, "name"),
@@ -52,7 +51,6 @@ def list_contractors(store: Store, *, active_only: bool = False) -> list[dict[st
 def set_contractor_active(
     store: Store, *, actor: str, contractor_id: int, active: bool
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     with store.transaction():
         contractor = store.require_row("contractors", contractor_id, "contractor")
         if bool(contractor["active"]) == active:

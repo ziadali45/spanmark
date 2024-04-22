@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import budgets, closures, work_orders
+from spanmark.errors import ConflictError, ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+
+def test_full_closure_needs_detour_and_never_overlaps(store: Store) -> None:
+    bridge = make_bridge(store)
+    with pytest.raises(ValidationError, match="detour"):
+        closures.plan_closure(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            kind="full",
+            starts_on="2026-05-01",
+            ends_on="2026-05-03",
+            reason="Deck pour",
+        )
+    closures.plan_closure(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge["id"],
+        kind="lane",
+        starts_on="2026-05-01",
+        ends_on="2026-05-03",
+        reason="Joint repair",
+    )
+    with pytest.raises(ConflictError):
+        closures.plan_closure(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            kind="full",
+            starts_on="2026-05-02",
+            ends_on="2026-05-04",
+            reason="Deck pour",
+            detour="Via R4",
+        )
+    listed = closures.list_closures(store, bridge_id=bridge["id"])
+    assert len(listed) == 1
+    assert listed[0]["kind"] == "lane"
+
+
+def test_approval_fits_remaining_budget_exactly(store: Store) -> None:
+    bridge = make_bridge(store)
+    budget = budgets.create_budget(
+        store,
+        actor=ACTOR,
+        fiscal_year=2026,
+        category="rehabilitation",
+        allocated_cents=100_000,
+    )
+    first = work_orders.create_work_order(
+        store,
+        actor=ACTOR,
+        code="WO-A",
+        bridge_id=bridge["id"],
+        title="First",
+        priority="normal",
+        estimated_cents=60_000,
+        budget_id=budget["id"],
+    )
+    work_orders.approve_work_order(store, actor=ACTOR, order_id=first["id"])
+    assert budgets.remaining_cents(store, budget["id"]) == 40_000
+    second = work_orders.create_work_order(
+        store,
+        actor=ACTOR,
+        code="WO-B",
+        bridge_id=bridge["id"],
+        title="Second",
+        priority="normal",
+        estimated_cents=40_001,
+        budget_id=budget["id"],
+    )
+    with pytest.raises(ValidationError):
+        work_orders.approve_work_order(store, actor=ACTOR, order_id=second["id"])
+    utilisation = budgets.budget_utilisation(store, fiscal_year=2026)
+    assert utilisation[0]["committed_cents"] == 60_000
+    assert utilisation[0]["remaining_cents"] == 40_000

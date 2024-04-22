@@ -15,7 +15,6 @@ from spanmark.errors import ConflictError, StateError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
-    require_actor,
     require_cents,
     require_choice,
     require_code,
@@ -48,7 +47,6 @@ def create_work_order(
     planned_start: str | None = None,
     planned_end: str | None = None,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     start = parse_date(planned_start, "planned_start") if planned_start else None
     end = parse_date(planned_end, "planned_end") if planned_end else None
     if start is not None and end is not None and end < start:
@@ -96,7 +94,6 @@ def _move(store: Store, order: dict[str, Any], target: str) -> None:
 
 
 def approve_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
-    actor = require_actor(actor)
     with store.transaction():
         order = store.require_row("work_orders", order_id, "work order")
         _move(store, order, "approved")
@@ -118,7 +115,6 @@ def approve_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, 
 def assign_contractor(
     store: Store, *, actor: str, order_id: int, contractor_id: int, start_on: str
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     start = parse_date(start_on, "start_on")
     with store.transaction():
         order = store.require_row("work_orders", order_id, "work order")
@@ -135,7 +131,6 @@ def assign_contractor(
 
 
 def start_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
-    actor = require_actor(actor)
     with store.transaction():
         order = store.require_row("work_orders", order_id, "work order")
         _move(store, order, "in_progress")
@@ -156,7 +151,6 @@ def complete_work_order(
     actual_cents: int,
     completed_on: str,
 ) -> dict[str, Any]:
-    actor = require_actor(actor)
     actual = require_cents(actual_cents, "actual_cents")
     completed = parse_date(completed_on, "completed_on")
     with store.transaction():
@@ -181,7 +175,6 @@ def complete_work_order(
 
 
 def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
-    actor = require_actor(actor)
     with store.transaction():
         order = store.require_row("work_orders", order_id, "work order")
         _move(store, order, "cancelled")
