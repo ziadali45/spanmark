@@ -10,13 +10,14 @@ import argparse
 import json
 import sys
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TypeAlias
 
 from spanmark import __version__, bridges, contractors, observability, structure
 from spanmark.errors import SpanError
 from spanmark.store import Store
 
 Handler = Callable[[Store, argparse.Namespace], Any]
+Subparsers: TypeAlias = "argparse._SubParsersAction[argparse.ArgumentParser]"
 HANDLERS: dict[str, Handler] = {}
 
 
@@ -45,26 +46,18 @@ def render(result: Any, *, as_json: bool) -> str:
     return str(result)
 
 
-def _group(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser], name: str
-) -> argparse._SubParsersAction[argparse.ArgumentParser]:
+def _group(subparsers: Subparsers, name: str) -> Subparsers:
     parser = subparsers.add_parser(name)
     return parser.add_subparsers(dest="action", required=True)
 
 
-def _leaf(
-    group: argparse._SubParsersAction[argparse.ArgumentParser],
-    name: str,
-    command_name: str,
-) -> argparse.ArgumentParser:
+def _leaf(group: Subparsers, name: str, command_name: str) -> argparse.ArgumentParser:
     parser = group.add_parser(name)
     parser.set_defaults(command=command_name)
     return parser
 
 
-def _add_bridge_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def _add_bridge_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "bridge")
     add = _leaf(group, "add", "bridge_add")
     add.add_argument("--code", required=True)
@@ -120,9 +113,7 @@ def _bridge_status(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-def _add_structure_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def _add_structure_commands(subparsers: Subparsers) -> None:
     span = _group(subparsers, "span")
     add = _leaf(span, "add", "span_add")
     add.add_argument("bridge_id", type=int)
@@ -203,9 +194,7 @@ def _element_list(store: Store, args: argparse.Namespace) -> Any:
     return structure.list_elements(store, args.bridge_id)
 
 
-def _add_contractor_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def _add_contractor_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "contractor")
     add = _leaf(group, "add", "contractor_add")
     add.add_argument("--code", required=True)
@@ -270,6 +259,26 @@ def build_parser() -> argparse.ArgumentParser:
     cli_ops.add_closure_commands(subparsers)
     cli_ops.add_budget_commands(subparsers)
     cli_ops.add_report_commands(subparsers)
+    cli_ops.add_permit_commands(subparsers)
+    cli_ops.add_finding_commands(subparsers)
+    cli_ops.add_forecast_commands(subparsers)
+    cli_ops.add_priority_commands(subparsers)
+    cli_ops.add_csv_commands(subparsers)
+    cli_ops.add_portfolio_commands(subparsers)
+    cli_views.add_crew_commands(subparsers)
+    cli_views.add_document_commands(subparsers)
+    cli_views.add_traffic_commands(subparsers)
+    cli_views.add_risk_commands(subparsers)
+    cli_views.add_material_commands(subparsers)
+    cli_views.add_analytics_commands(subparsers)
+    cli_views.add_demo_commands(subparsers)
+    cli_views.add_system_commands(subparsers)
+    cli_views.add_notification_commands(subparsers)
+    cli_views.add_scheduling_commands(subparsers)
+    cli_views.add_comparison_commands(subparsers)
+    cli_views.add_cost_commands(subparsers)
+    cli_views.add_history_commands(subparsers)
+    cli_views.add_outlook_commands(subparsers)
     return parser
 
 
@@ -298,6 +307,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-# Imported last: cli_ops registers its handlers against the registry
-# defined above, so it can only load once that registry exists.
-from spanmark import cli_ops  # noqa: E402
+# Imported last: command modules register their handlers against the
+# registry defined above, so they can only load once it exists.
+from spanmark import cli_ops, cli_views  # noqa: E402

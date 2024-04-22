@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+from spanmark import analytics, closures, defects, inspections, traffic
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge, make_element, make_span
+
+
+def test_defect_recurrence(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    for discovered in ("2024-01-01", "2025-01-01"):
+        defects.report_defect(
+            store,
+            actor=ACTOR,
+            element_id=element["id"],
+            category="crack",
+            severity=3,
+            discovered_on=discovered,
+            description="Crack",
+        )
+    rows = analytics.defect_recurrence(store)
+    assert rows[0]["occurrences"] == 2
+    assert rows[0]["category"] == "crack"
+    ageing = analytics.defect_ageing(store, as_of="2026-01-01")
+    buckets = {row["bucket"]: row["defects"] for row in ageing}
+    assert buckets["over_a_year"] == 2
+
+
+def test_condition_trend_changes(store: Store) -> None:
+    bridge = make_bridge(store)
+    for scheduled, completed, condition in (
+        ("2022-01-10", "2022-01-20", 8),
+        ("2024-01-10", "2024-01-20", 6),
+    ):
+        inspection = inspections.schedule_inspection(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            kind="routine",
+            inspector="ivy",
+            scheduled_on=scheduled,
+            due_on=scheduled,
+        )
+        inspections.complete_inspection(
+            store,
+            actor=ACTOR,
+            inspection_id=inspection["id"],
+            completed_on=completed,
+            condition=condition,
+        )
+    trend = analytics.condition_trend(store, bridge["id"])
+    assert [row["condition"] for row in trend] == [8, 6]
+    assert trend[0]["change"] is None
+    assert trend[1]["change"] == -2
+
+
+def test_estimate_accuracy_empty(store: Store) -> None:
+    result = analytics.estimate_accuracy(store)
+    assert result["completed"] == 0
+    assert result["variance_pct"] is None
+
+
+def test_closure_impact_uses_traffic(store: Store) -> None:
+    bridge = make_bridge(store)
+    traffic.record_count(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge["id"],
+        counted_on="2026-01-01",
+        vehicles_per_day=5000,
+        trucks_pct=10.0,
+        method="automatic",
+    )
+    closure = closures.plan_closure(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge["id"],
+        kind="lane",
+        starts_on="2026-04-01",
+        ends_on="2026-04-03",
+        reason="Survey",
+    )
+    impact = analytics.closure_impact(store, closure["id"])
+    assert impact["days"] == 3
+    assert impact["vehicle_days_affected"] == 15000

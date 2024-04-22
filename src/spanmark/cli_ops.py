@@ -5,26 +5,36 @@ import; cli.build_parser imports this module before parsing."""
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 from typing import Any
 
 from spanmark import (
     budgets,
     closures,
+    csv_transfer,
     defects,
+    findings,
+    forecast,
     inspections,
+    performance,
+    permits,
+    planning,
+    portfolio,
+    prioritisation,
+    programme,
+    quality,
     ratings,
     reports,
     transfer,
     work_orders,
 )
-from spanmark.cli import _group, _leaf, command
+from spanmark.cli import Subparsers, _group, _leaf, command
+from spanmark.errors import EnvironmentError_
 from spanmark.store import Store
 from spanmark.validation import parse_cents
 
 
-def add_inspection_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_inspection_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "inspection")
     schedule = _leaf(group, "schedule", "inspection_schedule")
     schedule.add_argument("bridge_id", type=int)
@@ -92,9 +102,7 @@ def _inspection_overdue(store: Store, args: argparse.Namespace) -> Any:
     return inspections.overdue_inspections(store, as_of=args.as_of)
 
 
-def add_defect_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_defect_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "defect")
     report = _leaf(group, "report", "defect_report")
     report.add_argument("element_id", type=int)
@@ -145,9 +153,7 @@ def _defect_list(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-def add_rating_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_rating_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "rating")
     record = _leaf(group, "record", "rating_record")
     record.add_argument("bridge_id", type=int)
@@ -202,9 +208,7 @@ def _rating_expiring(store: Store, args: argparse.Namespace) -> Any:
     return ratings.expiring_ratings(store, as_of=args.as_of, within_days=args.within_days)
 
 
-def add_work_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_work_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "work")
     create = _leaf(group, "create", "work_create")
     create.add_argument("--code", required=True)
@@ -294,9 +298,7 @@ def _work_list(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-def add_closure_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_closure_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "closure")
     plan = _leaf(group, "plan", "closure_plan")
     plan.add_argument("bridge_id", type=int)
@@ -352,9 +354,7 @@ def _closure_list(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-def add_budget_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_budget_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "budget")
     create = _leaf(group, "create", "budget_create")
     create.add_argument("--fiscal-year", type=int, required=True)
@@ -380,9 +380,7 @@ def _budget_list(store: Store, args: argparse.Namespace) -> Any:
     return budgets.budget_utilisation(store, fiscal_year=args.fiscal_year)
 
 
-def add_report_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_report_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "report")
     summary = _leaf(group, "summary", "report_summary")
     summary.add_argument("--as-of", required=True)
@@ -399,6 +397,10 @@ def add_report_commands(
     import_leaf.add_argument("path")
     backup = _leaf(data, "backup", "data_backup")
     backup.add_argument("destination")
+    structure_leaf = _leaf(data, "import-structure", "data_import_structure")
+    structure_leaf.add_argument("path")
+    verify = _leaf(data, "verify-backup", "data_verify_backup")
+    verify.add_argument("path")
 
 
 @command("report_summary")
@@ -437,3 +439,325 @@ def _data_import(store: Store, args: argparse.Namespace) -> Any:
 def _data_backup(store: Store, args: argparse.Namespace) -> Any:
     target = transfer.backup_database(store, args.destination)
     return {"backup": str(target)}
+
+
+@command("data_import_structure")
+def _data_import_structure(store: Store, args: argparse.Namespace) -> Any:
+    document = transfer.load_json_file(args.path)
+    return transfer.import_structure(store, actor=args.actor, document=document)
+
+
+@command("data_verify_backup")
+def _data_verify_backup(store: Store, args: argparse.Namespace) -> Any:
+    return transfer.verify_backup(args.path)
+
+
+def add_permit_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "permit")
+    issue = _leaf(group, "issue", "permit_issue")
+    issue.add_argument("--code", required=True)
+    issue.add_argument("bridge_id", type=int)
+    issue.add_argument("--vehicle", required=True)
+    issue.add_argument("--gross-t", type=float, required=True)
+    issue.add_argument("--axle-t", type=float, required=True)
+    issue.add_argument("--valid-from", required=True)
+    issue.add_argument("--valid-to", required=True)
+    for verb, target in (("use", "used"), ("expire", "expired"), ("revoke", "revoked")):
+        leaf = _leaf(group, verb, f"permit_{verb}")
+        leaf.add_argument("permit_id", type=int)
+        leaf.set_defaults(target_status=target)
+    listing = _leaf(group, "list", "permit_list")
+    listing.add_argument("--bridge-id", type=int)
+    listing.add_argument("--status", choices=permits.PERMIT_STATUSES)
+
+
+@command("permit_issue")
+def _permit_issue(store: Store, args: argparse.Namespace) -> Any:
+    return permits.issue_permit(
+        store,
+        actor=args.actor,
+        code=args.code,
+        bridge_id=args.bridge_id,
+        vehicle=args.vehicle,
+        gross_t=args.gross_t,
+        axle_t=args.axle_t,
+        valid_from=args.valid_from,
+        valid_to=args.valid_to,
+    )
+
+
+@command("permit_use")
+@command("permit_expire")
+@command("permit_revoke")
+def _permit_transition(store: Store, args: argparse.Namespace) -> Any:
+    return permits.transition_permit(
+        store, actor=args.actor, permit_id=args.permit_id, status=args.target_status
+    )
+
+
+@command("permit_list")
+def _permit_list(store: Store, args: argparse.Namespace) -> Any:
+    return permits.list_permits(store, bridge_id=args.bridge_id, status=args.status)
+
+
+def add_finding_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "finding")
+    record = _leaf(group, "record", "finding_record")
+    record.add_argument("inspection_id", type=int)
+    record.add_argument("element_id", type=int)
+    record.add_argument("--condition", type=int, required=True)
+    record.add_argument("--note", default="")
+    amend = _leaf(group, "amend", "finding_amend")
+    amend.add_argument("finding_id", type=int)
+    amend.add_argument("--condition", type=int, required=True)
+    amend.add_argument("--note", required=True)
+    listing = _leaf(group, "list", "finding_list")
+    listing.add_argument("inspection_id", type=int)
+    worst = _leaf(group, "worst", "finding_worst")
+    worst.add_argument("--limit", type=int, default=20)
+
+
+@command("finding_record")
+def _finding_record(store: Store, args: argparse.Namespace) -> Any:
+    return findings.record_finding(
+        store,
+        actor=args.actor,
+        inspection_id=args.inspection_id,
+        element_id=args.element_id,
+        condition=args.condition,
+        note=args.note,
+    )
+
+
+@command("finding_amend")
+def _finding_amend(store: Store, args: argparse.Namespace) -> Any:
+    return findings.amend_finding(
+        store,
+        actor=args.actor,
+        finding_id=args.finding_id,
+        condition=args.condition,
+        note=args.note,
+    )
+
+
+@command("finding_list")
+def _finding_list(store: Store, args: argparse.Namespace) -> Any:
+    return findings.list_findings(store, args.inspection_id)
+
+
+@command("finding_worst")
+def _finding_worst(store: Store, args: argparse.Namespace) -> Any:
+    return findings.worst_elements(store, limit=args.limit)
+
+
+def add_forecast_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "forecast")
+    element = _leaf(group, "element", "forecast_element")
+    element.add_argument("element_id", type=int)
+    element.add_argument("--years", type=int, required=True)
+    bridge = _leaf(group, "bridge", "forecast_bridge")
+    bridge.add_argument("bridge_id", type=int)
+    bridge.add_argument("--years", type=int, required=True)
+    severe = _leaf(group, "severe", "forecast_severe")
+    severe.add_argument("element_id", type=int)
+    severe.add_argument("--threshold-pct", type=float, default=10.0)
+
+    programme_group = _group(subparsers, "programme")
+    due = _leaf(programme_group, "due", "programme_due")
+    due.add_argument("--kind", required=True, choices=inspections.INSPECTION_KINDS)
+    due.add_argument("--as-of", required=True)
+    schedule = _leaf(programme_group, "schedule", "programme_schedule")
+    schedule.add_argument("--kind", required=True, choices=inspections.INSPECTION_KINDS)
+    schedule.add_argument("--inspector", required=True)
+    schedule.add_argument("--scheduled-on", required=True)
+    schedule.add_argument("--due-on", required=True)
+
+
+@command("forecast_element")
+def _forecast_element(store: Store, args: argparse.Namespace) -> Any:
+    return forecast.element_forecast(store, args.element_id, years=args.years)
+
+
+@command("forecast_bridge")
+def _forecast_bridge(store: Store, args: argparse.Namespace) -> Any:
+    return forecast.bridge_forecast(store, args.bridge_id, years=args.years)
+
+
+@command("forecast_severe")
+def _forecast_severe(store: Store, args: argparse.Namespace) -> Any:
+    return forecast.years_until_severe(store, args.element_id, threshold_pct=args.threshold_pct)
+
+
+@command("programme_due")
+def _programme_due(store: Store, args: argparse.Namespace) -> Any:
+    return programme.due_bridges(store, kind=args.kind, as_of=args.as_of)
+
+
+@command("programme_schedule")
+def _programme_schedule(store: Store, args: argparse.Namespace) -> Any:
+    return programme.schedule_programme(
+        store,
+        actor=args.actor,
+        kind=args.kind,
+        inspector=args.inspector,
+        scheduled_on=args.scheduled_on,
+        due_on=args.due_on,
+    )
+
+
+def add_priority_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "priority")
+    defects_leaf = _leaf(group, "defects", "priority_defects")
+    defects_leaf.add_argument("--as-of", required=True)
+    defects_leaf.add_argument("--limit", type=int, default=50)
+    _leaf(group, "backlog", "priority_backlog")
+    work = _leaf(group, "work", "priority_work")
+    work.add_argument("--as-of", required=True)
+
+    quality_group = _group(subparsers, "quality")
+    report = _leaf(quality_group, "report", "quality_report")
+    report.add_argument("--as-of", required=True)
+
+
+@command("priority_defects")
+def _priority_defects(store: Store, args: argparse.Namespace) -> Any:
+    return prioritisation.ranked_defects(store, as_of=args.as_of, limit=args.limit)
+
+
+@command("priority_backlog")
+def _priority_backlog(store: Store, args: argparse.Namespace) -> Any:
+    return prioritisation.backlog_value(store)
+
+
+@command("priority_work")
+def _priority_work(store: Store, args: argparse.Namespace) -> Any:
+    return prioritisation.ranked_work(store, as_of=args.as_of)
+
+
+@command("quality_report")
+def _quality_report(store: Store, args: argparse.Namespace) -> Any:
+    return quality.quality_report(store, as_of=args.as_of)
+
+
+def add_csv_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "csv")
+    _leaf(group, "bridges", "csv_bridges")
+    _leaf(group, "defects", "csv_defects")
+    _leaf(group, "work", "csv_work")
+    import_leaf = _leaf(group, "import-bridges", "csv_import")
+    import_leaf.add_argument("path")
+
+    performance_group = _group(subparsers, "performance")
+    _leaf(performance_group, "contractors", "performance_contractors")
+    _leaf(performance_group, "inspectors", "performance_inspectors")
+    history = _leaf(performance_group, "bridge-cost", "performance_bridge_cost")
+    history.add_argument("bridge_id", type=int)
+
+
+@command("csv_bridges")
+def _csv_bridges(store: Store, args: argparse.Namespace) -> Any:
+    return csv_transfer.bridges_to_csv(store).rstrip("\n")
+
+
+@command("csv_defects")
+def _csv_defects(store: Store, args: argparse.Namespace) -> Any:
+    return csv_transfer.defects_to_csv(store).rstrip("\n")
+
+
+@command("csv_work")
+def _csv_work(store: Store, args: argparse.Namespace) -> Any:
+    return csv_transfer.work_orders_to_csv(store).rstrip("\n")
+
+
+@command("csv_import")
+def _csv_import(store: Store, args: argparse.Namespace) -> Any:
+    try:
+        text = Path(args.path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise EnvironmentError_(f"cannot read {args.path}: {exc}") from exc
+    count = csv_transfer.import_bridges_csv(store, actor=args.actor, text=text)
+    return {"imported_bridges": count}
+
+
+@command("performance_contractors")
+def _performance_contractors(store: Store, args: argparse.Namespace) -> Any:
+    return performance.contractor_performance(store)
+
+
+@command("performance_inspectors")
+def _performance_inspectors(store: Store, args: argparse.Namespace) -> Any:
+    return performance.inspector_workload(store)
+
+
+@command("performance_bridge_cost")
+def _performance_bridge_cost(store: Store, args: argparse.Namespace) -> Any:
+    return performance.bridge_cost_history(store, args.bridge_id)
+
+
+def add_portfolio_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "portfolio")
+    _leaf(group, "owners", "portfolio_owners")
+    _leaf(group, "routes", "portfolio_routes")
+    ages = _leaf(group, "ages", "portfolio_ages")
+    ages.add_argument("--as-of", required=True)
+    _leaf(group, "materials", "portfolio_materials")
+    oldest = _leaf(group, "oldest", "portfolio_oldest")
+    oldest.add_argument("--limit", type=int, default=10)
+    longest = _leaf(group, "longest", "portfolio_longest")
+    longest.add_argument("--limit", type=int, default=10)
+
+    planning_group = _group(subparsers, "planning")
+    burn = _leaf(planning_group, "burn", "planning_burn")
+    burn.add_argument("--fiscal-year", type=int, required=True)
+    burn.add_argument("--as-of", required=True)
+    calendar = _leaf(planning_group, "calendar", "planning_calendar")
+    calendar.add_argument("--starts-on", required=True)
+    calendar.add_argument("--ends-on", required=True)
+    digest = _leaf(planning_group, "digest", "planning_digest")
+    digest.add_argument("--as-of", required=True)
+    digest.add_argument("--horizon-days", type=int, default=90)
+
+
+@command("portfolio_owners")
+def _portfolio_owners(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.by_owner(store)
+
+
+@command("portfolio_routes")
+def _portfolio_routes(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.by_route(store)
+
+
+@command("portfolio_ages")
+def _portfolio_ages(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.age_bands(store, as_of=args.as_of)
+
+
+@command("portfolio_materials")
+def _portfolio_materials(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.by_material(store)
+
+
+@command("portfolio_oldest")
+def _portfolio_oldest(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.oldest_bridges(store, limit=args.limit)
+
+
+@command("portfolio_longest")
+def _portfolio_longest(store: Store, args: argparse.Namespace) -> Any:
+    return portfolio.longest_bridges(store, limit=args.limit)
+
+
+@command("planning_burn")
+def _planning_burn(store: Store, args: argparse.Namespace) -> Any:
+    return planning.budget_burn(store, fiscal_year=args.fiscal_year, as_of=args.as_of)
+
+
+@command("planning_calendar")
+def _planning_calendar(store: Store, args: argparse.Namespace) -> Any:
+    return planning.closure_calendar(store, starts_on=args.starts_on, ends_on=args.ends_on)
+
+
+@command("planning_digest")
+def _planning_digest(store: Store, args: argparse.Namespace) -> Any:
+    return planning.due_digest(store, as_of=args.as_of, horizon_days=args.horizon_days)

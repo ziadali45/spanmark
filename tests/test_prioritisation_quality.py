@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+from datetime import date
+
+from spanmark import defects, prioritisation, quality, structure
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge, make_element, make_span
+
+
+def test_defect_score_exact_components() -> None:
+    score = prioritisation.defect_score(
+        severity=1,
+        discovered_on="2026-01-01",
+        element_kind="girder",
+        bridge_status="restricted",
+        as_of=date(2026, 4, 1),
+    )
+    # 90 days -> 3 age points; 100 + 3 + 20 + 15 = 138.
+    assert score["age_days"] == 90
+    assert score["score"] == 138
+
+
+def test_ranked_defects_orders_by_score(store: Store) -> None:
+    bridge = make_bridge(store)
+    span = make_span(store, bridge["id"])
+    deck = make_element(store, span["id"])
+    girder = structure.add_element(
+        store,
+        actor=ACTOR,
+        span_id=span["id"],
+        kind="girder",
+        quantity=10.0,
+        unit="each",
+        cs1=8.0,
+        cs2=1.0,
+        cs3=1.0,
+        cs4=0.0,
+    )
+    defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=deck["id"],
+        category="coating_failure",
+        severity=4,
+        discovered_on="2026-03-01",
+        description="Paint",
+        estimated_cost_cents=1000,
+    )
+    defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=girder["id"],
+        category="crack",
+        severity=1,
+        discovered_on="2026-03-01",
+        description="Crack",
+        estimated_cost_cents=9000,
+    )
+    ranked = prioritisation.ranked_defects(store, as_of="2026-03-15")
+    assert [row["severity"] for row in ranked] == [1, 4]
+    backlog = prioritisation.backlog_value(store)
+    assert backlog[0] == {
+        "severity": 1,
+        "defects": 1,
+        "estimated_cents": 9000,
+    }
+
+
+def test_quality_report_finds_gaps(store: Store) -> None:
+    make_bridge(store, code="BR-001")
+    second = make_bridge(store, code="BR-002")
+    make_span(store, second["id"])
+    report = quality.quality_report(store, as_of="2026-03-01")
+    assert report["checks"]["bridges_without_spans"] == 1
+    assert report["checks"]["spans_without_elements"] == 1
+    assert report["checks"]["bridges_without_current_rating"] == 2
+    assert report["issue_count"] >= 4
+    details = report["details"]
+    assert details["bridges_without_spans"][0]["code"] == "BR-001"
+
+
+def test_stale_open_defects(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=element["id"],
+        category="corrosion",
+        severity=3,
+        discovered_on="2024-01-01",
+        description="Rust",
+    )
+    rows = quality.stale_open_defects(store, as_of="2026-01-01", days=365)
+    assert len(rows) == 1
+    assert rows[0]["age_days"] == 731
+    assert quality.stale_open_defects(store, as_of="2024-06-01") == []
+
+
+def test_elements_never_inspected(store: Store) -> None:
+    bridge = make_bridge(store)
+    make_element(store, make_span(store, bridge["id"])["id"])
+    rows = quality.elements_never_inspected(store)
+    assert len(rows) == 1
+    assert rows[0]["kind"] == "deck"
