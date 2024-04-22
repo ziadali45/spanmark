@@ -17,10 +17,9 @@ def test_migrations_contiguous_and_applied(store: Store) -> None:
 
 
 def test_transaction_rolls_back_on_error(store: Store) -> None:
-    with pytest.raises(ValidationError):
-        with store.transaction():
-            make_bridge(store)
-            raise ValidationError("abort")
+    with pytest.raises(ValidationError), store.transaction():
+        make_bridge(store)
+        raise ValidationError("abort")
     assert bridges.list_bridges(store) == []
 
 

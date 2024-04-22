@@ -18,9 +18,7 @@ def health_check(store: Store) -> dict[str, Any]:
     bridges = store.fetch_one("SELECT COUNT(*) AS n FROM bridges")
     integrity_value = str(integrity["integrity_check"]) if integrity else "unknown"
     return {
-        "status": "ok"
-        if integrity_value == "ok" and applied_versions == expected
-        else "degraded",
+        "status": "ok" if integrity_value == "ok" and applied_versions == expected else "degraded",
         "version": __version__,
         "database": str(store.path),
         "integrity": integrity_value,
