@@ -45,6 +45,10 @@ EXPECTED_GROUPS = {
     "notify",
     "schedule",
     "renewal",
+    "compare",
+    "cost",
+    "history",
+    "outlook",
 }
 
 
