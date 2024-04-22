@@ -10,7 +10,6 @@ from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR
 
-
 IMPORT_FIELDS = (
     "code",
     "name",

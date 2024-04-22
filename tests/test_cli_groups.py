@@ -50,7 +50,7 @@ EXPECTED_GROUPS = {
 
 def test_handler_count_and_prefixes() -> None:
     prefixes = {name.split("_")[0] for name in HANDLERS}
-    assert EXPECTED_GROUPS <= prefixes | {"bridge"}
+    assert prefixes | {"bridge"} >= EXPECTED_GROUPS
     assert len(HANDLERS) >= 100
 
 
