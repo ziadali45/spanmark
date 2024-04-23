@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import calendar
 from datetime import timedelta
 from typing import Any
 
@@ -20,7 +21,8 @@ def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str,
     day = parse_date(as_of, "as_of")
     if day.year != fiscal_year:
         raise ValidationError("as_of must fall inside the fiscal year")
-    elapsed_pct = round(100.0 * day.timetuple().tm_yday / 365.0, 2)
+    days_in_year = 366 if calendar.isleap(fiscal_year) else 365
+    elapsed_pct = round(100.0 * day.timetuple().tm_yday / days_in_year, 2)
     rows = budgets.budget_utilisation(store, fiscal_year=fiscal_year)
     for row in rows:
         row["elapsed_pct"] = elapsed_pct
