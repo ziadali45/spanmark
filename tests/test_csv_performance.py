@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from spanmark import budgets, contractors, csv_transfer, performance, work_orders
-from spanmark.errors import ValidationError
+from spanmark.errors import ConflictError, ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
 
@@ -39,7 +39,7 @@ def test_csv_import_is_atomic(store: Store) -> None:
         + "\nBR-1,One,R1,Creek,2001,40,8,1,Town"
         + "\nBR-1,Duplicate,R1,Creek,2001,40,8,1,Town\n"
     )
-    with pytest.raises(Exception, match="already exists"):
+    with pytest.raises(ConflictError, match="already exists"):
         csv_transfer.import_bridges_csv(store, actor=ACTOR, text=text)
     assert csv_transfer.bridges_to_csv(store).strip() == HEADER
 

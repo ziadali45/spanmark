@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from spanmark import structure, transfer
-from spanmark.errors import ValidationError
+from spanmark.errors import EnvironmentError_, ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
 
@@ -83,5 +83,5 @@ def test_verify_backup_reports_counts(tmp_path: Path) -> None:
     assert result["integrity"] == "ok"
     assert result["counts"]["bridges"] == 1
     assert result["missing_tables"] == []
-    with pytest.raises(Exception, match="not found"):
+    with pytest.raises(EnvironmentError_, match="not found"):
         transfer.verify_backup(tmp_path / "missing.db")
