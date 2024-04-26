@@ -13,6 +13,7 @@ from typing import Any
 from spanmark.errors import ConflictError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    optional_text,
     parse_date,
     require_cents,
     require_choice,
@@ -82,7 +83,7 @@ def move_material(
                 "work_order_id": work_order_id,
                 "quantity": quantity,
                 "moved_on": day,
-                "note": note.strip()[:300],
+                "note": optional_text(note, "note", max_length=300),
             },
         )
         store.conn.execute(

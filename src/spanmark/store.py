@@ -9,9 +9,10 @@ which serialises writers and closes the check/write race.
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -59,6 +60,9 @@ def _identifier(name: str, allowed: frozenset[str], kind: str) -> str:
     return name
 
 
+_COLUMN = re.compile(r"[a-z][a-z0-9_]*\Z")
+
+
 class Store:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
@@ -74,8 +78,12 @@ class Store:
         self._depth = 0
         self._migrate()
         if str(path) != ":memory:":
-            with suppress(OSError):
+            try:
                 os.chmod(self.path, 0o600)
+            except OSError as exc:
+                raise EnvironmentError_(
+                    f"cannot restrict database permissions {path}: {exc}"
+                ) from exc
 
     def _migrate(self) -> None:
         self.conn.execute(
@@ -132,7 +140,7 @@ class Store:
         _identifier(table, TABLES, "table")
         columns = list(values)
         for column in columns:
-            if not column.replace("_", "").isalnum():
+            if _COLUMN.fullmatch(column) is None:
                 raise ValidationError(f"unknown column: {column}")
         placeholders = ", ".join("?" for _ in columns)
         sql = f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})"

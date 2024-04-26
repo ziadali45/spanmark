@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark.errors import ConflictError, StateError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_int_range, require_text
+from spanmark.validation import optional_text, require_int_range, require_text
 
 
 def record_finding(
@@ -51,7 +51,7 @@ def record_finding(
                 "inspection_id": inspection_id,
                 "element_id": element_id,
                 "condition": condition,
-                "note": note.strip()[:500],
+                "note": optional_text(note, "note", max_length=500),
             },
         )
         store.audit(actor, "record", "finding", finding_id, f"condition {condition}")

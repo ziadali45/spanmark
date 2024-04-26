@@ -17,7 +17,7 @@ from typing import Any
 import jsonschema
 
 from spanmark import bridges, structure
-from spanmark.errors import EnvironmentError_, ValidationError
+from spanmark.errors import EnvironmentError_, SpanError, ValidationError
 from spanmark.store import TABLES, Store
 
 EXPORT_TABLES = (
@@ -107,6 +107,8 @@ def import_bridges(store: Store, *, actor: str, document: dict[str, Any]) -> int
             except Exception as exc:
                 store.conn.execute("ROLLBACK TO import_row")
                 store.conn.execute("RELEASE import_row")
+                if isinstance(exc, SpanError):
+                    raise type(exc)(f"bridges[{index}]: {exc}") from None
                 raise ValidationError(f"bridges[{index}]: {exc}") from None
             store.conn.execute("RELEASE import_row")
             imported += 1
@@ -226,6 +228,8 @@ def import_structure(store: Store, *, actor: str, document: dict[str, Any]) -> d
                     )
                     elements_created += 1
             except Exception as exc:
+                if isinstance(exc, SpanError):
+                    raise type(exc)(f"spans[{span_index}]: {exc}") from None
                 raise ValidationError(f"spans[{span_index}]: {exc}") from None
     return {"spans": spans_created, "elements": elements_created}
 

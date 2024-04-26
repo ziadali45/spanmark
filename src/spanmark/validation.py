@@ -25,6 +25,14 @@ def require_text(value: str, field: str, *, max_length: int = 200) -> str:
     return text
 
 
+def optional_text(value: str, field: str, *, max_length: int) -> str:
+    """Trimmed optional text; overlong input is refused, never truncated."""
+    text = value.strip()
+    if len(text) > max_length:
+        raise ValidationError(f"{field} must be at most {max_length} characters")
+    return text
+
+
 def require_code(value: str, field: str = "code") -> str:
     code = value.strip()
     if not _CODE_RE.match(code):

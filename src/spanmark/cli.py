@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Callable
 from typing import Any, TypeAlias
@@ -244,7 +245,11 @@ def build_parser() -> argparse.ArgumentParser:
         prog="spanmark",
         description="Bridge inspection and maintenance operations",
     )
-    parser.add_argument("--db", default="spanmark.db", help="database path")
+    parser.add_argument(
+        "--db",
+        default=os.environ.get("SPANMARK_DB", "spanmark.db"),
+        help="database path (default: $SPANMARK_DB or spanmark.db)",
+    )
     parser.add_argument("--actor", default="", help="who is performing the action")
     parser.add_argument("--json", action="store_true", help="emit JSON")
     parser.add_argument("--version", action="version", version=f"spanmark {__version__}")
