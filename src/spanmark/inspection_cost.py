@@ -2,7 +2,9 @@
 
 Planning rates per inspection kind, scaled by bridge length so a
 long crossing costs more to inspect than a short culvert bridge.
-Rates are planning figures, not quotes.
+Rates are planning figures, not quotes. The programme total reads
+every non-retired bridge in one query instead of re-reading each
+bridge through the single-bridge estimator.
 """
 
 from __future__ import annotations
@@ -30,15 +32,17 @@ PER_METRE_CENTS: dict[str, int] = {
 }
 
 
-def estimate_inspection(store: Store, bridge_id: int, *, kind: str) -> dict[str, Any]:
+def _require_kind(kind: str) -> None:
     if kind not in INSPECTION_KINDS:
         raise ValidationError(f"kind must be one of {', '.join(INSPECTION_KINDS)}")
-    bridge = store.require_row("bridges", bridge_id, "bridge")
+
+
+def _estimate(bridge: dict[str, Any], kind: str) -> dict[str, Any]:
     length = float(bridge["length_m"])
     base = BASE_CENTS[kind]
     per_metre = PER_METRE_CENTS[kind]
     return {
-        "bridge_id": bridge_id,
+        "bridge_id": int(bridge["id"]),
         "bridge_code": bridge["code"],
         "kind": kind,
         "length_m": length,
@@ -48,11 +52,17 @@ def estimate_inspection(store: Store, bridge_id: int, *, kind: str) -> dict[str,
     }
 
 
+def estimate_inspection(store: Store, bridge_id: int, *, kind: str) -> dict[str, Any]:
+    _require_kind(kind)
+    return _estimate(store.require_row("bridges", bridge_id, "bridge"), kind)
+
+
 def programme_cost(store: Store, *, kind: str) -> dict[str, Any]:
-    if kind not in INSPECTION_KINDS:
-        raise ValidationError(f"kind must be one of {', '.join(INSPECTION_KINDS)}")
-    bridges = store.fetch_all("SELECT id FROM bridges WHERE status != 'retired' ORDER BY code")
-    items = [estimate_inspection(store, int(row["id"]), kind=kind) for row in bridges]
+    _require_kind(kind)
+    bridges = store.fetch_all(
+        "SELECT id, code, length_m FROM bridges WHERE status != 'retired' ORDER BY code"
+    )
+    items = [_estimate(bridge, kind) for bridge in bridges]
     return {
         "kind": kind,
         "bridges": len(items),
