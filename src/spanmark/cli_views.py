@@ -489,7 +489,7 @@ def add_system_commands(subparsers: Subparsers) -> None:
 
 @command("system_health")
 def _system_health(store: Store, args: argparse.Namespace) -> Any:
-    return health.health_check(store)
+    return health.require_healthy(store)
 
 
 @command("system_metrics")

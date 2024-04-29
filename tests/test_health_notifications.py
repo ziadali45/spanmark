@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import random
 import string
+from pathlib import Path
 
 import pytest
 
-from spanmark import demo, health, notifications
-from spanmark.errors import ValidationError
+from spanmark import cli, demo, health, notifications
+from spanmark.errors import EnvironmentError_, ValidationError
 from spanmark.store import Store
 from spanmark.validation import parse_cents, require_code
 from tests.conftest import ACTOR
@@ -18,6 +19,23 @@ def test_health_check_ok(store: Store) -> None:
     assert result["integrity"] == "ok"
     assert result["migrations_applied"] == result["migrations_expected"]
     assert result["bridges"] == 0
+
+
+def test_degraded_health_fails_loudly(store: Store) -> None:
+    assert health.require_healthy(store)["status"] == "ok"
+    store.conn.execute(
+        "DELETE FROM schema_migrations WHERE version = (SELECT MAX(version) FROM schema_migrations)"
+    )
+    assert health.health_check(store)["status"] == "degraded"
+    with pytest.raises(EnvironmentError_) as raised:
+        health.require_healthy(store)
+    assert raised.value.exit_code == 2
+    assert "degraded" in raised.value.message
+
+
+def test_cli_system_health_exit_codes(tmp_path: Path) -> None:
+    db = str(tmp_path / "health.db")
+    assert cli.main(["--db", db, "system", "health"]) == 0
 
 
 def test_digest_text_sections(store: Store) -> None:

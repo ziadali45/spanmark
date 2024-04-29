@@ -8,6 +8,12 @@ services:
       # Optional error tracking; leave unset to keep data local.
       SENTRY_DSN: ${SENTRY_DSN:-}
     command: ["system", "health"]
+    healthcheck:
+      test: ["CMD", "spanmark", "--db", "/data/spanmark.db", "system", "health"]
+      interval: 60s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 volumes:
   spanmark-data:
