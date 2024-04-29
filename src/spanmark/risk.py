@@ -71,7 +71,7 @@ def _score(row: dict[str, Any], health_index: float, day: date) -> dict[str, Any
     }
 
 
-def _risk_rows(store: Store, *, as_of: str, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
+def risk_rows(store: Store, *, as_of: str, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
     day = parse_date(as_of, "as_of")
     encoded = json.dumps(bridge_ids) if bridge_ids is not None else None
     include_retired = 1 if bridge_ids is not None else 0
@@ -87,7 +87,7 @@ def _risk_rows(store: Store, *, as_of: str, bridge_ids: list[int] | None) -> lis
 
 
 def bridge_risk(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
-    rows = _risk_rows(store, as_of=as_of, bridge_ids=[bridge_id])
+    rows = risk_rows(store, as_of=as_of, bridge_ids=[bridge_id])
     if not rows:
         raise NotFoundError(f"bridge {bridge_id} not found")
     return rows[0]
@@ -96,13 +96,13 @@ def bridge_risk(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
 def risk_ranking(store: Store, *, as_of: str, limit: int = 50) -> list[dict[str, Any]]:
     if limit < 1:
         raise ValidationError("limit must be at least 1")
-    ranked = _risk_rows(store, as_of=as_of, bridge_ids=None)
+    ranked = risk_rows(store, as_of=as_of, bridge_ids=None)
     ranked.sort(key=lambda row: (-float(row["risk_score"]), str(row["bridge_code"])))
     return ranked[:limit]
 
 
 def risk_bands(store: Store, *, as_of: str) -> dict[str, Any]:
-    ranked = _risk_rows(store, as_of=as_of, bridge_ids=None)
+    ranked = risk_rows(store, as_of=as_of, bridge_ids=None)
     bands = {"high": 0, "medium": 0, "low": 0}
     for row in ranked:
         bands[str(row["band"])] += 1
