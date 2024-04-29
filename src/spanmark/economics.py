@@ -56,7 +56,8 @@ def _value(
     }
 
 
-def _values(store: Store, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
+def bridge_values(store: Store, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
+    """Replacement values for the chosen bridges (network when None)."""
     encoded = json.dumps(bridge_ids) if bridge_ids is not None else None
     bridges = store.fetch_all(
         "SELECT id, code, length_m, width_m FROM bridges "
@@ -86,14 +87,14 @@ def _values(store: Store, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
 
 
 def replacement_value(store: Store, bridge_id: int) -> dict[str, Any]:
-    values = _values(store, [bridge_id])
+    values = bridge_values(store, [bridge_id])
     if not values:
         raise NotFoundError(f"bridge {bridge_id} not found")
     return values[0]
 
 
 def network_value(store: Store) -> dict[str, Any]:
-    values = _values(store, None)
+    values = bridge_values(store, None)
     return {
         "bridges": len(values),
         "replacement_cents": sum(int(row["replacement_cents"]) for row in values),
