@@ -161,6 +161,48 @@ class Store:
             raise NotFoundError(f"{label} {row_id} not found")
         return row
 
+    def create_row(
+        self,
+        table: str,
+        values: Mapping[str, Any],
+        *,
+        actor: str,
+        entity: str,
+        label: str,
+        detail: str,
+    ) -> dict[str, Any]:
+        """Insert, audit, and return the row as one audited write.
+
+        Callers validate and check references inside their own
+        transaction first; this is only the repeated tail every
+        register creation shares, kept here so it exists once.
+        """
+        row_id = self.insert(table, values)
+        self.audit(actor, "create", entity, row_id, detail)
+        return self.require_row(table, row_id, label)
+
+    def set_status(
+        self,
+        table: str,
+        row_id: int,
+        status: str,
+        *,
+        actor: str,
+        entity: str,
+        label: str,
+        current: str,
+    ) -> dict[str, Any]:
+        """Apply a guarded status change with its audit row.
+
+        The caller checks the transition table first; this performs
+        the update, writes the ``current -> status`` audit detail,
+        and returns the fresh row.
+        """
+        _identifier(table, TABLES, "table")
+        self.conn.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (status, row_id))
+        self.audit(actor, "status", entity, row_id, f"{current} -> {status}")
+        return self.require_row(table, row_id, label)
+
     def audit(self, actor: str, action: str, entity: str, entity_id: int, detail: str) -> None:
         # The audit write is the choke point every mutation passes, so
         # actor validation lives here once: a blank actor fails inside
