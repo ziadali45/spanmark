@@ -264,4 +264,31 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX idx_scour_bridge ON scour_readings(bridge_id, measured_on);
         """,
     ),
+    (
+        8,
+        """
+        CREATE TABLE expansion_joints (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            location TEXT NOT NULL,
+            joint_type TEXT NOT NULL,
+            movement_capacity_mm REAL NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE joint_readings (
+            id INTEGER PRIMARY KEY,
+            joint_id INTEGER NOT NULL REFERENCES expansion_joints(id),
+            measured_on TEXT NOT NULL,
+            gap_mm REAL NOT NULL,
+            temperature_c REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_joints_bridge ON expansion_joints(bridge_id, status);
+        CREATE INDEX idx_joint_readings_joint ON joint_readings(joint_id, measured_on);
+        """,
+    ),
 )
