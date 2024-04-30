@@ -45,6 +45,8 @@ TABLES = frozenset(
         "materials",
         "material_moves",
         "scour_readings",
+        "expansion_joints",
+        "joint_readings",
         "audit_log",
     }
 )
