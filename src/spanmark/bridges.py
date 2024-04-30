@@ -112,6 +112,12 @@ def set_bridge_status(store: Store, *, actor: str, bridge_id: int, status: str) 
             )
             if open_work is not None and int(open_work["n"]) > 0:
                 raise StateError("bridge has open work orders and cannot retire")
-        store.conn.execute("UPDATE bridges SET status = ? WHERE id = ?", (status, bridge_id))
-        store.audit(actor, "status", "bridge", bridge_id, f"{current} -> {status}")
-        return store.require_row("bridges", bridge_id, "bridge")
+        return store.set_status(
+            "bridges",
+            bridge_id,
+            status,
+            actor=actor,
+            entity="bridge",
+            label="bridge",
+            current=current,
+        )
