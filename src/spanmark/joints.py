@@ -118,3 +118,89 @@ def list_joints(store: Store, bridge_id: int) -> list[dict[str, Any]]:
         "SELECT * FROM expansion_joints WHERE bridge_id = ? ORDER BY code",
         (bridge_id,),
     )
+
+
+def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float) -> float:
+    """Gap corrected to the reference temperature.
+
+    A hot deck has expanded into the joint, so the measured gap is
+    smaller than the reference gap by the thermal growth since the
+    reference temperature; a cold deck has contracted away from it.
+    """
+    growth_mm = (
+        THERMAL_COEFFICIENT * bridge_length_m * 1_000.0 * (temperature_c - REFERENCE_TEMPERATURE_C)
+    )
+    return round(gap_mm + growth_mm, 2)
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    capacity = float(row["movement_capacity_mm"])
+    result: dict[str, Any] = {
+        "joint_id": int(row["id"]),
+        "bridge_id": int(row["bridge_id"]),
+        "bridge_code": row["bridge_code"],
+        "code": row["code"],
+        "joint_type": row["joint_type"],
+        "condition": int(row["condition"]),
+        "movement_capacity_mm": capacity,
+    }
+    if row["measured_on"] is None:
+        result.update({"state": "no_reading", "reference_gap_mm": None})
+        return result
+    reference = reference_gap_mm(
+        float(row["gap_mm"]), float(row["temperature_c"]), float(row["length_m"])
+    )
+    measured = parse_date(str(row["measured_on"]), "measured_on")
+    age_days = (parse_date(as_of, "as_of") - measured).days
+    if reference <= MARGIN_ALERT_MM:
+        state = "closure_risk"
+    elif reference >= capacity - MARGIN_ALERT_MM:
+        state = "over_open"
+    elif age_days > STALE_READING_DAYS:
+        state = "stale_reading"
+    else:
+        state = "moving"
+    result.update(
+        {
+            "state": state,
+            "measured_on": row["measured_on"],
+            "gap_mm": float(row["gap_mm"]),
+            "temperature_c": float(row["temperature_c"]),
+            "reference_gap_mm": reference,
+            "closure_margin_mm": reference,
+            "opening_margin_mm": round(capacity - reference, 2),
+            "reading_age_days": age_days,
+        }
+    )
+    return result
+
+
+_LATEST_READING_SQL = """
+SELECT j.*, b.code AS bridge_code, b.length_m AS length_m,
+       r.measured_on AS measured_on, r.gap_mm AS gap_mm,
+       r.temperature_c AS temperature_c
+FROM expansion_joints j
+JOIN bridges b ON b.id = j.bridge_id
+LEFT JOIN joint_readings r ON r.id = (
+    SELECT r2.id FROM joint_readings r2
+    WHERE r2.joint_id = j.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+WHERE j.status = 'in_service' AND (? IS NULL OR j.id = ?)
+ORDER BY b.code, j.code
+"""
+
+
+def joint_assessment(store: Store, joint_id: int, *, as_of: str) -> dict[str, Any]:
+    store.require_row("expansion_joints", joint_id, "expansion joint")
+    row = store.fetch_one(_LATEST_READING_SQL, (joint_id, joint_id))
+    if row is None:  # joint exists but is not in service
+        raise ValidationError("joint is not in service")
+    return _assess(row, as_of)
+
+
+def joints_needing_attention(store: Store, *, as_of: str) -> list[dict[str, Any]]:
+    """Every in-service joint whose latest reading is not 'moving'."""
+    rows = store.fetch_all(_LATEST_READING_SQL, (None, None))
+    assessed = [_assess(row, as_of) for row in rows]
+    return [row for row in assessed if row["state"] != "moving"]
