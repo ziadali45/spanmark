@@ -284,6 +284,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_views.add_cost_commands(subparsers)
     cli_views.add_history_commands(subparsers)
     cli_views.add_outlook_commands(subparsers)
+    cli_registers.add_joint_commands(subparsers)
     return parser
 
 
@@ -314,4 +315,4 @@ def main(argv: list[str] | None = None) -> int:
 
 # Imported last: command modules register their handlers against the
 # registry defined above, so they can only load once it exists.
-from spanmark import cli_ops, cli_views  # noqa: E402
+from spanmark import cli_ops, cli_registers, cli_views  # noqa: E402
