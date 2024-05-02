@@ -130,3 +130,81 @@ def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:
     installed = parse_date(installed_on, "installed_on")
     return add_months(installed, design_life_years * 12).isoformat()
+
+
+_LATEST_OFFSET_SQL = """
+SELECT be.*, b.code AS bridge_code,
+       r.measured_on AS reading_on, r.offset_mm AS offset_mm,
+       r.rotation_mrad AS rotation_mrad
+FROM bearings be
+JOIN bridges b ON b.id = be.bridge_id
+LEFT JOIN bearing_readings r ON r.id = (
+    SELECT r2.id FROM bearing_readings r2
+    WHERE r2.bearing_id = be.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+WHERE be.status = 'in_service' AND (? IS NULL OR be.id = ?)
+ORDER BY b.code, be.code
+"""
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    due = replacement_due_on(str(row["installed_on"]), int(row["design_life_years"]))
+    remaining = (parse_date(due, "due_on") - parse_date(as_of, "as_of")).days
+    offset = float(row["offset_mm"]) if row["offset_mm"] is not None else None
+    if remaining < 0:
+        state = "overdue"
+    elif offset is not None and abs(offset) >= OFFSET_ALERT_MM:
+        state = "offset_alert"
+    elif remaining <= DUE_SOON_DAYS:
+        state = "due_soon"
+    else:
+        state = "in_life"
+    return {
+        "bearing_id": int(row["id"]),
+        "bridge_id": int(row["bridge_id"]),
+        "bridge_code": row["bridge_code"],
+        "code": row["code"],
+        "bearing_type": row["bearing_type"],
+        "condition": int(row["condition"]),
+        "installed_on": row["installed_on"],
+        "replacement_due_on": due,
+        "remaining_days": remaining,
+        "state": state,
+        "latest_offset_mm": offset,
+        "latest_rotation_mrad": (
+            float(row["rotation_mrad"]) if row["rotation_mrad"] is not None else None
+        ),
+        "replacement_cents": REPLACEMENT_CENTS[str(row["bearing_type"])],
+    }
+
+
+def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str, Any]:
+    store.require_row("bearings", bearing_id, "bearing")
+    row = store.fetch_one(_LATEST_OFFSET_SQL, (bearing_id, bearing_id))
+    if row is None:
+        raise ValidationError("bearing is not in service")
+    return _assess(row, as_of)
+
+
+def replacement_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Bearings due within the horizon, costed by due year."""
+    if horizon_years < 0 or horizon_years > 50:
+        raise ValidationError("horizon_years must be between 0 and 50")
+    rows = store.fetch_all(_LATEST_OFFSET_SQL, (None, None))
+    assessed = [_assess(row, as_of) for row in rows]
+    horizon_days = horizon_years * 366
+    due = [row for row in assessed if int(row["remaining_days"]) <= horizon_days]
+    due.sort(key=lambda row: (str(row["replacement_due_on"]), str(row["bridge_code"])))
+    by_year: dict[str, int] = {}
+    for row in due:
+        year = str(row["replacement_due_on"])[:4]
+        by_year[year] = by_year.get(year, 0) + int(row["replacement_cents"])
+    return {
+        "as_of": as_of,
+        "horizon_years": horizon_years,
+        "bearings_due": len(due),
+        "total_cents": sum(int(row["replacement_cents"]) for row in due),
+        "by_year_cents": by_year,
+        "items": due,
+    }
