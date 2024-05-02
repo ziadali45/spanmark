@@ -47,6 +47,8 @@ TABLES = frozenset(
         "scour_readings",
         "expansion_joints",
         "joint_readings",
+        "bearings",
+        "bearing_readings",
         "audit_log",
     }
 )
