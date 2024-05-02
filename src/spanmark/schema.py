@@ -291,4 +291,33 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX idx_joint_readings_joint ON joint_readings(joint_id, measured_on);
         """,
     ),
+    (
+        9,
+        """
+        CREATE TABLE bearings (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            location TEXT NOT NULL,
+            bearing_type TEXT NOT NULL,
+            installed_on TEXT NOT NULL,
+            design_life_years INTEGER NOT NULL,
+            vertical_capacity_kn REAL NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE bearing_readings (
+            id INTEGER PRIMARY KEY,
+            bearing_id INTEGER NOT NULL REFERENCES bearings(id),
+            measured_on TEXT NOT NULL,
+            offset_mm REAL NOT NULL,
+            rotation_mrad REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_bearings_bridge ON bearings(bridge_id, status);
+        CREATE INDEX idx_bearing_readings_bearing
+            ON bearing_readings(bearing_id, measured_on);
+        """,
+    ),
 )
