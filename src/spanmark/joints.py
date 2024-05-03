@@ -11,7 +11,6 @@ its design range in cold weather.
 
 from __future__ import annotations
 
-import math
 import sqlite3
 from typing import Any
 
@@ -21,6 +20,7 @@ from spanmark.validation import (
     parse_date,
     require_choice,
     require_code,
+    require_finite_range,
     require_int_range,
     require_positive,
     require_text,
@@ -87,10 +87,8 @@ def record_reading(
     temperature_c: float,
     measured_by: str,
 ) -> dict[str, Any]:
-    if not math.isfinite(gap_mm) or gap_mm < 0 or gap_mm > 2_000:
-        raise ValidationError("gap_mm must be between 0 and 2000")
-    if not math.isfinite(temperature_c) or temperature_c < -40 or temperature_c > 60:
-        raise ValidationError("temperature_c must be between -40 and 60")
+    gap_mm = require_finite_range(gap_mm, "gap_mm", 0, 2_000)
+    temperature_c = require_finite_range(temperature_c, "temperature_c", -40, 60)
     values: dict[str, Any] = {
         "joint_id": joint_id,
         "measured_on": parse_date(measured_on, "measured_on").isoformat(),

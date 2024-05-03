@@ -9,7 +9,6 @@ figures per bearing type, stated in one table.
 
 from __future__ import annotations
 
-import math
 import sqlite3
 from typing import Any
 
@@ -20,6 +19,7 @@ from spanmark.validation import (
     parse_date,
     require_choice,
     require_code,
+    require_finite_range,
     require_int_range,
     require_positive,
     require_text,
@@ -94,10 +94,8 @@ def record_offset(
     rotation_mrad: float,
     measured_by: str,
 ) -> dict[str, Any]:
-    if not math.isfinite(offset_mm) or abs(offset_mm) > 500:
-        raise ValidationError("offset_mm must be between -500 and 500")
-    if not math.isfinite(rotation_mrad) or abs(rotation_mrad) > 100:
-        raise ValidationError("rotation_mrad must be between -100 and 100")
+    offset_mm = require_finite_range(offset_mm, "offset_mm", -500, 500)
+    rotation_mrad = require_finite_range(rotation_mrad, "rotation_mrad", -100, 100)
     values: dict[str, Any] = {
         "bearing_id": bearing_id,
         "measured_on": parse_date(measured_on, "measured_on").isoformat(),
