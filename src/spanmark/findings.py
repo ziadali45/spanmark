@@ -45,17 +45,14 @@ def record_finding(
         )
         if clash is not None:
             raise ConflictError("this inspection already has a finding for the element")
-        finding_id = store.insert(
-            "findings",
-            {
-                "inspection_id": inspection_id,
-                "element_id": element_id,
-                "condition": condition,
-                "note": optional_text(note, "note", max_length=500),
-            },
-        )
-        store.audit(actor, "record", "finding", finding_id, f"condition {condition}")
-        return store.require_row("findings", finding_id, "finding")
+        values = {
+            "inspection_id": inspection_id,
+            "element_id": element_id,
+            "condition": condition,
+            "note": optional_text(note, "note", max_length=500),
+        }
+        detail = f"condition {condition}"
+        return store.create_row("findings", values, actor, "finding", detail, "record")
 
 
 def amend_finding(

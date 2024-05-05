@@ -56,11 +56,9 @@ def create_bridge(
     }
     with store.transaction():
         try:
-            bridge_id = store.insert("bridges", values)
+            return store.create_row("bridges", values, actor, "bridge", str(values["code"]))
         except sqlite3.IntegrityError:
             raise ConflictError(f"bridge code {values['code']} already exists") from None
-        store.audit(actor, "create", "bridge", bridge_id, str(values["code"]))
-        return store.require_row("bridges", bridge_id, "bridge")
 
 
 def get_bridge(store: Store, bridge_id: int) -> dict[str, Any]:

@@ -60,9 +60,8 @@ def record_rating(
     }
     with store.transaction():
         store.require_row("bridges", bridge_id, "bridge")
-        rating_id = store.insert("load_ratings", values)
-        store.audit(actor, "record", "load_rating", rating_id, f"posted {posted}")
-        return store.require_row("load_ratings", rating_id, "load rating")
+        detail = f"posted {posted}"
+        return store.create_row("load_ratings", values, actor, "load_rating", detail, "record")
 
 
 def current_rating(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any] | None:
