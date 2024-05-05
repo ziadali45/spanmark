@@ -72,9 +72,8 @@ def report_defect(
             )
             if owner is None or int(owner["bridge_id"]) != int(inspection["bridge_id"]):
                 raise ValidationError("inspection belongs to a different bridge")
-        defect_id = store.insert("defects", values)
-        store.audit(actor, "report", "defect", defect_id, f"severity {severity}")
-        return store.require_row("defects", defect_id, "defect")
+        detail = f"severity {severity}"
+        return store.create_row("defects", values, actor, "defect", detail, "report")
 
 
 def transition_defect(store: Store, *, actor: str, defect_id: int, status: str) -> dict[str, Any]:
@@ -83,9 +82,7 @@ def transition_defect(store: Store, *, actor: str, defect_id: int, status: str) 
         defect = store.require_row("defects", defect_id, "defect")
         current = str(defect["status"])
         require_transition(DEFECT_TRANSITIONS, label="defect", current=current, target=status)
-        store.conn.execute("UPDATE defects SET status = ? WHERE id = ?", (status, defect_id))
-        store.audit(actor, "status", "defect", defect_id, f"{current} -> {status}")
-        return store.require_row("defects", defect_id, "defect")
+        return store.set_status("defects", defect_id, status, actor, "defect", current)
 
 
 def list_defects(

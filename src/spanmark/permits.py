@@ -87,11 +87,10 @@ def issue_permit(
             "fee_cents": fee_cents(gross, float(posted) if posted is not None else None),
         }
         try:
-            permit_id = store.insert("permits", values)
+            detail = str(values["code"])
+            return store.create_row("permits", values, actor, "permit", detail, "issue")
         except sqlite3.IntegrityError:
             raise ConflictError(f"permit code {values['code']} already exists") from None
-        store.audit(actor, "issue", "permit", permit_id, str(values["code"]))
-        return store.require_row("permits", permit_id, "permit")
 
 
 def transition_permit(store: Store, *, actor: str, permit_id: int, status: str) -> dict[str, Any]:
@@ -100,9 +99,7 @@ def transition_permit(store: Store, *, actor: str, permit_id: int, status: str) 
         permit = store.require_row("permits", permit_id, "permit")
         current = str(permit["status"])
         require_transition(PERMIT_TRANSITIONS, label="permit", current=current, target=status)
-        store.conn.execute("UPDATE permits SET status = ? WHERE id = ?", (status, permit_id))
-        store.audit(actor, "status", "permit", permit_id, f"{current} -> {status}")
-        return store.require_row("permits", permit_id, "permit")
+        return store.set_status("permits", permit_id, status, actor, "permit", current)
 
 
 def list_permits(

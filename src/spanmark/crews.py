@@ -42,11 +42,9 @@ def create_crew(
     }
     with store.transaction():
         try:
-            crew_id = store.insert("crews", values)
+            return store.create_row("crews", values, actor, "crew", str(values["code"]))
         except sqlite3.IntegrityError:
             raise ConflictError(f"crew code {values['code']} already exists") from None
-        store.audit(actor, "create", "crew", crew_id, str(values["code"]))
-        return store.require_row("crews", crew_id, "crew")
 
 
 def book_crew(
@@ -77,18 +75,15 @@ def book_crew(
         )
         if clash is not None:
             raise ConflictError(f"crew already booked in booking {clash['id']}")
-        booking_id = store.insert(
-            "crew_bookings",
-            {
-                "crew_id": crew_id,
-                "work_order_id": work_order_id,
-                "starts_on": starts.isoformat(),
-                "ends_on": ends.isoformat(),
-                "status": "booked",
-            },
-        )
-        store.audit(actor, "book", "crew_booking", booking_id, f"crew {crew_id}")
-        return store.require_row("crew_bookings", booking_id, "crew booking")
+        values = {
+            "crew_id": crew_id,
+            "work_order_id": work_order_id,
+            "starts_on": starts.isoformat(),
+            "ends_on": ends.isoformat(),
+            "status": "booked",
+        }
+        detail = f"crew {crew_id}"
+        return store.create_row("crew_bookings", values, actor, "crew_booking", detail, "book")
 
 
 def transition_booking(store: Store, *, actor: str, booking_id: int, status: str) -> dict[str, Any]:
@@ -97,9 +92,7 @@ def transition_booking(store: Store, *, actor: str, booking_id: int, status: str
         booking = store.require_row("crew_bookings", booking_id, "crew booking")
         current = str(booking["status"])
         require_transition(BOOKING_TRANSITIONS, label="booking", current=current, target=status)
-        store.conn.execute("UPDATE crew_bookings SET status = ? WHERE id = ?", (status, booking_id))
-        store.audit(actor, "status", "crew_booking", booking_id, f"{current} -> {status}")
-        return store.require_row("crew_bookings", booking_id, "crew booking")
+        return store.set_status("crew_bookings", booking_id, status, actor, "crew_booking", current)
 
 
 def crew_schedule(
