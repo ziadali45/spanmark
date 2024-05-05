@@ -55,9 +55,8 @@ def register_document(
         )
         if duplicate is not None:
             raise ValidationError("this reference is already registered for the bridge")
-        document_id = store.insert("documents", values)
-        store.audit(actor, "register", "document", document_id, str(values["kind"]))
-        return store.require_row("documents", document_id, "document")
+        detail = str(values["kind"])
+        return store.create_row("documents", values, actor, "document", detail, "register")
 
 
 def list_documents(
