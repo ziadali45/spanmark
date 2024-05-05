@@ -9,7 +9,7 @@ from typing import Any
 from spanmark import budgets, inspections, ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import parse_date, require_window
 
 
 def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str, Any]]:
@@ -34,10 +34,7 @@ def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str,
 
 
 def closure_calendar(store: Store, *, starts_on: str, ends_on: str) -> list[dict[str, Any]]:
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    starts, ends = require_window(starts_on, ends_on)
     return store.fetch_all(
         """
         SELECT c.id, b.code AS bridge_code, b.route, c.kind,
@@ -55,10 +52,7 @@ def closure_calendar(store: Store, *, starts_on: str, ends_on: str) -> list[dict
 
 def route_closure_days(store: Store, *, starts_on: str, ends_on: str) -> list[dict[str, Any]]:
     """Planned closure-days per route in a window, clipped to it."""
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    starts, ends = require_window(starts_on, ends_on)
     return store.fetch_all(
         """
         SELECT b.route, COUNT(*) AS closures,
