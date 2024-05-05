@@ -71,11 +71,10 @@ def add_span(
         if existing + values["length_m"] > float(bridge["length_m"]) + 1e-9:
             raise ValidationError("span lengths would exceed the bridge length")
         try:
-            span_id = store.insert("spans", values)
+            detail = f"bridge {bridge_id} span {number}"
+            return store.create_row("spans", values, actor, "span", detail)
         except sqlite3.IntegrityError:
             raise ConflictError(f"span {number} already exists on this bridge") from None
-        store.audit(actor, "create", "span", span_id, f"bridge {bridge_id} span {number}")
-        return store.require_row("spans", span_id, "span")
 
 
 def list_spans(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -121,11 +120,10 @@ def add_element(
     with store.transaction():
         store.require_row("spans", span_id, "span")
         try:
-            element_id = store.insert("elements", values)
+            detail = f"span {span_id} {kind}"
+            return store.create_row("elements", values, actor, "element", detail)
         except sqlite3.IntegrityError:
             raise ConflictError(f"element {kind} already exists on this span") from None
-        store.audit(actor, "create", "element", element_id, f"span {span_id} {kind}")
-        return store.require_row("elements", element_id, "element")
 
 
 def update_element_condition(

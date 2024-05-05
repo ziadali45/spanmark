@@ -67,9 +67,7 @@ def schedule_inspection(
         )
         if clash is not None:
             raise ValidationError(f"an open {kind} inspection already exists for this bridge")
-        inspection_id = store.insert("inspections", values)
-        store.audit(actor, "schedule", "inspection", inspection_id, kind)
-        return store.require_row("inspections", inspection_id, "inspection")
+        return store.create_row("inspections", values, actor, "inspection", kind, "schedule")
 
 
 def _transition(

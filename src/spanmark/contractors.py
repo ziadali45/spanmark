@@ -34,11 +34,10 @@ def create_contractor(
     }
     with store.transaction():
         try:
-            contractor_id = store.insert("contractors", values)
+            detail = str(values["code"])
+            return store.create_row("contractors", values, actor, "contractor", detail)
         except sqlite3.IntegrityError:
             raise ConflictError(f"contractor code {values['code']} already exists") from None
-        store.audit(actor, "create", "contractor", contractor_id, str(values["code"]))
-        return store.require_row("contractors", contractor_id, "contractor")
 
 
 def list_contractors(store: Store, *, active_only: bool = False) -> list[dict[str, Any]]:
