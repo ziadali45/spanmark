@@ -64,12 +64,7 @@ def register_joint(
         store.require_row("bridges", bridge_id, "bridge")
         try:
             return store.create_row(
-                "expansion_joints",
-                values,
-                actor=actor,
-                entity="expansion_joint",
-                label="expansion joint",
-                detail=str(values["code"]),
+                "expansion_joints", values, actor, "expansion_joint", str(values["code"])
             )
         except sqlite3.IntegrityError:
             raise ConflictError(
@@ -100,14 +95,8 @@ def record_reading(
         joint = store.require_row("expansion_joints", joint_id, "expansion joint")
         if joint["status"] != "in_service":
             raise ValidationError(f"joint is {joint['status']}, not in service")
-        return store.create_row(
-            "joint_readings",
-            values,
-            actor=actor,
-            entity="joint_reading",
-            label="joint reading",
-            detail=f"gap {gap_mm:g} mm at {temperature_c:g} C",
-        )
+        detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
+        return store.create_row("joint_readings", values, actor, "joint_reading", detail)
 
 
 def list_joints(store: Store, bridge_id: int) -> list[dict[str, Any]]:

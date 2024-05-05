@@ -70,14 +70,7 @@ def register_bearing(
     with store.transaction():
         store.require_row("bridges", bridge_id, "bridge")
         try:
-            return store.create_row(
-                "bearings",
-                values,
-                actor=actor,
-                entity="bearing",
-                label="bearing",
-                detail=str(values["code"]),
-            )
+            return store.create_row("bearings", values, actor, "bearing", str(values["code"]))
         except sqlite3.IntegrityError:
             raise ConflictError(
                 f"bearing code {values['code']} already exists on bridge {bridge_id}"
@@ -107,14 +100,8 @@ def record_offset(
         bearing = store.require_row("bearings", bearing_id, "bearing")
         if bearing["status"] != "in_service":
             raise ValidationError(f"bearing is {bearing['status']}, not in service")
-        return store.create_row(
-            "bearing_readings",
-            values,
-            actor=actor,
-            entity="bearing_reading",
-            label="bearing reading",
-            detail=f"offset {offset_mm:g} mm",
-        )
+        detail = f"offset {offset_mm:g} mm"
+        return store.create_row("bearing_readings", values, actor, "bearing_reading", detail)
 
 
 def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
