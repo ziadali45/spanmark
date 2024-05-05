@@ -13,7 +13,7 @@ from typing import Any
 from spanmark.errors import ConflictError, ValidationError
 from spanmark.store import Store
 from spanmark.transitions import require_transition
-from spanmark.validation import parse_date, require_choice, require_text
+from spanmark.validation import parse_date, require_choice, require_text, require_window
 
 CLOSURE_KINDS = ("full", "partial", "lane")
 CLOSURE_STATUSES = ("planned", "active", "lifted", "cancelled")
@@ -37,10 +37,7 @@ def plan_closure(
     detour: str = "",
 ) -> dict[str, Any]:
     kind = require_choice(kind, "kind", CLOSURE_KINDS)
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    starts, ends = require_window(starts_on, ends_on)
     if kind == "full" and not detour.strip():
         raise ValidationError("a full closure requires a detour description")
     values: dict[str, Any] = {

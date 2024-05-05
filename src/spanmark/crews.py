@@ -15,11 +15,11 @@ from spanmark.errors import ConflictError, StateError, ValidationError
 from spanmark.store import Store
 from spanmark.transitions import require_transition
 from spanmark.validation import (
-    parse_date,
     require_choice,
     require_code,
     require_int_range,
     require_text,
+    require_window,
 )
 
 BOOKING_STATUSES = ("booked", "done", "cancelled")
@@ -58,10 +58,7 @@ def book_crew(
     starts_on: str,
     ends_on: str,
 ) -> dict[str, Any]:
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    starts, ends = require_window(starts_on, ends_on)
     with store.transaction():
         crew = store.require_row("crews", crew_id, "crew")
         if not crew["active"]:
@@ -109,8 +106,8 @@ def crew_schedule(
     store: Store, crew_id: int, *, starts_on: str, ends_on: str
 ) -> list[dict[str, Any]]:
     store.require_row("crews", crew_id, "crew")
-    starts = parse_date(starts_on, "starts_on").isoformat()
-    ends = parse_date(ends_on, "ends_on").isoformat()
+    window = require_window(starts_on, ends_on)
+    starts, ends = window[0].isoformat(), window[1].isoformat()
     return store.fetch_all(
         """
         SELECT bk.*, w.code AS work_code, b.code AS bridge_code
