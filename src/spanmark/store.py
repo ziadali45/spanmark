@@ -169,32 +169,25 @@ class Store:
         self,
         table: str,
         values: Mapping[str, Any],
-        *,
         actor: str,
         entity: str,
-        label: str,
         detail: str,
+        action: str = "create",
     ) -> dict[str, Any]:
         """Insert, audit, and return the row as one audited write.
 
         Callers validate and check references inside their own
         transaction first; this is only the repeated tail every
-        register creation shares, kept here so it exists once.
+        register creation shares, kept here so it exists once. The
+        human label is the entity name with spaces, so callers do
+        not repeat it.
         """
         row_id = self.insert(table, values)
-        self.audit(actor, "create", entity, row_id, detail)
-        return self.require_row(table, row_id, label)
+        self.audit(actor, action, entity, row_id, detail)
+        return self.require_row(table, row_id, entity.replace("_", " "))
 
     def set_status(
-        self,
-        table: str,
-        row_id: int,
-        status: str,
-        *,
-        actor: str,
-        entity: str,
-        label: str,
-        current: str,
+        self, table: str, row_id: int, status: str, actor: str, entity: str, current: str
     ) -> dict[str, Any]:
         """Apply a guarded status change with its audit row.
 
@@ -205,7 +198,7 @@ class Store:
         _identifier(table, TABLES, "table")
         self.conn.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (status, row_id))
         self.audit(actor, "status", entity, row_id, f"{current} -> {status}")
-        return self.require_row(table, row_id, label)
+        return self.require_row(table, row_id, entity.replace("_", " "))
 
     def audit(self, actor: str, action: str, entity: str, entity_id: int, detail: str) -> None:
         # The audit write is the choke point every mutation passes, so
