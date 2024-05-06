@@ -200,6 +200,35 @@ class Store:
         self.audit(actor, "status", entity, row_id, f"{current} -> {status}")
         return self.require_row(table, row_id, entity.replace("_", " "))
 
+    def update_row(
+        self,
+        table: str,
+        row_id: int,
+        values: Mapping[str, Any],
+        actor: str,
+        entity: str,
+        detail: str,
+        action: str,
+    ) -> dict[str, Any]:
+        """Update columns, audit, and return the row as one write.
+
+        Column names pass the same closed check as inserts; values
+        are always bound parameters. Side effects on other tables
+        stay in the caller, inside the same transaction.
+        """
+        _identifier(table, TABLES, "table")
+        columns = list(values)
+        for column in columns:
+            if _COLUMN.fullmatch(column) is None:
+                raise ValidationError(f"unknown column: {column}")
+        assignments = ", ".join(f"{column} = ?" for column in columns)
+        self.conn.execute(
+            f"UPDATE {table} SET {assignments} WHERE id = ?",
+            [values[column] for column in columns] + [row_id],
+        )
+        self.audit(actor, action, entity, row_id, detail)
+        return self.require_row(table, row_id, entity.replace("_", " "))
+
     def audit(self, actor: str, action: str, entity: str, entity_id: int, detail: str) -> None:
         # The audit write is the choke point every mutation passes, so
         # actor validation lives here once: a blank actor fails inside

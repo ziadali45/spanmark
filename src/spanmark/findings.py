@@ -62,18 +62,9 @@ def amend_finding(
     note = require_text(note, "note", max_length=500)
     with store.transaction():
         finding = store.require_row("findings", finding_id, "finding")
-        store.conn.execute(
-            "UPDATE findings SET condition = ?, note = ? WHERE id = ?",
-            (condition, note, finding_id),
-        )
-        store.audit(
-            actor,
-            "amend",
-            "finding",
-            finding_id,
-            f"{finding['condition']} -> {condition}",
-        )
-        return store.require_row("findings", finding_id, "finding")
+        values = {"condition": condition, "note": note}
+        detail = f"{finding['condition']} -> {condition}"
+        return store.update_row("findings", finding_id, values, actor, "finding", detail, "amend")
 
 
 def list_findings(store: Store, inspection_id: int) -> list[dict[str, Any]]:
