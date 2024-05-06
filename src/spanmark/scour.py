@@ -39,9 +39,8 @@ def record_reading(
     }
     with store.transaction():
         store.require_row("bridges", bridge_id, "bridge")
-        reading_id = store.insert("scour_readings", values)
-        store.audit(actor, "measure", "scour_reading", reading_id, f"{depth_m} m")
-        return store.require_row("scour_readings", reading_id, "scour reading")
+        detail = f"{depth_m} m"
+        return store.create_row("scour_readings", values, actor, "scour_reading", detail, "measure")
 
 
 def pier_trend(store: Store, bridge_id: int, pier_ref: str) -> dict[str, Any]:

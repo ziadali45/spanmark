@@ -65,9 +65,7 @@ def plan_closure(
         )
         if clash is not None:
             raise ConflictError(f"closure overlaps existing {clash['kind']} closure {clash['id']}")
-        closure_id = store.insert("closures", values)
-        store.audit(actor, "plan", "closure", closure_id, kind)
-        return store.require_row("closures", closure_id, "closure")
+        return store.create_row("closures", values, actor, "closure", kind, "plan")
 
 
 def transition_closure(store: Store, *, actor: str, closure_id: int, status: str) -> dict[str, Any]:

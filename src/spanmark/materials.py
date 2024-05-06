@@ -46,11 +46,10 @@ def create_material(
     }
     with store.transaction():
         try:
-            material_id = store.insert("materials", values)
+            detail = str(values["code"])
+            return store.create_row("materials", values, actor, "material", detail)
         except sqlite3.IntegrityError:
             raise ConflictError(f"material code {values['code']} already exists") from None
-        store.audit(actor, "create", "material", material_id, str(values["code"]))
-        return store.require_row("materials", material_id, "material")
 
 
 def move_material(

@@ -49,9 +49,7 @@ def install_sign(
     }
     with store.transaction():
         store.require_row("bridges", bridge_id, "bridge")
-        sign_id = store.insert("signs", values)
-        store.audit(actor, "install", "sign", sign_id, kind)
-        return store.require_row("signs", sign_id, "sign")
+        return store.create_row("signs", values, actor, "sign", kind, "install")
 
 
 def list_signs(
