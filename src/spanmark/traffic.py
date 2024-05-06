@@ -32,9 +32,8 @@ def record_count(
     }
     with store.transaction():
         store.require_row("bridges", bridge_id, "bridge")
-        count_id = store.insert("traffic_counts", values)
-        store.audit(actor, "count", "traffic_count", count_id, str(vehicles_per_day))
-        return store.require_row("traffic_counts", count_id, "traffic count")
+        detail = str(vehicles_per_day)
+        return store.create_row("traffic_counts", values, actor, "traffic_count", detail, "count")
 
 
 def latest_count(store: Store, bridge_id: int) -> dict[str, Any] | None:

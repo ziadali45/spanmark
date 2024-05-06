@@ -53,11 +53,9 @@ def create_budget(
     }
     with store.transaction():
         try:
-            budget_id = store.insert("budgets", values)
+            return store.create_row("budgets", values, actor, "budget", category)
         except sqlite3.IntegrityError:
             raise ConflictError(f"budget for {fiscal_year} {category} already exists") from None
-        store.audit(actor, "create", "budget", budget_id, category)
-        return store.require_row("budgets", budget_id, "budget")
 
 
 def budget_utilisation(store: Store, *, fiscal_year: int | None = None) -> list[dict[str, Any]]:
