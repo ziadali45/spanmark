@@ -54,12 +54,11 @@ def set_contractor_active(
         contractor = store.require_row("contractors", contractor_id, "contractor")
         if bool(contractor["active"]) == active:
             raise ValidationError(f"contractor is already {'active' if active else 'inactive'}")
-        store.conn.execute(
-            "UPDATE contractors SET active = ? WHERE id = ?",
-            (1 if active else 0, contractor_id),
+        values = {"active": 1 if active else 0}
+        action = "active" if active else "inactive"
+        return store.update_row(
+            "contractors", contractor_id, values, actor, "contractor", "", action
         )
-        store.audit(actor, "active" if active else "inactive", "contractor", contractor_id, "")
-        return store.require_row("contractors", contractor_id, "contractor")
 
 
 def require_assignable(store: Store, contractor_id: int, start: date) -> dict[str, Any]:

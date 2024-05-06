@@ -139,12 +139,11 @@ def update_element_condition(
     with store.transaction():
         element = store.require_row("elements", element_id, "element")
         _check_condition_quantities(float(element["quantity"]), cs1, cs2, cs3, cs4)
-        store.conn.execute(
-            "UPDATE elements SET cs1 = ?, cs2 = ?, cs3 = ?, cs4 = ? WHERE id = ?",
-            (cs1, cs2, cs3, cs4, element_id),
+        values = {"cs1": cs1, "cs2": cs2, "cs3": cs3, "cs4": cs4}
+        detail = f"cs4={cs4:g}"
+        return store.update_row(
+            "elements", element_id, values, actor, "element", detail, "condition"
         )
-        store.audit(actor, "condition", "element", element_id, f"cs4={cs4:g}")
-        return store.require_row("elements", element_id, "element")
 
 
 def list_elements(store: Store, bridge_id: int) -> list[dict[str, Any]]:
