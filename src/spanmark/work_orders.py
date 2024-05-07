@@ -80,11 +80,10 @@ def create_work_order(
             if owner is None or int(owner["bridge_id"]) != bridge_id:
                 raise ValidationError("defect belongs to a different bridge")
         try:
-            order_id = store.insert("work_orders", values)
+            detail = str(values["code"])
+            return store.create_row("work_orders", values, actor, "work_order", detail)
         except sqlite3.IntegrityError:
             raise ConflictError(f"work order code {values['code']} already exists") from None
-        store.audit(actor, "create", "work_order", order_id, str(values["code"]))
-        return store.require_row("work_orders", order_id, "work order")
 
 
 def _move(store: Store, order: dict[str, Any], target: str) -> None:
@@ -101,15 +100,14 @@ def approve_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, 
             remaining = budgets.remaining_cents(store, int(order["budget_id"]))
             if int(order["estimated_cents"]) > remaining:
                 raise ValidationError(f"estimate exceeds the budget remaining ({remaining} cents)")
-        store.conn.execute("UPDATE work_orders SET status = 'approved' WHERE id = ?", (order_id,))
         if order["defect_id"] is not None:
             store.conn.execute(
                 "UPDATE defects SET status = 'repair_planned' "
                 "WHERE id = ? AND status IN ('open', 'monitor')",
                 (int(order["defect_id"]),),
             )
-        store.audit(actor, "approve", "work_order", order_id, "")
-        return store.require_row("work_orders", order_id, "work order")
+        values = {"status": "approved"}
+        return store.update_row("work_orders", order_id, values, actor, "work_order", "", "approve")
 
 
 def assign_contractor(
@@ -121,13 +119,15 @@ def assign_contractor(
         if order["status"] not in ("approved", "scheduled"):
             raise StateError("only approved or scheduled work can be assigned")
         contractors.require_assignable(store, contractor_id, start)
-        store.conn.execute(
-            "UPDATE work_orders SET contractor_id = ?, planned_start = ?, "
-            "status = 'scheduled' WHERE id = ?",
-            (contractor_id, start.isoformat(), order_id),
+        values = {
+            "contractor_id": contractor_id,
+            "planned_start": start.isoformat(),
+            "status": "scheduled",
+        }
+        detail = f"contractor {contractor_id}"
+        return store.update_row(
+            "work_orders", order_id, values, actor, "work_order", detail, "assign"
         )
-        store.audit(actor, "assign", "work_order", order_id, f"contractor {contractor_id}")
-        return store.require_row("work_orders", order_id, "work order")
 
 
 def start_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
@@ -136,11 +136,8 @@ def start_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, An
         _move(store, order, "in_progress")
         if order["contractor_id"] is None:
             raise StateError("work order has no contractor assigned")
-        store.conn.execute(
-            "UPDATE work_orders SET status = 'in_progress' WHERE id = ?", (order_id,)
-        )
-        store.audit(actor, "start", "work_order", order_id, "")
-        return store.require_row("work_orders", order_id, "work order")
+        values = {"status": "in_progress"}
+        return store.update_row("work_orders", order_id, values, actor, "work_order", "", "start")
 
 
 def complete_work_order(
@@ -160,25 +157,26 @@ def complete_work_order(
             str(order["planned_start"]), "planned_start"
         ):
             raise ValidationError("completed_on must not be before planned_start")
-        store.conn.execute(
-            "UPDATE work_orders SET status = 'completed', actual_cents = ?, "
-            "completed_on = ? WHERE id = ?",
-            (actual, completed.isoformat(), order_id),
-        )
         if order["defect_id"] is not None:
             store.conn.execute(
                 "UPDATE defects SET status = 'repaired' WHERE id = ? AND status = 'repair_planned'",
                 (int(order["defect_id"]),),
             )
-        store.audit(actor, "complete", "work_order", order_id, f"actual {actual}")
-        return store.require_row("work_orders", order_id, "work order")
+        values = {
+            "status": "completed",
+            "actual_cents": actual,
+            "completed_on": completed.isoformat(),
+        }
+        detail = f"actual {actual}"
+        return store.update_row(
+            "work_orders", order_id, values, actor, "work_order", detail, "complete"
+        )
 
 
 def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
         order = store.require_row("work_orders", order_id, "work order")
         _move(store, order, "cancelled")
-        store.conn.execute("UPDATE work_orders SET status = 'cancelled' WHERE id = ?", (order_id,))
         if order["defect_id"] is not None:
             # Cancelling the repair returns the defect to the open backlog;
             # it must not stay "planned" behind work that will never run.
@@ -186,8 +184,8 @@ def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, A
                 "UPDATE defects SET status = 'open' WHERE id = ? AND status = 'repair_planned'",
                 (int(order["defect_id"]),),
             )
-        store.audit(actor, "cancel", "work_order", order_id, "")
-        return store.require_row("work_orders", order_id, "work order")
+        values = {"status": "cancelled"}
+        return store.update_row("work_orders", order_id, values, actor, "work_order", "", "cancel")
 
 
 def list_work_orders(
