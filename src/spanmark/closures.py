@@ -74,7 +74,6 @@ def transition_closure(store: Store, *, actor: str, closure_id: int, status: str
         closure = store.require_row("closures", closure_id, "closure")
         current = str(closure["status"])
         require_transition(CLOSURE_TRANSITIONS, label="closure", current=current, target=status)
-        store.conn.execute("UPDATE closures SET status = ? WHERE id = ?", (status, closure_id))
         if status == "active" and closure["kind"] == "full":
             store.conn.execute(
                 "UPDATE bridges SET status = 'closed' WHERE id = ? AND status != 'retired'",
@@ -85,8 +84,7 @@ def transition_closure(store: Store, *, actor: str, closure_id: int, status: str
                 "UPDATE bridges SET status = 'restricted' WHERE id = ? AND status = 'closed'",
                 (int(closure["bridge_id"]),),
             )
-        store.audit(actor, "status", "closure", closure_id, f"{current} -> {status}")
-        return store.require_row("closures", closure_id, "closure")
+        return store.set_status("closures", closure_id, status, actor, "closure", current)
 
 
 def list_closures(

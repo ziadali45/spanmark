@@ -76,9 +76,8 @@ def _transition(
     inspection = store.require_row("inspections", inspection_id, "inspection")
     if inspection["status"] not in allowed:
         raise StateError(f"inspection is {inspection['status']}; cannot move to {target}")
-    store.conn.execute("UPDATE inspections SET status = ? WHERE id = ?", (target, inspection_id))
-    store.audit(actor, target, "inspection", inspection_id, "")
-    return store.require_row("inspections", inspection_id, "inspection")
+    values = {"status": target}
+    return store.update_row("inspections", inspection_id, values, actor, "inspection", "", target)
 
 
 def start_inspection(store: Store, *, actor: str, inspection_id: int) -> dict[str, Any]:
@@ -109,13 +108,17 @@ def complete_inspection(
         if completed < date.fromisoformat(str(inspection["scheduled_on"])):
             raise ValidationError("completed_on must not be before scheduled_on")
         next_due = add_months(completed, INTERVAL_MONTHS[str(inspection["kind"])])
-        store.conn.execute(
-            "UPDATE inspections SET status = 'completed', completed_on = ?, "
-            "condition = ?, next_due_on = ?, notes = ? WHERE id = ?",
-            (completed.isoformat(), condition, next_due.isoformat(), notes.strip(), inspection_id),
+        values = {
+            "status": "completed",
+            "completed_on": completed.isoformat(),
+            "condition": condition,
+            "next_due_on": next_due.isoformat(),
+            "notes": notes.strip(),
+        }
+        detail = f"condition {condition}"
+        return store.update_row(
+            "inspections", inspection_id, values, actor, "inspection", detail, "complete"
         )
-        store.audit(actor, "complete", "inspection", inspection_id, f"condition {condition}")
-        return store.require_row("inspections", inspection_id, "inspection")
 
 
 def list_inspections(
