@@ -50,7 +50,7 @@ def estimate_accuracy(store: Store) -> dict[str, Any]:
 
 def condition_trend(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     """Completed inspection conditions for a bridge over time."""
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     rows = store.fetch_all(
         "SELECT completed_on, kind, condition FROM inspections "
         "WHERE bridge_id = ? AND status = 'completed' "
@@ -89,7 +89,7 @@ def defect_ageing(store: Store, *, as_of: str) -> list[dict[str, Any]]:
 
 def closure_impact(store: Store, closure_id: int) -> dict[str, Any]:
     """Closure days weighted by the bridge's latest traffic."""
-    closure = store.require_row("closures", closure_id, "closure")
+    closure = store.require_row("closures", closure_id)
     row = store.fetch_one(
         """
         SELECT CAST(julianday(ends_on) - julianday(starts_on) + 1 AS INTEGER)

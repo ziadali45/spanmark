@@ -62,7 +62,7 @@ def create_bridge(
 
 
 def get_bridge(store: Store, bridge_id: int) -> dict[str, Any]:
-    return store.require_row("bridges", bridge_id, "bridge")
+    return store.require_row("bridges", bridge_id)
 
 
 def get_bridge_by_code(store: Store, code: str) -> dict[str, Any]:
@@ -97,7 +97,7 @@ def list_bridges(
 def set_bridge_status(store: Store, *, actor: str, bridge_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", BRIDGE_STATUSES)
     with store.transaction():
-        bridge = store.require_row("bridges", bridge_id, "bridge")
+        bridge = store.require_row("bridges", bridge_id)
         current = str(bridge["status"])
         if status == current:
             raise StateError(f"bridge is already {status}")
