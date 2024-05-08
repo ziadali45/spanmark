@@ -86,9 +86,18 @@ def _optional_int(parser: argparse.ArgumentParser, *names: str) -> None:
         parser.add_argument(name, type=int)
 
 
+def _optional_float(parser: argparse.ArgumentParser, *names: str) -> None:
+    for name in names:
+        parser.add_argument(name, type=float)
+
+
 def _optional(parser: argparse.ArgumentParser, *names: str) -> None:
     for name in names:
         parser.add_argument(name)
+
+
+def _int_default(parser: argparse.ArgumentParser, name: str, default: int) -> None:
+    parser.add_argument(name, type=int, default=default)
 
 
 def _choice(
