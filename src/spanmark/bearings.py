@@ -68,7 +68,7 @@ def register_bearing(
         "status": "in_service",
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
+        store.require_row("bridges", bridge_id)
         try:
             return store.create_row("bearings", values, actor, "bearing", str(values["code"]))
         except sqlite3.IntegrityError:
@@ -97,7 +97,7 @@ def record_offset(
         "measured_by": require_text(measured_by, "measured_by", max_length=120),
     }
     with store.transaction():
-        bearing = store.require_row("bearings", bearing_id, "bearing")
+        bearing = store.require_row("bearings", bearing_id)
         if bearing["status"] != "in_service":
             raise ValidationError(f"bearing is {bearing['status']}, not in service")
         detail = f"offset {offset_mm:g} mm"
@@ -105,7 +105,7 @@ def record_offset(
 
 
 def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     return store.fetch_all(
         "SELECT * FROM bearings WHERE bridge_id = ? ORDER BY code",
         (bridge_id,),
@@ -165,7 +165,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str, Any]:
-    store.require_row("bearings", bearing_id, "bearing")
+    store.require_row("bearings", bearing_id)
     row = store.fetch_one(_LATEST_OFFSET_SQL, (bearing_id, bearing_id))
     if row is None:
         raise ValidationError("bearing is not in service")

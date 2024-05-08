@@ -50,7 +50,7 @@ def plan_closure(
         "status": "planned",
     }
     with store.transaction():
-        bridge = store.require_row("bridges", bridge_id, "bridge")
+        bridge = store.require_row("bridges", bridge_id)
         if bridge["status"] == "retired":
             raise ValidationError("cannot close a retired bridge")
         clash = store.fetch_one(
@@ -71,7 +71,7 @@ def plan_closure(
 def transition_closure(store: Store, *, actor: str, closure_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", CLOSURE_STATUSES)
     with store.transaction():
-        closure = store.require_row("closures", closure_id, "closure")
+        closure = store.require_row("closures", closure_id)
         current = str(closure["status"])
         require_transition(CLOSURE_TRANSITIONS, label="closure", current=current, target=status)
         if status == "active" and closure["kind"] == "full":

@@ -158,11 +158,17 @@ class Store:
     def fetch_all(self, sql: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
         return [dict(row) for row in self.conn.execute(sql, params).fetchall()]
 
-    def require_row(self, table: str, row_id: int, label: str) -> dict[str, Any]:
+    def require_row(self, table: str, row_id: int, label: str | None = None) -> dict[str, Any]:
+        """Fetch one row or raise NotFoundError naming the entity.
+
+        The label is derived from the table name (``crew_bookings``
+        reads as "crew booking"), so callers never repeat it.
+        """
         _identifier(table, TABLES, "table")
         row = self.fetch_one(f"SELECT * FROM {table} WHERE id = ?", (row_id,))
         if row is None:
-            raise NotFoundError(f"{label} {row_id} not found")
+            name = label or table.removesuffix("s").replace("_", " ")
+            raise NotFoundError(f"{name} {row_id} not found")
         return row
 
     def create_row(
@@ -184,7 +190,7 @@ class Store:
         """
         row_id = self.insert(table, values)
         self.audit(actor, action, entity, row_id, detail)
-        return self.require_row(table, row_id, entity.replace("_", " "))
+        return self.require_row(table, row_id)
 
     def set_status(
         self, table: str, row_id: int, status: str, actor: str, entity: str, current: str
@@ -198,7 +204,7 @@ class Store:
         _identifier(table, TABLES, "table")
         self.conn.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (status, row_id))
         self.audit(actor, "status", entity, row_id, f"{current} -> {status}")
-        return self.require_row(table, row_id, entity.replace("_", " "))
+        return self.require_row(table, row_id)
 
     def update_row(
         self,
@@ -227,7 +233,7 @@ class Store:
             [values[column] for column in columns] + [row_id],
         )
         self.audit(actor, action, entity, row_id, detail)
-        return self.require_row(table, row_id, entity.replace("_", " "))
+        return self.require_row(table, row_id)
 
     def audit(self, actor: str, action: str, entity: str, entity_id: int, detail: str) -> None:
         # The audit write is the choke point every mutation passes, so
