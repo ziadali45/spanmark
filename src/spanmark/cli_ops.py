@@ -28,7 +28,21 @@ from spanmark import (
     transfer,
     work_orders,
 )
-from spanmark.cli import Subparsers, _group, _leaf, command
+from spanmark.cli import (
+    Subparsers,
+    _choice,
+    _group,
+    _ids,
+    _int_default,
+    _leaf,
+    _optional,
+    _optional_float,
+    _optional_int,
+    _required,
+    _required_float,
+    _required_int,
+    command,
+)
 from spanmark.errors import EnvironmentError_
 from spanmark.store import Store
 from spanmark.validation import parse_cents
@@ -37,24 +51,22 @@ from spanmark.validation import parse_cents
 def add_inspection_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "inspection")
     schedule = _leaf(group, "schedule", "inspection_schedule")
-    schedule.add_argument("bridge_id", type=int)
-    schedule.add_argument("--kind", required=True, choices=inspections.INSPECTION_KINDS)
-    schedule.add_argument("--inspector", required=True)
-    schedule.add_argument("--scheduled-on", required=True)
-    schedule.add_argument("--due-on", required=True)
+    _ids(schedule, "bridge_id")
+    _choice(schedule, "--kind", inspections.INSPECTION_KINDS, required=True)
+    _required(schedule, "--inspector", "--scheduled-on", "--due-on")
     for verb in ("start", "cancel"):
         leaf = _leaf(group, verb, f"inspection_{verb}")
-        leaf.add_argument("inspection_id", type=int)
+        _ids(leaf, "inspection_id")
     complete = _leaf(group, "complete", "inspection_complete")
-    complete.add_argument("inspection_id", type=int)
-    complete.add_argument("--completed-on", required=True)
-    complete.add_argument("--condition", type=int, required=True)
+    _ids(complete, "inspection_id")
+    _required(complete, "--completed-on")
+    _required_int(complete, "--condition")
     complete.add_argument("--notes", default="")
     listing = _leaf(group, "list", "inspection_list")
-    listing.add_argument("--bridge-id", type=int)
-    listing.add_argument("--status", choices=inspections.INSPECTION_STATUSES)
+    _optional_int(listing, "--bridge-id")
+    _choice(listing, "--status", inspections.INSPECTION_STATUSES)
     overdue = _leaf(group, "overdue", "inspection_overdue")
-    overdue.add_argument("--as-of", required=True)
+    _required(overdue, "--as-of")
 
 
 @command("inspection_schedule")
@@ -105,20 +117,18 @@ def _inspection_overdue(store: Store, args: argparse.Namespace) -> Any:
 def add_defect_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "defect")
     report = _leaf(group, "report", "defect_report")
-    report.add_argument("element_id", type=int)
-    report.add_argument("--category", required=True, choices=defects.DEFECT_CATEGORIES)
-    report.add_argument("--severity", type=int, required=True)
-    report.add_argument("--discovered-on", required=True)
-    report.add_argument("--description", required=True)
+    _ids(report, "element_id")
+    _choice(report, "--category", defects.DEFECT_CATEGORIES, required=True)
+    _required_int(report, "--severity")
+    _required(report, "--discovered-on", "--description")
     report.add_argument("--estimated-cost", default="0")
-    report.add_argument("--inspection-id", type=int)
+    _optional_int(report, "--inspection-id")
     status = _leaf(group, "status", "defect_status")
-    status.add_argument("defect_id", type=int)
-    status.add_argument("status", choices=defects.DEFECT_STATUSES)
+    _ids(status, "defect_id")
+    _choice(status, "status", defects.DEFECT_STATUSES)
     listing = _leaf(group, "list", "defect_list")
-    listing.add_argument("--bridge-id", type=int)
-    listing.add_argument("--status", choices=defects.DEFECT_STATUSES)
-    listing.add_argument("--max-severity", type=int)
+    _optional_int(listing, "--bridge-id", "--max-severity")
+    _choice(listing, "--status", defects.DEFECT_STATUSES)
 
 
 @command("defect_report")
@@ -156,22 +166,19 @@ def _defect_list(store: Store, args: argparse.Namespace) -> Any:
 def add_rating_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "rating")
     record = _leaf(group, "record", "rating_record")
-    record.add_argument("bridge_id", type=int)
-    record.add_argument("--method", required=True, choices=ratings.RATING_METHODS)
-    record.add_argument("--inventory-t", type=float, required=True)
-    record.add_argument("--operating-t", type=float, required=True)
-    record.add_argument("--posted-t", type=float)
-    record.add_argument("--engineer", required=True)
-    record.add_argument("--effective-on", required=True)
-    record.add_argument("--expires-on", required=True)
+    _ids(record, "bridge_id")
+    _choice(record, "--method", ratings.RATING_METHODS, required=True)
+    _required_float(record, "--inventory-t", "--operating-t")
+    _optional_float(record, "--posted-t")
+    _required(record, "--engineer", "--effective-on", "--expires-on")
     current = _leaf(group, "current", "rating_current")
-    current.add_argument("bridge_id", type=int)
-    current.add_argument("--as-of", required=True)
+    _ids(current, "bridge_id")
+    _required(current, "--as-of")
     listing = _leaf(group, "list", "rating_list")
-    listing.add_argument("bridge_id", type=int)
+    _ids(listing, "bridge_id")
     expiring = _leaf(group, "expiring", "rating_expiring")
-    expiring.add_argument("--as-of", required=True)
-    expiring.add_argument("--within-days", type=int, default=90)
+    _required(expiring, "--as-of")
+    _int_default(expiring, "--within-days", 90)
 
 
 @command("rating_record")
@@ -211,30 +218,24 @@ def _rating_expiring(store: Store, args: argparse.Namespace) -> Any:
 def add_work_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "work")
     create = _leaf(group, "create", "work_create")
-    create.add_argument("--code", required=True)
-    create.add_argument("bridge_id", type=int)
-    create.add_argument("--title", required=True)
-    create.add_argument("--priority", required=True, choices=work_orders.PRIORITIES)
-    create.add_argument("--estimated-cost", required=True)
-    create.add_argument("--defect-id", type=int)
-    create.add_argument("--budget-id", type=int)
-    create.add_argument("--planned-start")
-    create.add_argument("--planned-end")
+    _required(create, "--code", "--title", "--estimated-cost")
+    _ids(create, "bridge_id")
+    _choice(create, "--priority", work_orders.PRIORITIES, required=True)
+    _optional_int(create, "--defect-id", "--budget-id")
+    _optional(create, "--planned-start", "--planned-end")
     for verb in ("approve", "start", "cancel"):
         leaf = _leaf(group, verb, f"work_{verb}")
-        leaf.add_argument("order_id", type=int)
+        _ids(leaf, "order_id")
     assign = _leaf(group, "assign", "work_assign")
-    assign.add_argument("order_id", type=int)
-    assign.add_argument("contractor_id", type=int)
-    assign.add_argument("--start-on", required=True)
+    _ids(assign, "order_id", "contractor_id")
+    _required(assign, "--start-on")
     complete = _leaf(group, "complete", "work_complete")
-    complete.add_argument("order_id", type=int)
-    complete.add_argument("--actual-cost", required=True)
-    complete.add_argument("--completed-on", required=True)
+    _ids(complete, "order_id")
+    _required(complete, "--actual-cost", "--completed-on")
     listing = _leaf(group, "list", "work_list")
-    listing.add_argument("--bridge-id", type=int)
-    listing.add_argument("--status", choices=work_orders.WORK_STATUSES)
-    listing.add_argument("--priority", choices=work_orders.PRIORITIES)
+    _optional_int(listing, "--bridge-id")
+    _choice(listing, "--status", work_orders.WORK_STATUSES)
+    _choice(listing, "--priority", work_orders.PRIORITIES)
 
 
 @command("work_create")
@@ -301,11 +302,9 @@ def _work_list(store: Store, args: argparse.Namespace) -> Any:
 def add_closure_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "closure")
     plan = _leaf(group, "plan", "closure_plan")
-    plan.add_argument("bridge_id", type=int)
-    plan.add_argument("--kind", required=True, choices=closures.CLOSURE_KINDS)
-    plan.add_argument("--starts-on", required=True)
-    plan.add_argument("--ends-on", required=True)
-    plan.add_argument("--reason", required=True)
+    _ids(plan, "bridge_id")
+    _choice(plan, "--kind", closures.CLOSURE_KINDS, required=True)
+    _required(plan, "--starts-on", "--ends-on", "--reason")
     plan.add_argument("--detour", default="")
     for verb, target in (
         ("activate", "active"),
@@ -313,12 +312,12 @@ def add_closure_commands(subparsers: Subparsers) -> None:
         ("cancel", "cancelled"),
     ):
         leaf = _leaf(group, verb, f"closure_{verb}")
-        leaf.add_argument("closure_id", type=int)
+        _ids(leaf, "closure_id")
         leaf.set_defaults(target_status=target)
     listing = _leaf(group, "list", "closure_list")
-    listing.add_argument("--bridge-id", type=int)
-    listing.add_argument("--status", choices=closures.CLOSURE_STATUSES)
-    listing.add_argument("--on-date")
+    _optional_int(listing, "--bridge-id")
+    _choice(listing, "--status", closures.CLOSURE_STATUSES)
+    _optional(listing, "--on-date")
 
 
 @command("closure_plan")
@@ -357,11 +356,11 @@ def _closure_list(store: Store, args: argparse.Namespace) -> Any:
 def add_budget_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "budget")
     create = _leaf(group, "create", "budget_create")
-    create.add_argument("--fiscal-year", type=int, required=True)
-    create.add_argument("--category", required=True, choices=budgets.BUDGET_CATEGORIES)
-    create.add_argument("--allocated", required=True)
+    _required_int(create, "--fiscal-year")
+    _choice(create, "--category", budgets.BUDGET_CATEGORIES, required=True)
+    _required(create, "--allocated")
     listing = _leaf(group, "list", "budget_list")
-    listing.add_argument("--fiscal-year", type=int)
+    _optional_int(listing, "--fiscal-year")
 
 
 @command("budget_create")
@@ -383,24 +382,23 @@ def _budget_list(store: Store, args: argparse.Namespace) -> Any:
 def add_report_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "report")
     summary = _leaf(group, "summary", "report_summary")
-    summary.add_argument("--as-of", required=True)
+    _required(summary, "--as-of")
     _leaf(group, "condition", "report_condition")
     health = _leaf(group, "health", "report_health")
-    health.add_argument("bridge_id", type=int)
+    _ids(health, "bridge_id")
     audit = _leaf(group, "audit", "report_audit")
-    audit.add_argument("--entity")
-    audit.add_argument("--limit", type=int, default=100)
+    _optional(audit, "--entity")
+    _int_default(audit, "--limit", 100)
 
     data = _group(subparsers, "data")
     _leaf(data, "export", "data_export")
-    import_leaf = _leaf(data, "import-bridges", "data_import")
-    import_leaf.add_argument("path")
-    backup = _leaf(data, "backup", "data_backup")
-    backup.add_argument("destination")
-    structure_leaf = _leaf(data, "import-structure", "data_import_structure")
-    structure_leaf.add_argument("path")
-    verify = _leaf(data, "verify-backup", "data_verify_backup")
-    verify.add_argument("path")
+    for leaf_name, command_name, argument in (
+        ("import-bridges", "data_import", "path"),
+        ("backup", "data_backup", "destination"),
+        ("import-structure", "data_import_structure", "path"),
+        ("verify-backup", "data_verify_backup", "path"),
+    ):
+        _optional(_leaf(data, leaf_name, command_name), argument)
 
 
 @command("report_summary")
@@ -455,20 +453,16 @@ def _data_verify_backup(store: Store, args: argparse.Namespace) -> Any:
 def add_permit_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "permit")
     issue = _leaf(group, "issue", "permit_issue")
-    issue.add_argument("--code", required=True)
-    issue.add_argument("bridge_id", type=int)
-    issue.add_argument("--vehicle", required=True)
-    issue.add_argument("--gross-t", type=float, required=True)
-    issue.add_argument("--axle-t", type=float, required=True)
-    issue.add_argument("--valid-from", required=True)
-    issue.add_argument("--valid-to", required=True)
+    _required(issue, "--code", "--vehicle", "--valid-from", "--valid-to")
+    _ids(issue, "bridge_id")
+    _required_float(issue, "--gross-t", "--axle-t")
     for verb, target in (("use", "used"), ("expire", "expired"), ("revoke", "revoked")):
         leaf = _leaf(group, verb, f"permit_{verb}")
-        leaf.add_argument("permit_id", type=int)
+        _ids(leaf, "permit_id")
         leaf.set_defaults(target_status=target)
     listing = _leaf(group, "list", "permit_list")
-    listing.add_argument("--bridge-id", type=int)
-    listing.add_argument("--status", choices=permits.PERMIT_STATUSES)
+    _optional_int(listing, "--bridge-id")
+    _choice(listing, "--status", permits.PERMIT_STATUSES)
 
 
 @command("permit_issue")
@@ -503,18 +497,17 @@ def _permit_list(store: Store, args: argparse.Namespace) -> Any:
 def add_finding_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "finding")
     record = _leaf(group, "record", "finding_record")
-    record.add_argument("inspection_id", type=int)
-    record.add_argument("element_id", type=int)
-    record.add_argument("--condition", type=int, required=True)
+    _ids(record, "inspection_id", "element_id")
+    _required_int(record, "--condition")
     record.add_argument("--note", default="")
     amend = _leaf(group, "amend", "finding_amend")
-    amend.add_argument("finding_id", type=int)
-    amend.add_argument("--condition", type=int, required=True)
-    amend.add_argument("--note", required=True)
+    _ids(amend, "finding_id")
+    _required_int(amend, "--condition")
+    _required(amend, "--note")
     listing = _leaf(group, "list", "finding_list")
-    listing.add_argument("inspection_id", type=int)
+    _ids(listing, "inspection_id")
     worst = _leaf(group, "worst", "finding_worst")
-    worst.add_argument("--limit", type=int, default=20)
+    _int_default(worst, "--limit", 20)
 
 
 @command("finding_record")
@@ -553,24 +546,22 @@ def _finding_worst(store: Store, args: argparse.Namespace) -> Any:
 def add_forecast_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "forecast")
     element = _leaf(group, "element", "forecast_element")
-    element.add_argument("element_id", type=int)
-    element.add_argument("--years", type=int, required=True)
+    _ids(element, "element_id")
+    _required_int(element, "--years")
     bridge = _leaf(group, "bridge", "forecast_bridge")
-    bridge.add_argument("bridge_id", type=int)
-    bridge.add_argument("--years", type=int, required=True)
+    _ids(bridge, "bridge_id")
+    _required_int(bridge, "--years")
     severe = _leaf(group, "severe", "forecast_severe")
-    severe.add_argument("element_id", type=int)
+    _ids(severe, "element_id")
     severe.add_argument("--threshold-pct", type=float, default=10.0)
 
     programme_group = _group(subparsers, "programme")
     due = _leaf(programme_group, "due", "programme_due")
-    due.add_argument("--kind", required=True, choices=inspections.INSPECTION_KINDS)
-    due.add_argument("--as-of", required=True)
+    _choice(due, "--kind", inspections.INSPECTION_KINDS, required=True)
+    _required(due, "--as-of")
     schedule = _leaf(programme_group, "schedule", "programme_schedule")
-    schedule.add_argument("--kind", required=True, choices=inspections.INSPECTION_KINDS)
-    schedule.add_argument("--inspector", required=True)
-    schedule.add_argument("--scheduled-on", required=True)
-    schedule.add_argument("--due-on", required=True)
+    _choice(schedule, "--kind", inspections.INSPECTION_KINDS, required=True)
+    _required(schedule, "--inspector", "--scheduled-on", "--due-on")
 
 
 @command("forecast_element")
@@ -608,15 +599,15 @@ def _programme_schedule(store: Store, args: argparse.Namespace) -> Any:
 def add_priority_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "priority")
     defects_leaf = _leaf(group, "defects", "priority_defects")
-    defects_leaf.add_argument("--as-of", required=True)
-    defects_leaf.add_argument("--limit", type=int, default=50)
+    _required(defects_leaf, "--as-of")
+    _int_default(defects_leaf, "--limit", 50)
     _leaf(group, "backlog", "priority_backlog")
     work = _leaf(group, "work", "priority_work")
-    work.add_argument("--as-of", required=True)
+    _required(work, "--as-of")
 
     quality_group = _group(subparsers, "quality")
     report = _leaf(quality_group, "report", "quality_report")
-    report.add_argument("--as-of", required=True)
+    _required(report, "--as-of")
 
 
 @command("priority_defects")
@@ -644,14 +635,13 @@ def add_csv_commands(subparsers: Subparsers) -> None:
     _leaf(group, "bridges", "csv_bridges")
     _leaf(group, "defects", "csv_defects")
     _leaf(group, "work", "csv_work")
-    import_leaf = _leaf(group, "import-bridges", "csv_import")
-    import_leaf.add_argument("path")
+    _optional(_leaf(group, "import-bridges", "csv_import"), "path")
 
     performance_group = _group(subparsers, "performance")
     _leaf(performance_group, "contractors", "performance_contractors")
     _leaf(performance_group, "inspectors", "performance_inspectors")
     history = _leaf(performance_group, "bridge-cost", "performance_bridge_cost")
-    history.add_argument("bridge_id", type=int)
+    _ids(history, "bridge_id")
 
 
 @command("csv_bridges")
@@ -699,23 +689,20 @@ def add_portfolio_commands(subparsers: Subparsers) -> None:
     _leaf(group, "owners", "portfolio_owners")
     _leaf(group, "routes", "portfolio_routes")
     ages = _leaf(group, "ages", "portfolio_ages")
-    ages.add_argument("--as-of", required=True)
+    _required(ages, "--as-of")
     _leaf(group, "materials", "portfolio_materials")
-    oldest = _leaf(group, "oldest", "portfolio_oldest")
-    oldest.add_argument("--limit", type=int, default=10)
-    longest = _leaf(group, "longest", "portfolio_longest")
-    longest.add_argument("--limit", type=int, default=10)
+    _int_default(_leaf(group, "oldest", "portfolio_oldest"), "--limit", 10)
+    _int_default(_leaf(group, "longest", "portfolio_longest"), "--limit", 10)
 
     planning_group = _group(subparsers, "planning")
     burn = _leaf(planning_group, "burn", "planning_burn")
-    burn.add_argument("--fiscal-year", type=int, required=True)
-    burn.add_argument("--as-of", required=True)
+    _required_int(burn, "--fiscal-year")
+    _required(burn, "--as-of")
     calendar = _leaf(planning_group, "calendar", "planning_calendar")
-    calendar.add_argument("--starts-on", required=True)
-    calendar.add_argument("--ends-on", required=True)
+    _required(calendar, "--starts-on", "--ends-on")
     digest = _leaf(planning_group, "digest", "planning_digest")
-    digest.add_argument("--as-of", required=True)
-    digest.add_argument("--horizon-days", type=int, default=90)
+    _required(digest, "--as-of")
+    _int_default(digest, "--horizon-days", 90)
 
 
 @command("portfolio_owners")
