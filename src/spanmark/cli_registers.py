@@ -10,33 +10,39 @@ import argparse
 from typing import Any
 
 from spanmark import joints
-from spanmark.cli import Subparsers, _group, _leaf, command
+from spanmark.cli import (
+    Subparsers,
+    _choice,
+    _group,
+    _ids,
+    _leaf,
+    _required,
+    _required_float,
+    _required_int,
+    command,
+)
 from spanmark.store import Store
 
 
 def add_joint_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "joint")
     add = _leaf(group, "add", "joint_add")
-    add.add_argument("bridge_id", type=int)
-    add.add_argument("--code", required=True)
-    add.add_argument("--location", required=True)
-    add.add_argument("--type", required=True, choices=joints.JOINT_TYPES)
-    add.add_argument("--capacity-mm", type=float, required=True)
-    add.add_argument("--installed-on", required=True)
-    add.add_argument("--condition", type=int, required=True)
+    _ids(add, "bridge_id")
+    _required(add, "--code", "--location", "--installed-on")
+    _choice(add, "--type", joints.JOINT_TYPES, required=True)
+    _required_float(add, "--capacity-mm")
+    _required_int(add, "--condition")
     reading = _leaf(group, "reading", "joint_reading")
-    reading.add_argument("joint_id", type=int)
-    reading.add_argument("--measured-on", required=True)
-    reading.add_argument("--gap-mm", type=float, required=True)
-    reading.add_argument("--temperature-c", type=float, required=True)
-    reading.add_argument("--measured-by", required=True)
+    _ids(reading, "joint_id")
+    _required(reading, "--measured-on", "--measured-by")
+    _required_float(reading, "--gap-mm", "--temperature-c")
     listing = _leaf(group, "list", "joint_list")
-    listing.add_argument("bridge_id", type=int)
+    _ids(listing, "bridge_id")
     assess = _leaf(group, "assess", "joint_assess")
-    assess.add_argument("joint_id", type=int)
-    assess.add_argument("--as-of", required=True)
+    _ids(assess, "joint_id")
+    _required(assess, "--as-of")
     attention = _leaf(group, "attention", "joint_attention")
-    attention.add_argument("--as-of", required=True)
+    _required(attention, "--as-of")
 
 
 @command("joint_add")
