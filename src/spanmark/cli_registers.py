@@ -6,9 +6,6 @@ domain module; derivations stay in the domain layer.
 
 from __future__ import annotations
 
-import argparse
-from typing import Any
-
 from spanmark import joints
 from spanmark.cli import (
     Subparsers,
@@ -19,9 +16,8 @@ from spanmark.cli import (
     _required,
     _required_float,
     _required_int,
-    command,
+    delegate,
 )
-from spanmark.store import Store
 
 
 def add_joint_commands(subparsers: Subparsers) -> None:
@@ -45,9 +41,9 @@ def add_joint_commands(subparsers: Subparsers) -> None:
     _required(attention, "--as-of")
 
 
-@command("joint_add")
-def _joint_add(store: Store, args: argparse.Namespace) -> Any:
-    return joints.register_joint(
+delegate(
+    "joint_add",
+    lambda store, args: joints.register_joint(
         store,
         actor=args.actor,
         bridge_id=args.bridge_id,
@@ -57,12 +53,11 @@ def _joint_add(store: Store, args: argparse.Namespace) -> Any:
         movement_capacity_mm=args.capacity_mm,
         installed_on=args.installed_on,
         condition=args.condition,
-    )
-
-
-@command("joint_reading")
-def _joint_reading(store: Store, args: argparse.Namespace) -> Any:
-    return joints.record_reading(
+    ),
+)
+delegate(
+    "joint_reading",
+    lambda store, args: joints.record_reading(
         store,
         actor=args.actor,
         joint_id=args.joint_id,
@@ -70,19 +65,14 @@ def _joint_reading(store: Store, args: argparse.Namespace) -> Any:
         gap_mm=args.gap_mm,
         temperature_c=args.temperature_c,
         measured_by=args.measured_by,
-    )
-
-
-@command("joint_list")
-def _joint_list(store: Store, args: argparse.Namespace) -> Any:
-    return joints.list_joints(store, args.bridge_id)
-
-
-@command("joint_assess")
-def _joint_assess(store: Store, args: argparse.Namespace) -> Any:
-    return joints.joint_assessment(store, args.joint_id, as_of=args.as_of)
-
-
-@command("joint_attention")
-def _joint_attention(store: Store, args: argparse.Namespace) -> Any:
-    return joints.joints_needing_attention(store, as_of=args.as_of)
+    ),
+)
+delegate("joint_list", lambda store, args: joints.list_joints(store, args.bridge_id))
+delegate(
+    "joint_assess",
+    lambda store, args: joints.joint_assessment(store, args.joint_id, as_of=args.as_of),
+)
+delegate(
+    "joint_attention",
+    lambda store, args: joints.joints_needing_attention(store, as_of=args.as_of),
+)
