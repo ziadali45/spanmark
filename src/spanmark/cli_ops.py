@@ -42,6 +42,7 @@ from spanmark.cli import (
     _required_float,
     _required_int,
     command,
+    delegate,
 )
 from spanmark.errors import EnvironmentError_
 from spanmark.store import Store
@@ -69,9 +70,9 @@ def add_inspection_commands(subparsers: Subparsers) -> None:
     _required(overdue, "--as-of")
 
 
-@command("inspection_schedule")
-def _inspection_schedule(store: Store, args: argparse.Namespace) -> Any:
-    return inspections.schedule_inspection(
+delegate(
+    "inspection_schedule",
+    lambda store, args: inspections.schedule_inspection(
         store,
         actor=args.actor,
         bridge_id=args.bridge_id,
@@ -79,39 +80,41 @@ def _inspection_schedule(store: Store, args: argparse.Namespace) -> Any:
         inspector=args.inspector,
         scheduled_on=args.scheduled_on,
         due_on=args.due_on,
-    )
-
-
-@command("inspection_start")
-def _inspection_start(store: Store, args: argparse.Namespace) -> Any:
-    return inspections.start_inspection(store, actor=args.actor, inspection_id=args.inspection_id)
-
-
-@command("inspection_cancel")
-def _inspection_cancel(store: Store, args: argparse.Namespace) -> Any:
-    return inspections.cancel_inspection(store, actor=args.actor, inspection_id=args.inspection_id)
-
-
-@command("inspection_complete")
-def _inspection_complete(store: Store, args: argparse.Namespace) -> Any:
-    return inspections.complete_inspection(
+    ),
+)
+delegate(
+    "inspection_start",
+    lambda store, args: inspections.start_inspection(
+        store, actor=args.actor, inspection_id=args.inspection_id
+    ),
+)
+delegate(
+    "inspection_cancel",
+    lambda store, args: inspections.cancel_inspection(
+        store, actor=args.actor, inspection_id=args.inspection_id
+    ),
+)
+delegate(
+    "inspection_complete",
+    lambda store, args: inspections.complete_inspection(
         store,
         actor=args.actor,
         inspection_id=args.inspection_id,
         completed_on=args.completed_on,
         condition=args.condition,
         notes=args.notes,
-    )
-
-
-@command("inspection_list")
-def _inspection_list(store: Store, args: argparse.Namespace) -> Any:
-    return inspections.list_inspections(store, bridge_id=args.bridge_id, status=args.status)
-
-
-@command("inspection_overdue")
-def _inspection_overdue(store: Store, args: argparse.Namespace) -> Any:
-    return inspections.overdue_inspections(store, as_of=args.as_of)
+    ),
+)
+delegate(
+    "inspection_list",
+    lambda store, args: inspections.list_inspections(
+        store, bridge_id=args.bridge_id, status=args.status
+    ),
+)
+delegate(
+    "inspection_overdue",
+    lambda store, args: inspections.overdue_inspections(store, as_of=args.as_of),
+)
 
 
 def add_defect_commands(subparsers: Subparsers) -> None:
@@ -131,9 +134,9 @@ def add_defect_commands(subparsers: Subparsers) -> None:
     _choice(listing, "--status", defects.DEFECT_STATUSES)
 
 
-@command("defect_report")
-def _defect_report(store: Store, args: argparse.Namespace) -> Any:
-    return defects.report_defect(
+delegate(
+    "defect_report",
+    lambda store, args: defects.report_defect(
         store,
         actor=args.actor,
         element_id=args.element_id,
@@ -143,24 +146,23 @@ def _defect_report(store: Store, args: argparse.Namespace) -> Any:
         description=args.description,
         estimated_cost_cents=parse_cents(args.estimated_cost, "estimated_cost"),
         inspection_id=args.inspection_id,
-    )
-
-
-@command("defect_status")
-def _defect_status(store: Store, args: argparse.Namespace) -> Any:
-    return defects.transition_defect(
+    ),
+)
+delegate(
+    "defect_status",
+    lambda store, args: defects.transition_defect(
         store, actor=args.actor, defect_id=args.defect_id, status=args.status
-    )
-
-
-@command("defect_list")
-def _defect_list(store: Store, args: argparse.Namespace) -> Any:
-    return defects.list_defects(
+    ),
+)
+delegate(
+    "defect_list",
+    lambda store, args: defects.list_defects(
         store,
         bridge_id=args.bridge_id,
         status=args.status,
         max_severity=args.max_severity,
-    )
+    ),
+)
 
 
 def add_rating_commands(subparsers: Subparsers) -> None:
@@ -181,9 +183,9 @@ def add_rating_commands(subparsers: Subparsers) -> None:
     _int_default(expiring, "--within-days", 90)
 
 
-@command("rating_record")
-def _rating_record(store: Store, args: argparse.Namespace) -> Any:
-    return ratings.record_rating(
+delegate(
+    "rating_record",
+    lambda store, args: ratings.record_rating(
         store,
         actor=args.actor,
         bridge_id=args.bridge_id,
@@ -194,7 +196,8 @@ def _rating_record(store: Store, args: argparse.Namespace) -> Any:
         engineer=args.engineer,
         effective_on=args.effective_on,
         expires_on=args.expires_on,
-    )
+    ),
+)
 
 
 @command("rating_current")
@@ -205,14 +208,13 @@ def _rating_current(store: Store, args: argparse.Namespace) -> Any:
     return result
 
 
-@command("rating_list")
-def _rating_list(store: Store, args: argparse.Namespace) -> Any:
-    return ratings.list_ratings(store, args.bridge_id)
-
-
-@command("rating_expiring")
-def _rating_expiring(store: Store, args: argparse.Namespace) -> Any:
-    return ratings.expiring_ratings(store, as_of=args.as_of, within_days=args.within_days)
+delegate("rating_list", lambda store, args: ratings.list_ratings(store, args.bridge_id))
+delegate(
+    "rating_expiring",
+    lambda store, args: ratings.expiring_ratings(
+        store, as_of=args.as_of, within_days=args.within_days
+    ),
+)
 
 
 def add_work_commands(subparsers: Subparsers) -> None:
@@ -238,9 +240,9 @@ def add_work_commands(subparsers: Subparsers) -> None:
     _choice(listing, "--priority", work_orders.PRIORITIES)
 
 
-@command("work_create")
-def _work_create(store: Store, args: argparse.Namespace) -> Any:
-    return work_orders.create_work_order(
+delegate(
+    "work_create",
+    lambda store, args: work_orders.create_work_order(
         store,
         actor=args.actor,
         code=args.code,
@@ -252,51 +254,52 @@ def _work_create(store: Store, args: argparse.Namespace) -> Any:
         budget_id=args.budget_id,
         planned_start=args.planned_start,
         planned_end=args.planned_end,
-    )
-
-
-@command("work_approve")
-def _work_approve(store: Store, args: argparse.Namespace) -> Any:
-    return work_orders.approve_work_order(store, actor=args.actor, order_id=args.order_id)
-
-
-@command("work_assign")
-def _work_assign(store: Store, args: argparse.Namespace) -> Any:
-    return work_orders.assign_contractor(
+    ),
+)
+delegate(
+    "work_approve",
+    lambda store, args: work_orders.approve_work_order(
+        store, actor=args.actor, order_id=args.order_id
+    ),
+)
+delegate(
+    "work_assign",
+    lambda store, args: work_orders.assign_contractor(
         store,
         actor=args.actor,
         order_id=args.order_id,
         contractor_id=args.contractor_id,
         start_on=args.start_on,
-    )
-
-
-@command("work_start")
-def _work_start(store: Store, args: argparse.Namespace) -> Any:
-    return work_orders.start_work_order(store, actor=args.actor, order_id=args.order_id)
-
-
-@command("work_complete")
-def _work_complete(store: Store, args: argparse.Namespace) -> Any:
-    return work_orders.complete_work_order(
+    ),
+)
+delegate(
+    "work_start",
+    lambda store, args: work_orders.start_work_order(
+        store, actor=args.actor, order_id=args.order_id
+    ),
+)
+delegate(
+    "work_complete",
+    lambda store, args: work_orders.complete_work_order(
         store,
         actor=args.actor,
         order_id=args.order_id,
         actual_cents=parse_cents(args.actual_cost, "actual_cost"),
         completed_on=args.completed_on,
-    )
-
-
-@command("work_cancel")
-def _work_cancel(store: Store, args: argparse.Namespace) -> Any:
-    return work_orders.cancel_work_order(store, actor=args.actor, order_id=args.order_id)
-
-
-@command("work_list")
-def _work_list(store: Store, args: argparse.Namespace) -> Any:
-    return work_orders.list_work_orders(
+    ),
+)
+delegate(
+    "work_cancel",
+    lambda store, args: work_orders.cancel_work_order(
+        store, actor=args.actor, order_id=args.order_id
+    ),
+)
+delegate(
+    "work_list",
+    lambda store, args: work_orders.list_work_orders(
         store, bridge_id=args.bridge_id, status=args.status, priority=args.priority
-    )
+    ),
+)
 
 
 def add_closure_commands(subparsers: Subparsers) -> None:
