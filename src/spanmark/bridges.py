@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
-from spanmark.errors import ConflictError, NotFoundError, StateError
+from spanmark.errors import NotFoundError, StateError
 from spanmark.store import Store, utc_now
 from spanmark.transitions import require_transition
 from spanmark.validation import (
@@ -55,10 +54,9 @@ def create_bridge(
         "created_at": utc_now(),
     }
     with store.transaction():
-        try:
-            return store.create_row("bridges", values, actor, "bridge", str(values["code"]))
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"bridge code {values['code']} already exists") from None
+        detail = str(values["code"])
+        conflict = f"bridge code {values['code']} already exists"
+        return store.create_unique("bridges", values, actor, "bridge", detail, conflict)
 
 
 def get_bridge(store: Store, bridge_id: int) -> dict[str, Any]:

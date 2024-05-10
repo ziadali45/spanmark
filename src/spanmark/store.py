@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from spanmark.errors import EnvironmentError_, NotFoundError, ValidationError
+from spanmark.errors import ConflictError, EnvironmentError_, NotFoundError, ValidationError
 from spanmark.schema import MIGRATIONS
 from spanmark.validation import require_actor
 
@@ -191,6 +191,26 @@ class Store:
         row_id = self.insert(table, values)
         self.audit(actor, action, entity, row_id, detail)
         return self.require_row(table, row_id)
+
+    def create_unique(
+        self,
+        table: str,
+        values: Mapping[str, Any],
+        actor: str,
+        entity: str,
+        detail: str,
+        conflict: str,
+        action: str = "create",
+    ) -> dict[str, Any]:
+        """create_row for registers with a uniqueness rule.
+
+        A duplicate key is a domain conflict with the caller's
+        message, never a raw sqlite error leaking to the CLI.
+        """
+        try:
+            return self.create_row(table, values, actor, entity, detail, action)
+        except sqlite3.IntegrityError:
+            raise ConflictError(conflict) from None
 
     def set_status(
         self, table: str, row_id: int, status: str, actor: str, entity: str, current: str

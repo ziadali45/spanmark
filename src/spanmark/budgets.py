@@ -8,10 +8,8 @@ drift from the orders it summarises.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
-from spanmark.errors import ConflictError
 from spanmark.store import Store
 from spanmark.validation import require_cents, require_choice, require_int_range
 
@@ -52,10 +50,8 @@ def create_budget(
         "allocated_cents": require_cents(allocated_cents, "allocated_cents", allow_zero=False),
     }
     with store.transaction():
-        try:
-            return store.create_row("budgets", values, actor, "budget", category)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"budget for {fiscal_year} {category} already exists") from None
+        conflict = f"budget for {fiscal_year} {category} already exists"
+        return store.create_unique("budgets", values, actor, "budget", category, conflict)
 
 
 def budget_utilisation(store: Store, *, fiscal_year: int | None = None) -> list[dict[str, Any]]:

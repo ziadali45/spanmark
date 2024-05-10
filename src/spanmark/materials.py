@@ -7,10 +7,9 @@ letting stock go negative and hiding a recording error.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
-from spanmark.errors import ConflictError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     optional_text,
@@ -45,11 +44,9 @@ def create_material(
         "unit_cost_cents": require_cents(unit_cost_cents, "unit_cost_cents"),
     }
     with store.transaction():
-        try:
-            detail = str(values["code"])
-            return store.create_row("materials", values, actor, "material", detail)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"material code {values['code']} already exists") from None
+        detail = str(values["code"])
+        conflict = f"material code {values['code']} already exists"
+        return store.create_unique("materials", values, actor, "material", detail, conflict)
 
 
 def move_material(

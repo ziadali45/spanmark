@@ -8,7 +8,6 @@ reserved against work nobody has authorised.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
 from spanmark.errors import ConflictError, StateError, ValidationError
@@ -41,10 +40,9 @@ def create_crew(
         "active": 1,
     }
     with store.transaction():
-        try:
-            return store.create_row("crews", values, actor, "crew", str(values["code"]))
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"crew code {values['code']} already exists") from None
+        detail = str(values["code"])
+        conflict = f"crew code {values['code']} already exists"
+        return store.create_unique("crews", values, actor, "crew", detail, conflict)
 
 
 def book_crew(
