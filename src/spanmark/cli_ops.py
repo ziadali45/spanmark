@@ -323,9 +323,9 @@ def add_closure_commands(subparsers: Subparsers) -> None:
     _optional(listing, "--on-date")
 
 
-@command("closure_plan")
-def _closure_plan(store: Store, args: argparse.Namespace) -> Any:
-    return closures.plan_closure(
+delegate(
+    "closure_plan",
+    lambda store, args: closures.plan_closure(
         store,
         actor=args.actor,
         bridge_id=args.bridge_id,
@@ -334,7 +334,8 @@ def _closure_plan(store: Store, args: argparse.Namespace) -> Any:
         ends_on=args.ends_on,
         reason=args.reason,
         detour=args.detour,
-    )
+    ),
+)
 
 
 @command("closure_activate")
@@ -349,11 +350,12 @@ def _closure_transition(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-@command("closure_list")
-def _closure_list(store: Store, args: argparse.Namespace) -> Any:
-    return closures.list_closures(
+delegate(
+    "closure_list",
+    lambda store, args: closures.list_closures(
         store, bridge_id=args.bridge_id, status=args.status, on_date=args.on_date
-    )
+    ),
+)
 
 
 def add_budget_commands(subparsers: Subparsers) -> None:
@@ -366,20 +368,20 @@ def add_budget_commands(subparsers: Subparsers) -> None:
     _optional_int(listing, "--fiscal-year")
 
 
-@command("budget_create")
-def _budget_create(store: Store, args: argparse.Namespace) -> Any:
-    return budgets.create_budget(
+delegate(
+    "budget_create",
+    lambda store, args: budgets.create_budget(
         store,
         actor=args.actor,
         fiscal_year=args.fiscal_year,
         category=args.category,
         allocated_cents=parse_cents(args.allocated, "allocated"),
-    )
-
-
-@command("budget_list")
-def _budget_list(store: Store, args: argparse.Namespace) -> Any:
-    return budgets.budget_utilisation(store, fiscal_year=args.fiscal_year)
+    ),
+)
+delegate(
+    "budget_list",
+    lambda store, args: budgets.budget_utilisation(store, fiscal_year=args.fiscal_year),
+)
 
 
 def add_report_commands(subparsers: Subparsers) -> None:
@@ -404,29 +406,14 @@ def add_report_commands(subparsers: Subparsers) -> None:
         _optional(_leaf(data, leaf_name, command_name), argument)
 
 
-@command("report_summary")
-def _report_summary(store: Store, args: argparse.Namespace) -> Any:
-    return reports.network_summary(store, as_of=args.as_of)
-
-
-@command("report_condition")
-def _report_condition(store: Store, args: argparse.Namespace) -> Any:
-    return reports.condition_by_element_kind(store)
-
-
-@command("report_health")
-def _report_health(store: Store, args: argparse.Namespace) -> Any:
-    return reports.bridge_health(store, args.bridge_id)
-
-
-@command("report_audit")
-def _report_audit(store: Store, args: argparse.Namespace) -> Any:
-    return reports.audit_trail(store, entity=args.entity, limit=args.limit)
-
-
-@command("data_export")
-def _data_export(store: Store, args: argparse.Namespace) -> Any:
-    return transfer.export_json(store)
+delegate("report_summary", lambda store, args: reports.network_summary(store, as_of=args.as_of))
+delegate("report_condition", lambda store, args: reports.condition_by_element_kind(store))
+delegate("report_health", lambda store, args: reports.bridge_health(store, args.bridge_id))
+delegate(
+    "report_audit",
+    lambda store, args: reports.audit_trail(store, entity=args.entity, limit=args.limit),
+)
+delegate("data_export", lambda store, args: transfer.export_json(store))
 
 
 @command("data_import")
@@ -448,9 +435,7 @@ def _data_import_structure(store: Store, args: argparse.Namespace) -> Any:
     return transfer.import_structure(store, actor=args.actor, document=document)
 
 
-@command("data_verify_backup")
-def _data_verify_backup(store: Store, args: argparse.Namespace) -> Any:
-    return transfer.verify_backup(args.path)
+delegate("data_verify_backup", lambda store, args: transfer.verify_backup(args.path))
 
 
 def add_permit_commands(subparsers: Subparsers) -> None:
@@ -468,9 +453,9 @@ def add_permit_commands(subparsers: Subparsers) -> None:
     _choice(listing, "--status", permits.PERMIT_STATUSES)
 
 
-@command("permit_issue")
-def _permit_issue(store: Store, args: argparse.Namespace) -> Any:
-    return permits.issue_permit(
+delegate(
+    "permit_issue",
+    lambda store, args: permits.issue_permit(
         store,
         actor=args.actor,
         code=args.code,
@@ -480,7 +465,8 @@ def _permit_issue(store: Store, args: argparse.Namespace) -> Any:
         axle_t=args.axle_t,
         valid_from=args.valid_from,
         valid_to=args.valid_to,
-    )
+    ),
+)
 
 
 @command("permit_use")
@@ -492,9 +478,10 @@ def _permit_transition(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-@command("permit_list")
-def _permit_list(store: Store, args: argparse.Namespace) -> Any:
-    return permits.list_permits(store, bridge_id=args.bridge_id, status=args.status)
+delegate(
+    "permit_list",
+    lambda store, args: permits.list_permits(store, bridge_id=args.bridge_id, status=args.status),
+)
 
 
 def add_finding_commands(subparsers: Subparsers) -> None:
@@ -513,37 +500,29 @@ def add_finding_commands(subparsers: Subparsers) -> None:
     _int_default(worst, "--limit", 20)
 
 
-@command("finding_record")
-def _finding_record(store: Store, args: argparse.Namespace) -> Any:
-    return findings.record_finding(
+delegate(
+    "finding_record",
+    lambda store, args: findings.record_finding(
         store,
         actor=args.actor,
         inspection_id=args.inspection_id,
         element_id=args.element_id,
         condition=args.condition,
         note=args.note,
-    )
-
-
-@command("finding_amend")
-def _finding_amend(store: Store, args: argparse.Namespace) -> Any:
-    return findings.amend_finding(
+    ),
+)
+delegate(
+    "finding_amend",
+    lambda store, args: findings.amend_finding(
         store,
         actor=args.actor,
         finding_id=args.finding_id,
         condition=args.condition,
         note=args.note,
-    )
-
-
-@command("finding_list")
-def _finding_list(store: Store, args: argparse.Namespace) -> Any:
-    return findings.list_findings(store, args.inspection_id)
-
-
-@command("finding_worst")
-def _finding_worst(store: Store, args: argparse.Namespace) -> Any:
-    return findings.worst_elements(store, limit=args.limit)
+    ),
+)
+delegate("finding_list", lambda store, args: findings.list_findings(store, args.inspection_id))
+delegate("finding_worst", lambda store, args: findings.worst_elements(store, limit=args.limit))
 
 
 def add_forecast_commands(subparsers: Subparsers) -> None:
