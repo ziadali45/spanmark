@@ -7,11 +7,10 @@ share one definition of "insured".
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import date
 from typing import Any
 
-from spanmark.errors import ConflictError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import parse_date, require_code, require_text
 
@@ -33,11 +32,9 @@ def create_contractor(
         "active": 1,
     }
     with store.transaction():
-        try:
-            detail = str(values["code"])
-            return store.create_row("contractors", values, actor, "contractor", detail)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"contractor code {values['code']} already exists") from None
+        detail = str(values["code"])
+        conflict = f"contractor code {values['code']} already exists"
+        return store.create_unique("contractors", values, actor, "contractor", detail, conflict)
 
 
 def list_contractors(store: Store, *, active_only: bool = False) -> list[dict[str, Any]]:
