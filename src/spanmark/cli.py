@@ -320,6 +320,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_views.add_history_commands(subparsers)
     cli_views.add_outlook_commands(subparsers)
     cli_registers.add_joint_commands(subparsers)
+    cli_registers.add_bearing_commands(subparsers)
     return parser
 
 

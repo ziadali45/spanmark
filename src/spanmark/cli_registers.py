@@ -6,12 +6,13 @@ domain module; derivations stay in the domain layer.
 
 from __future__ import annotations
 
-from spanmark import joints
+from spanmark import bearings, joints
 from spanmark.cli import (
     Subparsers,
     _choice,
     _group,
     _ids,
+    _int_default,
     _leaf,
     _required,
     _required_float,
@@ -75,4 +76,66 @@ delegate(
 delegate(
     "joint_attention",
     lambda store, args: joints.joints_needing_attention(store, as_of=args.as_of),
+)
+
+
+def add_bearing_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "bearing")
+    add = _leaf(group, "add", "bearing_add")
+    _ids(add, "bridge_id")
+    _required(add, "--code", "--location", "--installed-on")
+    _choice(add, "--type", bearings.BEARING_TYPES, required=True)
+    _required_int(add, "--design-life-years", "--condition")
+    _required_float(add, "--vertical-capacity-kn")
+    reading = _leaf(group, "reading", "bearing_reading")
+    _ids(reading, "bearing_id")
+    _required(reading, "--measured-on", "--measured-by")
+    _required_float(reading, "--offset-mm", "--rotation-mrad")
+    listing = _leaf(group, "list", "bearing_list")
+    _ids(listing, "bridge_id")
+    assess = _leaf(group, "assess", "bearing_assess")
+    _ids(assess, "bearing_id")
+    _required(assess, "--as-of")
+    programme = _leaf(group, "programme", "bearing_programme")
+    _required(programme, "--as-of")
+    _int_default(programme, "--horizon-years", 10)
+
+
+delegate(
+    "bearing_add",
+    lambda store, args: bearings.register_bearing(
+        store,
+        actor=args.actor,
+        bridge_id=args.bridge_id,
+        code=args.code,
+        location=args.location,
+        bearing_type=args.type,
+        installed_on=args.installed_on,
+        design_life_years=args.design_life_years,
+        vertical_capacity_kn=args.vertical_capacity_kn,
+        condition=args.condition,
+    ),
+)
+delegate(
+    "bearing_reading",
+    lambda store, args: bearings.record_offset(
+        store,
+        actor=args.actor,
+        bearing_id=args.bearing_id,
+        measured_on=args.measured_on,
+        offset_mm=args.offset_mm,
+        rotation_mrad=args.rotation_mrad,
+        measured_by=args.measured_by,
+    ),
+)
+delegate("bearing_list", lambda store, args: bearings.list_bearings(store, args.bridge_id))
+delegate(
+    "bearing_assess",
+    lambda store, args: bearings.bearing_assessment(store, args.bearing_id, as_of=args.as_of),
+)
+delegate(
+    "bearing_programme",
+    lambda store, args: bearings.replacement_programme(
+        store, as_of=args.as_of, horizon_years=args.horizon_years
+    ),
 )
