@@ -11,10 +11,9 @@ its design range in cold weather.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
-from spanmark.errors import ConflictError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -61,15 +60,12 @@ def register_joint(
         "status": "in_service",
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
-        try:
-            return store.create_row(
-                "expansion_joints", values, actor, "expansion_joint", str(values["code"])
-            )
-        except sqlite3.IntegrityError:
-            raise ConflictError(
-                f"joint code {values['code']} already exists on bridge {bridge_id}"
-            ) from None
+        store.require_row("bridges", bridge_id)
+        detail = str(values["code"])
+        conflict = f"joint code {values['code']} already exists on bridge {bridge_id}"
+        return store.create_unique(
+            "expansion_joints", values, actor, "expansion_joint", detail, conflict
+        )
 
 
 def record_reading(

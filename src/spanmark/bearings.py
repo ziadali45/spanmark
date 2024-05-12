@@ -9,10 +9,9 @@ figures per bearing type, stated in one table.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
-from spanmark.errors import ConflictError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
@@ -69,12 +68,9 @@ def register_bearing(
     }
     with store.transaction():
         store.require_row("bridges", bridge_id)
-        try:
-            return store.create_row("bearings", values, actor, "bearing", str(values["code"]))
-        except sqlite3.IntegrityError:
-            raise ConflictError(
-                f"bearing code {values['code']} already exists on bridge {bridge_id}"
-            ) from None
+        detail = str(values["code"])
+        conflict = f"bearing code {values['code']} already exists on bridge {bridge_id}"
+        return store.create_unique("bearings", values, actor, "bearing", detail, conflict)
 
 
 def record_offset(
