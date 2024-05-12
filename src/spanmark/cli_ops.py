@@ -546,36 +546,35 @@ def add_forecast_commands(subparsers: Subparsers) -> None:
     _required(schedule, "--inspector", "--scheduled-on", "--due-on")
 
 
-@command("forecast_element")
-def _forecast_element(store: Store, args: argparse.Namespace) -> Any:
-    return forecast.element_forecast(store, args.element_id, years=args.years)
-
-
-@command("forecast_bridge")
-def _forecast_bridge(store: Store, args: argparse.Namespace) -> Any:
-    return forecast.bridge_forecast(store, args.bridge_id, years=args.years)
-
-
-@command("forecast_severe")
-def _forecast_severe(store: Store, args: argparse.Namespace) -> Any:
-    return forecast.years_until_severe(store, args.element_id, threshold_pct=args.threshold_pct)
-
-
-@command("programme_due")
-def _programme_due(store: Store, args: argparse.Namespace) -> Any:
-    return programme.due_bridges(store, kind=args.kind, as_of=args.as_of)
-
-
-@command("programme_schedule")
-def _programme_schedule(store: Store, args: argparse.Namespace) -> Any:
-    return programme.schedule_programme(
+delegate(
+    "forecast_element",
+    lambda store, args: forecast.element_forecast(store, args.element_id, years=args.years),
+)
+delegate(
+    "forecast_bridge",
+    lambda store, args: forecast.bridge_forecast(store, args.bridge_id, years=args.years),
+)
+delegate(
+    "forecast_severe",
+    lambda store, args: forecast.years_until_severe(
+        store, args.element_id, threshold_pct=args.threshold_pct
+    ),
+)
+delegate(
+    "programme_due",
+    lambda store, args: programme.due_bridges(store, kind=args.kind, as_of=args.as_of),
+)
+delegate(
+    "programme_schedule",
+    lambda store, args: programme.schedule_programme(
         store,
         actor=args.actor,
         kind=args.kind,
         inspector=args.inspector,
         scheduled_on=args.scheduled_on,
         due_on=args.due_on,
-    )
+    ),
+)
 
 
 def add_priority_commands(subparsers: Subparsers) -> None:
@@ -592,24 +591,16 @@ def add_priority_commands(subparsers: Subparsers) -> None:
     _required(report, "--as-of")
 
 
-@command("priority_defects")
-def _priority_defects(store: Store, args: argparse.Namespace) -> Any:
-    return prioritisation.ranked_defects(store, as_of=args.as_of, limit=args.limit)
-
-
-@command("priority_backlog")
-def _priority_backlog(store: Store, args: argparse.Namespace) -> Any:
-    return prioritisation.backlog_value(store)
-
-
-@command("priority_work")
-def _priority_work(store: Store, args: argparse.Namespace) -> Any:
-    return prioritisation.ranked_work(store, as_of=args.as_of)
-
-
-@command("quality_report")
-def _quality_report(store: Store, args: argparse.Namespace) -> Any:
-    return quality.quality_report(store, as_of=args.as_of)
+delegate(
+    "priority_defects",
+    lambda store, args: prioritisation.ranked_defects(store, as_of=args.as_of, limit=args.limit),
+)
+delegate("priority_backlog", lambda store, args: prioritisation.backlog_value(store))
+delegate(
+    "priority_work",
+    lambda store, args: prioritisation.ranked_work(store, as_of=args.as_of),
+)
+delegate("quality_report", lambda store, args: quality.quality_report(store, as_of=args.as_of))
 
 
 def add_csv_commands(subparsers: Subparsers) -> None:
@@ -626,19 +617,9 @@ def add_csv_commands(subparsers: Subparsers) -> None:
     _ids(history, "bridge_id")
 
 
-@command("csv_bridges")
-def _csv_bridges(store: Store, args: argparse.Namespace) -> Any:
-    return csv_transfer.bridges_to_csv(store).rstrip("\n")
-
-
-@command("csv_defects")
-def _csv_defects(store: Store, args: argparse.Namespace) -> Any:
-    return csv_transfer.defects_to_csv(store).rstrip("\n")
-
-
-@command("csv_work")
-def _csv_work(store: Store, args: argparse.Namespace) -> Any:
-    return csv_transfer.work_orders_to_csv(store).rstrip("\n")
+delegate("csv_bridges", lambda store, args: csv_transfer.bridges_to_csv(store).rstrip("\n"))
+delegate("csv_defects", lambda store, args: csv_transfer.defects_to_csv(store).rstrip("\n"))
+delegate("csv_work", lambda store, args: csv_transfer.work_orders_to_csv(store).rstrip("\n"))
 
 
 @command("csv_import")
@@ -651,19 +632,12 @@ def _csv_import(store: Store, args: argparse.Namespace) -> Any:
     return {"imported_bridges": count}
 
 
-@command("performance_contractors")
-def _performance_contractors(store: Store, args: argparse.Namespace) -> Any:
-    return performance.contractor_performance(store)
-
-
-@command("performance_inspectors")
-def _performance_inspectors(store: Store, args: argparse.Namespace) -> Any:
-    return performance.inspector_workload(store)
-
-
-@command("performance_bridge_cost")
-def _performance_bridge_cost(store: Store, args: argparse.Namespace) -> Any:
-    return performance.bridge_cost_history(store, args.bridge_id)
+delegate("performance_contractors", lambda store, args: performance.contractor_performance(store))
+delegate("performance_inspectors", lambda store, args: performance.inspector_workload(store))
+delegate(
+    "performance_bridge_cost",
+    lambda store, args: performance.bridge_cost_history(store, args.bridge_id),
+)
 
 
 def add_portfolio_commands(subparsers: Subparsers) -> None:
@@ -687,46 +661,28 @@ def add_portfolio_commands(subparsers: Subparsers) -> None:
     _int_default(digest, "--horizon-days", 90)
 
 
-@command("portfolio_owners")
-def _portfolio_owners(store: Store, args: argparse.Namespace) -> Any:
-    return portfolio.by_owner(store)
-
-
-@command("portfolio_routes")
-def _portfolio_routes(store: Store, args: argparse.Namespace) -> Any:
-    return portfolio.by_route(store)
-
-
-@command("portfolio_ages")
-def _portfolio_ages(store: Store, args: argparse.Namespace) -> Any:
-    return portfolio.age_bands(store, as_of=args.as_of)
-
-
-@command("portfolio_materials")
-def _portfolio_materials(store: Store, args: argparse.Namespace) -> Any:
-    return portfolio.by_material(store)
-
-
-@command("portfolio_oldest")
-def _portfolio_oldest(store: Store, args: argparse.Namespace) -> Any:
-    return portfolio.oldest_bridges(store, limit=args.limit)
-
-
-@command("portfolio_longest")
-def _portfolio_longest(store: Store, args: argparse.Namespace) -> Any:
-    return portfolio.longest_bridges(store, limit=args.limit)
-
-
-@command("planning_burn")
-def _planning_burn(store: Store, args: argparse.Namespace) -> Any:
-    return planning.budget_burn(store, fiscal_year=args.fiscal_year, as_of=args.as_of)
-
-
-@command("planning_calendar")
-def _planning_calendar(store: Store, args: argparse.Namespace) -> Any:
-    return planning.closure_calendar(store, starts_on=args.starts_on, ends_on=args.ends_on)
-
-
-@command("planning_digest")
-def _planning_digest(store: Store, args: argparse.Namespace) -> Any:
-    return planning.due_digest(store, as_of=args.as_of, horizon_days=args.horizon_days)
+delegate("portfolio_owners", lambda store, args: portfolio.by_owner(store))
+delegate("portfolio_routes", lambda store, args: portfolio.by_route(store))
+delegate("portfolio_ages", lambda store, args: portfolio.age_bands(store, as_of=args.as_of))
+delegate("portfolio_materials", lambda store, args: portfolio.by_material(store))
+delegate("portfolio_oldest", lambda store, args: portfolio.oldest_bridges(store, limit=args.limit))
+delegate(
+    "portfolio_longest",
+    lambda store, args: portfolio.longest_bridges(store, limit=args.limit),
+)
+delegate(
+    "planning_burn",
+    lambda store, args: planning.budget_burn(store, fiscal_year=args.fiscal_year, as_of=args.as_of),
+)
+delegate(
+    "planning_calendar",
+    lambda store, args: planning.closure_calendar(
+        store, starts_on=args.starts_on, ends_on=args.ends_on
+    ),
+)
+delegate(
+    "planning_digest",
+    lambda store, args: planning.due_digest(
+        store, as_of=args.as_of, horizon_days=args.horizon_days
+    ),
+)
