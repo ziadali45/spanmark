@@ -8,10 +8,9 @@ opportunity, because deterioration reporting divides by that quantity.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
-from spanmark.errors import ConflictError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     require_choice,
@@ -70,11 +69,9 @@ def add_span(
         # but they can never exceed it.
         if existing + values["length_m"] > float(bridge["length_m"]) + 1e-9:
             raise ValidationError("span lengths would exceed the bridge length")
-        try:
-            detail = f"bridge {bridge_id} span {number}"
-            return store.create_row("spans", values, actor, "span", detail)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"span {number} already exists on this bridge") from None
+        detail = f"bridge {bridge_id} span {number}"
+        conflict = f"span {number} already exists on this bridge"
+        return store.create_unique("spans", values, actor, "span", detail, conflict)
 
 
 def list_spans(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -119,11 +116,9 @@ def add_element(
     }
     with store.transaction():
         store.require_row("spans", span_id, "span")
-        try:
-            detail = f"span {span_id} {kind}"
-            return store.create_row("elements", values, actor, "element", detail)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"element {kind} already exists on this span") from None
+        detail = f"span {span_id} {kind}"
+        conflict = f"element {kind} already exists on this span"
+        return store.create_unique("elements", values, actor, "element", detail, conflict)
 
 
 def update_element_condition(

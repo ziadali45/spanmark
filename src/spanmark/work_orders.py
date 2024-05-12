@@ -7,11 +7,10 @@ approvals cannot both spend the same remainder.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
 from spanmark import budgets, contractors
-from spanmark.errors import ConflictError, StateError, ValidationError
+from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -79,11 +78,9 @@ def create_work_order(
             )
             if owner is None or int(owner["bridge_id"]) != bridge_id:
                 raise ValidationError("defect belongs to a different bridge")
-        try:
-            detail = str(values["code"])
-            return store.create_row("work_orders", values, actor, "work_order", detail)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"work order code {values['code']} already exists") from None
+        detail = str(values["code"])
+        conflict = f"work order code {values['code']} already exists"
+        return store.create_unique("work_orders", values, actor, "work_order", detail, conflict)
 
 
 def _move(store: Store, order: dict[str, Any], target: str) -> None:

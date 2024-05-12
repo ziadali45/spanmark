@@ -8,11 +8,10 @@ The fee scales with excess weight over the posted limit.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
 from spanmark import ratings
-from spanmark.errors import ConflictError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.transitions import require_transition
 from spanmark.validation import (
@@ -86,11 +85,9 @@ def issue_permit(
             "status": "issued",
             "fee_cents": fee_cents(gross, float(posted) if posted is not None else None),
         }
-        try:
-            detail = str(values["code"])
-            return store.create_row("permits", values, actor, "permit", detail, "issue")
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"permit code {values['code']} already exists") from None
+        detail = str(values["code"])
+        conflict = f"permit code {values['code']} already exists"
+        return store.create_unique("permits", values, actor, "permit", detail, conflict, "issue")
 
 
 def transition_permit(store: Store, *, actor: str, permit_id: int, status: str) -> dict[str, Any]:
