@@ -12,7 +12,6 @@ from typing import Any
 
 from spanmark.errors import ConflictError, StateError, ValidationError
 from spanmark.store import Store
-from spanmark.transitions import require_transition
 from spanmark.validation import (
     require_choice,
     require_code,
@@ -87,10 +86,15 @@ def book_crew(
 def transition_booking(store: Store, *, actor: str, booking_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", BOOKING_STATUSES)
     with store.transaction():
-        booking = store.require_row("crew_bookings", booking_id, "crew booking")
-        current = str(booking["status"])
-        require_transition(BOOKING_TRANSITIONS, label="booking", current=current, target=status)
-        return store.set_status("crew_bookings", booking_id, status, actor, "crew_booking", current)
+        return store.transition_status(
+            "crew_bookings",
+            booking_id,
+            status,
+            actor,
+            "crew_booking",
+            BOOKING_TRANSITIONS,
+            "booking",
+        )
 
 
 def crew_schedule(
