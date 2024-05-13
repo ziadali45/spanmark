@@ -6,7 +6,6 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.transitions import require_transition
 from spanmark.validation import (
     parse_date,
     require_cents,
@@ -79,10 +78,9 @@ def report_defect(
 def transition_defect(store: Store, *, actor: str, defect_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", DEFECT_STATUSES)
     with store.transaction():
-        defect = store.require_row("defects", defect_id, "defect")
-        current = str(defect["status"])
-        require_transition(DEFECT_TRANSITIONS, label="defect", current=current, target=status)
-        return store.set_status("defects", defect_id, status, actor, "defect", current)
+        return store.transition_status(
+            "defects", defect_id, status, actor, "defect", DEFECT_TRANSITIONS, "defect"
+        )
 
 
 def list_defects(

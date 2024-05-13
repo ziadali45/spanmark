@@ -13,7 +13,6 @@ from typing import Any
 from spanmark import ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.transitions import require_transition
 from spanmark.validation import (
     parse_date,
     require_choice,
@@ -93,10 +92,9 @@ def issue_permit(
 def transition_permit(store: Store, *, actor: str, permit_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", PERMIT_STATUSES)
     with store.transaction():
-        permit = store.require_row("permits", permit_id, "permit")
-        current = str(permit["status"])
-        require_transition(PERMIT_TRANSITIONS, label="permit", current=current, target=status)
-        return store.set_status("permits", permit_id, status, actor, "permit", current)
+        return store.transition_status(
+            "permits", permit_id, status, actor, "permit", PERMIT_TRANSITIONS, "permit"
+        )
 
 
 def list_permits(

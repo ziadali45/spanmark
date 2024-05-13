@@ -19,6 +19,7 @@ from typing import Any
 
 from spanmark.errors import ConflictError, EnvironmentError_, NotFoundError, ValidationError
 from spanmark.schema import MIGRATIONS
+from spanmark.transitions import require_transition
 from spanmark.validation import require_actor
 
 # Closed allowlists: SQL identifiers only ever come from these sets,
@@ -225,6 +226,27 @@ class Store:
         self.conn.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (status, row_id))
         self.audit(actor, "status", entity, row_id, f"{current} -> {status}")
         return self.require_row(table, row_id)
+
+    def transition_status(
+        self,
+        table: str,
+        row_id: int,
+        status: str,
+        actor: str,
+        entity: str,
+        transitions: dict[str, tuple[str, ...]],
+        label: str,
+    ) -> dict[str, Any]:
+        """Guarded status move: read current, check the table, write.
+
+        Callers with side effects between check and write (bridge
+        retirement, closure activation) keep the manual sequence;
+        plain lifecycle moves go through here so the guard cannot be
+        forgotten.
+        """
+        current = str(self.require_row(table, row_id)["status"])
+        require_transition(transitions, label=label, current=current, target=status)
+        return self.set_status(table, row_id, status, actor, entity, current)
 
     def update_row(
         self,
