@@ -96,11 +96,8 @@ def record_reading(
 
 
 def list_joints(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
-    return store.fetch_all(
-        "SELECT * FROM expansion_joints WHERE bridge_id = ? ORDER BY code",
-        (bridge_id,),
-    )
+    store.require_row("bridges", bridge_id)
+    return store.rows("expansion_joints", "code", "bridge_id = ?", (bridge_id,))
 
 
 def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float) -> float:

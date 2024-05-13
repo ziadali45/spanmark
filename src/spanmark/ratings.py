@@ -79,11 +79,8 @@ def current_rating(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any
 
 
 def list_ratings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
-    return store.fetch_all(
-        "SELECT * FROM load_ratings WHERE bridge_id = ? ORDER BY effective_on DESC, id DESC",
-        (bridge_id,),
-    )
+    store.require_row("bridges", bridge_id)
+    return store.rows("load_ratings", "effective_on DESC, id DESC", "bridge_id = ?", (bridge_id,))
 
 
 def expiring_ratings(store: Store, *, as_of: str, within_days: int = 90) -> list[dict[str, Any]]:

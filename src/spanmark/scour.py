@@ -94,8 +94,5 @@ def scour_alerts(store: Store) -> list[dict[str, Any]]:
 
 
 def list_readings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
-    return store.fetch_all(
-        "SELECT * FROM scour_readings WHERE bridge_id = ? ORDER BY pier_ref, measured_on, id",
-        (bridge_id,),
-    )
+    store.require_row("bridges", bridge_id)
+    return store.rows("scour_readings", "pier_ref, measured_on, id", "bridge_id = ?", (bridge_id,))
