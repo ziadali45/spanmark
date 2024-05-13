@@ -38,10 +38,7 @@ def create_contractor(
 
 
 def list_contractors(store: Store, *, active_only: bool = False) -> list[dict[str, Any]]:
-    return store.fetch_all(
-        "SELECT * FROM contractors WHERE (? = 0 OR active = 1) ORDER BY code",
-        (1 if active_only else 0,),
-    )
+    return store.rows("contractors", "code", "(? = 0 OR active = 1)", (1 if active_only else 0,))
 
 
 def set_contractor_active(

@@ -24,10 +24,7 @@ def actor_activity(store: Store) -> list[dict[str, Any]]:
 
 
 def entity_history(store: Store, *, entity: str, entity_id: int) -> list[dict[str, Any]]:
-    return store.fetch_all(
-        "SELECT * FROM audit_log WHERE entity = ? AND entity_id = ? ORDER BY id",
-        (entity, entity_id),
-    )
+    return store.rows("audit_log", "id", "entity = ? AND entity_id = ?", (entity, entity_id))
 
 
 def actions_between(store: Store, *, starts_on: str, ends_on: str) -> list[dict[str, Any]]:
@@ -47,4 +44,4 @@ def actions_between(store: Store, *, starts_on: str, ends_on: str) -> list[dict[
 def recent_actions(store: Store, *, limit: int = 50) -> list[dict[str, Any]]:
     if limit < 1 or limit > 1000:
         raise ValidationError("limit must be between 1 and 1000")
-    return store.fetch_all("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,))
+    return store.rows("audit_log", "id DESC", limit=limit)

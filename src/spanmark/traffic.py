@@ -88,11 +88,8 @@ def busiest_bridges(store: Store, *, limit: int = 10) -> list[dict[str, Any]]:
 
 def count_growth(store: Store, bridge_id: int) -> dict[str, Any]:
     """Change between first and latest count, annualised."""
-    store.require_row("bridges", bridge_id, "bridge")
-    rows = store.fetch_all(
-        "SELECT * FROM traffic_counts WHERE bridge_id = ? ORDER BY counted_on, id",
-        (bridge_id,),
-    )
+    store.require_row("bridges", bridge_id)
+    rows = store.rows("traffic_counts", "counted_on, id", "bridge_id = ?", (bridge_id,))
     if len(rows) < 2:
         return {"bridge_id": bridge_id, "counts": len(rows), "growth_pct": None}
     first, last = rows[0], rows[-1]
