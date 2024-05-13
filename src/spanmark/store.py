@@ -165,6 +165,7 @@ class Store:
         order: str,
         where: str = "",
         params: Sequence[Any] = (),
+        limit: int | None = None,
     ) -> list[dict[str, Any]]:
         """All rows of one register in a stated order.
 
@@ -177,7 +178,11 @@ class Store:
         if not re.fullmatch(r"[a-z_]+( (ASC|DESC))?(, [a-z_]+( (ASC|DESC))?)*", order):
             raise ValidationError(f"order {order!r} is not a plain column list")
         clause = f" WHERE {where}" if where else ""
-        return self.fetch_all(f"SELECT * FROM {table}{clause} ORDER BY {order}", params)
+        sql = f"SELECT * FROM {table}{clause} ORDER BY {order}"
+        if limit is not None:
+            sql += " LIMIT ?"
+            params = [*params, limit]
+        return self.fetch_all(sql, params)
 
     def require_row(self, table: str, row_id: int, label: str | None = None) -> dict[str, Any]:
         """Fetch one row or raise NotFoundError naming the entity.

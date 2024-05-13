@@ -76,7 +76,7 @@ def export_json(store: Store) -> dict[str, Any]:
     for table in EXPORT_TABLES:
         if table not in TABLES:
             raise ValidationError(f"unknown table: {table}")
-        document[table] = store.fetch_all(f"SELECT * FROM {table} ORDER BY id")
+        document[table] = store.rows(table, "id")
     return document
 
 
