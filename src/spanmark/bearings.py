@@ -102,10 +102,7 @@ def record_offset(
 
 def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     store.require_row("bridges", bridge_id)
-    return store.fetch_all(
-        "SELECT * FROM bearings WHERE bridge_id = ? ORDER BY code",
-        (bridge_id,),
-    )
+    return store.rows("bearings", "code", "bridge_id = ?", (bridge_id,))
 
 
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:

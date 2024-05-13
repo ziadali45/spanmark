@@ -75,8 +75,8 @@ def add_span(
 
 
 def list_spans(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
-    return store.fetch_all("SELECT * FROM spans WHERE bridge_id = ? ORDER BY number", (bridge_id,))
+    store.require_row("bridges", bridge_id)
+    return store.rows("spans", "number", "bridge_id = ?", (bridge_id,))
 
 
 def _check_condition_quantities(

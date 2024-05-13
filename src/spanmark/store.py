@@ -159,6 +159,26 @@ class Store:
     def fetch_all(self, sql: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
         return [dict(row) for row in self.conn.execute(sql, params).fetchall()]
 
+    def rows(
+        self,
+        table: str,
+        order: str,
+        where: str = "",
+        params: Sequence[Any] = (),
+    ) -> list[dict[str, Any]]:
+        """All rows of one register in a stated order.
+
+        Table and order identifiers come only from code constants:
+        the table is allowlisted and the order clause must be plain
+        column names with optional direction, never caller text.
+        Values stay bound parameters.
+        """
+        _identifier(table, TABLES, "table")
+        if not re.fullmatch(r"[a-z_]+( (ASC|DESC))?(, [a-z_]+( (ASC|DESC))?)*", order):
+            raise ValidationError(f"order {order!r} is not a plain column list")
+        clause = f" WHERE {where}" if where else ""
+        return self.fetch_all(f"SELECT * FROM {table}{clause} ORDER BY {order}", params)
+
     def require_row(self, table: str, row_id: int, label: str | None = None) -> dict[str, Any]:
         """Fetch one row or raise NotFoundError naming the entity.
 
