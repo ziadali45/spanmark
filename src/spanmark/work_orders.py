@@ -13,6 +13,7 @@ from spanmark import budgets, contractors
 from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    optional_choice,
     parse_date,
     require_cents,
     require_choice,
@@ -192,10 +193,8 @@ def list_work_orders(
     status: str | None = None,
     priority: str | None = None,
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", WORK_STATUSES)
-    if priority is not None:
-        require_choice(priority, "priority", PRIORITIES)
+    optional_choice(status, "status", WORK_STATUSES)
+    optional_choice(priority, "priority", PRIORITIES)
     return store.fetch_all(
         """
         SELECT w.*, b.code AS bridge_code, c.code AS contractor_code

@@ -14,6 +14,7 @@ from spanmark import ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    optional_choice,
     parse_date,
     require_choice,
     require_code,
@@ -100,8 +101,7 @@ def transition_permit(store: Store, *, actor: str, permit_id: int, status: str) 
 def list_permits(
     store: Store, *, bridge_id: int | None = None, status: str | None = None
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", PERMIT_STATUSES)
+    optional_choice(status, "status", PERMIT_STATUSES)
     return store.fetch_all(
         """
         SELECT p.*, b.code AS bridge_code FROM permits p

@@ -13,7 +13,13 @@ from typing import Any
 from spanmark import ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_choice, require_int_range, require_text
+from spanmark.validation import (
+    optional_choice,
+    parse_date,
+    require_choice,
+    require_int_range,
+    require_text,
+)
 
 SIGN_KINDS = ("load_posting", "clearance", "speed", "warning", "information")
 _TONNES_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*t$")
@@ -55,8 +61,7 @@ def install_sign(
 def list_signs(
     store: Store, *, bridge_id: int | None = None, kind: str | None = None
 ) -> list[dict[str, Any]]:
-    if kind is not None:
-        require_choice(kind, "kind", SIGN_KINDS)
+    optional_choice(kind, "kind", SIGN_KINDS)
     return store.fetch_all(
         "SELECT s.*, b.code AS bridge_code FROM signs s "
         "JOIN bridges b ON b.id = s.bridge_id "
