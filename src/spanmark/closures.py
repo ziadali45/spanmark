@@ -13,7 +13,13 @@ from typing import Any
 from spanmark.errors import ConflictError, ValidationError
 from spanmark.store import Store
 from spanmark.transitions import require_transition
-from spanmark.validation import parse_date, require_choice, require_text, require_window
+from spanmark.validation import (
+    optional_choice,
+    parse_date,
+    require_choice,
+    require_text,
+    require_window,
+)
 
 CLOSURE_KINDS = ("full", "partial", "lane")
 CLOSURE_STATUSES = ("planned", "active", "lifted", "cancelled")
@@ -94,8 +100,7 @@ def list_closures(
     status: str | None = None,
     on_date: str | None = None,
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", CLOSURE_STATUSES)
+    optional_choice(status, "status", CLOSURE_STATUSES)
     day = parse_date(on_date, "on_date").isoformat() if on_date else None
     return store.fetch_all(
         """

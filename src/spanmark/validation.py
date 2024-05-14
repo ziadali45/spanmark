@@ -54,6 +54,11 @@ def require_choice(value: str, field: str, choices: tuple[str, ...]) -> str:
     return value
 
 
+def optional_choice(value: str | None, field: str, choices: tuple[str, ...]) -> str | None:
+    """Validate an optional filter value; None means unfiltered."""
+    return None if value is None else require_choice(value, field, choices)
+
+
 def require_int_range(value: int, field: str, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValidationError(f"{field} must be an integer")

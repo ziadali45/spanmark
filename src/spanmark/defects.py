@@ -7,6 +7,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    optional_choice,
     parse_date,
     require_cents,
     require_choice,
@@ -90,8 +91,7 @@ def list_defects(
     status: str | None = None,
     max_severity: int | None = None,
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", DEFECT_STATUSES)
+    optional_choice(status, "status", DEFECT_STATUSES)
     if max_severity is not None:
         require_int_range(max_severity, "max_severity", 1, 4)
     return store.fetch_all(
