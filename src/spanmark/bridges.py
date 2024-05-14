@@ -8,6 +8,7 @@ from spanmark.errors import NotFoundError, StateError
 from spanmark.store import Store, utc_now
 from spanmark.transitions import require_transition
 from spanmark.validation import (
+    optional_choice,
     require_choice,
     require_code,
     require_int_range,
@@ -73,8 +74,7 @@ def get_bridge_by_code(store: Store, code: str) -> dict[str, Any]:
 def list_bridges(
     store: Store, *, status: str | None = None, search: str | None = None
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", BRIDGE_STATUSES)
+    optional_choice(status, "status", BRIDGE_STATUSES)
     pattern = None
     if search is not None:
         # Escape LIKE wildcards so a search for "50%" cannot match everything.

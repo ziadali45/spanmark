@@ -11,7 +11,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_choice, require_text
+from spanmark.validation import optional_choice, parse_date, require_choice, require_text
 
 DOCUMENT_KINDS = (
     "drawing",
@@ -62,8 +62,7 @@ def register_document(
 def list_documents(
     store: Store, *, bridge_id: int | None = None, kind: str | None = None
 ) -> list[dict[str, Any]]:
-    if kind is not None:
-        require_choice(kind, "kind", DOCUMENT_KINDS)
+    optional_choice(kind, "kind", DOCUMENT_KINDS)
     return store.fetch_all(
         """
         SELECT d.*, b.code AS bridge_code FROM documents d

@@ -15,6 +15,7 @@ from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
+    optional_choice,
     parse_date,
     require_choice,
     require_int_range,
@@ -124,8 +125,7 @@ def complete_inspection(
 def list_inspections(
     store: Store, *, bridge_id: int | None = None, status: str | None = None
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", INSPECTION_STATUSES)
+    optional_choice(status, "status", INSPECTION_STATUSES)
     return store.fetch_all(
         """
         SELECT i.*, b.code AS bridge_code FROM inspections i
