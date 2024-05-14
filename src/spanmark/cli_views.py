@@ -44,6 +44,7 @@ from spanmark.cli import (
     _required_float,
     _required_int,
     command,
+    delegate,
 )
 from spanmark.store import Store
 from spanmark.validation import parse_cents
@@ -72,33 +73,29 @@ def add_crew_commands(subparsers: Subparsers) -> None:
     _required(schedule, "--starts-on", "--ends-on")
 
 
-@command("crew_add")
-def _crew_add(store: Store, args: argparse.Namespace) -> Any:
-    return crews.create_crew(
+delegate(
+    "crew_add",
+    lambda store, args: crews.create_crew(
         store,
         actor=args.actor,
         code=args.code,
         name=args.name,
         size=args.size,
         home_base=args.home_base,
-    )
-
-
-@command("crew_list")
-def _crew_list(store: Store, args: argparse.Namespace) -> Any:
-    return crews.list_crews(store)
-
-
-@command("crew_book")
-def _crew_book(store: Store, args: argparse.Namespace) -> Any:
-    return crews.book_crew(
+    ),
+)
+delegate("crew_list", lambda store, args: crews.list_crews(store))
+delegate(
+    "crew_book",
+    lambda store, args: crews.book_crew(
         store,
         actor=args.actor,
         crew_id=args.crew_id,
         work_order_id=args.work_order_id,
         starts_on=args.starts_on,
         ends_on=args.ends_on,
-    )
+    ),
+)
 
 
 @command("crew_done")
@@ -109,9 +106,12 @@ def _crew_transition(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-@command("crew_schedule")
-def _crew_schedule(store: Store, args: argparse.Namespace) -> Any:
-    return crews.crew_schedule(store, args.crew_id, starts_on=args.starts_on, ends_on=args.ends_on)
+delegate(
+    "crew_schedule",
+    lambda store, args: crews.crew_schedule(
+        store, args.crew_id, starts_on=args.starts_on, ends_on=args.ends_on
+    ),
+)
 
 
 def add_document_commands(subparsers: Subparsers) -> None:
@@ -130,9 +130,9 @@ def add_document_commands(subparsers: Subparsers) -> None:
     _leaf(group, "coverage", "document_coverage")
 
 
-@command("document_register")
-def _document_register(store: Store, args: argparse.Namespace) -> Any:
-    return documents.register_document(
+delegate(
+    "document_register",
+    lambda store, args: documents.register_document(
         store,
         actor=args.actor,
         bridge_id=args.bridge_id,
@@ -141,22 +141,19 @@ def _document_register(store: Store, args: argparse.Namespace) -> Any:
         reference=args.reference,
         issued_on=args.issued_on,
         expires_on=args.expires_on,
-    )
-
-
-@command("document_list")
-def _document_list(store: Store, args: argparse.Namespace) -> Any:
-    return documents.list_documents(store, bridge_id=args.bridge_id, kind=args.kind)
-
-
-@command("document_expiring")
-def _document_expiring(store: Store, args: argparse.Namespace) -> Any:
-    return documents.expiring_documents(store, as_of=args.as_of, within_days=args.within_days)
-
-
-@command("document_coverage")
-def _document_coverage(store: Store, args: argparse.Namespace) -> Any:
-    return documents.document_coverage(store)
+    ),
+)
+delegate(
+    "document_list",
+    lambda store, args: documents.list_documents(store, bridge_id=args.bridge_id, kind=args.kind),
+)
+delegate(
+    "document_expiring",
+    lambda store, args: documents.expiring_documents(
+        store, as_of=args.as_of, within_days=args.within_days
+    ),
+)
+delegate("document_coverage", lambda store, args: documents.document_coverage(store))
 
 
 def add_traffic_commands(subparsers: Subparsers) -> None:
@@ -187,9 +184,9 @@ def add_traffic_commands(subparsers: Subparsers) -> None:
     _int_default(_leaf(sign_group, "poor", "sign_poor"), "--max-condition", 3)
 
 
-@command("traffic_record")
-def _traffic_record(store: Store, args: argparse.Namespace) -> Any:
-    return traffic.record_count(
+delegate(
+    "traffic_record",
+    lambda store, args: traffic.record_count(
         store,
         actor=args.actor,
         bridge_id=args.bridge_id,
@@ -197,27 +194,16 @@ def _traffic_record(store: Store, args: argparse.Namespace) -> Any:
         vehicles_per_day=args.vehicles_per_day,
         trucks_pct=args.trucks_pct,
         method=args.method,
-    )
+    ),
+)
+delegate("traffic_exposure", lambda store, args: traffic.exposure(store, args.bridge_id))
+delegate("traffic_growth", lambda store, args: traffic.count_growth(store, args.bridge_id))
+delegate("traffic_busiest", lambda store, args: traffic.busiest_bridges(store, limit=args.limit))
 
 
-@command("traffic_exposure")
-def _traffic_exposure(store: Store, args: argparse.Namespace) -> Any:
-    return traffic.exposure(store, args.bridge_id)
-
-
-@command("traffic_growth")
-def _traffic_growth(store: Store, args: argparse.Namespace) -> Any:
-    return traffic.count_growth(store, args.bridge_id)
-
-
-@command("traffic_busiest")
-def _traffic_busiest(store: Store, args: argparse.Namespace) -> Any:
-    return traffic.busiest_bridges(store, limit=args.limit)
-
-
-@command("sign_install")
-def _sign_install(store: Store, args: argparse.Namespace) -> Any:
-    return signs.install_sign(
+delegate(
+    "sign_install",
+    lambda store, args: signs.install_sign(
         store,
         actor=args.actor,
         bridge_id=args.bridge_id,
@@ -225,22 +211,14 @@ def _sign_install(store: Store, args: argparse.Namespace) -> Any:
         legend=args.legend,
         installed_on=args.installed_on,
         condition=args.condition,
-    )
-
-
-@command("sign_list")
-def _sign_list(store: Store, args: argparse.Namespace) -> Any:
-    return signs.list_signs(store, bridge_id=args.bridge_id, kind=args.kind)
-
-
-@command("sign_mismatches")
-def _sign_mismatches(store: Store, args: argparse.Namespace) -> Any:
-    return signs.posting_mismatches(store, as_of=args.as_of)
-
-
-@command("sign_poor")
-def _sign_poor(store: Store, args: argparse.Namespace) -> Any:
-    return signs.poor_signs(store, max_condition=args.max_condition)
+    ),
+)
+delegate(
+    "sign_list",
+    lambda store, args: signs.list_signs(store, bridge_id=args.bridge_id, kind=args.kind),
+)
+delegate("sign_mismatches", lambda store, args: signs.posting_mismatches(store, as_of=args.as_of))
+delegate("sign_poor", lambda store, args: signs.poor_signs(store, max_condition=args.max_condition))
 
 
 def add_risk_commands(subparsers: Subparsers) -> None:
@@ -264,36 +242,22 @@ def add_risk_commands(subparsers: Subparsers) -> None:
     lifecycle.add_argument("--discount-pct", type=float, default=3.0)
 
 
-@command("risk_bridge")
-def _risk_bridge(store: Store, args: argparse.Namespace) -> Any:
-    return risk.bridge_risk(store, args.bridge_id, as_of=args.as_of)
-
-
-@command("risk_ranking")
-def _risk_ranking(store: Store, args: argparse.Namespace) -> Any:
-    return risk.risk_ranking(store, as_of=args.as_of, limit=args.limit)
-
-
-@command("risk_bands")
-def _risk_bands(store: Store, args: argparse.Namespace) -> Any:
-    return risk.risk_bands(store, as_of=args.as_of)
-
-
-@command("value_bridge")
-def _value_bridge(store: Store, args: argparse.Namespace) -> Any:
-    return economics.replacement_value(store, args.bridge_id)
-
-
-@command("value_network")
-def _value_network(store: Store, args: argparse.Namespace) -> Any:
-    return economics.network_value(store)
-
-
-@command("value_lifecycle")
-def _value_lifecycle(store: Store, args: argparse.Namespace) -> Any:
-    return economics.lifecycle_cost(
+delegate(
+    "risk_bridge", lambda store, args: risk.bridge_risk(store, args.bridge_id, as_of=args.as_of)
+)
+delegate(
+    "risk_ranking",
+    lambda store, args: risk.risk_ranking(store, as_of=args.as_of, limit=args.limit),
+)
+delegate("risk_bands", lambda store, args: risk.risk_bands(store, as_of=args.as_of))
+delegate("value_bridge", lambda store, args: economics.replacement_value(store, args.bridge_id))
+delegate("value_network", lambda store, args: economics.network_value(store))
+delegate(
+    "value_lifecycle",
+    lambda store, args: economics.lifecycle_cost(
         store, args.bridge_id, years=args.years, discount_pct=args.discount_pct
-    )
+    ),
+)
 
 
 def add_material_commands(subparsers: Subparsers) -> None:
