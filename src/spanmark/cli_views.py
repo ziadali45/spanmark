@@ -293,9 +293,9 @@ def add_material_commands(subparsers: Subparsers) -> None:
     _ids(readings, "bridge_id")
 
 
-@command("material_add")
-def _material_add(store: Store, args: argparse.Namespace) -> Any:
-    return materials.create_material(
+delegate(
+    "material_add",
+    lambda store, args: materials.create_material(
         store,
         actor=args.actor,
         code=args.code,
@@ -303,17 +303,14 @@ def _material_add(store: Store, args: argparse.Namespace) -> Any:
         unit=args.unit,
         reorder_level=args.reorder_level,
         unit_cost_cents=parse_cents(args.unit_cost, "unit_cost"),
-    )
-
-
-@command("material_list")
-def _material_list(store: Store, args: argparse.Namespace) -> Any:
-    return materials.list_materials(store, low_only=args.low_only)
-
-
-@command("material_move")
-def _material_move(store: Store, args: argparse.Namespace) -> Any:
-    return materials.move_material(
+    ),
+)
+delegate(
+    "material_list", lambda store, args: materials.list_materials(store, low_only=args.low_only)
+)
+delegate(
+    "material_move",
+    lambda store, args: materials.move_material(
         store,
         actor=args.actor,
         material_id=args.material_id,
@@ -321,22 +318,17 @@ def _material_move(store: Store, args: argparse.Namespace) -> Any:
         moved_on=args.moved_on,
         work_order_id=args.work_order_id,
         note=args.note,
-    )
+    ),
+)
+delegate(
+    "material_history", lambda store, args: materials.material_history(store, args.material_id)
+)
+delegate("material_value", lambda store, args: materials.stock_value(store))
 
 
-@command("material_history")
-def _material_history(store: Store, args: argparse.Namespace) -> Any:
-    return materials.material_history(store, args.material_id)
-
-
-@command("material_value")
-def _material_value(store: Store, args: argparse.Namespace) -> Any:
-    return materials.stock_value(store)
-
-
-@command("scour_record")
-def _scour_record(store: Store, args: argparse.Namespace) -> Any:
-    return scour.record_reading(
+delegate(
+    "scour_record",
+    lambda store, args: scour.record_reading(
         store,
         actor=args.actor,
         bridge_id=args.bridge_id,
@@ -344,22 +336,11 @@ def _scour_record(store: Store, args: argparse.Namespace) -> Any:
         measured_on=args.measured_on,
         depth_m=args.depth_m,
         method=args.method,
-    )
-
-
-@command("scour_trend")
-def _scour_trend(store: Store, args: argparse.Namespace) -> Any:
-    return scour.pier_trend(store, args.bridge_id, args.pier_ref)
-
-
-@command("scour_alerts")
-def _scour_alerts(store: Store, args: argparse.Namespace) -> Any:
-    return scour.scour_alerts(store)
-
-
-@command("scour_list")
-def _scour_list(store: Store, args: argparse.Namespace) -> Any:
-    return scour.list_readings(store, args.bridge_id)
+    ),
+)
+delegate("scour_trend", lambda store, args: scour.pier_trend(store, args.bridge_id, args.pier_ref))
+delegate("scour_alerts", lambda store, args: scour.scour_alerts(store))
+delegate("scour_list", lambda store, args: scour.list_readings(store, args.bridge_id))
 
 
 def add_analytics_commands(subparsers: Subparsers) -> None:
@@ -374,29 +355,14 @@ def add_analytics_commands(subparsers: Subparsers) -> None:
     _ids(impact, "closure_id")
 
 
-@command("analytics_recurrence")
-def _analytics_recurrence(store: Store, args: argparse.Namespace) -> Any:
-    return analytics.defect_recurrence(store)
-
-
-@command("analytics_estimates")
-def _analytics_estimates(store: Store, args: argparse.Namespace) -> Any:
-    return analytics.estimate_accuracy(store)
-
-
-@command("analytics_trend")
-def _analytics_trend(store: Store, args: argparse.Namespace) -> Any:
-    return analytics.condition_trend(store, args.bridge_id)
-
-
-@command("analytics_ageing")
-def _analytics_ageing(store: Store, args: argparse.Namespace) -> Any:
-    return analytics.defect_ageing(store, as_of=args.as_of)
-
-
-@command("analytics_closure_impact")
-def _analytics_closure_impact(store: Store, args: argparse.Namespace) -> Any:
-    return analytics.closure_impact(store, args.closure_id)
+delegate("analytics_recurrence", lambda store, args: analytics.defect_recurrence(store))
+delegate("analytics_estimates", lambda store, args: analytics.estimate_accuracy(store))
+delegate("analytics_trend", lambda store, args: analytics.condition_trend(store, args.bridge_id))
+delegate("analytics_ageing", lambda store, args: analytics.defect_ageing(store, as_of=args.as_of))
+delegate(
+    "analytics_closure_impact",
+    lambda store, args: analytics.closure_impact(store, args.closure_id),
+)
 
 
 def add_demo_commands(subparsers: Subparsers) -> None:
@@ -413,29 +379,21 @@ def add_demo_commands(subparsers: Subparsers) -> None:
     _int_default(_leaf(audit_group, "recent", "audit_recent"), "--limit", 50)
 
 
-@command("demo_seed")
-def _demo_seed(store: Store, args: argparse.Namespace) -> Any:
-    return demo.seed_demo(store, actor=args.actor)
-
-
-@command("audit_actors")
-def _audit_actors(store: Store, args: argparse.Namespace) -> Any:
-    return audit_report.actor_activity(store)
-
-
-@command("audit_history")
-def _audit_history(store: Store, args: argparse.Namespace) -> Any:
-    return audit_report.entity_history(store, entity=args.entity, entity_id=args.entity_id)
-
-
-@command("audit_between")
-def _audit_between(store: Store, args: argparse.Namespace) -> Any:
-    return audit_report.actions_between(store, starts_on=args.starts_on, ends_on=args.ends_on)
-
-
-@command("audit_recent")
-def _audit_recent(store: Store, args: argparse.Namespace) -> Any:
-    return audit_report.recent_actions(store, limit=args.limit)
+delegate("demo_seed", lambda store, args: demo.seed_demo(store, actor=args.actor))
+delegate("audit_actors", lambda store, args: audit_report.actor_activity(store))
+delegate(
+    "audit_history",
+    lambda store, args: audit_report.entity_history(
+        store, entity=args.entity, entity_id=args.entity_id
+    ),
+)
+delegate(
+    "audit_between",
+    lambda store, args: audit_report.actions_between(
+        store, starts_on=args.starts_on, ends_on=args.ends_on
+    ),
+)
+delegate("audit_recent", lambda store, args: audit_report.recent_actions(store, limit=args.limit))
 
 
 def add_system_commands(subparsers: Subparsers) -> None:
@@ -444,14 +402,8 @@ def add_system_commands(subparsers: Subparsers) -> None:
     _leaf(group, "metrics", "system_metrics")
 
 
-@command("system_health")
-def _system_health(store: Store, args: argparse.Namespace) -> Any:
-    return health.require_healthy(store)
-
-
-@command("system_metrics")
-def _system_metrics(store: Store, args: argparse.Namespace) -> Any:
-    return observability.metrics_text().rstrip("\n")
+delegate("system_health", lambda store, args: health.require_healthy(store))
+delegate("system_metrics", lambda store, args: observability.metrics_text().rstrip("\n"))
 
 
 def add_notification_commands(subparsers: Subparsers) -> None:
@@ -461,9 +413,12 @@ def add_notification_commands(subparsers: Subparsers) -> None:
     _int_default(digest, "--horizon-days", 90)
 
 
-@command("notify_digest")
-def _notify_digest(store: Store, args: argparse.Namespace) -> Any:
-    return notifications.digest_text(store, as_of=args.as_of, horizon_days=args.horizon_days)
+delegate(
+    "notify_digest",
+    lambda store, args: notifications.digest_text(
+        store, as_of=args.as_of, horizon_days=args.horizon_days
+    ),
+)
 
 
 def add_scheduling_commands(subparsers: Subparsers) -> None:
@@ -483,37 +438,31 @@ def add_scheduling_commands(subparsers: Subparsers) -> None:
     _horizon(programme)
 
 
-@command("schedule_contractor")
-def _schedule_contractor(store: Store, args: argparse.Namespace) -> Any:
-    return scheduling.contractor_calendar(
+delegate(
+    "schedule_contractor",
+    lambda store, args: scheduling.contractor_calendar(
         store, args.contractor_id, starts_on=args.starts_on, ends_on=args.ends_on
-    )
-
-
-@command("schedule_overlaps")
-def _schedule_overlaps(store: Store, args: argparse.Namespace) -> Any:
-    return scheduling.contractor_overlaps(store)
-
-
-@command("schedule_bridge")
-def _schedule_bridge(store: Store, args: argparse.Namespace) -> Any:
-    return scheduling.bridge_work_calendar(
+    ),
+)
+delegate("schedule_overlaps", lambda store, args: scheduling.contractor_overlaps(store))
+delegate(
+    "schedule_bridge",
+    lambda store, args: scheduling.bridge_work_calendar(
         store, args.bridge_id, starts_on=args.starts_on, ends_on=args.ends_on
-    )
-
-
-@command("renewal_candidates")
-def _renewal_candidates(store: Store, args: argparse.Namespace) -> Any:
-    return renewal.renewal_candidates(
+    ),
+)
+delegate(
+    "renewal_candidates",
+    lambda store, args: renewal.renewal_candidates(
         store, horizon_years=args.horizon_years, threshold_pct=args.threshold_pct
-    )
-
-
-@command("renewal_programme")
-def _renewal_programme(store: Store, args: argparse.Namespace) -> Any:
-    return renewal.renewal_programme(
+    ),
+)
+delegate(
+    "renewal_programme",
+    lambda store, args: renewal.renewal_programme(
         store, horizon_years=args.horizon_years, threshold_pct=args.threshold_pct
-    )
+    ),
+)
 
 
 def add_comparison_commands(subparsers: Subparsers) -> None:
@@ -523,9 +472,10 @@ def add_comparison_commands(subparsers: Subparsers) -> None:
     _required(bridges, "--as-of")
 
 
-@command("compare_bridges")
-def _compare_bridges(store: Store, args: argparse.Namespace) -> Any:
-    return comparison.compare_bridges(store, args.bridge_ids, as_of=args.as_of)
+delegate(
+    "compare_bridges",
+    lambda store, args: comparison.compare_bridges(store, args.bridge_ids, as_of=args.as_of),
+)
 
 
 def add_cost_commands(subparsers: Subparsers) -> None:
@@ -537,14 +487,13 @@ def add_cost_commands(subparsers: Subparsers) -> None:
     _required(programme, "--kind")
 
 
-@command("cost_inspection")
-def _cost_inspection(store: Store, args: argparse.Namespace) -> Any:
-    return inspection_cost.estimate_inspection(store, args.bridge_id, kind=args.kind)
-
-
-@command("cost_programme")
-def _cost_programme(store: Store, args: argparse.Namespace) -> Any:
-    return inspection_cost.programme_cost(store, kind=args.kind)
+delegate(
+    "cost_inspection",
+    lambda store, args: inspection_cost.estimate_inspection(store, args.bridge_id, kind=args.kind),
+)
+delegate(
+    "cost_programme", lambda store, args: inspection_cost.programme_cost(store, kind=args.kind)
+)
 
 
 def add_history_commands(subparsers: Subparsers) -> None:
@@ -555,14 +504,13 @@ def add_history_commands(subparsers: Subparsers) -> None:
     _ids(bridge, "bridge_id")
 
 
-@command("history_element")
-def _history_element(store: Store, args: argparse.Namespace) -> Any:
-    return element_history.element_timeline(store, args.element_id)
-
-
-@command("history_bridge_elements")
-def _history_bridge_elements(store: Store, args: argparse.Namespace) -> Any:
-    return element_history.bridge_element_summary(store, args.bridge_id)
+delegate(
+    "history_element", lambda store, args: element_history.element_timeline(store, args.element_id)
+)
+delegate(
+    "history_bridge_elements",
+    lambda store, args: element_history.bridge_element_summary(store, args.bridge_id),
+)
 
 
 def add_outlook_commands(subparsers: Subparsers) -> None:
@@ -573,11 +521,11 @@ def add_outlook_commands(subparsers: Subparsers) -> None:
     _required_int(investment, "--fiscal-year")
 
 
-@command("outlook_budget")
-def _outlook_budget(store: Store, args: argparse.Namespace) -> Any:
-    return outlook.budget_outlook(store, fiscal_year=args.fiscal_year)
-
-
-@command("outlook_investment")
-def _outlook_investment(store: Store, args: argparse.Namespace) -> Any:
-    return outlook.investment_outlook(store, fiscal_year=args.fiscal_year)
+delegate(
+    "outlook_budget",
+    lambda store, args: outlook.budget_outlook(store, fiscal_year=args.fiscal_year),
+)
+delegate(
+    "outlook_investment",
+    lambda store, args: outlook.investment_outlook(store, fiscal_year=args.fiscal_year),
+)
