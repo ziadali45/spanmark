@@ -320,4 +320,33 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON bearing_readings(bearing_id, measured_on);
         """,
     ),
+    (
+        10,
+        """
+        CREATE TABLE coatings (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            zone TEXT NOT NULL,
+            system TEXT NOT NULL,
+            applied_on TEXT NOT NULL,
+            expected_life_years INTEGER NOT NULL,
+            area_m2 REAL NOT NULL,
+            dry_film_um INTEGER NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE coating_readings (
+            id INTEGER PRIMARY KEY,
+            coating_id INTEGER NOT NULL REFERENCES coatings(id),
+            measured_on TEXT NOT NULL,
+            breakdown_pct REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_coatings_bridge ON coatings(bridge_id, status);
+        CREATE INDEX idx_coating_readings_coating
+            ON coating_readings(coating_id, measured_on);
+        """,
+    ),
 )
