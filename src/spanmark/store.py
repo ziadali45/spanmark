@@ -50,6 +50,8 @@ TABLES = frozenset(
         "joint_readings",
         "bearings",
         "bearing_readings",
+        "coatings",
+        "coating_readings",
         "audit_log",
     }
 )
