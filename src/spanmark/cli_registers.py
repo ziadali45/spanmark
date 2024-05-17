@@ -6,7 +6,7 @@ domain module; derivations stay in the domain layer.
 
 from __future__ import annotations
 
-from spanmark import bearings, joints
+from spanmark import bearings, coatings, joints
 from spanmark.cli import (
     Subparsers,
     _choice,
@@ -136,6 +136,68 @@ delegate(
 delegate(
     "bearing_programme",
     lambda store, args: bearings.replacement_programme(
+        store, as_of=args.as_of, horizon_years=args.horizon_years
+    ),
+)
+
+
+def add_coating_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "coating")
+    add = _leaf(group, "add", "coating_add")
+    _ids(add, "bridge_id")
+    _required(add, "--code", "--zone", "--applied-on")
+    _choice(add, "--system", coatings.COATING_SYSTEMS, required=True)
+    _required_int(add, "--expected-life-years", "--dry-film-um", "--condition")
+    _required_float(add, "--area-m2")
+    reading = _leaf(group, "reading", "coating_reading")
+    _ids(reading, "coating_id")
+    _required(reading, "--measured-on", "--measured-by")
+    _required_float(reading, "--breakdown-pct")
+    listing = _leaf(group, "list", "coating_list")
+    _ids(listing, "bridge_id")
+    assess = _leaf(group, "assess", "coating_assess")
+    _ids(assess, "coating_id")
+    _required(assess, "--as-of")
+    programme = _leaf(group, "programme", "coating_programme")
+    _required(programme, "--as-of")
+    _int_default(programme, "--horizon-years", 10)
+
+
+delegate(
+    "coating_add",
+    lambda store, args: coatings.register_coating(
+        store,
+        actor=args.actor,
+        bridge_id=args.bridge_id,
+        code=args.code,
+        zone=args.zone,
+        system=args.system,
+        applied_on=args.applied_on,
+        expected_life_years=args.expected_life_years,
+        area_m2=args.area_m2,
+        dry_film_um=args.dry_film_um,
+        condition=args.condition,
+    ),
+)
+delegate(
+    "coating_reading",
+    lambda store, args: coatings.record_breakdown(
+        store,
+        actor=args.actor,
+        coating_id=args.coating_id,
+        measured_on=args.measured_on,
+        breakdown_pct=args.breakdown_pct,
+        measured_by=args.measured_by,
+    ),
+)
+delegate("coating_list", lambda store, args: coatings.list_coatings(store, args.bridge_id))
+delegate(
+    "coating_assess",
+    lambda store, args: coatings.coating_assessment(store, args.coating_id, as_of=args.as_of),
+)
+delegate(
+    "coating_programme",
+    lambda store, args: coatings.recoat_programme(
         store, as_of=args.as_of, horizon_years=args.horizon_years
     ),
 )
