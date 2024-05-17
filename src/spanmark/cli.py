@@ -321,6 +321,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_views.add_outlook_commands(subparsers)
     cli_registers.add_joint_commands(subparsers)
     cli_registers.add_bearing_commands(subparsers)
+    cli_registers.add_coating_commands(subparsers)
     return parser
 
 
