@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark import planning
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
@@ -172,20 +173,18 @@ def recoat_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     )
     horizon_end = add_months(parse_date(as_of, "as_of"), horizon_years * 12).isoformat()
     items: list[dict[str, Any]] = []
-    by_year: dict[str, int] = {}
     for row in rows:
         latest = row.pop("latest_pct")
         assessed = _assess(row, float(latest) if latest is not None else None, as_of)
         if assessed["state"] == "breakdown_alert" or assessed["recoat_due_on"] <= horizon_end:
             items.append(assessed)
-            year = str(assessed["recoat_due_on"])[:4]
-            by_year[year] = by_year.get(year, 0) + int(assessed["recoat_cents"])
     items.sort(key=lambda item: (str(item["recoat_due_on"]), int(item["coating_id"])))
+    total, by_year = planning.costed_by_year(items, "recoat_due_on", "recoat_cents")
     return {
         "as_of": as_of,
         "horizon_years": horizon_years,
         "zones_due": len(items),
-        "total_cents": sum(int(item["recoat_cents"]) for item in items),
-        "by_year_cents": dict(sorted(by_year.items())),
+        "total_cents": total,
+        "by_year_cents": by_year,
         "items": items,
     }

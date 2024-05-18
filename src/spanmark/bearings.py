@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark import planning
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
@@ -174,15 +175,12 @@ def replacement_programme(store: Store, *, as_of: str, horizon_years: int = 10) 
     horizon_days = horizon_years * 366
     due = [row for row in assessed if int(row["remaining_days"]) <= horizon_days]
     due.sort(key=lambda row: (str(row["replacement_due_on"]), str(row["bridge_code"])))
-    by_year: dict[str, int] = {}
-    for row in due:
-        year = str(row["replacement_due_on"])[:4]
-        by_year[year] = by_year.get(year, 0) + int(row["replacement_cents"])
+    total, by_year = planning.costed_by_year(due, "replacement_due_on", "replacement_cents")
     return {
         "as_of": as_of,
         "horizon_years": horizon_years,
         "bearings_due": len(due),
-        "total_cents": sum(int(row["replacement_cents"]) for row in due),
+        "total_cents": total,
         "by_year_cents": by_year,
         "items": due,
     }
