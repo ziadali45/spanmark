@@ -6,7 +6,7 @@ domain module; derivations stay in the domain layer.
 
 from __future__ import annotations
 
-from spanmark import bearings, coatings, joints
+from spanmark import bearings, coatings, components, joints
 from spanmark.cli import (
     Subparsers,
     _choice,
@@ -198,6 +198,27 @@ delegate(
 delegate(
     "coating_programme",
     lambda store, args: coatings.recoat_programme(
+        store, as_of=args.as_of, horizon_years=args.horizon_years
+    ),
+)
+
+
+def add_component_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "component")
+    attention = _leaf(group, "attention", "component_attention")
+    _required(attention, "--as-of")
+    cashflow = _leaf(group, "cashflow", "component_cashflow")
+    _required(cashflow, "--as-of")
+    _int_default(cashflow, "--horizon-years", 10)
+
+
+delegate(
+    "component_attention",
+    lambda store, args: components.component_attention(store, as_of=args.as_of),
+)
+delegate(
+    "component_cashflow",
+    lambda store, args: components.renewal_cashflow(
         store, as_of=args.as_of, horizon_years=args.horizon_years
     ),
 )
