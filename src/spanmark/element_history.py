@@ -8,7 +8,7 @@ from spanmark.store import Store
 
 
 def element_timeline(store: Store, element_id: int) -> dict[str, Any]:
-    element = store.require_row("elements", element_id, "element")
+    element = store.require_row("elements", element_id)
     findings = store.fetch_all(
         """
         SELECT f.id, f.condition, f.note,
@@ -46,7 +46,7 @@ def element_timeline(store: Store, element_id: int) -> dict[str, Any]:
 
 
 def bridge_element_summary(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     return store.fetch_all(
         """
         SELECT e.kind, COUNT(*) AS elements, SUM(e.quantity) AS quantity,

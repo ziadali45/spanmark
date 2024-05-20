@@ -45,7 +45,7 @@ def set_contractor_active(
     store: Store, *, actor: str, contractor_id: int, active: bool
 ) -> dict[str, Any]:
     with store.transaction():
-        contractor = store.require_row("contractors", contractor_id, "contractor")
+        contractor = store.require_row("contractors", contractor_id)
         if bool(contractor["active"]) == active:
             raise ValidationError(f"contractor is already {'active' if active else 'inactive'}")
         values = {"active": 1 if active else 0}
@@ -57,7 +57,7 @@ def set_contractor_active(
 
 def require_assignable(store: Store, contractor_id: int, start: date) -> dict[str, Any]:
     """Return the contractor if they may start work on ``start``."""
-    contractor = store.require_row("contractors", contractor_id, "contractor")
+    contractor = store.require_row("contractors", contractor_id)
     if not contractor["active"]:
         raise ValidationError(f"contractor {contractor['code']} is inactive")
     expiry = date.fromisoformat(str(contractor["insurance_expiry"]))

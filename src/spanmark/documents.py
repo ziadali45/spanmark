@@ -48,7 +48,7 @@ def register_document(
         "expires_on": expires.isoformat() if expires else None,
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
+        store.require_row("bridges", bridge_id)
         duplicate = store.fetch_one(
             "SELECT id FROM documents WHERE bridge_id = ? AND reference = ?",
             (bridge_id, values["reference"]),

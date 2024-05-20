@@ -55,10 +55,10 @@ def book_crew(
 ) -> dict[str, Any]:
     starts, ends = require_window(starts_on, ends_on)
     with store.transaction():
-        crew = store.require_row("crews", crew_id, "crew")
+        crew = store.require_row("crews", crew_id)
         if not crew["active"]:
             raise ValidationError(f"crew {crew['code']} is inactive")
-        order = store.require_row("work_orders", work_order_id, "work order")
+        order = store.require_row("work_orders", work_order_id)
         if order["status"] in ("draft", "completed", "cancelled"):
             raise StateError(f"work order is {order['status']}; cannot book a crew")
         clash = store.fetch_one(
@@ -100,7 +100,7 @@ def transition_booking(store: Store, *, actor: str, booking_id: int, status: str
 def crew_schedule(
     store: Store, crew_id: int, *, starts_on: str, ends_on: str
 ) -> list[dict[str, Any]]:
-    store.require_row("crews", crew_id, "crew")
+    store.require_row("crews", crew_id)
     window = require_window(starts_on, ends_on)
     starts, ends = window[0].isoformat(), window[1].isoformat()
     return store.fetch_all(
