@@ -62,9 +62,9 @@ def report_defect(
         "estimated_cost_cents": require_cents(estimated_cost_cents, "estimated_cost_cents"),
     }
     with store.transaction():
-        store.require_row("elements", element_id, "element")
+        store.require_row("elements", element_id)
         if inspection_id is not None:
-            inspection = store.require_row("inspections", inspection_id, "inspection")
+            inspection = store.require_row("inspections", inspection_id)
             owner = store.fetch_one(
                 "SELECT s.bridge_id AS bridge_id FROM elements e "
                 "JOIN spans s ON s.id = e.span_id WHERE e.id = ?",
