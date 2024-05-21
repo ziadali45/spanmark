@@ -88,7 +88,7 @@ def record_reading(
         "measured_by": require_text(measured_by, "measured_by", max_length=120),
     }
     with store.transaction():
-        joint = store.require_row("expansion_joints", joint_id, "expansion joint")
+        joint = store.require_row("expansion_joints", joint_id)
         if joint["status"] != "in_service":
             raise ValidationError(f"joint is {joint['status']}, not in service")
         detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
@@ -172,7 +172,7 @@ ORDER BY b.code, j.code
 
 
 def joint_assessment(store: Store, joint_id: int, *, as_of: str) -> dict[str, Any]:
-    store.require_row("expansion_joints", joint_id, "expansion joint")
+    store.require_row("expansion_joints", joint_id)
     row = store.fetch_one(_LATEST_READING_SQL, (joint_id, joint_id))
     if row is None:  # joint exists but is not in service
         raise ValidationError("joint is not in service")

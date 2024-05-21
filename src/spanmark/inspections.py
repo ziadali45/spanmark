@@ -58,7 +58,7 @@ def schedule_inspection(
         "notes": "",
     }
     with store.transaction():
-        bridge = store.require_row("bridges", bridge_id, "bridge")
+        bridge = store.require_row("bridges", bridge_id)
         if bridge["status"] == "retired":
             raise ValidationError("cannot schedule an inspection for a retired bridge")
         clash = store.fetch_one(
@@ -74,7 +74,7 @@ def schedule_inspection(
 def _transition(
     store: Store, actor: str, inspection_id: int, allowed: tuple[str, ...], target: str
 ) -> dict[str, Any]:
-    inspection = store.require_row("inspections", inspection_id, "inspection")
+    inspection = store.require_row("inspections", inspection_id)
     if inspection["status"] not in allowed:
         raise StateError(f"inspection is {inspection['status']}; cannot move to {target}")
     values = {"status": target}
@@ -103,7 +103,7 @@ def complete_inspection(
     completed = parse_date(completed_on, "completed_on")
     condition = require_int_range(condition, "condition", 0, 9)
     with store.transaction():
-        inspection = store.require_row("inspections", inspection_id, "inspection")
+        inspection = store.require_row("inspections", inspection_id)
         if inspection["status"] not in ("scheduled", "in_progress"):
             raise StateError(f"inspection is {inspection['status']}; cannot complete")
         if completed < date.fromisoformat(str(inspection["scheduled_on"])):

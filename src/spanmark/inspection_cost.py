@@ -54,7 +54,7 @@ def _estimate(bridge: dict[str, Any], kind: str) -> dict[str, Any]:
 
 def estimate_inspection(store: Store, bridge_id: int, *, kind: str) -> dict[str, Any]:
     _require_kind(kind)
-    return _estimate(store.require_row("bridges", bridge_id, "bridge"), kind)
+    return _estimate(store.require_row("bridges", bridge_id), kind)
 
 
 def programme_cost(store: Store, *, kind: str) -> dict[str, Any]:

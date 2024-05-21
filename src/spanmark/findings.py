@@ -27,7 +27,7 @@ def record_finding(
 ) -> dict[str, Any]:
     condition = require_int_range(condition, "condition", 0, 9)
     with store.transaction():
-        inspection = store.require_row("inspections", inspection_id, "inspection")
+        inspection = store.require_row("inspections", inspection_id)
         if inspection["status"] not in ("in_progress", "completed"):
             raise StateError(f"inspection is {inspection['status']}; findings need an open visit")
         owner = store.fetch_one(
@@ -36,7 +36,7 @@ def record_finding(
             (element_id,),
         )
         if owner is None:
-            store.require_row("elements", element_id, "element")
+            store.require_row("elements", element_id)
         elif int(owner["bridge_id"]) != int(inspection["bridge_id"]):
             raise ValidationError("element belongs to a different bridge")
         clash = store.fetch_one(
@@ -61,14 +61,14 @@ def amend_finding(
     condition = require_int_range(condition, "condition", 0, 9)
     note = require_text(note, "note", max_length=500)
     with store.transaction():
-        finding = store.require_row("findings", finding_id, "finding")
+        finding = store.require_row("findings", finding_id)
         values = {"condition": condition, "note": note}
         detail = f"{finding['condition']} -> {condition}"
         return store.update_row("findings", finding_id, values, actor, "finding", detail, "amend")
 
 
 def list_findings(store: Store, inspection_id: int) -> list[dict[str, Any]]:
-    store.require_row("inspections", inspection_id, "inspection")
+    store.require_row("inspections", inspection_id)
     return store.fetch_all(
         """
         SELECT f.*, e.kind AS element_kind, s.number AS span_number
