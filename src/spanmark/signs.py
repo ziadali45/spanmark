@@ -54,7 +54,7 @@ def install_sign(
         "condition": require_int_range(condition, "condition", 0, 9),
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
+        store.require_row("bridges", bridge_id)
         return store.create_row("signs", values, actor, "sign", kind, "install")
 
 

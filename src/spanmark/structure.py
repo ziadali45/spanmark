@@ -57,7 +57,7 @@ def add_span(
         "clearance_m": require_positive(clearance_m, "clearance_m", max_value=500.0),
     }
     with store.transaction():
-        bridge = store.require_row("bridges", bridge_id, "bridge")
+        bridge = store.require_row("bridges", bridge_id)
         if bridge["status"] == "retired":
             raise ValidationError("cannot add a span to a retired bridge")
         total = store.fetch_one(
@@ -115,7 +115,7 @@ def add_element(
         "cs4": cs4,
     }
     with store.transaction():
-        store.require_row("spans", span_id, "span")
+        store.require_row("spans", span_id)
         detail = f"span {span_id} {kind}"
         conflict = f"element {kind} already exists on this span"
         return store.create_unique("elements", values, actor, "element", detail, conflict)
@@ -132,7 +132,7 @@ def update_element_condition(
     cs4: float,
 ) -> dict[str, Any]:
     with store.transaction():
-        element = store.require_row("elements", element_id, "element")
+        element = store.require_row("elements", element_id)
         _check_condition_quantities(float(element["quantity"]), cs1, cs2, cs3, cs4)
         values = {"cs1": cs1, "cs2": cs2, "cs3": cs3, "cs4": cs4}
         detail = f"cs4={cs4:g}"
@@ -142,7 +142,7 @@ def update_element_condition(
 
 
 def list_elements(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     return store.fetch_all(
         """
         SELECT e.*, s.number AS span_number

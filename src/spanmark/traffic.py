@@ -31,13 +31,13 @@ def record_count(
         "method": require_choice(method, "method", COUNT_METHODS),
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
+        store.require_row("bridges", bridge_id)
         detail = str(vehicles_per_day)
         return store.create_row("traffic_counts", values, actor, "traffic_count", detail, "count")
 
 
 def latest_count(store: Store, bridge_id: int) -> dict[str, Any] | None:
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     return store.fetch_one(
         "SELECT * FROM traffic_counts WHERE bridge_id = ? "
         "ORDER BY counted_on DESC, id DESC LIMIT 1",
@@ -47,7 +47,7 @@ def latest_count(store: Store, bridge_id: int) -> dict[str, Any] | None:
 
 def exposure(store: Store, bridge_id: int) -> dict[str, Any]:
     """Daily truck crossings from the latest count, or an explicit gap."""
-    bridge = store.require_row("bridges", bridge_id, "bridge")
+    bridge = store.require_row("bridges", bridge_id)
     latest = latest_count(store, bridge_id)
     if latest is None:
         return {
