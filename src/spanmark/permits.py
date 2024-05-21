@@ -65,7 +65,7 @@ def issue_permit(
     if (end - start).days > 90:
         raise ValidationError("a permit may span at most 90 days")
     with store.transaction():
-        bridge = store.require_row("bridges", bridge_id, "bridge")
+        bridge = store.require_row("bridges", bridge_id)
         if bridge["status"] in ("closed", "retired"):
             raise ValidationError(f"bridge is {bridge['status']}; no permits")
         rating = ratings.current_rating(store, bridge_id, as_of=start.isoformat())

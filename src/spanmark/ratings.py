@@ -59,14 +59,14 @@ def record_rating(
         "expires_on": expires.isoformat(),
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
+        store.require_row("bridges", bridge_id)
         detail = f"posted {posted}"
         return store.create_row("load_ratings", values, actor, "load_rating", detail, "record")
 
 
 def current_rating(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any] | None:
     """The rating in force on a date: latest effective, not yet expired."""
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     day = parse_date(as_of, "as_of").isoformat()
     return store.fetch_one(
         """
