@@ -38,13 +38,13 @@ def record_reading(
         "method": require_choice(method, "method", SCOUR_METHODS),
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
+        store.require_row("bridges", bridge_id)
         detail = f"{depth_m} m"
         return store.create_row("scour_readings", values, actor, "scour_reading", detail, "measure")
 
 
 def pier_trend(store: Store, bridge_id: int, pier_ref: str) -> dict[str, Any]:
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     rows = store.fetch_all(
         "SELECT * FROM scour_readings WHERE bridge_id = ? AND pier_ref = ? "
         "ORDER BY measured_on, id",
