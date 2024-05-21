@@ -64,7 +64,7 @@ def inspector_workload(store: Store) -> list[dict[str, Any]]:
 
 
 def bridge_cost_history(store: Store, bridge_id: int) -> dict[str, Any]:
-    bridge = store.require_row("bridges", bridge_id, "bridge")
+    bridge = store.require_row("bridges", bridge_id)
     totals = store.fetch_one(
         """
         SELECT COUNT(*) AS orders,

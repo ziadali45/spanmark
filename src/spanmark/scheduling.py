@@ -11,7 +11,7 @@ from spanmark.validation import parse_date, require_window
 def contractor_calendar(
     store: Store, contractor_id: int, *, starts_on: str, ends_on: str
 ) -> list[dict[str, Any]]:
-    store.require_row("contractors", contractor_id, "contractor")
+    store.require_row("contractors", contractor_id)
     starts = parse_date(starts_on, "starts_on").isoformat()
     ends = parse_date(ends_on, "ends_on").isoformat()
     return store.fetch_all(
@@ -55,7 +55,7 @@ def contractor_overlaps(store: Store) -> list[dict[str, Any]]:
 def bridge_work_calendar(
     store: Store, bridge_id: int, *, starts_on: str, ends_on: str
 ) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     starts, ends = require_window(starts_on, ends_on)
     return store.fetch_all(
         """
