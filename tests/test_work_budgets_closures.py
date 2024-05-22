@@ -198,10 +198,10 @@ def test_full_closure_overlap_and_bridge_status(store: Store) -> None:
             reason="Survey",
         )
     closures.transition_closure(store, actor=ACTOR, closure_id=closure["id"], status="active")
-    row = store.require_row("bridges", bridge["id"], "bridge")
+    row = store.require_row("bridges", bridge["id"])
     assert row["status"] == "closed"
     closures.transition_closure(store, actor=ACTOR, closure_id=closure["id"], status="lifted")
-    row = store.require_row("bridges", bridge["id"], "bridge")
+    row = store.require_row("bridges", bridge["id"])
     assert row["status"] == "restricted"
 
 

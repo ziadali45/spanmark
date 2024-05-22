@@ -186,7 +186,7 @@ class Store:
             params = [*params, limit]
         return self.fetch_all(sql, params)
 
-    def require_row(self, table: str, row_id: int, label: str | None = None) -> dict[str, Any]:
+    def require_row(self, table: str, row_id: int) -> dict[str, Any]:
         """Fetch one row or raise NotFoundError naming the entity.
 
         The label is derived from the table name (``crew_bookings``
@@ -195,7 +195,7 @@ class Store:
         _identifier(table, TABLES, "table")
         row = self.fetch_one(f"SELECT * FROM {table} WHERE id = ?", (row_id,))
         if row is None:
-            name = label or table.removesuffix("s").replace("_", " ")
+            name = table.removesuffix("s").replace("_", " ")
             raise NotFoundError(f"{name} {row_id} not found")
         return row
 

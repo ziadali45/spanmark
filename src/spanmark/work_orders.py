@@ -67,11 +67,11 @@ def create_work_order(
         "completed_on": None,
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
+        store.require_row("bridges", bridge_id)
         if budget_id is not None:
-            store.require_row("budgets", budget_id, "budget")
+            store.require_row("budgets", budget_id)
         if defect_id is not None:
-            defect = store.require_row("defects", defect_id, "defect")
+            defect = store.require_row("defects", defect_id)
             owner = store.fetch_one(
                 "SELECT s.bridge_id AS bridge_id FROM elements e "
                 "JOIN spans s ON s.id = e.span_id WHERE e.id = ?",
@@ -92,7 +92,7 @@ def _move(store: Store, order: dict[str, Any], target: str) -> None:
 
 def approve_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
-        order = store.require_row("work_orders", order_id, "work order")
+        order = store.require_row("work_orders", order_id)
         _move(store, order, "approved")
         if order["budget_id"] is not None:
             remaining = budgets.remaining_cents(store, int(order["budget_id"]))
@@ -113,7 +113,7 @@ def assign_contractor(
 ) -> dict[str, Any]:
     start = parse_date(start_on, "start_on")
     with store.transaction():
-        order = store.require_row("work_orders", order_id, "work order")
+        order = store.require_row("work_orders", order_id)
         if order["status"] not in ("approved", "scheduled"):
             raise StateError("only approved or scheduled work can be assigned")
         contractors.require_assignable(store, contractor_id, start)
@@ -130,7 +130,7 @@ def assign_contractor(
 
 def start_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
-        order = store.require_row("work_orders", order_id, "work order")
+        order = store.require_row("work_orders", order_id)
         _move(store, order, "in_progress")
         if order["contractor_id"] is None:
             raise StateError("work order has no contractor assigned")
@@ -149,7 +149,7 @@ def complete_work_order(
     actual = require_cents(actual_cents, "actual_cents")
     completed = parse_date(completed_on, "completed_on")
     with store.transaction():
-        order = store.require_row("work_orders", order_id, "work order")
+        order = store.require_row("work_orders", order_id)
         _move(store, order, "completed")
         if order["planned_start"] is not None and completed < parse_date(
             str(order["planned_start"]), "planned_start"
@@ -173,7 +173,7 @@ def complete_work_order(
 
 def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
-        order = store.require_row("work_orders", order_id, "work order")
+        order = store.require_row("work_orders", order_id)
         _move(store, order, "cancelled")
         if order["defect_id"] is not None:
             # Cancelling the repair returns the defect to the open backlog;
