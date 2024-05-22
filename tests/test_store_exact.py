@@ -53,7 +53,7 @@ def test_blank_actor_rolls_back_mutation(store: Store) -> None:
 
 def test_require_row_missing_raises_not_found(store: Store) -> None:
     with pytest.raises(NotFoundError):
-        store.require_row("bridges", 999, "bridge")
+        store.require_row("bridges", 999)
 
 
 def test_audit_written_with_mutation(store: Store) -> None:
