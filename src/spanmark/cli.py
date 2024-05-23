@@ -30,6 +30,16 @@ def command(name: str) -> Callable[[Handler], Handler]:
     return register
 
 
+def delegate(name: str, handler: Handler) -> None:
+    """Register a one-call delegation to a domain function.
+
+    Most commands are a single domain call with parsed arguments;
+    naming a wrapper function for each only repeats the registry
+    entry. Handlers with real logic still use @command.
+    """
+    HANDLERS[name] = handler
+
+
 def render(result: Any, *, as_json: bool) -> str:
     if as_json:
         return json.dumps(result, indent=2, sort_keys=True, default=str)
@@ -58,31 +68,79 @@ def _leaf(group: Subparsers, name: str, command_name: str) -> argparse.ArgumentP
     return parser
 
 
+# Argument declaration helpers: every command group declares the same
+# shapes (positional ids, required text/number options, choices), so
+# the shapes live here once and groups state only their field names.
+def _ids(parser: argparse.ArgumentParser, *names: str) -> None:
+    for name in names:
+        parser.add_argument(name, type=int)
+
+
+def _required(parser: argparse.ArgumentParser, *names: str) -> None:
+    for name in names:
+        parser.add_argument(name, required=True)
+
+
+def _required_int(parser: argparse.ArgumentParser, *names: str) -> None:
+    for name in names:
+        parser.add_argument(name, type=int, required=True)
+
+
+def _required_float(parser: argparse.ArgumentParser, *names: str) -> None:
+    for name in names:
+        parser.add_argument(name, type=float, required=True)
+
+
+def _optional_int(parser: argparse.ArgumentParser, *names: str) -> None:
+    for name in names:
+        parser.add_argument(name, type=int)
+
+
+def _optional_float(parser: argparse.ArgumentParser, *names: str) -> None:
+    for name in names:
+        parser.add_argument(name, type=float)
+
+
+def _optional(parser: argparse.ArgumentParser, *names: str) -> None:
+    for name in names:
+        parser.add_argument(name)
+
+
+def _int_default(parser: argparse.ArgumentParser, name: str, default: int) -> None:
+    parser.add_argument(name, type=int, default=default)
+
+
+def _choice(
+    parser: argparse.ArgumentParser,
+    name: str,
+    choices: tuple[str, ...],
+    *,
+    required: bool = False,
+) -> None:
+    if name.startswith("-"):
+        parser.add_argument(name, choices=choices, required=required)
+    else:
+        parser.add_argument(name, choices=choices)
+
+
 def _add_bridge_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "bridge")
     add = _leaf(group, "add", "bridge_add")
-    add.add_argument("--code", required=True)
-    add.add_argument("--name", required=True)
-    add.add_argument("--route", required=True)
-    add.add_argument("--crossing", required=True)
-    add.add_argument("--year-built", type=int, required=True)
-    add.add_argument("--length-m", type=float, required=True)
-    add.add_argument("--width-m", type=float, required=True)
-    add.add_argument("--lanes", type=int, required=True)
-    add.add_argument("--owner", required=True)
+    _required(add, "--code", "--name", "--route", "--crossing", "--owner")
+    _required_int(add, "--year-built", "--lanes")
+    _required_float(add, "--length-m", "--width-m")
     listing = _leaf(group, "list", "bridge_list")
-    listing.add_argument("--status")
-    listing.add_argument("--search")
+    _optional(listing, "--status", "--search")
     show = _leaf(group, "show", "bridge_show")
-    show.add_argument("bridge_id", type=int)
+    _ids(show, "bridge_id")
     status = _leaf(group, "status", "bridge_status")
-    status.add_argument("bridge_id", type=int)
-    status.add_argument("status", choices=bridges.BRIDGE_STATUSES)
+    _ids(status, "bridge_id")
+    _choice(status, "status", bridges.BRIDGE_STATUSES)
 
 
-@command("bridge_add")
-def _bridge_add(store: Store, args: argparse.Namespace) -> Any:
-    return bridges.create_bridge(
+delegate(
+    "bridge_add",
+    lambda store, args: bridges.create_bridge(
         store,
         actor=args.actor,
         code=args.code,
@@ -94,57 +152,48 @@ def _bridge_add(store: Store, args: argparse.Namespace) -> Any:
         width_m=args.width_m,
         lanes=args.lanes,
         owner=args.owner,
-    )
-
-
-@command("bridge_list")
-def _bridge_list(store: Store, args: argparse.Namespace) -> Any:
-    return bridges.list_bridges(store, status=args.status, search=args.search)
-
-
-@command("bridge_show")
-def _bridge_show(store: Store, args: argparse.Namespace) -> Any:
-    return bridges.get_bridge(store, args.bridge_id)
-
-
-@command("bridge_status")
-def _bridge_status(store: Store, args: argparse.Namespace) -> Any:
-    return bridges.set_bridge_status(
+    ),
+)
+delegate(
+    "bridge_list",
+    lambda store, args: bridges.list_bridges(store, status=args.status, search=args.search),
+)
+delegate("bridge_show", lambda store, args: bridges.get_bridge(store, args.bridge_id))
+delegate(
+    "bridge_status",
+    lambda store, args: bridges.set_bridge_status(
         store, actor=args.actor, bridge_id=args.bridge_id, status=args.status
-    )
+    ),
+)
 
 
 def _add_structure_commands(subparsers: Subparsers) -> None:
     span = _group(subparsers, "span")
     add = _leaf(span, "add", "span_add")
-    add.add_argument("bridge_id", type=int)
-    add.add_argument("--number", type=int, required=True)
-    add.add_argument("--length-m", type=float, required=True)
-    add.add_argument("--structure-type", required=True, choices=structure.STRUCTURE_TYPES)
-    add.add_argument("--material", required=True, choices=structure.MATERIALS)
-    add.add_argument("--clearance-m", type=float, required=True)
+    _ids(add, "bridge_id")
+    _required_int(add, "--number")
+    _required_float(add, "--length-m", "--clearance-m")
+    _choice(add, "--structure-type", structure.STRUCTURE_TYPES, required=True)
+    _choice(add, "--material", structure.MATERIALS, required=True)
     listing = _leaf(span, "list", "span_list")
-    listing.add_argument("bridge_id", type=int)
+    _ids(listing, "bridge_id")
 
     element = _group(subparsers, "element")
     eadd = _leaf(element, "add", "element_add")
-    eadd.add_argument("span_id", type=int)
-    eadd.add_argument("--kind", required=True, choices=structure.ELEMENT_KINDS)
-    eadd.add_argument("--quantity", type=float, required=True)
-    eadd.add_argument("--unit", required=True, choices=structure.ELEMENT_UNITS)
-    for state in ("cs1", "cs2", "cs3", "cs4"):
-        eadd.add_argument(f"--{state}", type=float, required=True)
+    _ids(eadd, "span_id")
+    _choice(eadd, "--kind", structure.ELEMENT_KINDS, required=True)
+    _required_float(eadd, "--quantity", "--cs1", "--cs2", "--cs3", "--cs4")
+    _choice(eadd, "--unit", structure.ELEMENT_UNITS, required=True)
     cond = _leaf(element, "condition", "element_condition")
-    cond.add_argument("element_id", type=int)
-    for state in ("cs1", "cs2", "cs3", "cs4"):
-        cond.add_argument(f"--{state}", type=float, required=True)
+    _ids(cond, "element_id")
+    _required_float(cond, "--cs1", "--cs2", "--cs3", "--cs4")
     elist = _leaf(element, "list", "element_list")
-    elist.add_argument("bridge_id", type=int)
+    _ids(elist, "bridge_id")
 
 
-@command("span_add")
-def _span_add(store: Store, args: argparse.Namespace) -> Any:
-    return structure.add_span(
+delegate(
+    "span_add",
+    lambda store, args: structure.add_span(
         store,
         actor=args.actor,
         bridge_id=args.bridge_id,
@@ -153,17 +202,12 @@ def _span_add(store: Store, args: argparse.Namespace) -> Any:
         structure_type=args.structure_type,
         material=args.material,
         clearance_m=args.clearance_m,
-    )
-
-
-@command("span_list")
-def _span_list(store: Store, args: argparse.Namespace) -> Any:
-    return structure.list_spans(store, args.bridge_id)
-
-
-@command("element_add")
-def _element_add(store: Store, args: argparse.Namespace) -> Any:
-    return structure.add_element(
+    ),
+)
+delegate("span_list", lambda store, args: structure.list_spans(store, args.bridge_id))
+delegate(
+    "element_add",
+    lambda store, args: structure.add_element(
         store,
         actor=args.actor,
         span_id=args.span_id,
@@ -174,12 +218,11 @@ def _element_add(store: Store, args: argparse.Namespace) -> Any:
         cs2=args.cs2,
         cs3=args.cs3,
         cs4=args.cs4,
-    )
-
-
-@command("element_condition")
-def _element_condition(store: Store, args: argparse.Namespace) -> Any:
-    return structure.update_element_condition(
+    ),
+)
+delegate(
+    "element_condition",
+    lambda store, args: structure.update_element_condition(
         store,
         actor=args.actor,
         element_id=args.element_id,
@@ -187,57 +230,49 @@ def _element_condition(store: Store, args: argparse.Namespace) -> Any:
         cs2=args.cs2,
         cs3=args.cs3,
         cs4=args.cs4,
-    )
-
-
-@command("element_list")
-def _element_list(store: Store, args: argparse.Namespace) -> Any:
-    return structure.list_elements(store, args.bridge_id)
+    ),
+)
+delegate("element_list", lambda store, args: structure.list_elements(store, args.bridge_id))
 
 
 def _add_contractor_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "contractor")
     add = _leaf(group, "add", "contractor_add")
-    add.add_argument("--code", required=True)
-    add.add_argument("--name", required=True)
-    add.add_argument("--licence", required=True)
-    add.add_argument("--insurance-expiry", required=True)
+    _required(add, "--code", "--name", "--licence", "--insurance-expiry")
     listing = _leaf(group, "list", "contractor_list")
     listing.add_argument("--active-only", action="store_true")
     for verb in ("activate", "deactivate"):
         leaf = _leaf(group, verb, f"contractor_{verb}")
-        leaf.add_argument("contractor_id", type=int)
+        _ids(leaf, "contractor_id")
 
 
-@command("contractor_add")
-def _contractor_add(store: Store, args: argparse.Namespace) -> Any:
-    return contractors.create_contractor(
+delegate(
+    "contractor_add",
+    lambda store, args: contractors.create_contractor(
         store,
         actor=args.actor,
         code=args.code,
         name=args.name,
         licence=args.licence,
         insurance_expiry=args.insurance_expiry,
-    )
-
-
-@command("contractor_list")
-def _contractor_list(store: Store, args: argparse.Namespace) -> Any:
-    return contractors.list_contractors(store, active_only=args.active_only)
-
-
-@command("contractor_activate")
-def _contractor_activate(store: Store, args: argparse.Namespace) -> Any:
-    return contractors.set_contractor_active(
+    ),
+)
+delegate(
+    "contractor_list",
+    lambda store, args: contractors.list_contractors(store, active_only=args.active_only),
+)
+delegate(
+    "contractor_activate",
+    lambda store, args: contractors.set_contractor_active(
         store, actor=args.actor, contractor_id=args.contractor_id, active=True
-    )
-
-
-@command("contractor_deactivate")
-def _contractor_deactivate(store: Store, args: argparse.Namespace) -> Any:
-    return contractors.set_contractor_active(
+    ),
+)
+delegate(
+    "contractor_deactivate",
+    lambda store, args: contractors.set_contractor_active(
         store, actor=args.actor, contractor_id=args.contractor_id, active=False
-    )
+    ),
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -284,6 +319,10 @@ def build_parser() -> argparse.ArgumentParser:
     cli_views.add_cost_commands(subparsers)
     cli_views.add_history_commands(subparsers)
     cli_views.add_outlook_commands(subparsers)
+    cli_registers.add_joint_commands(subparsers)
+    cli_registers.add_bearing_commands(subparsers)
+    cli_registers.add_coating_commands(subparsers)
+    cli_registers.add_component_commands(subparsers)
     return parser
 
 
@@ -314,4 +353,4 @@ def main(argv: list[str] | None = None) -> int:
 
 # Imported last: command modules register their handlers against the
 # registry defined above, so they can only load once it exists.
-from spanmark import cli_ops, cli_views  # noqa: E402
+from spanmark import cli_ops, cli_registers, cli_views  # noqa: E402

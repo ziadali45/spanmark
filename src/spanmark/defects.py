@@ -6,8 +6,8 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.transitions import require_transition
 from spanmark.validation import (
+    optional_choice,
     parse_date,
     require_cents,
     require_choice,
@@ -62,9 +62,9 @@ def report_defect(
         "estimated_cost_cents": require_cents(estimated_cost_cents, "estimated_cost_cents"),
     }
     with store.transaction():
-        store.require_row("elements", element_id, "element")
+        store.require_row("elements", element_id)
         if inspection_id is not None:
-            inspection = store.require_row("inspections", inspection_id, "inspection")
+            inspection = store.require_row("inspections", inspection_id)
             owner = store.fetch_one(
                 "SELECT s.bridge_id AS bridge_id FROM elements e "
                 "JOIN spans s ON s.id = e.span_id WHERE e.id = ?",
@@ -72,20 +72,16 @@ def report_defect(
             )
             if owner is None or int(owner["bridge_id"]) != int(inspection["bridge_id"]):
                 raise ValidationError("inspection belongs to a different bridge")
-        defect_id = store.insert("defects", values)
-        store.audit(actor, "report", "defect", defect_id, f"severity {severity}")
-        return store.require_row("defects", defect_id, "defect")
+        detail = f"severity {severity}"
+        return store.create_row("defects", values, actor, "defect", detail, "report")
 
 
 def transition_defect(store: Store, *, actor: str, defect_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", DEFECT_STATUSES)
     with store.transaction():
-        defect = store.require_row("defects", defect_id, "defect")
-        current = str(defect["status"])
-        require_transition(DEFECT_TRANSITIONS, label="defect", current=current, target=status)
-        store.conn.execute("UPDATE defects SET status = ? WHERE id = ?", (status, defect_id))
-        store.audit(actor, "status", "defect", defect_id, f"{current} -> {status}")
-        return store.require_row("defects", defect_id, "defect")
+        return store.transition_status(
+            "defects", defect_id, status, actor, "defect", DEFECT_TRANSITIONS, "defect"
+        )
 
 
 def list_defects(
@@ -95,8 +91,7 @@ def list_defects(
     status: str | None = None,
     max_severity: int | None = None,
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", DEFECT_STATUSES)
+    optional_choice(status, "status", DEFECT_STATUSES)
     if max_severity is not None:
         require_int_range(max_severity, "max_severity", 1, 4)
     return store.fetch_all(

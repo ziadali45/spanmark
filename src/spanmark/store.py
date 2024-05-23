@@ -17,8 +17,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from spanmark.errors import EnvironmentError_, NotFoundError, ValidationError
+from spanmark.errors import ConflictError, EnvironmentError_, NotFoundError, ValidationError
 from spanmark.schema import MIGRATIONS
+from spanmark.transitions import require_transition
 from spanmark.validation import require_actor
 
 # Closed allowlists: SQL identifiers only ever come from these sets,
@@ -45,6 +46,12 @@ TABLES = frozenset(
         "materials",
         "material_moves",
         "scour_readings",
+        "expansion_joints",
+        "joint_readings",
+        "bearings",
+        "bearing_readings",
+        "coatings",
+        "coating_readings",
         "audit_log",
     }
 )
@@ -154,12 +161,148 @@ class Store:
     def fetch_all(self, sql: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
         return [dict(row) for row in self.conn.execute(sql, params).fetchall()]
 
-    def require_row(self, table: str, row_id: int, label: str) -> dict[str, Any]:
+    def rows(
+        self,
+        table: str,
+        order: str,
+        where: str = "",
+        params: Sequence[Any] = (),
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """All rows of one register in a stated order.
+
+        Table and order identifiers come only from code constants:
+        the table is allowlisted and the order clause must be plain
+        column names with optional direction, never caller text.
+        Values stay bound parameters.
+        """
+        _identifier(table, TABLES, "table")
+        if not re.fullmatch(r"[a-z_]+( (ASC|DESC))?(, [a-z_]+( (ASC|DESC))?)*", order):
+            raise ValidationError(f"order {order!r} is not a plain column list")
+        clause = f" WHERE {where}" if where else ""
+        sql = f"SELECT * FROM {table}{clause} ORDER BY {order}"
+        if limit is not None:
+            sql += " LIMIT ?"
+            params = [*params, limit]
+        return self.fetch_all(sql, params)
+
+    def require_row(self, table: str, row_id: int) -> dict[str, Any]:
+        """Fetch one row or raise NotFoundError naming the entity.
+
+        The label is derived from the table name (``crew_bookings``
+        reads as "crew booking"), so callers never repeat it.
+        """
         _identifier(table, TABLES, "table")
         row = self.fetch_one(f"SELECT * FROM {table} WHERE id = ?", (row_id,))
         if row is None:
-            raise NotFoundError(f"{label} {row_id} not found")
+            name = table.removesuffix("s").replace("_", " ")
+            raise NotFoundError(f"{name} {row_id} not found")
         return row
+
+    def create_row(
+        self,
+        table: str,
+        values: Mapping[str, Any],
+        actor: str,
+        entity: str,
+        detail: str,
+        action: str = "create",
+    ) -> dict[str, Any]:
+        """Insert, audit, and return the row as one audited write.
+
+        Callers validate and check references inside their own
+        transaction first; this is only the repeated tail every
+        register creation shares, kept here so it exists once. The
+        human label is the entity name with spaces, so callers do
+        not repeat it.
+        """
+        row_id = self.insert(table, values)
+        self.audit(actor, action, entity, row_id, detail)
+        return self.require_row(table, row_id)
+
+    def create_unique(
+        self,
+        table: str,
+        values: Mapping[str, Any],
+        actor: str,
+        entity: str,
+        detail: str,
+        conflict: str,
+        action: str = "create",
+    ) -> dict[str, Any]:
+        """create_row for registers with a uniqueness rule.
+
+        A duplicate key is a domain conflict with the caller's
+        message, never a raw sqlite error leaking to the CLI.
+        """
+        try:
+            return self.create_row(table, values, actor, entity, detail, action)
+        except sqlite3.IntegrityError:
+            raise ConflictError(conflict) from None
+
+    def set_status(
+        self, table: str, row_id: int, status: str, actor: str, entity: str, current: str
+    ) -> dict[str, Any]:
+        """Apply a guarded status change with its audit row.
+
+        The caller checks the transition table first; this performs
+        the update, writes the ``current -> status`` audit detail,
+        and returns the fresh row.
+        """
+        _identifier(table, TABLES, "table")
+        self.conn.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (status, row_id))
+        self.audit(actor, "status", entity, row_id, f"{current} -> {status}")
+        return self.require_row(table, row_id)
+
+    def transition_status(
+        self,
+        table: str,
+        row_id: int,
+        status: str,
+        actor: str,
+        entity: str,
+        transitions: dict[str, tuple[str, ...]],
+        label: str,
+    ) -> dict[str, Any]:
+        """Guarded status move: read current, check the table, write.
+
+        Callers with side effects between check and write (bridge
+        retirement, closure activation) keep the manual sequence;
+        plain lifecycle moves go through here so the guard cannot be
+        forgotten.
+        """
+        current = str(self.require_row(table, row_id)["status"])
+        require_transition(transitions, label=label, current=current, target=status)
+        return self.set_status(table, row_id, status, actor, entity, current)
+
+    def update_row(
+        self,
+        table: str,
+        row_id: int,
+        values: Mapping[str, Any],
+        actor: str,
+        entity: str,
+        detail: str,
+        action: str,
+    ) -> dict[str, Any]:
+        """Update columns, audit, and return the row as one write.
+
+        Column names pass the same closed check as inserts; values
+        are always bound parameters. Side effects on other tables
+        stay in the caller, inside the same transaction.
+        """
+        _identifier(table, TABLES, "table")
+        columns = list(values)
+        for column in columns:
+            if _COLUMN.fullmatch(column) is None:
+                raise ValidationError(f"unknown column: {column}")
+        assignments = ", ".join(f"{column} = ?" for column in columns)
+        self.conn.execute(
+            f"UPDATE {table} SET {assignments} WHERE id = ?",
+            [values[column] for column in columns] + [row_id],
+        )
+        self.audit(actor, action, entity, row_id, detail)
+        return self.require_row(table, row_id)
 
     def audit(self, actor: str, action: str, entity: str, entity_id: int, detail: str) -> None:
         # The audit write is the choke point every mutation passes, so

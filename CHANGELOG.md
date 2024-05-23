@@ -5,6 +5,30 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.3.0] - 2024-12-27
+
+### Added
+
+- Expansion joint register with temperature-corrected gap readings
+  and closure/over-opening attention states.
+- Bearing register with offset readings, design-life replacement
+  dates, and a replacement programme costed by due year.
+- Protective coating register with film-breakdown readings and a
+  recoat programme costed by due year.
+- Cross-register component attention summary and combined bearing
+  and recoat renewal cashflow.
+
+### Changed
+
+- Risk, health, economics, inspection-cost, renewal, and comparison
+  analysis now read through set-based queries instead of per-bridge
+  lookups.
+- The system health command exits non-zero when degraded, and the
+  container health checks run it against the live database.
+- Shared audited write, status-transition, unique-register, list,
+  and CLI delegation spines replace repeated per-module tails.
+- Coverage floor raised to the measured 95 percent.
+
 ## [0.2.0] - 2024-12-27
 
 ### Added

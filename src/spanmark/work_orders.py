@@ -7,13 +7,13 @@ approvals cannot both spend the same remainder.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
 from spanmark import budgets, contractors
-from spanmark.errors import ConflictError, StateError, ValidationError
+from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    optional_choice,
     parse_date,
     require_cents,
     require_choice,
@@ -67,11 +67,11 @@ def create_work_order(
         "completed_on": None,
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
+        store.require_row("bridges", bridge_id)
         if budget_id is not None:
-            store.require_row("budgets", budget_id, "budget")
+            store.require_row("budgets", budget_id)
         if defect_id is not None:
-            defect = store.require_row("defects", defect_id, "defect")
+            defect = store.require_row("defects", defect_id)
             owner = store.fetch_one(
                 "SELECT s.bridge_id AS bridge_id FROM elements e "
                 "JOIN spans s ON s.id = e.span_id WHERE e.id = ?",
@@ -79,12 +79,9 @@ def create_work_order(
             )
             if owner is None or int(owner["bridge_id"]) != bridge_id:
                 raise ValidationError("defect belongs to a different bridge")
-        try:
-            order_id = store.insert("work_orders", values)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"work order code {values['code']} already exists") from None
-        store.audit(actor, "create", "work_order", order_id, str(values["code"]))
-        return store.require_row("work_orders", order_id, "work order")
+        detail = str(values["code"])
+        conflict = f"work order code {values['code']} already exists"
+        return store.create_unique("work_orders", values, actor, "work_order", detail, conflict)
 
 
 def _move(store: Store, order: dict[str, Any], target: str) -> None:
@@ -95,21 +92,20 @@ def _move(store: Store, order: dict[str, Any], target: str) -> None:
 
 def approve_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
-        order = store.require_row("work_orders", order_id, "work order")
+        order = store.require_row("work_orders", order_id)
         _move(store, order, "approved")
         if order["budget_id"] is not None:
             remaining = budgets.remaining_cents(store, int(order["budget_id"]))
             if int(order["estimated_cents"]) > remaining:
                 raise ValidationError(f"estimate exceeds the budget remaining ({remaining} cents)")
-        store.conn.execute("UPDATE work_orders SET status = 'approved' WHERE id = ?", (order_id,))
         if order["defect_id"] is not None:
             store.conn.execute(
                 "UPDATE defects SET status = 'repair_planned' "
                 "WHERE id = ? AND status IN ('open', 'monitor')",
                 (int(order["defect_id"]),),
             )
-        store.audit(actor, "approve", "work_order", order_id, "")
-        return store.require_row("work_orders", order_id, "work order")
+        values = {"status": "approved"}
+        return store.update_row("work_orders", order_id, values, actor, "work_order", "", "approve")
 
 
 def assign_contractor(
@@ -117,30 +113,29 @@ def assign_contractor(
 ) -> dict[str, Any]:
     start = parse_date(start_on, "start_on")
     with store.transaction():
-        order = store.require_row("work_orders", order_id, "work order")
+        order = store.require_row("work_orders", order_id)
         if order["status"] not in ("approved", "scheduled"):
             raise StateError("only approved or scheduled work can be assigned")
         contractors.require_assignable(store, contractor_id, start)
-        store.conn.execute(
-            "UPDATE work_orders SET contractor_id = ?, planned_start = ?, "
-            "status = 'scheduled' WHERE id = ?",
-            (contractor_id, start.isoformat(), order_id),
+        values = {
+            "contractor_id": contractor_id,
+            "planned_start": start.isoformat(),
+            "status": "scheduled",
+        }
+        detail = f"contractor {contractor_id}"
+        return store.update_row(
+            "work_orders", order_id, values, actor, "work_order", detail, "assign"
         )
-        store.audit(actor, "assign", "work_order", order_id, f"contractor {contractor_id}")
-        return store.require_row("work_orders", order_id, "work order")
 
 
 def start_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
-        order = store.require_row("work_orders", order_id, "work order")
+        order = store.require_row("work_orders", order_id)
         _move(store, order, "in_progress")
         if order["contractor_id"] is None:
             raise StateError("work order has no contractor assigned")
-        store.conn.execute(
-            "UPDATE work_orders SET status = 'in_progress' WHERE id = ?", (order_id,)
-        )
-        store.audit(actor, "start", "work_order", order_id, "")
-        return store.require_row("work_orders", order_id, "work order")
+        values = {"status": "in_progress"}
+        return store.update_row("work_orders", order_id, values, actor, "work_order", "", "start")
 
 
 def complete_work_order(
@@ -154,31 +149,32 @@ def complete_work_order(
     actual = require_cents(actual_cents, "actual_cents")
     completed = parse_date(completed_on, "completed_on")
     with store.transaction():
-        order = store.require_row("work_orders", order_id, "work order")
+        order = store.require_row("work_orders", order_id)
         _move(store, order, "completed")
         if order["planned_start"] is not None and completed < parse_date(
             str(order["planned_start"]), "planned_start"
         ):
             raise ValidationError("completed_on must not be before planned_start")
-        store.conn.execute(
-            "UPDATE work_orders SET status = 'completed', actual_cents = ?, "
-            "completed_on = ? WHERE id = ?",
-            (actual, completed.isoformat(), order_id),
-        )
         if order["defect_id"] is not None:
             store.conn.execute(
                 "UPDATE defects SET status = 'repaired' WHERE id = ? AND status = 'repair_planned'",
                 (int(order["defect_id"]),),
             )
-        store.audit(actor, "complete", "work_order", order_id, f"actual {actual}")
-        return store.require_row("work_orders", order_id, "work order")
+        values = {
+            "status": "completed",
+            "actual_cents": actual,
+            "completed_on": completed.isoformat(),
+        }
+        detail = f"actual {actual}"
+        return store.update_row(
+            "work_orders", order_id, values, actor, "work_order", detail, "complete"
+        )
 
 
 def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
-        order = store.require_row("work_orders", order_id, "work order")
+        order = store.require_row("work_orders", order_id)
         _move(store, order, "cancelled")
-        store.conn.execute("UPDATE work_orders SET status = 'cancelled' WHERE id = ?", (order_id,))
         if order["defect_id"] is not None:
             # Cancelling the repair returns the defect to the open backlog;
             # it must not stay "planned" behind work that will never run.
@@ -186,8 +182,8 @@ def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, A
                 "UPDATE defects SET status = 'open' WHERE id = ? AND status = 'repair_planned'",
                 (int(order["defect_id"]),),
             )
-        store.audit(actor, "cancel", "work_order", order_id, "")
-        return store.require_row("work_orders", order_id, "work order")
+        values = {"status": "cancelled"}
+        return store.update_row("work_orders", order_id, values, actor, "work_order", "", "cancel")
 
 
 def list_work_orders(
@@ -197,10 +193,8 @@ def list_work_orders(
     status: str | None = None,
     priority: str | None = None,
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", WORK_STATUSES)
-    if priority is not None:
-        require_choice(priority, "priority", PRIORITIES)
+    optional_choice(status, "status", WORK_STATUSES)
+    optional_choice(priority, "priority", PRIORITIES)
     return store.fetch_all(
         """
         SELECT w.*, b.code AS bridge_code, c.code AS contractor_code

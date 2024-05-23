@@ -8,10 +8,9 @@ opportunity, because deterioration reporting divides by that quantity.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
-from spanmark.errors import ConflictError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     require_choice,
@@ -58,7 +57,7 @@ def add_span(
         "clearance_m": require_positive(clearance_m, "clearance_m", max_value=500.0),
     }
     with store.transaction():
-        bridge = store.require_row("bridges", bridge_id, "bridge")
+        bridge = store.require_row("bridges", bridge_id)
         if bridge["status"] == "retired":
             raise ValidationError("cannot add a span to a retired bridge")
         total = store.fetch_one(
@@ -70,17 +69,14 @@ def add_span(
         # but they can never exceed it.
         if existing + values["length_m"] > float(bridge["length_m"]) + 1e-9:
             raise ValidationError("span lengths would exceed the bridge length")
-        try:
-            span_id = store.insert("spans", values)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"span {number} already exists on this bridge") from None
-        store.audit(actor, "create", "span", span_id, f"bridge {bridge_id} span {number}")
-        return store.require_row("spans", span_id, "span")
+        detail = f"bridge {bridge_id} span {number}"
+        conflict = f"span {number} already exists on this bridge"
+        return store.create_unique("spans", values, actor, "span", detail, conflict)
 
 
 def list_spans(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
-    return store.fetch_all("SELECT * FROM spans WHERE bridge_id = ? ORDER BY number", (bridge_id,))
+    store.require_row("bridges", bridge_id)
+    return store.rows("spans", "number", "bridge_id = ?", (bridge_id,))
 
 
 def _check_condition_quantities(
@@ -119,13 +115,10 @@ def add_element(
         "cs4": cs4,
     }
     with store.transaction():
-        store.require_row("spans", span_id, "span")
-        try:
-            element_id = store.insert("elements", values)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"element {kind} already exists on this span") from None
-        store.audit(actor, "create", "element", element_id, f"span {span_id} {kind}")
-        return store.require_row("elements", element_id, "element")
+        store.require_row("spans", span_id)
+        detail = f"span {span_id} {kind}"
+        conflict = f"element {kind} already exists on this span"
+        return store.create_unique("elements", values, actor, "element", detail, conflict)
 
 
 def update_element_condition(
@@ -139,18 +132,17 @@ def update_element_condition(
     cs4: float,
 ) -> dict[str, Any]:
     with store.transaction():
-        element = store.require_row("elements", element_id, "element")
+        element = store.require_row("elements", element_id)
         _check_condition_quantities(float(element["quantity"]), cs1, cs2, cs3, cs4)
-        store.conn.execute(
-            "UPDATE elements SET cs1 = ?, cs2 = ?, cs3 = ?, cs4 = ? WHERE id = ?",
-            (cs1, cs2, cs3, cs4, element_id),
+        values = {"cs1": cs1, "cs2": cs2, "cs3": cs3, "cs4": cs4}
+        detail = f"cs4={cs4:g}"
+        return store.update_row(
+            "elements", element_id, values, actor, "element", detail, "condition"
         )
-        store.audit(actor, "condition", "element", element_id, f"cs4={cs4:g}")
-        return store.require_row("elements", element_id, "element")
 
 
 def list_elements(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     return store.fetch_all(
         """
         SELECT e.*, s.number AS span_number

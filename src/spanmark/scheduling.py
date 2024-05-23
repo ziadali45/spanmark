@@ -4,15 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import parse_date, require_window
 
 
 def contractor_calendar(
     store: Store, contractor_id: int, *, starts_on: str, ends_on: str
 ) -> list[dict[str, Any]]:
-    store.require_row("contractors", contractor_id, "contractor")
+    store.require_row("contractors", contractor_id)
     starts = parse_date(starts_on, "starts_on").isoformat()
     ends = parse_date(ends_on, "ends_on").isoformat()
     return store.fetch_all(
@@ -56,11 +55,8 @@ def contractor_overlaps(store: Store) -> list[dict[str, Any]]:
 def bridge_work_calendar(
     store: Store, bridge_id: int, *, starts_on: str, ends_on: str
 ) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    store.require_row("bridges", bridge_id)
+    starts, ends = require_window(starts_on, ends_on)
     return store.fetch_all(
         """
         SELECT 'work' AS item, w.code AS ref, w.title AS label,

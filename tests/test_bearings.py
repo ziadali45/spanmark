@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import bearings
+from spanmark.errors import ConflictError, ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+
+def _bearing(
+    store: Store, bridge_id: int, code: str = "B-1", installed_on: str = "2000-06-15"
+) -> dict[str, object]:
+    return bearings.register_bearing(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code=code,
+        location="pier 2 north",
+        bearing_type="pot",
+        installed_on=installed_on,
+        design_life_years=25,
+        vertical_capacity_kn=4500.0,
+        condition=6,
+    )
+
+
+def test_replacement_due_uses_calendar_years() -> None:
+    assert bearings.replacement_due_on("2000-06-15", 25) == "2025-06-15"
+    assert bearings.replacement_due_on("2000-02-29", 25) == "2025-02-28"
+
+
+def test_bearing_assessment_states(store: Store) -> None:
+    bridge = make_bridge(store)
+    overdue = _bearing(store, int(bridge["id"]))
+    result = bearings.bearing_assessment(store, int(overdue["id"]), as_of="2026-01-01")
+    assert result["state"] == "overdue"
+    assert result["replacement_due_on"] == "2025-06-15"
+    assert result["remaining_days"] == -200
+    assert result["replacement_cents"] == 3_400_000
+    assert result["latest_offset_mm"] is None
+
+    young = _bearing(store, int(bridge["id"]), code="B-2", installed_on="2024-01-01")
+    bearings.record_offset(
+        store,
+        actor=ACTOR,
+        bearing_id=int(young["id"]),
+        measured_on="2026-01-01",
+        offset_mm=30.0,
+        rotation_mrad=2.5,
+        measured_by="sam",
+    )
+    alerted = bearings.bearing_assessment(store, int(young["id"]), as_of="2026-01-02")
+    assert alerted["state"] == "offset_alert"
+    assert alerted["latest_offset_mm"] == 30.0
+    assert alerted["latest_rotation_mrad"] == 2.5
+
+
+def test_replacement_programme_costs_by_year(store: Store) -> None:
+    bridge = make_bridge(store)
+    _bearing(store, int(bridge["id"]), code="B-OLD", installed_on="2000-06-15")
+    _bearing(store, int(bridge["id"]), code="B-MID", installed_on="2010-03-01")
+    _bearing(store, int(bridge["id"]), code="B-NEW", installed_on="2024-01-01")
+    programme = bearings.replacement_programme(store, as_of="2026-01-01", horizon_years=10)
+    assert programme["bearings_due"] == 2
+    assert programme["total_cents"] == 2 * 3_400_000
+    assert programme["by_year_cents"] == {"2025": 3_400_000, "2035": 3_400_000}
+    assert [row["code"] for row in programme["items"]] == ["B-OLD", "B-MID"]
+
+
+def test_bearing_validation_and_conflicts(store: Store) -> None:
+    bridge = make_bridge(store)
+    bearing = _bearing(store, int(bridge["id"]))
+    with pytest.raises(ConflictError):
+        _bearing(store, int(bridge["id"]))
+    with pytest.raises(ValidationError):
+        bearings.record_offset(
+            store,
+            actor=ACTOR,
+            bearing_id=int(bearing["id"]),
+            measured_on="2026-01-01",
+            offset_mm=999.0,
+            rotation_mrad=0.0,
+            measured_by="sam",
+        )
+    assert [row["code"] for row in bearings.list_bearings(store, int(bridge["id"]))] == ["B-1"]

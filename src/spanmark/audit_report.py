@@ -6,7 +6,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import require_window
 
 
 def actor_activity(store: Store) -> list[dict[str, Any]]:
@@ -24,17 +24,11 @@ def actor_activity(store: Store) -> list[dict[str, Any]]:
 
 
 def entity_history(store: Store, *, entity: str, entity_id: int) -> list[dict[str, Any]]:
-    return store.fetch_all(
-        "SELECT * FROM audit_log WHERE entity = ? AND entity_id = ? ORDER BY id",
-        (entity, entity_id),
-    )
+    return store.rows("audit_log", "id", "entity = ? AND entity_id = ?", (entity, entity_id))
 
 
 def actions_between(store: Store, *, starts_on: str, ends_on: str) -> list[dict[str, Any]]:
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    starts, ends = require_window(starts_on, ends_on)
     return store.fetch_all(
         """
         SELECT DATE(created_at) AS day, entity, action, COUNT(*) AS actions
@@ -50,4 +44,4 @@ def actions_between(store: Store, *, starts_on: str, ends_on: str) -> list[dict[
 def recent_actions(store: Store, *, limit: int = 50) -> list[dict[str, Any]]:
     if limit < 1 or limit > 1000:
         raise ValidationError("limit must be between 1 and 1000")
-    return store.fetch_all("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,))
+    return store.rows("audit_log", "id DESC", limit=limit)

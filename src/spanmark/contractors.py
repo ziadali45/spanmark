@@ -7,11 +7,10 @@ share one definition of "insured".
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import date
 from typing import Any
 
-from spanmark.errors import ConflictError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import parse_date, require_code, require_text
 
@@ -33,39 +32,32 @@ def create_contractor(
         "active": 1,
     }
     with store.transaction():
-        try:
-            contractor_id = store.insert("contractors", values)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"contractor code {values['code']} already exists") from None
-        store.audit(actor, "create", "contractor", contractor_id, str(values["code"]))
-        return store.require_row("contractors", contractor_id, "contractor")
+        detail = str(values["code"])
+        conflict = f"contractor code {values['code']} already exists"
+        return store.create_unique("contractors", values, actor, "contractor", detail, conflict)
 
 
 def list_contractors(store: Store, *, active_only: bool = False) -> list[dict[str, Any]]:
-    return store.fetch_all(
-        "SELECT * FROM contractors WHERE (? = 0 OR active = 1) ORDER BY code",
-        (1 if active_only else 0,),
-    )
+    return store.rows("contractors", "code", "(? = 0 OR active = 1)", (1 if active_only else 0,))
 
 
 def set_contractor_active(
     store: Store, *, actor: str, contractor_id: int, active: bool
 ) -> dict[str, Any]:
     with store.transaction():
-        contractor = store.require_row("contractors", contractor_id, "contractor")
+        contractor = store.require_row("contractors", contractor_id)
         if bool(contractor["active"]) == active:
             raise ValidationError(f"contractor is already {'active' if active else 'inactive'}")
-        store.conn.execute(
-            "UPDATE contractors SET active = ? WHERE id = ?",
-            (1 if active else 0, contractor_id),
+        values = {"active": 1 if active else 0}
+        action = "active" if active else "inactive"
+        return store.update_row(
+            "contractors", contractor_id, values, actor, "contractor", "", action
         )
-        store.audit(actor, "active" if active else "inactive", "contractor", contractor_id, "")
-        return store.require_row("contractors", contractor_id, "contractor")
 
 
 def require_assignable(store: Store, contractor_id: int, start: date) -> dict[str, Any]:
     """Return the contractor if they may start work on ``start``."""
-    contractor = store.require_row("contractors", contractor_id, "contractor")
+    contractor = store.require_row("contractors", contractor_id)
     if not contractor["active"]:
         raise ValidationError(f"contractor {contractor['code']} is inactive")
     expiry = date.fromisoformat(str(contractor["insurance_expiry"]))

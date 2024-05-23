@@ -38,14 +38,13 @@ def record_reading(
         "method": require_choice(method, "method", SCOUR_METHODS),
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
-        reading_id = store.insert("scour_readings", values)
-        store.audit(actor, "measure", "scour_reading", reading_id, f"{depth_m} m")
-        return store.require_row("scour_readings", reading_id, "scour reading")
+        store.require_row("bridges", bridge_id)
+        detail = f"{depth_m} m"
+        return store.create_row("scour_readings", values, actor, "scour_reading", detail, "measure")
 
 
 def pier_trend(store: Store, bridge_id: int, pier_ref: str) -> dict[str, Any]:
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     rows = store.fetch_all(
         "SELECT * FROM scour_readings WHERE bridge_id = ? AND pier_ref = ? "
         "ORDER BY measured_on, id",
@@ -95,8 +94,5 @@ def scour_alerts(store: Store) -> list[dict[str, Any]]:
 
 
 def list_readings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id, "bridge")
-    return store.fetch_all(
-        "SELECT * FROM scour_readings WHERE bridge_id = ? ORDER BY pier_ref, measured_on, id",
-        (bridge_id,),
-    )
+    store.require_row("bridges", bridge_id)
+    return store.rows("scour_readings", "pier_ref, measured_on, id", "bridge_id = ?", (bridge_id,))

@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+import pytest
+
+from spanmark import joints
+from spanmark.errors import ConflictError, ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+
+def _joint(store: Store, bridge_id: int, code: str = "EJ-1") -> dict[str, object]:
+    return joints.register_joint(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code=code,
+        location="north abutment",
+        joint_type="strip_seal",
+        movement_capacity_mm=80.0,
+        installed_on="2020-05-01",
+        condition=7,
+    )
+
+
+def test_reference_gap_corrects_for_temperature() -> None:
+    # 120 m deck: 12e-6 * 120000 mm * 10 C = 14.4 mm of growth.
+    assert joints.reference_gap_mm(25.6, 30.0, 120.0) == 40.0
+    assert joints.reference_gap_mm(54.4, 10.0, 120.0) == 40.0
+    assert joints.reference_gap_mm(40.0, 20.0, 120.0) == 40.0
+
+
+def test_joint_assessment_moving(store: Store) -> None:
+    bridge = make_bridge(store)
+    joint = _joint(store, int(bridge["id"]))
+    joints.record_reading(
+        store,
+        actor=ACTOR,
+        joint_id=int(joint["id"]),
+        measured_on="2026-06-01",
+        gap_mm=25.6,
+        temperature_c=30.0,
+        measured_by="sam",
+    )
+    result = joints.joint_assessment(store, int(joint["id"]), as_of="2026-06-15")
+    assert result["state"] == "moving"
+    assert result["reference_gap_mm"] == 40.0
+    assert result["opening_margin_mm"] == 40.0
+    assert result["reading_age_days"] == 14
+    assert joints.joints_needing_attention(store, as_of="2026-06-15") == []
+
+
+def test_joint_attention_states(store: Store) -> None:
+    bridge = make_bridge(store)
+    closing = _joint(store, int(bridge["id"]), code="EJ-CLOSE")
+    joints.record_reading(
+        store,
+        actor=ACTOR,
+        joint_id=int(closing["id"]),
+        measured_on="2026-06-01",
+        gap_mm=3.0,
+        temperature_c=20.0,
+        measured_by="sam",
+    )
+    unread = _joint(store, int(bridge["id"]), code="EJ-NEW")
+    stale = _joint(store, int(bridge["id"]), code="EJ-OLD")
+    joints.record_reading(
+        store,
+        actor=ACTOR,
+        joint_id=int(stale["id"]),
+        measured_on="2024-01-01",
+        gap_mm=40.0,
+        temperature_c=20.0,
+        measured_by="sam",
+    )
+    attention = joints.joints_needing_attention(store, as_of="2026-06-15")
+    states = {row["code"]: row["state"] for row in attention}
+    assert states == {
+        "EJ-CLOSE": "closure_risk",
+        "EJ-NEW": "no_reading",
+        "EJ-OLD": "stale_reading",
+    }
+    assert unread["status"] == "in_service"
+
+
+def test_joint_validation_and_conflicts(store: Store) -> None:
+    bridge = make_bridge(store)
+    joint = _joint(store, int(bridge["id"]))
+    with pytest.raises(ConflictError):
+        _joint(store, int(bridge["id"]))
+    with pytest.raises(ValidationError):
+        joints.record_reading(
+            store,
+            actor=ACTOR,
+            joint_id=int(joint["id"]),
+            measured_on="2026-06-01",
+            gap_mm=-1.0,
+            temperature_c=20.0,
+            measured_by="sam",
+        )
+    with pytest.raises(ValidationError):
+        joints.record_reading(
+            store,
+            actor=ACTOR,
+            joint_id=int(joint["id"]),
+            measured_on="2026-06-01",
+            gap_mm=40.0,
+            temperature_c=99.0,
+            measured_by="sam",
+        )
+    assert [row["code"] for row in joints.list_joints(store, int(bridge["id"]))] == ["EJ-1"]

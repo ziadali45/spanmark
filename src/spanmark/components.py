@@ -1,0 +1,81 @@
+"""Cross-register component view: joints, bearings, and coatings.
+
+Each component register assesses its own state; this module answers
+the questions that span registers — which bridges carry component
+risk right now, and what the combined renewal cashflow looks like
+when bearing replacements and recoats fall in the same years.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from spanmark import bearings, coatings, joints
+from spanmark.store import Store
+
+# States that need action before the next routine cycle, per register.
+_URGENT = {"closure_risk", "over_open", "offset_alert", "breakdown_alert", "overdue"}
+
+
+def _bearing_states(store: Store, as_of: str) -> list[dict[str, Any]]:
+    programme = bearings.replacement_programme(store, as_of=as_of, horizon_years=50)
+    return list(programme["items"])
+
+
+def _coating_states(store: Store, as_of: str) -> list[dict[str, Any]]:
+    programme = coatings.recoat_programme(store, as_of=as_of, horizon_years=50)
+    return list(programme["items"])
+
+
+def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Urgent component states across registers, grouped by bridge."""
+    joint_rows = joints.joints_needing_attention(store, as_of=as_of)
+    bearing_rows = [row for row in _bearing_states(store, as_of) if row["state"] in _URGENT]
+    coating_rows = [row for row in _coating_states(store, as_of) if row["state"] in _URGENT]
+    by_bridge: dict[int, dict[str, Any]] = {}
+    for register, rows in (
+        ("joints", joint_rows),
+        ("bearings", bearing_rows),
+        ("coatings", coating_rows),
+    ):
+        for row in rows:
+            bridge_id = int(row["bridge_id"])
+            entry = by_bridge.setdefault(
+                bridge_id,
+                {"bridge_id": bridge_id, "joints": 0, "bearings": 0, "coatings": 0, "total": 0},
+            )
+            entry[register] += 1
+            entry["total"] += 1
+    bridges = sorted(by_bridge.values(), key=lambda e: (-int(e["total"]), int(e["bridge_id"])))
+    return {
+        "as_of": as_of,
+        "joints_needing_attention": len(joint_rows),
+        "bearings_urgent": len(bearing_rows),
+        "coatings_urgent": len(coating_rows),
+        "bridges_affected": len(bridges),
+        "bridges": bridges,
+    }
+
+
+def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Combined bearing and recoat spend by year over the horizon."""
+    bearing = bearings.replacement_programme(store, as_of=as_of, horizon_years=horizon_years)
+    coating = coatings.recoat_programme(store, as_of=as_of, horizon_years=horizon_years)
+    years = sorted(set(bearing["by_year_cents"]) | set(coating["by_year_cents"]))
+    by_year = {
+        year: {
+            "bearings_cents": int(bearing["by_year_cents"].get(year, 0)),
+            "coatings_cents": int(coating["by_year_cents"].get(year, 0)),
+            "total_cents": int(bearing["by_year_cents"].get(year, 0))
+            + int(coating["by_year_cents"].get(year, 0)),
+        }
+        for year in years
+    }
+    return {
+        "as_of": as_of,
+        "horizon_years": horizon_years,
+        "bearings_due": bearing["bearings_due"],
+        "zones_due": coating["zones_due"],
+        "total_cents": int(bearing["total_cents"]) + int(coating["total_cents"]),
+        "by_year": by_year,
+    }
