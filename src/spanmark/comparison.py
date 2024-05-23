@@ -1,11 +1,17 @@
-"""Side-by-side bridge comparison for investment discussions."""
+"""Side-by-side bridge comparison for investment discussions.
+
+Health, risk, and value for the whole chosen set come from the
+set-based queries in reports, risk, and economics; comparing ten
+bridges costs the same handful of statements as comparing two.
+"""
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from spanmark import economics, reports, risk
-from spanmark.errors import ValidationError
+from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
 
 
@@ -14,29 +20,39 @@ def compare_bridges(store: Store, bridge_ids: list[int], *, as_of: str) -> dict[
         raise ValidationError("compare at least two bridges")
     if len(set(bridge_ids)) != len(bridge_ids):
         raise ValidationError("bridge ids must be distinct")
-    rows: list[dict[str, Any]] = []
-    for bridge_id in bridge_ids:
-        bridge = store.require_row("bridges", bridge_id, "bridge")
-        health = reports.bridge_health(store, bridge_id)
-        scored = risk.bridge_risk(store, bridge_id, as_of=as_of)
-        value = economics.replacement_value(store, bridge_id)
-        rows.append(
-            {
-                "bridge_id": bridge_id,
-                "code": bridge["code"],
-                "name": bridge["name"],
-                "status": bridge["status"],
-                "year_built": bridge["year_built"],
-                "length_m": bridge["length_m"],
-                "health_index": health["health_index"],
-                "risk_score": scored["risk_score"],
-                "risk_band": scored["band"],
-                "replacement_cents": value["replacement_cents"],
-                "depreciated_cents": value["depreciated_cents"],
-                "severity_1_open": health["severity_1_open"],
-                "severity_2_open": health["severity_2_open"],
-            }
-        )
+    bridges = store.fetch_all(
+        "SELECT id, code, name, status, year_built, length_m FROM bridges "
+        "WHERE id IN (SELECT value FROM json_each(?))",
+        (json.dumps(bridge_ids),),
+    )
+    by_id = {int(row["id"]): row for row in bridges}
+    missing = [bridge_id for bridge_id in bridge_ids if bridge_id not in by_id]
+    if missing:
+        raise NotFoundError(f"bridge {missing[0]} not found")
+    health = {int(row["bridge_id"]): row for row in reports.health_rows(store, bridge_ids)}
+    scored = {
+        int(row["bridge_id"]): row
+        for row in risk.risk_rows(store, as_of=as_of, bridge_ids=bridge_ids)
+    }
+    values = {int(row["bridge_id"]): row for row in economics.bridge_values(store, bridge_ids)}
+    rows = [
+        {
+            "bridge_id": bridge_id,
+            "code": by_id[bridge_id]["code"],
+            "name": by_id[bridge_id]["name"],
+            "status": by_id[bridge_id]["status"],
+            "year_built": by_id[bridge_id]["year_built"],
+            "length_m": by_id[bridge_id]["length_m"],
+            "health_index": health[bridge_id]["health_index"],
+            "risk_score": scored[bridge_id]["risk_score"],
+            "risk_band": scored[bridge_id]["band"],
+            "replacement_cents": values[bridge_id]["replacement_cents"],
+            "depreciated_cents": values[bridge_id]["depreciated_cents"],
+            "severity_1_open": health[bridge_id]["severity_1_open"],
+            "severity_2_open": health[bridge_id]["severity_2_open"],
+        }
+        for bridge_id in bridge_ids
+    ]
     return {
         "as_of": as_of,
         "bridges": rows,

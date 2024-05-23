@@ -49,9 +49,20 @@ def renewal_candidates(
     )
     candidates: list[dict[str, Any]] = []
     for element in elements:
-        projected = forecast.element_forecast(store, int(element["id"]), years=horizon_years)
+        # Project from the row already fetched: re-reading each element
+        # through element_forecast would be one query per element for
+        # data this query already returned.
+        projected = forecast.project_states(
+            str(element["kind"]),
+            float(element["cs1"]),
+            float(element["cs2"]),
+            float(element["cs3"]),
+            float(element["cs4"]),
+            horizon_years,
+        )
+        forecast_cs4_pct = round(100.0 * projected["cs4"] / float(element["quantity"]), 2)
         current_pct = round(100.0 * float(element["cs4"]) / float(element["quantity"]), 2)
-        if current_pct < threshold_pct and float(projected["cs4_pct"]) < threshold_pct:
+        if current_pct < threshold_pct and forecast_cs4_pct < threshold_pct:
             continue
         rate = RENEWAL_RATES_CENTS.get(str(element["kind"]), DEFAULT_RENEWAL_CENTS)
         severe_quantity = float(projected["cs3"]) + float(projected["cs4"])
@@ -63,7 +74,7 @@ def renewal_candidates(
                 "kind": element["kind"],
                 "unit": element["unit"],
                 "current_cs4_pct": current_pct,
-                "forecast_cs4_pct": projected["cs4_pct"],
+                "forecast_cs4_pct": forecast_cs4_pct,
                 "horizon_years": horizon_years,
                 "estimated_cents": round(severe_quantity * rate),
             }

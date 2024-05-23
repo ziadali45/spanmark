@@ -7,6 +7,7 @@ home. Helpers raise ValidationError; they never clamp, default, or skip.
 
 from __future__ import annotations
 
+import math
 import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -51,6 +52,11 @@ def require_choice(value: str, field: str, choices: tuple[str, ...]) -> str:
     if value not in choices:
         raise ValidationError(f"{field} must be one of: {', '.join(choices)}")
     return value
+
+
+def optional_choice(value: str | None, field: str, choices: tuple[str, ...]) -> str | None:
+    """Validate an optional filter value; None means unfiltered."""
+    return None if value is None else require_choice(value, field, choices)
 
 
 def require_int_range(value: int, field: str, low: int, high: int) -> int:
@@ -120,3 +126,22 @@ def add_months(start: date, months: int) -> date:
     next_month_first = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
     last_day = (next_month_first - date(year, month, 1)).days
     return date(year, month, min(start.day, last_day))
+
+
+def require_window(starts_on: str, ends_on: str) -> tuple[date, date]:
+    """Parse a date window and refuse an end before its start."""
+    starts = parse_date(starts_on, "starts_on")
+    ends = parse_date(ends_on, "ends_on")
+    if ends < starts:
+        raise ValidationError("ends_on must not be before starts_on")
+    return starts, ends
+
+
+def require_finite_range(value: float, field: str, low: float, high: float) -> float:
+    """A finite measurement inside an inclusive physical range."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValidationError(f"{field} must be a number")
+    number = float(value)
+    if not math.isfinite(number) or number < low or number > high:
+        raise ValidationError(f"{field} must be between {low:g} and {high:g}")
+    return number

@@ -8,18 +8,16 @@ reserved against work nobody has authorised.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
 from spanmark.errors import ConflictError, StateError, ValidationError
 from spanmark.store import Store
-from spanmark.transitions import require_transition
 from spanmark.validation import (
-    parse_date,
     require_choice,
     require_code,
     require_int_range,
     require_text,
+    require_window,
 )
 
 BOOKING_STATUSES = ("booked", "done", "cancelled")
@@ -41,12 +39,9 @@ def create_crew(
         "active": 1,
     }
     with store.transaction():
-        try:
-            crew_id = store.insert("crews", values)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"crew code {values['code']} already exists") from None
-        store.audit(actor, "create", "crew", crew_id, str(values["code"]))
-        return store.require_row("crews", crew_id, "crew")
+        detail = str(values["code"])
+        conflict = f"crew code {values['code']} already exists"
+        return store.create_unique("crews", values, actor, "crew", detail, conflict)
 
 
 def book_crew(
@@ -58,15 +53,12 @@ def book_crew(
     starts_on: str,
     ends_on: str,
 ) -> dict[str, Any]:
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    starts, ends = require_window(starts_on, ends_on)
     with store.transaction():
-        crew = store.require_row("crews", crew_id, "crew")
+        crew = store.require_row("crews", crew_id)
         if not crew["active"]:
             raise ValidationError(f"crew {crew['code']} is inactive")
-        order = store.require_row("work_orders", work_order_id, "work order")
+        order = store.require_row("work_orders", work_order_id)
         if order["status"] in ("draft", "completed", "cancelled"):
             raise StateError(f"work order is {order['status']}; cannot book a crew")
         clash = store.fetch_one(
@@ -80,37 +72,37 @@ def book_crew(
         )
         if clash is not None:
             raise ConflictError(f"crew already booked in booking {clash['id']}")
-        booking_id = store.insert(
-            "crew_bookings",
-            {
-                "crew_id": crew_id,
-                "work_order_id": work_order_id,
-                "starts_on": starts.isoformat(),
-                "ends_on": ends.isoformat(),
-                "status": "booked",
-            },
-        )
-        store.audit(actor, "book", "crew_booking", booking_id, f"crew {crew_id}")
-        return store.require_row("crew_bookings", booking_id, "crew booking")
+        values = {
+            "crew_id": crew_id,
+            "work_order_id": work_order_id,
+            "starts_on": starts.isoformat(),
+            "ends_on": ends.isoformat(),
+            "status": "booked",
+        }
+        detail = f"crew {crew_id}"
+        return store.create_row("crew_bookings", values, actor, "crew_booking", detail, "book")
 
 
 def transition_booking(store: Store, *, actor: str, booking_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", BOOKING_STATUSES)
     with store.transaction():
-        booking = store.require_row("crew_bookings", booking_id, "crew booking")
-        current = str(booking["status"])
-        require_transition(BOOKING_TRANSITIONS, label="booking", current=current, target=status)
-        store.conn.execute("UPDATE crew_bookings SET status = ? WHERE id = ?", (status, booking_id))
-        store.audit(actor, "status", "crew_booking", booking_id, f"{current} -> {status}")
-        return store.require_row("crew_bookings", booking_id, "crew booking")
+        return store.transition_status(
+            "crew_bookings",
+            booking_id,
+            status,
+            actor,
+            "crew_booking",
+            BOOKING_TRANSITIONS,
+            "booking",
+        )
 
 
 def crew_schedule(
     store: Store, crew_id: int, *, starts_on: str, ends_on: str
 ) -> list[dict[str, Any]]:
-    store.require_row("crews", crew_id, "crew")
-    starts = parse_date(starts_on, "starts_on").isoformat()
-    ends = parse_date(ends_on, "ends_on").isoformat()
+    store.require_row("crews", crew_id)
+    window = require_window(starts_on, ends_on)
+    starts, ends = window[0].isoformat(), window[1].isoformat()
     return store.fetch_all(
         """
         SELECT bk.*, w.code AS work_code, b.code AS bridge_code

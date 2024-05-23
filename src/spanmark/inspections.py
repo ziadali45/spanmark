@@ -15,6 +15,7 @@ from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
+    optional_choice,
     parse_date,
     require_choice,
     require_int_range,
@@ -57,7 +58,7 @@ def schedule_inspection(
         "notes": "",
     }
     with store.transaction():
-        bridge = store.require_row("bridges", bridge_id, "bridge")
+        bridge = store.require_row("bridges", bridge_id)
         if bridge["status"] == "retired":
             raise ValidationError("cannot schedule an inspection for a retired bridge")
         clash = store.fetch_one(
@@ -67,20 +68,17 @@ def schedule_inspection(
         )
         if clash is not None:
             raise ValidationError(f"an open {kind} inspection already exists for this bridge")
-        inspection_id = store.insert("inspections", values)
-        store.audit(actor, "schedule", "inspection", inspection_id, kind)
-        return store.require_row("inspections", inspection_id, "inspection")
+        return store.create_row("inspections", values, actor, "inspection", kind, "schedule")
 
 
 def _transition(
     store: Store, actor: str, inspection_id: int, allowed: tuple[str, ...], target: str
 ) -> dict[str, Any]:
-    inspection = store.require_row("inspections", inspection_id, "inspection")
+    inspection = store.require_row("inspections", inspection_id)
     if inspection["status"] not in allowed:
         raise StateError(f"inspection is {inspection['status']}; cannot move to {target}")
-    store.conn.execute("UPDATE inspections SET status = ? WHERE id = ?", (target, inspection_id))
-    store.audit(actor, target, "inspection", inspection_id, "")
-    return store.require_row("inspections", inspection_id, "inspection")
+    values = {"status": target}
+    return store.update_row("inspections", inspection_id, values, actor, "inspection", "", target)
 
 
 def start_inspection(store: Store, *, actor: str, inspection_id: int) -> dict[str, Any]:
@@ -105,26 +103,29 @@ def complete_inspection(
     completed = parse_date(completed_on, "completed_on")
     condition = require_int_range(condition, "condition", 0, 9)
     with store.transaction():
-        inspection = store.require_row("inspections", inspection_id, "inspection")
+        inspection = store.require_row("inspections", inspection_id)
         if inspection["status"] not in ("scheduled", "in_progress"):
             raise StateError(f"inspection is {inspection['status']}; cannot complete")
         if completed < date.fromisoformat(str(inspection["scheduled_on"])):
             raise ValidationError("completed_on must not be before scheduled_on")
         next_due = add_months(completed, INTERVAL_MONTHS[str(inspection["kind"])])
-        store.conn.execute(
-            "UPDATE inspections SET status = 'completed', completed_on = ?, "
-            "condition = ?, next_due_on = ?, notes = ? WHERE id = ?",
-            (completed.isoformat(), condition, next_due.isoformat(), notes.strip(), inspection_id),
+        values = {
+            "status": "completed",
+            "completed_on": completed.isoformat(),
+            "condition": condition,
+            "next_due_on": next_due.isoformat(),
+            "notes": notes.strip(),
+        }
+        detail = f"condition {condition}"
+        return store.update_row(
+            "inspections", inspection_id, values, actor, "inspection", detail, "complete"
         )
-        store.audit(actor, "complete", "inspection", inspection_id, f"condition {condition}")
-        return store.require_row("inspections", inspection_id, "inspection")
 
 
 def list_inspections(
     store: Store, *, bridge_id: int | None = None, status: str | None = None
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", INSPECTION_STATUSES)
+    optional_choice(status, "status", INSPECTION_STATUSES)
     return store.fetch_all(
         """
         SELECT i.*, b.code AS bridge_code FROM inspections i

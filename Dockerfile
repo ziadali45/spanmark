@@ -13,7 +13,7 @@ COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
 USER spanmark
 VOLUME ["/data"]
-HEALTHCHECK --interval=60s --timeout=5s \
-  CMD spanmark --version || exit 1
+HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=3 \
+  CMD spanmark --db /data/spanmark.db system health || exit 1
 ENTRYPOINT ["spanmark", "--db", "/data/spanmark.db"]
 CMD ["--help"]

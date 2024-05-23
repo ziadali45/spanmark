@@ -27,7 +27,7 @@ def record_finding(
 ) -> dict[str, Any]:
     condition = require_int_range(condition, "condition", 0, 9)
     with store.transaction():
-        inspection = store.require_row("inspections", inspection_id, "inspection")
+        inspection = store.require_row("inspections", inspection_id)
         if inspection["status"] not in ("in_progress", "completed"):
             raise StateError(f"inspection is {inspection['status']}; findings need an open visit")
         owner = store.fetch_one(
@@ -36,7 +36,7 @@ def record_finding(
             (element_id,),
         )
         if owner is None:
-            store.require_row("elements", element_id, "element")
+            store.require_row("elements", element_id)
         elif int(owner["bridge_id"]) != int(inspection["bridge_id"]):
             raise ValidationError("element belongs to a different bridge")
         clash = store.fetch_one(
@@ -45,17 +45,14 @@ def record_finding(
         )
         if clash is not None:
             raise ConflictError("this inspection already has a finding for the element")
-        finding_id = store.insert(
-            "findings",
-            {
-                "inspection_id": inspection_id,
-                "element_id": element_id,
-                "condition": condition,
-                "note": optional_text(note, "note", max_length=500),
-            },
-        )
-        store.audit(actor, "record", "finding", finding_id, f"condition {condition}")
-        return store.require_row("findings", finding_id, "finding")
+        values = {
+            "inspection_id": inspection_id,
+            "element_id": element_id,
+            "condition": condition,
+            "note": optional_text(note, "note", max_length=500),
+        }
+        detail = f"condition {condition}"
+        return store.create_row("findings", values, actor, "finding", detail, "record")
 
 
 def amend_finding(
@@ -64,23 +61,14 @@ def amend_finding(
     condition = require_int_range(condition, "condition", 0, 9)
     note = require_text(note, "note", max_length=500)
     with store.transaction():
-        finding = store.require_row("findings", finding_id, "finding")
-        store.conn.execute(
-            "UPDATE findings SET condition = ?, note = ? WHERE id = ?",
-            (condition, note, finding_id),
-        )
-        store.audit(
-            actor,
-            "amend",
-            "finding",
-            finding_id,
-            f"{finding['condition']} -> {condition}",
-        )
-        return store.require_row("findings", finding_id, "finding")
+        finding = store.require_row("findings", finding_id)
+        values = {"condition": condition, "note": note}
+        detail = f"{finding['condition']} -> {condition}"
+        return store.update_row("findings", finding_id, values, actor, "finding", detail, "amend")
 
 
 def list_findings(store: Store, inspection_id: int) -> list[dict[str, Any]]:
-    store.require_row("inspections", inspection_id, "inspection")
+    store.require_row("inspections", inspection_id)
     return store.fetch_all(
         """
         SELECT f.*, e.kind AS element_kind, s.number AS span_number

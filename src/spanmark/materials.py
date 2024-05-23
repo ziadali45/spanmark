@@ -7,10 +7,9 @@ letting stock go negative and hiding a recording error.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
-from spanmark.errors import ConflictError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     optional_text,
@@ -45,12 +44,9 @@ def create_material(
         "unit_cost_cents": require_cents(unit_cost_cents, "unit_cost_cents"),
     }
     with store.transaction():
-        try:
-            material_id = store.insert("materials", values)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"material code {values['code']} already exists") from None
-        store.audit(actor, "create", "material", material_id, str(values["code"]))
-        return store.require_row("materials", material_id, "material")
+        detail = str(values["code"])
+        conflict = f"material code {values['code']} already exists"
+        return store.create_unique("materials", values, actor, "material", detail, conflict)
 
 
 def move_material(
@@ -68,9 +64,9 @@ def move_material(
         raise ValidationError("quantity must not be zero")
     day = parse_date(moved_on, "moved_on").isoformat()
     with store.transaction():
-        material = store.require_row("materials", material_id, "material")
+        material = store.require_row("materials", material_id)
         if work_order_id is not None:
-            store.require_row("work_orders", work_order_id, "work order")
+            store.require_row("work_orders", work_order_id)
         new_stock = float(material["stock"]) + quantity
         if new_stock < -1e-9:
             raise ValidationError(
@@ -90,7 +86,7 @@ def move_material(
             "UPDATE materials SET stock = ? WHERE id = ?", (round(new_stock, 6), material_id)
         )
         store.audit(actor, "move", "material", material_id, f"{quantity:+g}")
-        return store.require_row("material_moves", move_id, "material move")
+        return store.require_row("material_moves", move_id)
 
 
 def list_materials(store: Store, *, low_only: bool = False) -> list[dict[str, Any]]:
@@ -102,7 +98,7 @@ def list_materials(store: Store, *, low_only: bool = False) -> list[dict[str, An
 
 
 def material_history(store: Store, material_id: int) -> list[dict[str, Any]]:
-    store.require_row("materials", material_id, "material")
+    store.require_row("materials", material_id)
     return store.fetch_all(
         "SELECT m.*, w.code AS work_code FROM material_moves m "
         "LEFT JOIN work_orders w ON w.id = m.work_order_id "

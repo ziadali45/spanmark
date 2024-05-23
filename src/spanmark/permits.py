@@ -8,14 +8,13 @@ The fee scales with excess weight over the posted limit.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
 from spanmark import ratings
-from spanmark.errors import ConflictError, ValidationError
+from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.transitions import require_transition
 from spanmark.validation import (
+    optional_choice,
     parse_date,
     require_choice,
     require_code,
@@ -66,7 +65,7 @@ def issue_permit(
     if (end - start).days > 90:
         raise ValidationError("a permit may span at most 90 days")
     with store.transaction():
-        bridge = store.require_row("bridges", bridge_id, "bridge")
+        bridge = store.require_row("bridges", bridge_id)
         if bridge["status"] in ("closed", "retired"):
             raise ValidationError(f"bridge is {bridge['status']}; no permits")
         rating = ratings.current_rating(store, bridge_id, as_of=start.isoformat())
@@ -86,30 +85,23 @@ def issue_permit(
             "status": "issued",
             "fee_cents": fee_cents(gross, float(posted) if posted is not None else None),
         }
-        try:
-            permit_id = store.insert("permits", values)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"permit code {values['code']} already exists") from None
-        store.audit(actor, "issue", "permit", permit_id, str(values["code"]))
-        return store.require_row("permits", permit_id, "permit")
+        detail = str(values["code"])
+        conflict = f"permit code {values['code']} already exists"
+        return store.create_unique("permits", values, actor, "permit", detail, conflict, "issue")
 
 
 def transition_permit(store: Store, *, actor: str, permit_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", PERMIT_STATUSES)
     with store.transaction():
-        permit = store.require_row("permits", permit_id, "permit")
-        current = str(permit["status"])
-        require_transition(PERMIT_TRANSITIONS, label="permit", current=current, target=status)
-        store.conn.execute("UPDATE permits SET status = ? WHERE id = ?", (status, permit_id))
-        store.audit(actor, "status", "permit", permit_id, f"{current} -> {status}")
-        return store.require_row("permits", permit_id, "permit")
+        return store.transition_status(
+            "permits", permit_id, status, actor, "permit", PERMIT_TRANSITIONS, "permit"
+        )
 
 
 def list_permits(
     store: Store, *, bridge_id: int | None = None, status: str | None = None
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", PERMIT_STATUSES)
+    optional_choice(status, "status", PERMIT_STATUSES)
     return store.fetch_all(
         """
         SELECT p.*, b.code AS bridge_code FROM permits p

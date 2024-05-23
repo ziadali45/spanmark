@@ -2,14 +2,18 @@
 
 Aggregations run in SQL. The health index is the one derivation kept
 in Python because it blends three measured signals with explicit
-weights that a reader should be able to audit in one place.
+weights that a reader should be able to audit in one place. The
+signals themselves are gathered set-based: one query returns every
+bridge's element totals, open severe-defect counts, and latest
+completed condition, so network views never loop per bridge.
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
-from spanmark.errors import ValidationError
+from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import parse_date
 
@@ -76,55 +80,78 @@ def condition_by_element_kind(store: Store) -> list[dict[str, Any]]:
     )
 
 
-def bridge_health(store: Store, bridge_id: int) -> dict[str, Any]:
-    """Health index 0..100 for one bridge.
+# One row per bridge with every signal the health index blends. The
+# optional id list is bound as a single JSON parameter and expanded
+# with json_each, so the same statement serves one bridge, a chosen
+# set, or the whole network without per-bridge queries.
+_HEALTH_SIGNALS_SQL = """
+WITH element_totals AS (
+    SELECT s.bridge_id AS bridge_id,
+           SUM(e.quantity) AS quantity,
+           SUM(e.cs3) AS cs3,
+           SUM(e.cs4) AS cs4
+    FROM elements e JOIN spans s ON s.id = e.span_id
+    GROUP BY s.bridge_id
+),
+defect_totals AS (
+    SELECT s.bridge_id AS bridge_id,
+           SUM(d.severity = 1) AS sev1,
+           SUM(d.severity = 2) AS sev2
+    FROM defects d
+    JOIN elements e ON e.id = d.element_id
+    JOIN spans s ON s.id = e.span_id
+    WHERE d.status IN ('open', 'monitor', 'repair_planned')
+    GROUP BY s.bridge_id
+),
+latest_inspection AS (
+    SELECT i.bridge_id AS bridge_id, i.condition AS condition
+    FROM inspections i
+    WHERE i.status = 'completed'
+      AND i.id = (
+          SELECT i2.id FROM inspections i2
+          WHERE i2.bridge_id = i.bridge_id AND i2.status = 'completed'
+          ORDER BY i2.completed_on DESC, i2.id DESC LIMIT 1
+      )
+)
+SELECT b.id AS bridge_id, b.code AS bridge_code, b.status AS status,
+       COALESCE(et.quantity, 0) AS quantity,
+       COALESCE(et.cs3, 0) AS cs3,
+       COALESCE(et.cs4, 0) AS cs4,
+       COALESCE(dt.sev1, 0) AS sev1,
+       COALESCE(dt.sev2, 0) AS sev2,
+       li.condition AS condition
+FROM bridges b
+LEFT JOIN element_totals et ON et.bridge_id = b.id
+LEFT JOIN defect_totals dt ON dt.bridge_id = b.id
+LEFT JOIN latest_inspection li ON li.bridge_id = b.id
+WHERE (? IS NULL OR b.id IN (SELECT value FROM json_each(?)))
+ORDER BY b.code
+"""
+
+
+def _health_from_signals(row: dict[str, Any]) -> dict[str, Any]:
+    """Blend one bridge's signals into the 0..100 health index.
 
     Starts at 100. Element deterioration costs up to 50 points
     (quantity-weighted cs3 counts half, cs4 full), open severity-1/2
     defects cost 8/4 points each capped at 30, and the latest
     completed inspection condition below 7 costs (7 - condition) * 4.
     """
-    bridge = store.require_row("bridges", bridge_id, "bridge")
-    elements = store.fetch_one(
-        """
-        SELECT COALESCE(SUM(e.quantity), 0) AS quantity,
-               COALESCE(SUM(e.cs3), 0) AS cs3,
-               COALESCE(SUM(e.cs4), 0) AS cs4
-        FROM elements e JOIN spans s ON s.id = e.span_id
-        WHERE s.bridge_id = ?
-        """,
-        (bridge_id,),
-    )
-    defects = store.fetch_one(
-        """
-        SELECT SUM(d.severity = 1) AS sev1, SUM(d.severity = 2) AS sev2
-        FROM defects d
-        JOIN elements e ON e.id = d.element_id
-        JOIN spans s ON s.id = e.span_id
-        WHERE s.bridge_id = ? AND d.status IN ('open', 'monitor', 'repair_planned')
-        """,
-        (bridge_id,),
-    )
-    latest = store.fetch_one(
-        "SELECT condition FROM inspections WHERE bridge_id = ? "
-        "AND status = 'completed' ORDER BY completed_on DESC, id DESC LIMIT 1",
-        (bridge_id,),
-    )
     deterioration = 0.0
-    if elements is not None and float(elements["quantity"]) > 0:
-        weighted = (0.5 * float(elements["cs3"]) + float(elements["cs4"])) / float(
-            elements["quantity"]
-        )
+    quantity = float(row["quantity"])
+    if quantity > 0:
+        weighted = (0.5 * float(row["cs3"]) + float(row["cs4"])) / quantity
         deterioration = round(50.0 * weighted, 2)
-    sev1 = int(defects["sev1"] or 0) if defects else 0
-    sev2 = int(defects["sev2"] or 0) if defects else 0
+    sev1 = int(row["sev1"])
+    sev2 = int(row["sev2"])
     defect_cost = min(30, sev1 * 8 + sev2 * 4)
-    condition = int(latest["condition"]) if latest is not None else None
+    condition = int(row["condition"]) if row["condition"] is not None else None
     condition_cost = (7 - condition) * 4 if condition is not None and condition < 7 else 0
     health = max(0.0, round(100.0 - deterioration - defect_cost - condition_cost, 2))
     return {
-        "bridge_id": bridge_id,
-        "bridge_code": bridge["code"],
+        "bridge_id": int(row["bridge_id"]),
+        "bridge_code": row["bridge_code"],
+        "status": row["status"],
         "health_index": health,
         "deterioration_cost": deterioration,
         "defect_cost": defect_cost,
@@ -133,6 +160,20 @@ def bridge_health(store: Store, bridge_id: int) -> dict[str, Any]:
         "severity_1_open": sev1,
         "severity_2_open": sev2,
     }
+
+
+def health_rows(store: Store, bridge_ids: list[int] | None = None) -> list[dict[str, Any]]:
+    """Health for the chosen bridges (all bridges when ids is None)."""
+    encoded = json.dumps(bridge_ids) if bridge_ids is not None else None
+    rows = store.fetch_all(_HEALTH_SIGNALS_SQL, (encoded, encoded))
+    return [_health_from_signals(row) for row in rows]
+
+
+def bridge_health(store: Store, bridge_id: int) -> dict[str, Any]:
+    rows = health_rows(store, [bridge_id])
+    if not rows:
+        raise NotFoundError(f"bridge {bridge_id} not found")
+    return rows[0]
 
 
 def audit_trail(

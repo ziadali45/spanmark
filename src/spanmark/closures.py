@@ -13,7 +13,13 @@ from typing import Any
 from spanmark.errors import ConflictError, ValidationError
 from spanmark.store import Store
 from spanmark.transitions import require_transition
-from spanmark.validation import parse_date, require_choice, require_text
+from spanmark.validation import (
+    optional_choice,
+    parse_date,
+    require_choice,
+    require_text,
+    require_window,
+)
 
 CLOSURE_KINDS = ("full", "partial", "lane")
 CLOSURE_STATUSES = ("planned", "active", "lifted", "cancelled")
@@ -37,10 +43,7 @@ def plan_closure(
     detour: str = "",
 ) -> dict[str, Any]:
     kind = require_choice(kind, "kind", CLOSURE_KINDS)
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    starts, ends = require_window(starts_on, ends_on)
     if kind == "full" and not detour.strip():
         raise ValidationError("a full closure requires a detour description")
     values: dict[str, Any] = {
@@ -53,7 +56,7 @@ def plan_closure(
         "status": "planned",
     }
     with store.transaction():
-        bridge = store.require_row("bridges", bridge_id, "bridge")
+        bridge = store.require_row("bridges", bridge_id)
         if bridge["status"] == "retired":
             raise ValidationError("cannot close a retired bridge")
         clash = store.fetch_one(
@@ -68,18 +71,15 @@ def plan_closure(
         )
         if clash is not None:
             raise ConflictError(f"closure overlaps existing {clash['kind']} closure {clash['id']}")
-        closure_id = store.insert("closures", values)
-        store.audit(actor, "plan", "closure", closure_id, kind)
-        return store.require_row("closures", closure_id, "closure")
+        return store.create_row("closures", values, actor, "closure", kind, "plan")
 
 
 def transition_closure(store: Store, *, actor: str, closure_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", CLOSURE_STATUSES)
     with store.transaction():
-        closure = store.require_row("closures", closure_id, "closure")
+        closure = store.require_row("closures", closure_id)
         current = str(closure["status"])
         require_transition(CLOSURE_TRANSITIONS, label="closure", current=current, target=status)
-        store.conn.execute("UPDATE closures SET status = ? WHERE id = ?", (status, closure_id))
         if status == "active" and closure["kind"] == "full":
             store.conn.execute(
                 "UPDATE bridges SET status = 'closed' WHERE id = ? AND status != 'retired'",
@@ -90,8 +90,7 @@ def transition_closure(store: Store, *, actor: str, closure_id: int, status: str
                 "UPDATE bridges SET status = 'restricted' WHERE id = ? AND status = 'closed'",
                 (int(closure["bridge_id"]),),
             )
-        store.audit(actor, "status", "closure", closure_id, f"{current} -> {status}")
-        return store.require_row("closures", closure_id, "closure")
+        return store.set_status("closures", closure_id, status, actor, "closure", current)
 
 
 def list_closures(
@@ -101,8 +100,7 @@ def list_closures(
     status: str | None = None,
     on_date: str | None = None,
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", CLOSURE_STATUSES)
+    optional_choice(status, "status", CLOSURE_STATUSES)
     day = parse_date(on_date, "on_date").isoformat() if on_date else None
     return store.fetch_all(
         """

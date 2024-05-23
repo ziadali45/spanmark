@@ -31,14 +31,13 @@ def record_count(
         "method": require_choice(method, "method", COUNT_METHODS),
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id, "bridge")
-        count_id = store.insert("traffic_counts", values)
-        store.audit(actor, "count", "traffic_count", count_id, str(vehicles_per_day))
-        return store.require_row("traffic_counts", count_id, "traffic count")
+        store.require_row("bridges", bridge_id)
+        detail = str(vehicles_per_day)
+        return store.create_row("traffic_counts", values, actor, "traffic_count", detail, "count")
 
 
 def latest_count(store: Store, bridge_id: int) -> dict[str, Any] | None:
-    store.require_row("bridges", bridge_id, "bridge")
+    store.require_row("bridges", bridge_id)
     return store.fetch_one(
         "SELECT * FROM traffic_counts WHERE bridge_id = ? "
         "ORDER BY counted_on DESC, id DESC LIMIT 1",
@@ -48,7 +47,7 @@ def latest_count(store: Store, bridge_id: int) -> dict[str, Any] | None:
 
 def exposure(store: Store, bridge_id: int) -> dict[str, Any]:
     """Daily truck crossings from the latest count, or an explicit gap."""
-    bridge = store.require_row("bridges", bridge_id, "bridge")
+    bridge = store.require_row("bridges", bridge_id)
     latest = latest_count(store, bridge_id)
     if latest is None:
         return {
@@ -89,11 +88,8 @@ def busiest_bridges(store: Store, *, limit: int = 10) -> list[dict[str, Any]]:
 
 def count_growth(store: Store, bridge_id: int) -> dict[str, Any]:
     """Change between first and latest count, annualised."""
-    store.require_row("bridges", bridge_id, "bridge")
-    rows = store.fetch_all(
-        "SELECT * FROM traffic_counts WHERE bridge_id = ? ORDER BY counted_on, id",
-        (bridge_id,),
-    )
+    store.require_row("bridges", bridge_id)
+    rows = store.rows("traffic_counts", "counted_on, id", "bridge_id = ?", (bridge_id,))
     if len(rows) < 2:
         return {"bridge_id": bridge_id, "counts": len(rows), "growth_pct": None}
     first, last = rows[0], rows[-1]

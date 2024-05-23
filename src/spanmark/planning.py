@@ -9,7 +9,7 @@ from typing import Any
 from spanmark import budgets, inspections, ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import parse_date, require_window
 
 
 def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str, Any]]:
@@ -34,10 +34,7 @@ def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str,
 
 
 def closure_calendar(store: Store, *, starts_on: str, ends_on: str) -> list[dict[str, Any]]:
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    starts, ends = require_window(starts_on, ends_on)
     return store.fetch_all(
         """
         SELECT c.id, b.code AS bridge_code, b.route, c.kind,
@@ -55,10 +52,7 @@ def closure_calendar(store: Store, *, starts_on: str, ends_on: str) -> list[dict
 
 def route_closure_days(store: Store, *, starts_on: str, ends_on: str) -> list[dict[str, Any]]:
     """Planned closure-days per route in a window, clipped to it."""
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    starts, ends = require_window(starts_on, ends_on)
     return store.fetch_all(
         """
         SELECT b.route, COUNT(*) AS closures,
@@ -110,3 +104,19 @@ def due_digest(store: Store, *, as_of: str, horizon_days: int = 90) -> dict[str,
         "expiring_insurance": insurance,
         "attention_count": len(overdue) + len(expiring) + len(insurance),
     }
+
+
+def costed_by_year(
+    items: list[dict[str, Any]], due_key: str, cents_key: str
+) -> tuple[int, dict[str, int]]:
+    """Total and per-due-year cost of a renewal programme.
+
+    Bearings, coatings, and later component registers all present
+    the same shape: items with a due date and a planning cost,
+    grouped by the year the money falls in.
+    """
+    by_year: dict[str, int] = {}
+    for item in items:
+        year = str(item[due_key])[:4]
+        by_year[year] = by_year.get(year, 0) + int(item[cents_key])
+    return sum(int(item[cents_key]) for item in items), dict(sorted(by_year.items()))

@@ -57,7 +57,7 @@ def project_states(
 
 
 def element_forecast(store: Store, element_id: int, *, years: int) -> dict[str, Any]:
-    element = store.require_row("elements", element_id, "element")
+    element = store.require_row("elements", element_id)
     projected = project_states(
         str(element["kind"]),
         float(element["cs1"]),
@@ -77,7 +77,7 @@ def element_forecast(store: Store, element_id: int, *, years: int) -> dict[str, 
 
 
 def bridge_forecast(store: Store, bridge_id: int, *, years: int) -> dict[str, Any]:
-    bridge = store.require_row("bridges", bridge_id, "bridge")
+    bridge = store.require_row("bridges", bridge_id)
     elements = store.fetch_all(
         "SELECT e.* FROM elements e JOIN spans s ON s.id = e.span_id "
         "WHERE s.bridge_id = ? ORDER BY e.id",
@@ -113,7 +113,7 @@ def years_until_severe(
     """First year the element's cs4 share reaches the threshold."""
     if threshold_pct <= 0 or threshold_pct > 100:
         raise ValidationError("threshold_pct must be in (0, 100]")
-    element = store.require_row("elements", element_id, "element")
+    element = store.require_row("elements", element_id)
     quantity = float(element["quantity"])
     for years in range(0, 101):
         projected = project_states(

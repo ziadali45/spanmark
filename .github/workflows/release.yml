@@ -23,7 +23,7 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --locked --extra dev
       - name: Tests
-        run: uv run pytest --cov=src/spanmark --cov-fail-under=88
+        run: uv run pytest --cov=src/spanmark --cov-fail-under=95
       - name: Build distributions
         run: uv build
       - name: Build container

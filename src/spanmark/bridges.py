@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
-from spanmark.errors import ConflictError, NotFoundError, StateError
+from spanmark.errors import NotFoundError, StateError
 from spanmark.store import Store, utc_now
 from spanmark.transitions import require_transition
 from spanmark.validation import (
+    optional_choice,
     require_choice,
     require_code,
     require_int_range,
@@ -55,16 +55,13 @@ def create_bridge(
         "created_at": utc_now(),
     }
     with store.transaction():
-        try:
-            bridge_id = store.insert("bridges", values)
-        except sqlite3.IntegrityError:
-            raise ConflictError(f"bridge code {values['code']} already exists") from None
-        store.audit(actor, "create", "bridge", bridge_id, str(values["code"]))
-        return store.require_row("bridges", bridge_id, "bridge")
+        detail = str(values["code"])
+        conflict = f"bridge code {values['code']} already exists"
+        return store.create_unique("bridges", values, actor, "bridge", detail, conflict)
 
 
 def get_bridge(store: Store, bridge_id: int) -> dict[str, Any]:
-    return store.require_row("bridges", bridge_id, "bridge")
+    return store.require_row("bridges", bridge_id)
 
 
 def get_bridge_by_code(store: Store, code: str) -> dict[str, Any]:
@@ -77,8 +74,7 @@ def get_bridge_by_code(store: Store, code: str) -> dict[str, Any]:
 def list_bridges(
     store: Store, *, status: str | None = None, search: str | None = None
 ) -> list[dict[str, Any]]:
-    if status is not None:
-        require_choice(status, "status", BRIDGE_STATUSES)
+    optional_choice(status, "status", BRIDGE_STATUSES)
     pattern = None
     if search is not None:
         # Escape LIKE wildcards so a search for "50%" cannot match everything.
@@ -99,7 +95,7 @@ def list_bridges(
 def set_bridge_status(store: Store, *, actor: str, bridge_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", BRIDGE_STATUSES)
     with store.transaction():
-        bridge = store.require_row("bridges", bridge_id, "bridge")
+        bridge = store.require_row("bridges", bridge_id)
         current = str(bridge["status"])
         if status == current:
             raise StateError(f"bridge is already {status}")
@@ -112,6 +108,4 @@ def set_bridge_status(store: Store, *, actor: str, bridge_id: int, status: str) 
             )
             if open_work is not None and int(open_work["n"]) > 0:
                 raise StateError("bridge has open work orders and cannot retire")
-        store.conn.execute("UPDATE bridges SET status = ? WHERE id = ?", (status, bridge_id))
-        store.audit(actor, "status", "bridge", bridge_id, f"{current} -> {status}")
-        return store.require_row("bridges", bridge_id, "bridge")
+        return store.set_status("bridges", bridge_id, status, actor, "bridge", current)

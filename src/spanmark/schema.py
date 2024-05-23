@@ -264,4 +264,89 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX idx_scour_bridge ON scour_readings(bridge_id, measured_on);
         """,
     ),
+    (
+        8,
+        """
+        CREATE TABLE expansion_joints (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            location TEXT NOT NULL,
+            joint_type TEXT NOT NULL,
+            movement_capacity_mm REAL NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE joint_readings (
+            id INTEGER PRIMARY KEY,
+            joint_id INTEGER NOT NULL REFERENCES expansion_joints(id),
+            measured_on TEXT NOT NULL,
+            gap_mm REAL NOT NULL,
+            temperature_c REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_joints_bridge ON expansion_joints(bridge_id, status);
+        CREATE INDEX idx_joint_readings_joint ON joint_readings(joint_id, measured_on);
+        """,
+    ),
+    (
+        9,
+        """
+        CREATE TABLE bearings (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            location TEXT NOT NULL,
+            bearing_type TEXT NOT NULL,
+            installed_on TEXT NOT NULL,
+            design_life_years INTEGER NOT NULL,
+            vertical_capacity_kn REAL NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE bearing_readings (
+            id INTEGER PRIMARY KEY,
+            bearing_id INTEGER NOT NULL REFERENCES bearings(id),
+            measured_on TEXT NOT NULL,
+            offset_mm REAL NOT NULL,
+            rotation_mrad REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_bearings_bridge ON bearings(bridge_id, status);
+        CREATE INDEX idx_bearing_readings_bearing
+            ON bearing_readings(bearing_id, measured_on);
+        """,
+    ),
+    (
+        10,
+        """
+        CREATE TABLE coatings (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            zone TEXT NOT NULL,
+            system TEXT NOT NULL,
+            applied_on TEXT NOT NULL,
+            expected_life_years INTEGER NOT NULL,
+            area_m2 REAL NOT NULL,
+            dry_film_um INTEGER NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE coating_readings (
+            id INTEGER PRIMARY KEY,
+            coating_id INTEGER NOT NULL REFERENCES coatings(id),
+            measured_on TEXT NOT NULL,
+            breakdown_pct REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_coatings_bridge ON coatings(bridge_id, status);
+        CREATE INDEX idx_coating_readings_coating
+            ON coating_readings(coating_id, measured_on);
+        """,
+    ),
 )
