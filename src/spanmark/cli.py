@@ -40,6 +40,30 @@ def delegate(name: str, handler: Handler) -> None:
     HANDLERS[name] = handler
 
 
+def forward(
+    name: str,
+    function: Callable[..., Any],
+    *fields: str,
+    **renames: str,
+) -> None:
+    """Register a command that forwards parsed arguments by name.
+
+    Each field is passed as a keyword argument of the same name; a
+    leading dot passes it positionally (``".bridge_id"``), and a
+    rename maps a domain parameter to a differently named flag
+    (``joint_type="type"``). Commands that transform a value before
+    the call keep an explicit delegate lambda.
+    """
+
+    def handler(store: Store, args: argparse.Namespace) -> Any:
+        positional = [getattr(args, field[1:]) for field in fields if field.startswith(".")]
+        keywords = {field: getattr(args, field) for field in fields if not field.startswith(".")}
+        keywords.update({dest: getattr(args, source) for dest, source in renames.items()})
+        return function(store, *positional, **keywords)
+
+    HANDLERS[name] = handler
+
+
 def render(result: Any, *, as_json: bool) -> str:
     if as_json:
         return json.dumps(result, indent=2, sort_keys=True, default=str)
