@@ -162,33 +162,23 @@ def _add_bridge_commands(subparsers: Subparsers) -> None:
     _choice(status, "status", bridges.BRIDGE_STATUSES)
 
 
-delegate(
+forward(
     "bridge_add",
-    lambda store, args: bridges.create_bridge(
-        store,
-        actor=args.actor,
-        code=args.code,
-        name=args.name,
-        route=args.route,
-        crossing=args.crossing,
-        year_built=args.year_built,
-        length_m=args.length_m,
-        width_m=args.width_m,
-        lanes=args.lanes,
-        owner=args.owner,
-    ),
+    bridges.create_bridge,
+    "actor",
+    "code",
+    "name",
+    "route",
+    "crossing",
+    "year_built",
+    "length_m",
+    "width_m",
+    "lanes",
+    "owner",
 )
-delegate(
-    "bridge_list",
-    lambda store, args: bridges.list_bridges(store, status=args.status, search=args.search),
-)
-delegate("bridge_show", lambda store, args: bridges.get_bridge(store, args.bridge_id))
-delegate(
-    "bridge_status",
-    lambda store, args: bridges.set_bridge_status(
-        store, actor=args.actor, bridge_id=args.bridge_id, status=args.status
-    ),
-)
+forward("bridge_list", bridges.list_bridges, "status", "search")
+forward("bridge_show", bridges.get_bridge, ".bridge_id")
+forward("bridge_status", bridges.set_bridge_status, "actor", "bridge_id", "status")
 
 
 def _add_structure_commands(subparsers: Subparsers) -> None:
@@ -215,48 +205,42 @@ def _add_structure_commands(subparsers: Subparsers) -> None:
     _ids(elist, "bridge_id")
 
 
-delegate(
+forward(
     "span_add",
-    lambda store, args: structure.add_span(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        number=args.number,
-        length_m=args.length_m,
-        structure_type=args.structure_type,
-        material=args.material,
-        clearance_m=args.clearance_m,
-    ),
+    structure.add_span,
+    "actor",
+    "bridge_id",
+    "number",
+    "length_m",
+    "structure_type",
+    "material",
+    "clearance_m",
 )
-delegate("span_list", lambda store, args: structure.list_spans(store, args.bridge_id))
-delegate(
+forward("span_list", structure.list_spans, ".bridge_id")
+forward(
     "element_add",
-    lambda store, args: structure.add_element(
-        store,
-        actor=args.actor,
-        span_id=args.span_id,
-        kind=args.kind,
-        quantity=args.quantity,
-        unit=args.unit,
-        cs1=args.cs1,
-        cs2=args.cs2,
-        cs3=args.cs3,
-        cs4=args.cs4,
-    ),
+    structure.add_element,
+    "actor",
+    "span_id",
+    "kind",
+    "quantity",
+    "unit",
+    "cs1",
+    "cs2",
+    "cs3",
+    "cs4",
 )
-delegate(
+forward(
     "element_condition",
-    lambda store, args: structure.update_element_condition(
-        store,
-        actor=args.actor,
-        element_id=args.element_id,
-        cs1=args.cs1,
-        cs2=args.cs2,
-        cs3=args.cs3,
-        cs4=args.cs4,
-    ),
+    structure.update_element_condition,
+    "actor",
+    "element_id",
+    "cs1",
+    "cs2",
+    "cs3",
+    "cs4",
 )
-delegate("element_list", lambda store, args: structure.list_elements(store, args.bridge_id))
+forward("element_list", structure.list_elements, ".bridge_id")
 
 
 def _add_contractor_commands(subparsers: Subparsers) -> None:
@@ -270,21 +254,16 @@ def _add_contractor_commands(subparsers: Subparsers) -> None:
         _ids(leaf, "contractor_id")
 
 
-delegate(
+forward(
     "contractor_add",
-    lambda store, args: contractors.create_contractor(
-        store,
-        actor=args.actor,
-        code=args.code,
-        name=args.name,
-        licence=args.licence,
-        insurance_expiry=args.insurance_expiry,
-    ),
+    contractors.create_contractor,
+    "actor",
+    "code",
+    "name",
+    "licence",
+    "insurance_expiry",
 )
-delegate(
-    "contractor_list",
-    lambda store, args: contractors.list_contractors(store, active_only=args.active_only),
-)
+forward("contractor_list", contractors.list_contractors, "active_only")
 delegate(
     "contractor_activate",
     lambda store, args: contractors.set_contractor_active(
