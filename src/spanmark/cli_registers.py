@@ -17,7 +17,7 @@ from spanmark.cli import (
     _required,
     _required_float,
     _required_int,
-    delegate,
+    forward,
 )
 
 
@@ -42,41 +42,31 @@ def add_joint_commands(subparsers: Subparsers) -> None:
     _required(attention, "--as-of")
 
 
-delegate(
+forward(
     "joint_add",
-    lambda store, args: joints.register_joint(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        code=args.code,
-        location=args.location,
-        joint_type=args.type,
-        movement_capacity_mm=args.capacity_mm,
-        installed_on=args.installed_on,
-        condition=args.condition,
-    ),
+    joints.register_joint,
+    "actor",
+    "bridge_id",
+    "code",
+    "location",
+    "installed_on",
+    "condition",
+    joint_type="type",
+    movement_capacity_mm="capacity_mm",
 )
-delegate(
+forward(
     "joint_reading",
-    lambda store, args: joints.record_reading(
-        store,
-        actor=args.actor,
-        joint_id=args.joint_id,
-        measured_on=args.measured_on,
-        gap_mm=args.gap_mm,
-        temperature_c=args.temperature_c,
-        measured_by=args.measured_by,
-    ),
+    joints.record_reading,
+    "actor",
+    "joint_id",
+    "measured_on",
+    "gap_mm",
+    "temperature_c",
+    "measured_by",
 )
-delegate("joint_list", lambda store, args: joints.list_joints(store, args.bridge_id))
-delegate(
-    "joint_assess",
-    lambda store, args: joints.joint_assessment(store, args.joint_id, as_of=args.as_of),
-)
-delegate(
-    "joint_attention",
-    lambda store, args: joints.joints_needing_attention(store, as_of=args.as_of),
-)
+forward("joint_list", joints.list_joints, ".bridge_id")
+forward("joint_assess", joints.joint_assessment, ".joint_id", "as_of")
+forward("joint_attention", joints.joints_needing_attention, "as_of")
 
 
 def add_bearing_commands(subparsers: Subparsers) -> None:
@@ -101,44 +91,32 @@ def add_bearing_commands(subparsers: Subparsers) -> None:
     _int_default(programme, "--horizon-years", 10)
 
 
-delegate(
+forward(
     "bearing_add",
-    lambda store, args: bearings.register_bearing(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        code=args.code,
-        location=args.location,
-        bearing_type=args.type,
-        installed_on=args.installed_on,
-        design_life_years=args.design_life_years,
-        vertical_capacity_kn=args.vertical_capacity_kn,
-        condition=args.condition,
-    ),
+    bearings.register_bearing,
+    "actor",
+    "bridge_id",
+    "code",
+    "location",
+    "installed_on",
+    "design_life_years",
+    "vertical_capacity_kn",
+    "condition",
+    bearing_type="type",
 )
-delegate(
+forward(
     "bearing_reading",
-    lambda store, args: bearings.record_offset(
-        store,
-        actor=args.actor,
-        bearing_id=args.bearing_id,
-        measured_on=args.measured_on,
-        offset_mm=args.offset_mm,
-        rotation_mrad=args.rotation_mrad,
-        measured_by=args.measured_by,
-    ),
+    bearings.record_offset,
+    "actor",
+    "bearing_id",
+    "measured_on",
+    "offset_mm",
+    "rotation_mrad",
+    "measured_by",
 )
-delegate("bearing_list", lambda store, args: bearings.list_bearings(store, args.bridge_id))
-delegate(
-    "bearing_assess",
-    lambda store, args: bearings.bearing_assessment(store, args.bearing_id, as_of=args.as_of),
-)
-delegate(
-    "bearing_programme",
-    lambda store, args: bearings.replacement_programme(
-        store, as_of=args.as_of, horizon_years=args.horizon_years
-    ),
-)
+forward("bearing_list", bearings.list_bearings, ".bridge_id")
+forward("bearing_assess", bearings.bearing_assessment, ".bearing_id", "as_of")
+forward("bearing_programme", bearings.replacement_programme, "as_of", "horizon_years")
 
 
 def add_coating_commands(subparsers: Subparsers) -> None:
@@ -163,44 +141,32 @@ def add_coating_commands(subparsers: Subparsers) -> None:
     _int_default(programme, "--horizon-years", 10)
 
 
-delegate(
+forward(
     "coating_add",
-    lambda store, args: coatings.register_coating(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        code=args.code,
-        zone=args.zone,
-        system=args.system,
-        applied_on=args.applied_on,
-        expected_life_years=args.expected_life_years,
-        area_m2=args.area_m2,
-        dry_film_um=args.dry_film_um,
-        condition=args.condition,
-    ),
+    coatings.register_coating,
+    "actor",
+    "bridge_id",
+    "code",
+    "zone",
+    "system",
+    "applied_on",
+    "expected_life_years",
+    "area_m2",
+    "dry_film_um",
+    "condition",
 )
-delegate(
+forward(
     "coating_reading",
-    lambda store, args: coatings.record_breakdown(
-        store,
-        actor=args.actor,
-        coating_id=args.coating_id,
-        measured_on=args.measured_on,
-        breakdown_pct=args.breakdown_pct,
-        measured_by=args.measured_by,
-    ),
+    coatings.record_breakdown,
+    "actor",
+    "coating_id",
+    "measured_on",
+    "breakdown_pct",
+    "measured_by",
 )
-delegate("coating_list", lambda store, args: coatings.list_coatings(store, args.bridge_id))
-delegate(
-    "coating_assess",
-    lambda store, args: coatings.coating_assessment(store, args.coating_id, as_of=args.as_of),
-)
-delegate(
-    "coating_programme",
-    lambda store, args: coatings.recoat_programme(
-        store, as_of=args.as_of, horizon_years=args.horizon_years
-    ),
-)
+forward("coating_list", coatings.list_coatings, ".bridge_id")
+forward("coating_assess", coatings.coating_assessment, ".coating_id", "as_of")
+forward("coating_programme", coatings.recoat_programme, "as_of", "horizon_years")
 
 
 def add_component_commands(subparsers: Subparsers) -> None:
@@ -212,13 +178,5 @@ def add_component_commands(subparsers: Subparsers) -> None:
     _int_default(cashflow, "--horizon-years", 10)
 
 
-delegate(
-    "component_attention",
-    lambda store, args: components.component_attention(store, as_of=args.as_of),
-)
-delegate(
-    "component_cashflow",
-    lambda store, args: components.renewal_cashflow(
-        store, as_of=args.as_of, horizon_years=args.horizon_years
-    ),
-)
+forward("component_attention", components.component_attention, "as_of")
+forward("component_cashflow", components.renewal_cashflow, "as_of", "horizon_years")
