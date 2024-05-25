@@ -45,6 +45,7 @@ from spanmark.cli import (
     _required_int,
     command,
     delegate,
+    forward,
 )
 from spanmark.store import Store
 from spanmark.validation import parse_cents
@@ -73,28 +74,16 @@ def add_crew_commands(subparsers: Subparsers) -> None:
     _required(schedule, "--starts-on", "--ends-on")
 
 
-delegate(
-    "crew_add",
-    lambda store, args: crews.create_crew(
-        store,
-        actor=args.actor,
-        code=args.code,
-        name=args.name,
-        size=args.size,
-        home_base=args.home_base,
-    ),
-)
-delegate("crew_list", lambda store, args: crews.list_crews(store))
-delegate(
+forward("crew_add", crews.create_crew, "actor", "code", "name", "size", "home_base")
+forward("crew_list", crews.list_crews)
+forward(
     "crew_book",
-    lambda store, args: crews.book_crew(
-        store,
-        actor=args.actor,
-        crew_id=args.crew_id,
-        work_order_id=args.work_order_id,
-        starts_on=args.starts_on,
-        ends_on=args.ends_on,
-    ),
+    crews.book_crew,
+    "actor",
+    "crew_id",
+    "work_order_id",
+    "starts_on",
+    "ends_on",
 )
 
 
@@ -106,12 +95,7 @@ def _crew_transition(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-delegate(
-    "crew_schedule",
-    lambda store, args: crews.crew_schedule(
-        store, args.crew_id, starts_on=args.starts_on, ends_on=args.ends_on
-    ),
-)
+forward("crew_schedule", crews.crew_schedule, ".crew_id", "starts_on", "ends_on")
 
 
 def add_document_commands(subparsers: Subparsers) -> None:
@@ -130,30 +114,20 @@ def add_document_commands(subparsers: Subparsers) -> None:
     _leaf(group, "coverage", "document_coverage")
 
 
-delegate(
+forward(
     "document_register",
-    lambda store, args: documents.register_document(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        kind=args.kind,
-        title=args.title,
-        reference=args.reference,
-        issued_on=args.issued_on,
-        expires_on=args.expires_on,
-    ),
+    documents.register_document,
+    "actor",
+    "bridge_id",
+    "kind",
+    "title",
+    "reference",
+    "issued_on",
+    "expires_on",
 )
-delegate(
-    "document_list",
-    lambda store, args: documents.list_documents(store, bridge_id=args.bridge_id, kind=args.kind),
-)
-delegate(
-    "document_expiring",
-    lambda store, args: documents.expiring_documents(
-        store, as_of=args.as_of, within_days=args.within_days
-    ),
-)
-delegate("document_coverage", lambda store, args: documents.document_coverage(store))
+forward("document_list", documents.list_documents, "bridge_id", "kind")
+forward("document_expiring", documents.expiring_documents, "as_of", "within_days")
+forward("document_coverage", documents.document_coverage)
 
 
 def add_traffic_commands(subparsers: Subparsers) -> None:
@@ -184,41 +158,34 @@ def add_traffic_commands(subparsers: Subparsers) -> None:
     _int_default(_leaf(sign_group, "poor", "sign_poor"), "--max-condition", 3)
 
 
-delegate(
+forward(
     "traffic_record",
-    lambda store, args: traffic.record_count(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        counted_on=args.counted_on,
-        vehicles_per_day=args.vehicles_per_day,
-        trucks_pct=args.trucks_pct,
-        method=args.method,
-    ),
+    traffic.record_count,
+    "actor",
+    "bridge_id",
+    "counted_on",
+    "vehicles_per_day",
+    "trucks_pct",
+    "method",
 )
-delegate("traffic_exposure", lambda store, args: traffic.exposure(store, args.bridge_id))
-delegate("traffic_growth", lambda store, args: traffic.count_growth(store, args.bridge_id))
-delegate("traffic_busiest", lambda store, args: traffic.busiest_bridges(store, limit=args.limit))
+forward("traffic_exposure", traffic.exposure, ".bridge_id")
+forward("traffic_growth", traffic.count_growth, ".bridge_id")
+forward("traffic_busiest", traffic.busiest_bridges, "limit")
 
 
-delegate(
+forward(
     "sign_install",
-    lambda store, args: signs.install_sign(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        kind=args.kind,
-        legend=args.legend,
-        installed_on=args.installed_on,
-        condition=args.condition,
-    ),
+    signs.install_sign,
+    "actor",
+    "bridge_id",
+    "kind",
+    "legend",
+    "installed_on",
+    "condition",
 )
-delegate(
-    "sign_list",
-    lambda store, args: signs.list_signs(store, bridge_id=args.bridge_id, kind=args.kind),
-)
-delegate("sign_mismatches", lambda store, args: signs.posting_mismatches(store, as_of=args.as_of))
-delegate("sign_poor", lambda store, args: signs.poor_signs(store, max_condition=args.max_condition))
+forward("sign_list", signs.list_signs, "bridge_id", "kind")
+forward("sign_mismatches", signs.posting_mismatches, "as_of")
+forward("sign_poor", signs.poor_signs, "max_condition")
 
 
 def add_risk_commands(subparsers: Subparsers) -> None:
