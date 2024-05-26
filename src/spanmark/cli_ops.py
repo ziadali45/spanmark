@@ -43,6 +43,7 @@ from spanmark.cli import (
     _required_int,
     command,
     delegate,
+    forward,
 )
 from spanmark.errors import EnvironmentError_
 from spanmark.store import Store
@@ -70,51 +71,29 @@ def add_inspection_commands(subparsers: Subparsers) -> None:
     _required(overdue, "--as-of")
 
 
-delegate(
+forward(
     "inspection_schedule",
-    lambda store, args: inspections.schedule_inspection(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        kind=args.kind,
-        inspector=args.inspector,
-        scheduled_on=args.scheduled_on,
-        due_on=args.due_on,
-    ),
+    inspections.schedule_inspection,
+    "actor",
+    "bridge_id",
+    "kind",
+    "inspector",
+    "scheduled_on",
+    "due_on",
 )
-delegate(
-    "inspection_start",
-    lambda store, args: inspections.start_inspection(
-        store, actor=args.actor, inspection_id=args.inspection_id
-    ),
-)
-delegate(
-    "inspection_cancel",
-    lambda store, args: inspections.cancel_inspection(
-        store, actor=args.actor, inspection_id=args.inspection_id
-    ),
-)
-delegate(
+forward("inspection_start", inspections.start_inspection, "actor", "inspection_id")
+forward("inspection_cancel", inspections.cancel_inspection, "actor", "inspection_id")
+forward(
     "inspection_complete",
-    lambda store, args: inspections.complete_inspection(
-        store,
-        actor=args.actor,
-        inspection_id=args.inspection_id,
-        completed_on=args.completed_on,
-        condition=args.condition,
-        notes=args.notes,
-    ),
+    inspections.complete_inspection,
+    "actor",
+    "inspection_id",
+    "completed_on",
+    "condition",
+    "notes",
 )
-delegate(
-    "inspection_list",
-    lambda store, args: inspections.list_inspections(
-        store, bridge_id=args.bridge_id, status=args.status
-    ),
-)
-delegate(
-    "inspection_overdue",
-    lambda store, args: inspections.overdue_inspections(store, as_of=args.as_of),
-)
+forward("inspection_list", inspections.list_inspections, "bridge_id", "status")
+forward("inspection_overdue", inspections.overdue_inspections, "as_of")
 
 
 def add_defect_commands(subparsers: Subparsers) -> None:
@@ -148,21 +127,8 @@ delegate(
         inspection_id=args.inspection_id,
     ),
 )
-delegate(
-    "defect_status",
-    lambda store, args: defects.transition_defect(
-        store, actor=args.actor, defect_id=args.defect_id, status=args.status
-    ),
-)
-delegate(
-    "defect_list",
-    lambda store, args: defects.list_defects(
-        store,
-        bridge_id=args.bridge_id,
-        status=args.status,
-        max_severity=args.max_severity,
-    ),
-)
+forward("defect_status", defects.transition_defect, "actor", "defect_id", "status")
+forward("defect_list", defects.list_defects, "bridge_id", "status", "max_severity")
 
 
 def add_rating_commands(subparsers: Subparsers) -> None:
@@ -183,20 +149,18 @@ def add_rating_commands(subparsers: Subparsers) -> None:
     _int_default(expiring, "--within-days", 90)
 
 
-delegate(
+forward(
     "rating_record",
-    lambda store, args: ratings.record_rating(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        method=args.method,
-        inventory_t=args.inventory_t,
-        operating_t=args.operating_t,
-        posted_t=args.posted_t,
-        engineer=args.engineer,
-        effective_on=args.effective_on,
-        expires_on=args.expires_on,
-    ),
+    ratings.record_rating,
+    "actor",
+    "bridge_id",
+    "method",
+    "inventory_t",
+    "operating_t",
+    "posted_t",
+    "engineer",
+    "effective_on",
+    "expires_on",
 )
 
 
@@ -208,13 +172,8 @@ def _rating_current(store: Store, args: argparse.Namespace) -> Any:
     return result
 
 
-delegate("rating_list", lambda store, args: ratings.list_ratings(store, args.bridge_id))
-delegate(
-    "rating_expiring",
-    lambda store, args: ratings.expiring_ratings(
-        store, as_of=args.as_of, within_days=args.within_days
-    ),
-)
+forward("rating_list", ratings.list_ratings, ".bridge_id")
+forward("rating_expiring", ratings.expiring_ratings, "as_of", "within_days")
 
 
 def add_work_commands(subparsers: Subparsers) -> None:
@@ -256,28 +215,16 @@ delegate(
         planned_end=args.planned_end,
     ),
 )
-delegate(
-    "work_approve",
-    lambda store, args: work_orders.approve_work_order(
-        store, actor=args.actor, order_id=args.order_id
-    ),
-)
-delegate(
+forward("work_approve", work_orders.approve_work_order, "actor", "order_id")
+forward(
     "work_assign",
-    lambda store, args: work_orders.assign_contractor(
-        store,
-        actor=args.actor,
-        order_id=args.order_id,
-        contractor_id=args.contractor_id,
-        start_on=args.start_on,
-    ),
+    work_orders.assign_contractor,
+    "actor",
+    "order_id",
+    "contractor_id",
+    "start_on",
 )
-delegate(
-    "work_start",
-    lambda store, args: work_orders.start_work_order(
-        store, actor=args.actor, order_id=args.order_id
-    ),
-)
+forward("work_start", work_orders.start_work_order, "actor", "order_id")
 delegate(
     "work_complete",
     lambda store, args: work_orders.complete_work_order(
@@ -288,18 +235,8 @@ delegate(
         completed_on=args.completed_on,
     ),
 )
-delegate(
-    "work_cancel",
-    lambda store, args: work_orders.cancel_work_order(
-        store, actor=args.actor, order_id=args.order_id
-    ),
-)
-delegate(
-    "work_list",
-    lambda store, args: work_orders.list_work_orders(
-        store, bridge_id=args.bridge_id, status=args.status, priority=args.priority
-    ),
-)
+forward("work_cancel", work_orders.cancel_work_order, "actor", "order_id")
+forward("work_list", work_orders.list_work_orders, "bridge_id", "status", "priority")
 
 
 def add_closure_commands(subparsers: Subparsers) -> None:
@@ -323,18 +260,16 @@ def add_closure_commands(subparsers: Subparsers) -> None:
     _optional(listing, "--on-date")
 
 
-delegate(
+forward(
     "closure_plan",
-    lambda store, args: closures.plan_closure(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        kind=args.kind,
-        starts_on=args.starts_on,
-        ends_on=args.ends_on,
-        reason=args.reason,
-        detour=args.detour,
-    ),
+    closures.plan_closure,
+    "actor",
+    "bridge_id",
+    "kind",
+    "starts_on",
+    "ends_on",
+    "reason",
+    "detour",
 )
 
 
@@ -350,12 +285,7 @@ def _closure_transition(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-delegate(
-    "closure_list",
-    lambda store, args: closures.list_closures(
-        store, bridge_id=args.bridge_id, status=args.status, on_date=args.on_date
-    ),
-)
+forward("closure_list", closures.list_closures, "bridge_id", "status", "on_date")
 
 
 def add_budget_commands(subparsers: Subparsers) -> None:
@@ -378,10 +308,7 @@ delegate(
         allocated_cents=parse_cents(args.allocated, "allocated"),
     ),
 )
-delegate(
-    "budget_list",
-    lambda store, args: budgets.budget_utilisation(store, fiscal_year=args.fiscal_year),
-)
+forward("budget_list", budgets.budget_utilisation, "fiscal_year")
 
 
 def add_report_commands(subparsers: Subparsers) -> None:
@@ -406,14 +333,11 @@ def add_report_commands(subparsers: Subparsers) -> None:
         _optional(_leaf(data, leaf_name, command_name), argument)
 
 
-delegate("report_summary", lambda store, args: reports.network_summary(store, as_of=args.as_of))
-delegate("report_condition", lambda store, args: reports.condition_by_element_kind(store))
-delegate("report_health", lambda store, args: reports.bridge_health(store, args.bridge_id))
-delegate(
-    "report_audit",
-    lambda store, args: reports.audit_trail(store, entity=args.entity, limit=args.limit),
-)
-delegate("data_export", lambda store, args: transfer.export_json(store))
+forward("report_summary", reports.network_summary, "as_of")
+forward("report_condition", reports.condition_by_element_kind)
+forward("report_health", reports.bridge_health, ".bridge_id")
+forward("report_audit", reports.audit_trail, "entity", "limit")
+forward("data_export", transfer.export_json)
 
 
 @command("data_import")
