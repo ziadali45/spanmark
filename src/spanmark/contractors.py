@@ -32,9 +32,8 @@ def create_contractor(
         "active": 1,
     }
     with store.transaction():
-        detail = str(values["code"])
         conflict = f"contractor code {values['code']} already exists"
-        return store.create_unique("contractors", values, actor, "contractor", detail, conflict)
+        return store.create_unique("contractors", values, actor, "contractor", conflict=conflict)
 
 
 def list_contractors(store: Store, *, active_only: bool = False) -> list[dict[str, Any]]:

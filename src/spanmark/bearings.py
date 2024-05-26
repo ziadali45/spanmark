@@ -69,9 +69,8 @@ def register_bearing(
     }
     with store.transaction():
         store.require_row("bridges", bridge_id)
-        detail = str(values["code"])
         conflict = f"bearing code {values['code']} already exists on bridge {bridge_id}"
-        return store.create_unique("bearings", values, actor, "bearing", detail, conflict)
+        return store.create_unique("bearings", values, actor, "bearing", conflict=conflict)
 
 
 def record_offset(
