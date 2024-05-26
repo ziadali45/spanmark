@@ -44,9 +44,8 @@ def create_material(
         "unit_cost_cents": require_cents(unit_cost_cents, "unit_cost_cents"),
     }
     with store.transaction():
-        detail = str(values["code"])
         conflict = f"material code {values['code']} already exists"
-        return store.create_unique("materials", values, actor, "material", detail, conflict)
+        return store.create_unique("materials", values, actor, "material", conflict=conflict)
 
 
 def move_material(

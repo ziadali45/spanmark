@@ -61,10 +61,9 @@ def register_joint(
     }
     with store.transaction():
         store.require_row("bridges", bridge_id)
-        detail = str(values["code"])
         conflict = f"joint code {values['code']} already exists on bridge {bridge_id}"
         return store.create_unique(
-            "expansion_joints", values, actor, "expansion_joint", detail, conflict
+            "expansion_joints", values, actor, "expansion_joint", conflict=conflict
         )
 
 
