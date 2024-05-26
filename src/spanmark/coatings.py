@@ -75,9 +75,8 @@ def register_coating(
     }
     with store.transaction():
         store.require_row("bridges", bridge_id)
-        detail = str(values["code"])
         conflict = f"coating code {values['code']} already exists on bridge {bridge_id}"
-        return store.create_unique("coatings", values, actor, "coating", detail, conflict)
+        return store.create_unique("coatings", values, actor, "coating", conflict=conflict)
 
 
 def record_breakdown(

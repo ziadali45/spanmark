@@ -226,15 +226,18 @@ class Store:
         values: Mapping[str, Any],
         actor: str,
         entity: str,
-        detail: str,
-        conflict: str,
+        detail: str | None = None,
+        conflict: str = "",
         action: str = "create",
     ) -> dict[str, Any]:
         """create_row for registers with a uniqueness rule.
 
         A duplicate key is a domain conflict with the caller's
-        message, never a raw sqlite error leaking to the CLI.
+        message, never a raw sqlite error leaking to the CLI. The
+        audit detail defaults to the register code.
         """
+        if detail is None:
+            detail = str(values.get("code", ""))
         try:
             return self.create_row(table, values, actor, entity, detail, action)
         except sqlite3.IntegrityError:

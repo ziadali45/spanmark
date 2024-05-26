@@ -55,9 +55,8 @@ def create_bridge(
         "created_at": utc_now(),
     }
     with store.transaction():
-        detail = str(values["code"])
         conflict = f"bridge code {values['code']} already exists"
-        return store.create_unique("bridges", values, actor, "bridge", detail, conflict)
+        return store.create_unique("bridges", values, actor, "bridge", conflict=conflict)
 
 
 def get_bridge(store: Store, bridge_id: int) -> dict[str, Any]:
