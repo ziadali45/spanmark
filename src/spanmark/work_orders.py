@@ -79,9 +79,8 @@ def create_work_order(
             )
             if owner is None or int(owner["bridge_id"]) != bridge_id:
                 raise ValidationError("defect belongs to a different bridge")
-        detail = str(values["code"])
         conflict = f"work order code {values['code']} already exists"
-        return store.create_unique("work_orders", values, actor, "work_order", detail, conflict)
+        return store.create_unique("work_orders", values, actor, "work_order", conflict=conflict)
 
 
 def _move(store: Store, order: dict[str, Any], target: str) -> None:
