@@ -349,4 +349,33 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON coating_readings(coating_id, measured_on);
         """,
     ),
+    (
+        11,
+        """
+        CREATE TABLE drainage_assets (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            location TEXT NOT NULL,
+            catchment_m2 REAL NOT NULL,
+            runoff_coefficient REAL NOT NULL,
+            capacity_l_s REAL NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE drainage_readings (
+            id INTEGER PRIMARY KEY,
+            drainage_id INTEGER NOT NULL REFERENCES drainage_assets(id),
+            measured_on TEXT NOT NULL,
+            blockage_pct REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_drainage_bridge ON drainage_assets(bridge_id, status);
+        CREATE INDEX idx_drainage_readings_asset
+            ON drainage_readings(drainage_id, measured_on);
+        """,
+    ),
 )
