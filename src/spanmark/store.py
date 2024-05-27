@@ -52,6 +52,8 @@ TABLES = frozenset(
         "bearing_readings",
         "coatings",
         "coating_readings",
+        "drainage_assets",
+        "drainage_readings",
         "audit_log",
     }
 )
