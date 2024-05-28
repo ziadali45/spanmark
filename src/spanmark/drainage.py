@@ -104,3 +104,71 @@ def design_flow_l_s(catchment_m2: float, runoff_coefficient: float) -> float:
     directly (1 mm over 1 m2 is 1 litre); divide by 3600 for l/s.
     """
     return round(runoff_coefficient * DESIGN_STORM_MM_H * catchment_m2 / 3600.0, 3)
+
+
+def _assess(asset: dict[str, Any], blockage_pct: float | None) -> dict[str, Any]:
+    design = design_flow_l_s(float(asset["catchment_m2"]), float(asset["runoff_coefficient"]))
+    blockage = blockage_pct or 0.0
+    effective = round(float(asset["capacity_l_s"]) * (1.0 - blockage / 100.0), 3)
+    if blockage >= BLOCKAGE_ALERT_PCT:
+        state = "blocked"
+    elif effective < design:
+        state = "undersized"
+    elif effective < design * 1.25:
+        state = "marginal"
+    else:
+        state = "adequate"
+    return {
+        "drainage_id": asset["id"],
+        "bridge_id": asset["bridge_id"],
+        "code": asset["code"],
+        "kind": asset["kind"],
+        "state": state,
+        "design_flow_l_s": design,
+        "capacity_l_s": asset["capacity_l_s"],
+        "blockage_pct": blockage_pct,
+        "effective_capacity_l_s": effective,
+        "headroom_l_s": round(effective - design, 3),
+    }
+
+
+def drainage_assessment(store: Store, drainage_id: int) -> dict[str, Any]:
+    asset = store.require_row("drainage_assets", drainage_id)
+    latest = store.fetch_one(
+        "SELECT blockage_pct FROM drainage_readings WHERE drainage_id = ? "
+        "ORDER BY measured_on DESC, id DESC LIMIT 1",
+        (drainage_id,),
+    )
+    pct = float(latest["blockage_pct"]) if latest is not None else None
+    return _assess(asset, pct)
+
+
+def drainage_attention(store: Store) -> dict[str, Any]:
+    """Assets that cannot pass the design storm as they stand.
+
+    One query fetches every in-service asset with its latest
+    blockage reading; the capacity arithmetic runs over those rows.
+    """
+    rows = store.fetch_all(
+        """
+        SELECT d.*, (
+            SELECT r.blockage_pct FROM drainage_readings r
+            WHERE r.drainage_id = d.id
+            ORDER BY r.measured_on DESC, r.id DESC LIMIT 1
+        ) AS latest_pct
+        FROM drainage_assets d
+        WHERE d.status = 'in_service'
+        ORDER BY d.bridge_id, d.code
+        """
+    )
+    assessed = []
+    for row in rows:
+        latest = row.pop("latest_pct")
+        assessed.append(_assess(row, float(latest) if latest is not None else None))
+    attention = [row for row in assessed if row["state"] in ("blocked", "undersized")]
+    attention.sort(key=lambda row: (float(row["headroom_l_s"]), int(row["drainage_id"])))
+    return {
+        "assets_checked": len(assessed),
+        "needing_attention": len(attention),
+        "items": attention,
+    }
