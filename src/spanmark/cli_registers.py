@@ -6,7 +6,7 @@ domain module; derivations stay in the domain layer.
 
 from __future__ import annotations
 
-from spanmark import bearings, coatings, components, joints
+from spanmark import bearings, coatings, components, drainage, joints
 from spanmark.cli import (
     Subparsers,
     _choice,
@@ -180,3 +180,50 @@ def add_component_commands(subparsers: Subparsers) -> None:
 
 forward("component_attention", components.component_attention, "as_of")
 forward("component_cashflow", components.renewal_cashflow, "as_of", "horizon_years")
+
+
+def add_drainage_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "drainage")
+    add = _leaf(group, "add", "drainage_add")
+    _ids(add, "bridge_id")
+    _required(add, "--code", "--location", "--installed-on")
+    _choice(add, "--kind", drainage.DRAINAGE_KINDS, required=True)
+    _required_float(add, "--catchment-m2", "--runoff-coefficient", "--capacity-l-s")
+    _required_int(add, "--condition")
+    reading = _leaf(group, "reading", "drainage_reading")
+    _ids(reading, "drainage_id")
+    _required(reading, "--measured-on", "--measured-by")
+    _required_float(reading, "--blockage-pct")
+    listing = _leaf(group, "list", "drainage_list")
+    _ids(listing, "bridge_id")
+    assess = _leaf(group, "assess", "drainage_assess")
+    _ids(assess, "drainage_id")
+    _leaf(group, "attention", "drainage_attention")
+
+
+forward(
+    "drainage_add",
+    drainage.register_drainage,
+    "actor",
+    "bridge_id",
+    "code",
+    "kind",
+    "location",
+    "catchment_m2",
+    "runoff_coefficient",
+    "capacity_l_s",
+    "installed_on",
+    "condition",
+)
+forward(
+    "drainage_reading",
+    drainage.record_blockage,
+    "actor",
+    "drainage_id",
+    "measured_on",
+    "blockage_pct",
+    "measured_by",
+)
+forward("drainage_list", drainage.list_drainage, ".bridge_id")
+forward("drainage_assess", drainage.drainage_assessment, ".drainage_id")
+forward("drainage_attention", drainage.drainage_attention)
