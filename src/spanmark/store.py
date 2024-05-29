@@ -188,6 +188,35 @@ class Store:
             params = [*params, limit]
         return self.fetch_all(sql, params)
 
+    def rows_with_latest(
+        self, table: str, readings: str, foreign_key: str, value_column: str
+    ) -> list[dict[str, Any]]:
+        """In-service register rows with their latest reading value.
+
+        Component registers all ask the same question — current state
+        per asset from the newest reading — so the correlated
+        subquery lives once here. Identifiers come only from code
+        constants: tables are allowlisted, columns must be plain
+        names. The reading value arrives as ``latest_value``.
+        """
+        _identifier(table, TABLES, "table")
+        _identifier(readings, TABLES, "table")
+        for column in (foreign_key, value_column):
+            if _COLUMN.fullmatch(column) is None:
+                raise ValidationError(f"unknown column: {column}")
+        return self.fetch_all(
+            f"""
+            SELECT t.*, (
+                SELECT r.{value_column} FROM {readings} r
+                WHERE r.{foreign_key} = t.id
+                ORDER BY r.measured_on DESC, r.id DESC LIMIT 1
+            ) AS latest_value
+            FROM {table} t
+            WHERE t.status = 'in_service'
+            ORDER BY t.bridge_id, t.code
+            """
+        )
+
     def require_row(self, table: str, row_id: int) -> dict[str, Any]:
         """Fetch one row or raise NotFoundError naming the entity.
 

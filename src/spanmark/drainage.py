@@ -149,21 +149,12 @@ def drainage_attention(store: Store) -> dict[str, Any]:
     One query fetches every in-service asset with its latest
     blockage reading; the capacity arithmetic runs over those rows.
     """
-    rows = store.fetch_all(
-        """
-        SELECT d.*, (
-            SELECT r.blockage_pct FROM drainage_readings r
-            WHERE r.drainage_id = d.id
-            ORDER BY r.measured_on DESC, r.id DESC LIMIT 1
-        ) AS latest_pct
-        FROM drainage_assets d
-        WHERE d.status = 'in_service'
-        ORDER BY d.bridge_id, d.code
-        """
+    rows = store.rows_with_latest(
+        "drainage_assets", "drainage_readings", "drainage_id", "blockage_pct"
     )
     assessed = []
     for row in rows:
-        latest = row.pop("latest_pct")
+        latest = row.pop("latest_value")
         assessed.append(_assess(row, float(latest) if latest is not None else None))
     attention = [row for row in assessed if row["state"] in ("blocked", "undersized")]
     attention.sort(key=lambda row: (float(row["headroom_l_s"]), int(row["drainage_id"])))

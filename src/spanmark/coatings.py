@@ -158,22 +158,11 @@ def recoat_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     """
     if horizon_years < 0 or horizon_years > 50:
         raise ValidationError("horizon_years must be between 0 and 50")
-    rows = store.fetch_all(
-        """
-        SELECT c.*, (
-            SELECT r.breakdown_pct FROM coating_readings r
-            WHERE r.coating_id = c.id
-            ORDER BY r.measured_on DESC, r.id DESC LIMIT 1
-        ) AS latest_pct
-        FROM coatings c
-        WHERE c.status = 'in_service'
-        ORDER BY c.bridge_id, c.code
-        """
-    )
+    rows = store.rows_with_latest("coatings", "coating_readings", "coating_id", "breakdown_pct")
     horizon_end = add_months(parse_date(as_of, "as_of"), horizon_years * 12).isoformat()
     items: list[dict[str, Any]] = []
     for row in rows:
-        latest = row.pop("latest_pct")
+        latest = row.pop("latest_value")
         assessed = _assess(row, float(latest) if latest is not None else None, as_of)
         if assessed["state"] == "breakdown_alert" or assessed["recoat_due_on"] <= horizon_end:
             items.append(assessed)
