@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark import traffic
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
@@ -122,3 +123,89 @@ def required_containment(trucks_per_day: float) -> str:
     if trucks_per_day >= 500:
         return "N2"
     return "N1"
+
+
+def barrier_assessment(store: Store, barrier_id: int) -> dict[str, Any]:
+    barrier = store.require_row("barriers", barrier_id)
+    damage = store.fetch_one(
+        """
+        SELECT COALESCE(SUM(damaged_length_m), 0) AS unrepaired_m,
+               COUNT(*) AS open_impacts
+        FROM barrier_impacts
+        WHERE barrier_id = ? AND repaired_on IS NULL
+        """,
+        (barrier_id,),
+    )
+    unrepaired = float(damage["unrepaired_m"]) if damage else 0.0
+    exposure = traffic.exposure(store, int(barrier["bridge_id"]))
+    trucks = exposure.get("trucks_per_day")
+    required = required_containment(float(trucks)) if trucks is not None else None
+    provided_rank = CONTAINMENT_RANK[str(barrier["containment"])]
+    if unrepaired > 0:
+        state = "damaged"
+    elif required is not None and provided_rank < CONTAINMENT_RANK[required]:
+        state = "under_contained"
+    elif required is None:
+        state = "unknown_exposure"
+    else:
+        state = "adequate"
+    return {
+        "barrier_id": barrier["id"],
+        "bridge_id": barrier["bridge_id"],
+        "code": barrier["code"],
+        "side": barrier["side"],
+        "state": state,
+        "containment": barrier["containment"],
+        "required_containment": required,
+        "trucks_per_day": trucks,
+        "unrepaired_m": unrepaired,
+        "open_impacts": int(damage["open_impacts"]) if damage else 0,
+        "length_m": barrier["length_m"],
+    }
+
+
+def barrier_attention(store: Store) -> dict[str, Any]:
+    """Barriers damaged or under-contained for their traffic.
+
+    One grouped query totals unrepaired damage per barrier; traffic
+    exposure is read once per affected bridge.
+    """
+    rows = store.fetch_all(
+        """
+        SELECT b.*, COALESCE(SUM(i.damaged_length_m), 0) AS unrepaired_m,
+               COUNT(i.id) AS open_impacts
+        FROM barriers b
+        LEFT JOIN barrier_impacts i
+            ON i.barrier_id = b.id AND i.repaired_on IS NULL
+        WHERE b.status = 'in_service'
+        GROUP BY b.id
+        ORDER BY b.bridge_id, b.code
+        """
+    )
+    exposure_by_bridge: dict[int, Any] = {}
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        bridge_id = int(row["bridge_id"])
+        if bridge_id not in exposure_by_bridge:
+            exposure_by_bridge[bridge_id] = traffic.exposure(store, bridge_id).get("trucks_per_day")
+        trucks = exposure_by_bridge[bridge_id]
+        required = required_containment(float(trucks)) if trucks is not None else None
+        unrepaired = float(row["unrepaired_m"])
+        under = (
+            required is not None
+            and CONTAINMENT_RANK[str(row["containment"])] < (CONTAINMENT_RANK[required])
+        )
+        if unrepaired > 0 or under:
+            items.append(
+                {
+                    "barrier_id": row["id"],
+                    "bridge_id": bridge_id,
+                    "code": row["code"],
+                    "state": "damaged" if unrepaired > 0 else "under_contained",
+                    "containment": row["containment"],
+                    "required_containment": required,
+                    "unrepaired_m": unrepaired,
+                    "open_impacts": int(row["open_impacts"]),
+                }
+            )
+    return {"barriers_checked": len(rows), "needing_attention": len(items), "items": items}
