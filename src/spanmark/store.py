@@ -276,6 +276,71 @@ class Store:
         except sqlite3.IntegrityError:
             raise ConflictError(conflict) from None
 
+    def create_on_bridge(
+        self,
+        table: str,
+        values: Mapping[str, Any],
+        actor: str,
+        entity: str,
+        *,
+        label: str | None = None,
+        detail: str | None = None,
+        action: str = "create",
+    ) -> dict[str, Any]:
+        """Register a row that belongs to a bridge, atomically.
+
+        Bridge-scoped registers all share this tail: the bridge must
+        exist, the insert and its audit row commit together, and a
+        code that is unique per bridge reports a domain conflict
+        naming the register. ``label`` selects that unique-code
+        behaviour; without it the row is a plain audited create with
+        the caller's detail and action.
+        """
+        bridge_id = values["bridge_id"]
+        with self.transaction():
+            self.require_row("bridges", int(bridge_id))
+            if label is not None:
+                conflict = f"{label} code {values['code']} already exists on bridge {bridge_id}"
+                return self.create_unique(table, values, actor, entity, conflict=conflict)
+            return self.create_row(table, values, actor, entity, detail or "", action)
+
+    def rows_on_bridge(
+        self, table: str, bridge_id: int, order: str = "code"
+    ) -> list[dict[str, Any]]:
+        """One bridge's register rows, refusing an unknown bridge.
+
+        Listing a register for a bridge that does not exist is a
+        not-found error, never an empty list that looks like "this
+        bridge has none".
+        """
+        self.require_row("bridges", bridge_id)
+        return self.rows(table, order, "bridge_id = ?", (bridge_id,))
+
+    def create_reading(
+        self,
+        parent_table: str,
+        parent_id: int,
+        label: str,
+        table: str,
+        values: Mapping[str, Any],
+        actor: str,
+        entity: str,
+        detail: str,
+        action: str = "create",
+    ) -> dict[str, Any]:
+        """Record a reading against an in-service parent asset.
+
+        Component readings share the guard: the parent must exist
+        and still be in service, checked inside the same transaction
+        as the insert so a status change cannot slip between the
+        check and the write. The refusal names the current status.
+        """
+        with self.transaction():
+            parent = self.require_row(parent_table, parent_id)
+            if parent["status"] != "in_service":
+                raise ValidationError(f"{label} is {parent['status']}, not in service")
+            return self.create_row(table, values, actor, entity, detail, action)
+
     def set_status(
         self, table: str, row_id: int, status: str, actor: str, entity: str, current: str
     ) -> dict[str, Any]:

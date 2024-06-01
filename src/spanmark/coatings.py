@@ -73,10 +73,7 @@ def register_coating(
         "condition": require_int_range(condition, "condition", 0, 9),
         "status": "in_service",
     }
-    with store.transaction():
-        store.require_row("bridges", bridge_id)
-        conflict = f"coating code {values['code']} already exists on bridge {bridge_id}"
-        return store.create_unique("coatings", values, actor, "coating", conflict=conflict)
+    return store.create_on_bridge("coatings", values, actor, "coating", label="coating")
 
 
 def record_breakdown(
@@ -94,17 +91,22 @@ def record_breakdown(
         "breakdown_pct": require_finite_range(breakdown_pct, "breakdown_pct", 0.0, 100.0),
         "measured_by": require_text(measured_by, "measured_by"),
     }
-    with store.transaction():
-        coating = store.require_row("coatings", coating_id)
-        if coating["status"] != "in_service":
-            raise ValidationError("breakdown readings need an in-service coating")
-        detail = f"coating {coating_id} breakdown {values['breakdown_pct']}%"
-        return store.create_row("coating_readings", values, actor, "coating", detail, "reading")
+    detail = f"coating {coating_id} breakdown {values['breakdown_pct']}%"
+    return store.create_reading(
+        "coatings",
+        coating_id,
+        "coating",
+        "coating_readings",
+        values,
+        actor,
+        "coating",
+        detail,
+        "reading",
+    )
 
 
 def list_coatings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id)
-    return store.rows("coatings", "code", "bridge_id = ?", (bridge_id,))
+    return store.rows_on_bridge("coatings", bridge_id)
 
 
 def recoat_due_on(applied_on: str, expected_life_years: int) -> str:

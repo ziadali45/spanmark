@@ -67,10 +67,7 @@ def register_bearing(
         "condition": require_int_range(condition, "condition", 0, 9),
         "status": "in_service",
     }
-    with store.transaction():
-        store.require_row("bridges", bridge_id)
-        conflict = f"bearing code {values['code']} already exists on bridge {bridge_id}"
-        return store.create_unique("bearings", values, actor, "bearing", conflict=conflict)
+    return store.create_on_bridge("bearings", values, actor, "bearing", label="bearing")
 
 
 def record_offset(
@@ -92,17 +89,21 @@ def record_offset(
         "rotation_mrad": float(rotation_mrad),
         "measured_by": require_text(measured_by, "measured_by", max_length=120),
     }
-    with store.transaction():
-        bearing = store.require_row("bearings", bearing_id)
-        if bearing["status"] != "in_service":
-            raise ValidationError(f"bearing is {bearing['status']}, not in service")
-        detail = f"offset {offset_mm:g} mm"
-        return store.create_row("bearing_readings", values, actor, "bearing_reading", detail)
+    detail = f"offset {offset_mm:g} mm"
+    return store.create_reading(
+        "bearings",
+        bearing_id,
+        "bearing",
+        "bearing_readings",
+        values,
+        actor,
+        "bearing_reading",
+        detail,
+    )
 
 
 def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id)
-    return store.rows("bearings", "code", "bridge_id = ?", (bridge_id,))
+    return store.rows_on_bridge("bearings", bridge_id)
 
 
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:
