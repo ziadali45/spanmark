@@ -1,0 +1,43 @@
+from __future__ import annotations
+
+from spanmark import allocation, work_orders
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+
+def _draft(store: Store, bridge_id: int, code: str, priority: str, estimated_cents: int) -> None:
+    work_orders.create_work_order(
+        store,
+        actor=ACTOR,
+        code=code,
+        bridge_id=bridge_id,
+        title=f"Work {code}",
+        priority=priority,
+        estimated_cents=estimated_cents,
+    )
+
+
+def test_allocation_picks_best_value_subset(store: Store) -> None:
+    bridge = make_bridge(store)
+    bridge_id = int(bridge["id"])
+    _draft(store, bridge_id, "W-EMERG", "emergency", 900_000)
+    _draft(store, bridge_id, "W-HIGH-A", "high", 500_000)
+    _draft(store, bridge_id, "W-HIGH-B", "high", 500_000)
+    _draft(store, bridge_id, "W-LOW", "low", 100_000)
+    result = allocation.allocate_budget(store, budget_cents=1_000_000)
+    assert result["candidates"] == 4
+    assert [item["code"] for item in result["items"]] == ["W-EMERG", "W-LOW"]
+    assert result["total_value"] == 1050
+    assert result["spent_cents"] == 1_000_000
+    assert result["unallocated_cents"] == 0
+
+
+def test_allocation_empty_and_bridge_filter(store: Store) -> None:
+    bridge = make_bridge(store)
+    _draft(store, int(bridge["id"]), "W-1", "normal", 200_000)
+    empty = allocation.allocate_budget(store, budget_cents=0)
+    assert empty["selected"] == 0
+    assert empty["total_value"] == 0
+    filtered = allocation.allocate_budget(store, budget_cents=500_000, bridge_id=int(bridge["id"]))
+    assert [item["code"] for item in filtered["items"]] == ["W-1"]
+    assert filtered["unallocated_cents"] == 300_000
