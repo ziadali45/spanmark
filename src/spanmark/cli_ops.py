@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from spanmark import (
+    allocation,
     budgets,
     closures,
     csv_transfer,
@@ -549,6 +550,9 @@ def add_portfolio_commands(subparsers: Subparsers) -> None:
     digest = _leaf(planning_group, "digest", "planning_digest")
     _required(digest, "--as-of")
     _int_default(digest, "--horizon-days", 90)
+    allocate = _leaf(planning_group, "allocate", "planning_allocate")
+    _required(allocate, "--budget")
+    _optional_int(allocate, "--bridge-id")
 
 
 forward("portfolio_owners", portfolio.by_owner)
@@ -560,3 +564,11 @@ forward("portfolio_longest", portfolio.longest_bridges, "limit")
 forward("planning_burn", planning.budget_burn, "fiscal_year", "as_of")
 forward("planning_calendar", planning.closure_calendar, "starts_on", "ends_on")
 forward("planning_digest", planning.due_digest, "as_of", "horizon_days")
+delegate(
+    "planning_allocate",
+    lambda store, args: allocation.allocate_budget(
+        store,
+        budget_cents=parse_cents(args.budget, "budget"),
+        bridge_id=args.bridge_id,
+    ),
+)
