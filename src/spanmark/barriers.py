@@ -56,10 +56,7 @@ def register_barrier(
         "condition": require_int_range(condition, "condition", 0, 9),
         "status": "in_service",
     }
-    with store.transaction():
-        store.require_row("bridges", bridge_id)
-        conflict = f"barrier code {values['code']} already exists on bridge {bridge_id}"
-        return store.create_unique("barriers", values, actor, "barrier", conflict=conflict)
+    return store.create_on_bridge("barriers", values, actor, "barrier", label="barrier")
 
 
 def record_impact(
@@ -106,8 +103,7 @@ def repair_impact(store: Store, *, actor: str, impact_id: int, repaired_on: str)
 
 
 def list_barriers(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id)
-    return store.rows("barriers", "code", "bridge_id = ?", (bridge_id,))
+    return store.rows_on_bridge("barriers", bridge_id)
 
 
 def required_containment(trucks_per_day: float) -> str:
