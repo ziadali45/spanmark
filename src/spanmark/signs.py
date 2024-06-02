@@ -53,9 +53,7 @@ def install_sign(
         "installed_on": parse_date(installed_on, "installed_on").isoformat(),
         "condition": require_int_range(condition, "condition", 0, 9),
     }
-    with store.transaction():
-        store.require_row("bridges", bridge_id)
-        return store.create_row("signs", values, actor, "sign", kind, "install")
+    return store.create_on_bridge("signs", values, actor, "sign", detail=kind, action="install")
 
 
 def list_signs(
