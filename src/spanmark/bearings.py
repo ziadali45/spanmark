@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values
+from spanmark.registers import component_values, reading_values
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
@@ -81,13 +81,14 @@ def record_offset(
 ) -> dict[str, Any]:
     offset_mm = require_finite_range(offset_mm, "offset_mm", -500, 500)
     rotation_mrad = require_finite_range(rotation_mrad, "rotation_mrad", -100, 100)
-    values: dict[str, Any] = {
-        "bearing_id": bearing_id,
-        "measured_on": parse_date(measured_on, "measured_on").isoformat(),
-        "offset_mm": float(offset_mm),
-        "rotation_mrad": float(rotation_mrad),
-        "measured_by": require_text(measured_by, "measured_by", max_length=120),
-    }
+    values = reading_values(
+        "bearing_id",
+        bearing_id,
+        measured_on,
+        measured_by,
+        offset_mm=float(offset_mm),
+        rotation_mrad=float(rotation_mrad),
+    )
     detail = f"offset {offset_mm:g} mm"
     return store.create_reading(
         "bearings",

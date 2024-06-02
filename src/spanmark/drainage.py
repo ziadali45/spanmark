@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import component_values
+from spanmark.registers import component_values, reading_values
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -70,12 +70,13 @@ def record_blockage(
     blockage_pct: float,
     measured_by: str,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "drainage_id": drainage_id,
-        "measured_on": parse_date(measured_on, "measured_on").isoformat(),
-        "blockage_pct": require_finite_range(blockage_pct, "blockage_pct", 0.0, 100.0),
-        "measured_by": require_text(measured_by, "measured_by"),
-    }
+    values = reading_values(
+        "drainage_id",
+        drainage_id,
+        measured_on,
+        measured_by,
+        blockage_pct=require_finite_range(blockage_pct, "blockage_pct", 0.0, 100.0),
+    )
     detail = f"drainage {drainage_id} blockage {values['blockage_pct']}%"
     return store.create_reading(
         "drainage_assets",

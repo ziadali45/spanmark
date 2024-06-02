@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values
+from spanmark.registers import component_values, reading_values
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -74,13 +74,14 @@ def record_reading(
 ) -> dict[str, Any]:
     gap_mm = require_finite_range(gap_mm, "gap_mm", 0, 2_000)
     temperature_c = require_finite_range(temperature_c, "temperature_c", -40, 60)
-    values: dict[str, Any] = {
-        "joint_id": joint_id,
-        "measured_on": parse_date(measured_on, "measured_on").isoformat(),
-        "gap_mm": float(gap_mm),
-        "temperature_c": float(temperature_c),
-        "measured_by": require_text(measured_by, "measured_by", max_length=120),
-    }
+    values = reading_values(
+        "joint_id",
+        joint_id,
+        measured_on,
+        measured_by,
+        gap_mm=float(gap_mm),
+        temperature_c=float(temperature_c),
+    )
     detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
     return store.create_reading(
         "expansion_joints",
