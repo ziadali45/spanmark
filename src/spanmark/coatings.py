@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values
+from spanmark.registers import component_values, reading_values
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
@@ -84,12 +84,13 @@ def record_breakdown(
     breakdown_pct: float,
     measured_by: str,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "coating_id": coating_id,
-        "measured_on": parse_date(measured_on, "measured_on").isoformat(),
-        "breakdown_pct": require_finite_range(breakdown_pct, "breakdown_pct", 0.0, 100.0),
-        "measured_by": require_text(measured_by, "measured_by"),
-    }
+    values = reading_values(
+        "coating_id",
+        coating_id,
+        measured_on,
+        measured_by,
+        breakdown_pct=require_finite_range(breakdown_pct, "breakdown_pct", 0.0, 100.0),
+    )
     detail = f"coating {coating_id} breakdown {values['breakdown_pct']}%"
     return store.create_reading(
         "coatings",
