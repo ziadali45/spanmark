@@ -13,12 +13,12 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.errors import ValidationError
+from spanmark.registers import component_values
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
     parse_date,
     require_choice,
-    require_code,
     require_finite_range,
     require_int_range,
     require_positive,
@@ -61,18 +61,17 @@ def register_coating(
     dry_film_um: int,
     condition: int,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "bridge_id": bridge_id,
-        "code": require_code(code),
-        "zone": require_text(zone, "zone"),
-        "system": require_choice(system, "system", COATING_SYSTEMS),
-        "applied_on": parse_date(applied_on, "applied_on").isoformat(),
-        "expected_life_years": require_int_range(expected_life_years, "expected_life_years", 1, 60),
-        "area_m2": require_positive(area_m2, "area_m2"),
-        "dry_film_um": require_int_range(dry_film_um, "dry_film_um", 20, 2000),
-        "condition": require_int_range(condition, "condition", 0, 9),
-        "status": "in_service",
-    }
+    values = component_values(
+        bridge_id,
+        code,
+        condition,
+        zone=require_text(zone, "zone"),
+        system=require_choice(system, "system", COATING_SYSTEMS),
+        applied_on=parse_date(applied_on, "applied_on").isoformat(),
+        expected_life_years=require_int_range(expected_life_years, "expected_life_years", 1, 60),
+        area_m2=require_positive(area_m2, "area_m2"),
+        dry_film_um=require_int_range(dry_film_um, "dry_film_um", 20, 2000),
+    )
     return store.create_on_bridge("coatings", values, actor, "coating", label="coating")
 
 

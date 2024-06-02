@@ -14,13 +14,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.registers import component_values
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
     require_choice,
-    require_code,
     require_finite_range,
-    require_int_range,
     require_positive,
     require_text,
 )
@@ -47,18 +46,17 @@ def register_joint(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "bridge_id": bridge_id,
-        "code": require_code(code),
-        "location": require_text(location, "location"),
-        "joint_type": require_choice(joint_type, "joint_type", JOINT_TYPES),
-        "movement_capacity_mm": require_positive(
+    values = component_values(
+        bridge_id,
+        code,
+        condition,
+        location=require_text(location, "location"),
+        joint_type=require_choice(joint_type, "joint_type", JOINT_TYPES),
+        movement_capacity_mm=require_positive(
             movement_capacity_mm, "movement_capacity_mm", max_value=2_000.0
         ),
-        "installed_on": parse_date(installed_on, "installed_on").isoformat(),
-        "condition": require_int_range(condition, "condition", 0, 9),
-        "status": "in_service",
-    }
+        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+    )
     return store.create_on_bridge(
         "expansion_joints", values, actor, "expansion_joint", label="joint"
     )

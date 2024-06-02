@@ -13,12 +13,12 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.errors import ValidationError
+from spanmark.registers import component_values
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
     parse_date,
     require_choice,
-    require_code,
     require_finite_range,
     require_int_range,
     require_positive,
@@ -54,19 +54,18 @@ def register_bearing(
     vertical_capacity_kn: float,
     condition: int,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "bridge_id": bridge_id,
-        "code": require_code(code),
-        "location": require_text(location, "location"),
-        "bearing_type": require_choice(bearing_type, "bearing_type", BEARING_TYPES),
-        "installed_on": parse_date(installed_on, "installed_on").isoformat(),
-        "design_life_years": require_int_range(design_life_years, "design_life_years", 5, 100),
-        "vertical_capacity_kn": require_positive(
+    values = component_values(
+        bridge_id,
+        code,
+        condition,
+        location=require_text(location, "location"),
+        bearing_type=require_choice(bearing_type, "bearing_type", BEARING_TYPES),
+        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+        design_life_years=require_int_range(design_life_years, "design_life_years", 5, 100),
+        vertical_capacity_kn=require_positive(
             vertical_capacity_kn, "vertical_capacity_kn", max_value=200_000.0
         ),
-        "condition": require_int_range(condition, "condition", 0, 9),
-        "status": "in_service",
-    }
+    )
     return store.create_on_bridge("bearings", values, actor, "bearing", label="bearing")
 
 

@@ -12,13 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.registers import component_values
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
     require_choice,
-    require_code,
     require_finite_range,
-    require_int_range,
     require_positive,
     require_text,
 )
@@ -44,20 +43,19 @@ def register_drainage(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "bridge_id": bridge_id,
-        "code": require_code(code),
-        "kind": require_choice(kind, "kind", DRAINAGE_KINDS),
-        "location": require_text(location, "location"),
-        "catchment_m2": require_positive(catchment_m2, "catchment_m2"),
-        "runoff_coefficient": require_finite_range(
+    values = component_values(
+        bridge_id,
+        code,
+        condition,
+        kind=require_choice(kind, "kind", DRAINAGE_KINDS),
+        location=require_text(location, "location"),
+        catchment_m2=require_positive(catchment_m2, "catchment_m2"),
+        runoff_coefficient=require_finite_range(
             runoff_coefficient, "runoff_coefficient", 0.05, 1.0
         ),
-        "capacity_l_s": require_positive(capacity_l_s, "capacity_l_s"),
-        "installed_on": parse_date(installed_on, "installed_on").isoformat(),
-        "condition": require_int_range(condition, "condition", 0, 9),
-        "status": "in_service",
-    }
+        capacity_l_s=require_positive(capacity_l_s, "capacity_l_s"),
+        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+    )
     return store.create_on_bridge(
         "drainage_assets", values, actor, "drainage_asset", label="drainage"
     )
