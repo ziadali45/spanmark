@@ -59,12 +59,9 @@ def register_joint(
         "condition": require_int_range(condition, "condition", 0, 9),
         "status": "in_service",
     }
-    with store.transaction():
-        store.require_row("bridges", bridge_id)
-        conflict = f"joint code {values['code']} already exists on bridge {bridge_id}"
-        return store.create_unique(
-            "expansion_joints", values, actor, "expansion_joint", conflict=conflict
-        )
+    return store.create_on_bridge(
+        "expansion_joints", values, actor, "expansion_joint", label="joint"
+    )
 
 
 def record_reading(
@@ -86,17 +83,21 @@ def record_reading(
         "temperature_c": float(temperature_c),
         "measured_by": require_text(measured_by, "measured_by", max_length=120),
     }
-    with store.transaction():
-        joint = store.require_row("expansion_joints", joint_id)
-        if joint["status"] != "in_service":
-            raise ValidationError(f"joint is {joint['status']}, not in service")
-        detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
-        return store.create_row("joint_readings", values, actor, "joint_reading", detail)
+    detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
+    return store.create_reading(
+        "expansion_joints",
+        joint_id,
+        "joint",
+        "joint_readings",
+        values,
+        actor,
+        "joint_reading",
+        detail,
+    )
 
 
 def list_joints(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id)
-    return store.rows("expansion_joints", "code", "bridge_id = ?", (bridge_id,))
+    return store.rows_on_bridge("expansion_joints", bridge_id)
 
 
 def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float) -> float:

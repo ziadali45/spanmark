@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -59,12 +58,9 @@ def register_drainage(
         "condition": require_int_range(condition, "condition", 0, 9),
         "status": "in_service",
     }
-    with store.transaction():
-        store.require_row("bridges", bridge_id)
-        conflict = f"drainage code {values['code']} already exists on bridge {bridge_id}"
-        return store.create_unique(
-            "drainage_assets", values, actor, "drainage_asset", conflict=conflict
-        )
+    return store.create_on_bridge(
+        "drainage_assets", values, actor, "drainage_asset", label="drainage"
+    )
 
 
 def record_blockage(
@@ -82,19 +78,22 @@ def record_blockage(
         "blockage_pct": require_finite_range(blockage_pct, "blockage_pct", 0.0, 100.0),
         "measured_by": require_text(measured_by, "measured_by"),
     }
-    with store.transaction():
-        asset = store.require_row("drainage_assets", drainage_id)
-        if asset["status"] != "in_service":
-            raise ValidationError("blockage readings need an in-service drainage asset")
-        detail = f"drainage {drainage_id} blockage {values['blockage_pct']}%"
-        return store.create_row(
-            "drainage_readings", values, actor, "drainage_asset", detail, "reading"
-        )
+    detail = f"drainage {drainage_id} blockage {values['blockage_pct']}%"
+    return store.create_reading(
+        "drainage_assets",
+        drainage_id,
+        "drainage asset",
+        "drainage_readings",
+        values,
+        actor,
+        "drainage_asset",
+        detail,
+        "reading",
+    )
 
 
 def list_drainage(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id)
-    return store.rows("drainage_assets", "code", "bridge_id = ?", (bridge_id,))
+    return store.rows_on_bridge("drainage_assets", bridge_id)
 
 
 def design_flow_l_s(catchment_m2: float, runoff_coefficient: float) -> float:
