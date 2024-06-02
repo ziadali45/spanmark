@@ -13,15 +13,9 @@ from typing import Any
 
 from spanmark import traffic
 from spanmark.errors import ValidationError
+from spanmark.registers import component_values
 from spanmark.store import Store
-from spanmark.validation import (
-    parse_date,
-    require_choice,
-    require_code,
-    require_int_range,
-    require_positive,
-    require_text,
-)
+from spanmark.validation import parse_date, require_choice, require_positive, require_text
 
 BARRIER_TYPES = ("steel_beam", "concrete_step", "wire_rope", "aluminium_rail", "timber")
 SIDES = ("north", "south", "east", "west", "median", "both")
@@ -44,18 +38,17 @@ def register_barrier(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "bridge_id": bridge_id,
-        "code": require_code(code),
-        "side": require_choice(side, "side", SIDES),
-        "barrier_type": require_choice(barrier_type, "barrier_type", BARRIER_TYPES),
-        "containment": require_choice(containment, "containment", CONTAINMENT),
-        "length_m": require_positive(length_m, "length_m"),
-        "height_m": require_positive(height_m, "height_m", max_value=3.0),
-        "installed_on": parse_date(installed_on, "installed_on").isoformat(),
-        "condition": require_int_range(condition, "condition", 0, 9),
-        "status": "in_service",
-    }
+    values = component_values(
+        bridge_id,
+        code,
+        condition,
+        side=require_choice(side, "side", SIDES),
+        barrier_type=require_choice(barrier_type, "barrier_type", BARRIER_TYPES),
+        containment=require_choice(containment, "containment", CONTAINMENT),
+        length_m=require_positive(length_m, "length_m"),
+        height_m=require_positive(height_m, "height_m", max_value=3.0),
+        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+    )
     return store.create_on_bridge("barriers", values, actor, "barrier", label="barrier")
 
 
