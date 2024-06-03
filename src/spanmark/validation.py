@@ -128,6 +128,29 @@ def add_months(start: date, months: int) -> date:
     return date(year, month, min(start.day, last_day))
 
 
+def require_horizon_years(horizon_years: int) -> int:
+    """Planning horizon bound shared by every programme view.
+
+    Fifty years is the longest span any register plans over; a
+    longer horizon is a caller error, never silently capped.
+    """
+    if isinstance(horizon_years, bool) or not isinstance(horizon_years, int):
+        raise ValidationError("horizon_years must be an integer")
+    if horizon_years < 0 or horizon_years > 50:
+        raise ValidationError("horizon_years must be between 0 and 50")
+    return horizon_years
+
+
+def life_due_on(start_on: str, field: str, life_years: int) -> str:
+    """Date a life-limited asset falls due: start plus whole years.
+
+    Calendar years, not 365-day blocks, so a bearing installed on
+    a leap day falls due on the same calendar date its design life
+    ends, clamped to the month end where needed.
+    """
+    return add_months(parse_date(start_on, field), life_years * 12).isoformat()
+
+
 def require_window(starts_on: str, ends_on: str) -> tuple[date, date]:
     """Parse a date window and refuse an end before its start."""
     starts = parse_date(starts_on, "starts_on")
