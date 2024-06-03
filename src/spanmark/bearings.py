@@ -16,10 +16,11 @@ from spanmark.errors import ValidationError
 from spanmark.registers import component_values, reading_values
 from spanmark.store import Store
 from spanmark.validation import (
-    add_months,
+    life_due_on,
     parse_date,
     require_choice,
     require_finite_range,
+    require_horizon_years,
     require_int_range,
     require_positive,
     require_text,
@@ -107,8 +108,7 @@ def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
 
 
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:
-    installed = parse_date(installed_on, "installed_on")
-    return add_months(installed, design_life_years * 12).isoformat()
+    return life_due_on(installed_on, "installed_on", design_life_years)
 
 
 _LATEST_OFFSET_SQL = """
@@ -168,8 +168,7 @@ def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str
 
 def replacement_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
     """Bearings due within the horizon, costed by due year."""
-    if horizon_years < 0 or horizon_years > 50:
-        raise ValidationError("horizon_years must be between 0 and 50")
+    horizon_years = require_horizon_years(horizon_years)
     rows = store.fetch_all(_LATEST_OFFSET_SQL, (None, None))
     assessed = [_assess(row, as_of) for row in rows]
     horizon_days = horizon_years * 366

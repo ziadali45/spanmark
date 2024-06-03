@@ -12,14 +12,14 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.errors import ValidationError
 from spanmark.registers import component_values, reading_values
 from spanmark.store import Store
 from spanmark.validation import (
-    add_months,
+    life_due_on,
     parse_date,
     require_choice,
     require_finite_range,
+    require_horizon_years,
     require_int_range,
     require_positive,
     require_text,
@@ -110,8 +110,7 @@ def list_coatings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
 
 
 def recoat_due_on(applied_on: str, expected_life_years: int) -> str:
-    applied = parse_date(applied_on, "applied_on")
-    return add_months(applied, expected_life_years * 12).isoformat()
+    return life_due_on(applied_on, "applied_on", expected_life_years)
 
 
 def _assess(coating: dict[str, Any], latest_pct: float | None, as_of: str) -> dict[str, Any]:
@@ -158,10 +157,9 @@ def recoat_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     One query fetches every in-service coating with its latest
     breakdown reading; grouping by due year happens over those rows.
     """
-    if horizon_years < 0 or horizon_years > 50:
-        raise ValidationError("horizon_years must be between 0 and 50")
+    horizon_years = require_horizon_years(horizon_years)
     rows = store.rows_with_latest("coatings", "coating_readings", "coating_id", "breakdown_pct")
-    horizon_end = add_months(parse_date(as_of, "as_of"), horizon_years * 12).isoformat()
+    horizon_end = life_due_on(as_of, "as_of", horizon_years)
     items: list[dict[str, Any]] = []
     for row in rows:
         latest = row.pop("latest_value")
