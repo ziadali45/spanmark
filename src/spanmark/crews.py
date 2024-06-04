@@ -38,9 +38,7 @@ def create_crew(
         "home_base": require_text(home_base, "home_base"),
         "active": 1,
     }
-    with store.transaction():
-        conflict = f"crew code {values['code']} already exists"
-        return store.create_unique("crews", values, actor, "crew", conflict=conflict)
+    return store.create_coded("crews", values, actor, "crew", "crew")
 
 
 def book_crew(
