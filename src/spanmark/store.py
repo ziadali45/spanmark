@@ -304,6 +304,20 @@ class Store:
                 return self.create_unique(table, values, actor, entity, conflict=conflict)
             return self.create_row(table, values, actor, entity, detail or "", action)
 
+    def create_coded(
+        self, table: str, values: Mapping[str, Any], actor: str, entity: str, label: str
+    ) -> dict[str, Any]:
+        """Register a row whose code is unique across the whole table.
+
+        Bridges, contractors, and crews are global registers: the
+        insert and its audit row commit together, and a repeated
+        code is a domain conflict naming the register, never a raw
+        database error.
+        """
+        with self.transaction():
+            conflict = f"{label} code {values['code']} already exists"
+            return self.create_unique(table, values, actor, entity, conflict=conflict)
+
     def rows_on_bridge(
         self, table: str, bridge_id: int, order: str = "code"
     ) -> list[dict[str, Any]]:
