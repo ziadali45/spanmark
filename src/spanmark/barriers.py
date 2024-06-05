@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark import traffic
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values
+from spanmark.registers import component_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import parse_date, require_choice, require_positive, require_text
 
@@ -97,6 +97,16 @@ def repair_impact(store: Store, *, actor: str, impact_id: int, repaired_on: str)
 
 def list_barriers(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     return store.rows_on_bridge("barriers", bridge_id)
+
+
+def transition_barrier(store: Store, *, actor: str, barrier_id: int, status: str) -> dict[str, Any]:
+    """Retire a barrier as replaced or removed; it cannot return.
+
+    A retired barrier leaves the containment attention list; open
+    impact records stay on its history for audit, and the successor
+    barrier is registered with its own containment class.
+    """
+    return transition_component(store, "barriers", barrier_id, actor, status, "barrier")
 
 
 def required_containment(trucks_per_day: float) -> str:

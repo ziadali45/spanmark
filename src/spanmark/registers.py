@@ -14,7 +14,25 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import parse_date, require_code, require_int_range, require_text
+from spanmark.store import Store
+from spanmark.validation import (
+    parse_date,
+    require_choice,
+    require_code,
+    require_int_range,
+    require_text,
+)
+
+# A component leaves service exactly once: it is replaced by a new
+# entry or removed outright. Neither end state can return, because
+# the physical asset the readings describe no longer exists; a
+# successor is registered fresh so its history starts clean.
+COMPONENT_STATUSES = ("in_service", "replaced", "removed")
+COMPONENT_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "in_service": ("replaced", "removed"),
+    "replaced": (),
+    "removed": (),
+}
 
 
 def component_values(bridge_id: int, code: str, condition: int, **fields: Any) -> dict[str, Any]:
@@ -59,3 +77,27 @@ def reading_values(
         }
     )
     return values
+
+
+def transition_component(
+    store: Store,
+    table: str,
+    component_id: int,
+    actor: str,
+    status: str,
+    entity: str,
+    statuses: tuple[str, ...] = COMPONENT_STATUSES,
+    transitions: dict[str, tuple[str, ...]] = COMPONENT_TRANSITIONS,
+) -> dict[str, Any]:
+    """Move one component through its lifecycle, guarded and audited.
+
+    The status word is validated against the register's own status
+    set first, so a typo is a validation error listing the real
+    choices; the move itself is checked against the transition
+    table inside the store transaction. Registers with an extra
+    state (a sealed joint) pass their own table. The human label
+    in refusal messages is the entity name with spaces.
+    """
+    require_choice(status, "status", statuses)
+    label = entity.replace("_", " ")
+    return store.transition_status(table, component_id, status, actor, entity, transitions, label)

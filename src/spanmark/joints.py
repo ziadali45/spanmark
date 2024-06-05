@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values, reading_values
+from spanmark.registers import component_values, reading_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -26,6 +26,15 @@ from spanmark.validation import (
 
 JOINT_TYPES = ("strip_seal", "modular", "finger", "sliding_plate", "asphaltic_plug", "open")
 JOINT_STATUSES = ("in_service", "sealed", "replaced", "removed")
+# Sealing is reversible maintenance, not retirement: a sealed joint
+# can return to service or still be replaced; replaced and removed
+# are terminal, as for every component register.
+JOINT_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "in_service": ("sealed", "replaced", "removed"),
+    "sealed": ("in_service", "replaced", "removed"),
+    "replaced": (),
+    "removed": (),
+}
 REFERENCE_TEMPERATURE_C = 20.0
 # Thermal expansion coefficient for steel and concrete decks, per C.
 THERMAL_COEFFICIENT = 12e-6
@@ -97,6 +106,24 @@ def record_reading(
 
 def list_joints(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     return store.rows_on_bridge("expansion_joints", bridge_id)
+
+
+def transition_joint(store: Store, *, actor: str, joint_id: int, status: str) -> dict[str, Any]:
+    """Seal, unseal, replace, or remove a joint under its table.
+
+    A sealed joint stops accepting gap readings until it returns
+    to service; replaced and removed joints are terminal.
+    """
+    return transition_component(
+        store,
+        "expansion_joints",
+        joint_id,
+        actor,
+        status,
+        "expansion_joint",
+        JOINT_STATUSES,
+        JOINT_TRANSITIONS,
+    )
 
 
 def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float) -> float:
