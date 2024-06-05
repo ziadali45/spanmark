@@ -6,7 +6,7 @@ domain module; derivations stay in the domain layer.
 
 from __future__ import annotations
 
-from spanmark import barriers, bearings, coatings, components, drainage, joints
+from spanmark import barriers, bearings, coatings, components, drainage, joints, registers
 from spanmark.cli import (
     Subparsers,
     _choice,
@@ -40,6 +40,9 @@ def add_joint_commands(subparsers: Subparsers) -> None:
     _required(assess, "--as-of")
     attention = _leaf(group, "attention", "joint_attention")
     _required(attention, "--as-of")
+    status = _leaf(group, "status", "joint_status")
+    _ids(status, "joint_id")
+    _choice(status, "status", joints.JOINT_STATUSES)
 
 
 forward(
@@ -67,6 +70,7 @@ forward(
 forward("joint_list", joints.list_joints, ".bridge_id")
 forward("joint_assess", joints.joint_assessment, ".joint_id", "as_of")
 forward("joint_attention", joints.joints_needing_attention, "as_of")
+forward("joint_status", joints.transition_joint, "actor", "joint_id", "status")
 
 
 def add_bearing_commands(subparsers: Subparsers) -> None:
@@ -89,6 +93,9 @@ def add_bearing_commands(subparsers: Subparsers) -> None:
     programme = _leaf(group, "programme", "bearing_programme")
     _required(programme, "--as-of")
     _int_default(programme, "--horizon-years", 10)
+    status = _leaf(group, "status", "bearing_status")
+    _ids(status, "bearing_id")
+    _choice(status, "status", registers.COMPONENT_STATUSES)
 
 
 forward(
@@ -117,6 +124,7 @@ forward(
 forward("bearing_list", bearings.list_bearings, ".bridge_id")
 forward("bearing_assess", bearings.bearing_assessment, ".bearing_id", "as_of")
 forward("bearing_programme", bearings.replacement_programme, "as_of", "horizon_years")
+forward("bearing_status", bearings.transition_bearing, "actor", "bearing_id", "status")
 
 
 def add_coating_commands(subparsers: Subparsers) -> None:
@@ -139,6 +147,9 @@ def add_coating_commands(subparsers: Subparsers) -> None:
     programme = _leaf(group, "programme", "coating_programme")
     _required(programme, "--as-of")
     _int_default(programme, "--horizon-years", 10)
+    status = _leaf(group, "status", "coating_status")
+    _ids(status, "coating_id")
+    _choice(status, "status", registers.COMPONENT_STATUSES)
 
 
 forward(
@@ -167,6 +178,7 @@ forward(
 forward("coating_list", coatings.list_coatings, ".bridge_id")
 forward("coating_assess", coatings.coating_assessment, ".coating_id", "as_of")
 forward("coating_programme", coatings.recoat_programme, "as_of", "horizon_years")
+forward("coating_status", coatings.transition_coating, "actor", "coating_id", "status")
 
 
 def add_component_commands(subparsers: Subparsers) -> None:
@@ -199,6 +211,9 @@ def add_drainage_commands(subparsers: Subparsers) -> None:
     assess = _leaf(group, "assess", "drainage_assess")
     _ids(assess, "drainage_id")
     _leaf(group, "attention", "drainage_attention")
+    status = _leaf(group, "status", "drainage_status")
+    _ids(status, "drainage_id")
+    _choice(status, "status", registers.COMPONENT_STATUSES)
 
 
 forward(
@@ -227,6 +242,7 @@ forward(
 forward("drainage_list", drainage.list_drainage, ".bridge_id")
 forward("drainage_assess", drainage.drainage_assessment, ".drainage_id")
 forward("drainage_attention", drainage.drainage_attention)
+forward("drainage_status", drainage.transition_drainage, "actor", "drainage_id", "status")
 
 
 def add_barrier_commands(subparsers: Subparsers) -> None:
@@ -251,6 +267,9 @@ def add_barrier_commands(subparsers: Subparsers) -> None:
     assess = _leaf(group, "assess", "barrier_assess")
     _ids(assess, "barrier_id")
     _leaf(group, "attention", "barrier_attention")
+    status = _leaf(group, "status", "barrier_status")
+    _ids(status, "barrier_id")
+    _choice(status, "status", registers.COMPONENT_STATUSES)
 
 
 forward(
@@ -280,3 +299,4 @@ forward("barrier_repair", barriers.repair_impact, "actor", "impact_id", "repaire
 forward("barrier_list", barriers.list_barriers, ".bridge_id")
 forward("barrier_assess", barriers.barrier_assessment, ".barrier_id")
 forward("barrier_attention", barriers.barrier_attention)
+forward("barrier_status", barriers.transition_barrier, "actor", "barrier_id", "status")
