@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import component_values, reading_values
+from spanmark.registers import component_values, reading_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -93,6 +93,20 @@ def record_blockage(
 
 def list_drainage(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     return store.rows_on_bridge("drainage_assets", bridge_id)
+
+
+def transition_drainage(
+    store: Store, *, actor: str, drainage_id: int, status: str
+) -> dict[str, Any]:
+    """Retire a drainage asset as replaced or removed; no return.
+
+    A retired gully or pipe leaves the design-storm attention list
+    and stops accepting blockage readings; its replacement carries
+    its own catchment and capacity figures.
+    """
+    return transition_component(
+        store, "drainage_assets", drainage_id, actor, status, "drainage_asset"
+    )
 
 
 def design_flow_l_s(catchment_m2: float, runoff_coefficient: float) -> float:

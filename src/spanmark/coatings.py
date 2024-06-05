@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.registers import component_values, reading_values
+from spanmark.registers import component_values, reading_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
     life_due_on,
@@ -107,6 +107,16 @@ def record_breakdown(
 
 def list_coatings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     return store.rows_on_bridge("coatings", bridge_id)
+
+
+def transition_coating(store: Store, *, actor: str, coating_id: int, status: str) -> dict[str, Any]:
+    """Retire a coating zone as replaced or removed; no return.
+
+    Recoating a zone registers a fresh entry with its own applied
+    date and expected life, so breakdown history never mixes two
+    paint systems. A retired zone leaves the recoat programme.
+    """
+    return transition_component(store, "coatings", coating_id, actor, status, "coating")
 
 
 def recoat_due_on(applied_on: str, expected_life_years: int) -> str:

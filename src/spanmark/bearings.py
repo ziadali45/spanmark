@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values, reading_values
+from spanmark.registers import component_values, reading_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
     life_due_on,
@@ -105,6 +105,16 @@ def record_offset(
 
 def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     return store.rows_on_bridge("bearings", bridge_id)
+
+
+def transition_bearing(store: Store, *, actor: str, bearing_id: int, status: str) -> dict[str, Any]:
+    """Retire a bearing as replaced or removed; it cannot return.
+
+    A replaced bearing leaves the replacement programme and stops
+    accepting offset readings; its successor is a new register
+    entry with its own design life.
+    """
+    return transition_component(store, "bearings", bearing_id, actor, status, "bearing")
 
 
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:
