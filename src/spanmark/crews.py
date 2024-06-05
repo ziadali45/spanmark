@@ -82,16 +82,9 @@ def book_crew(
 
 def transition_booking(store: Store, *, actor: str, booking_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", BOOKING_STATUSES)
-    with store.transaction():
-        return store.transition_status(
-            "crew_bookings",
-            booking_id,
-            status,
-            actor,
-            "crew_booking",
-            BOOKING_TRANSITIONS,
-            "booking",
-        )
+    return store.transition_status(
+        "crew_bookings", booking_id, status, actor, "crew_booking", BOOKING_TRANSITIONS, "booking"
+    )
 
 
 def crew_schedule(

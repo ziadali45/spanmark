@@ -381,14 +381,17 @@ class Store:
     ) -> dict[str, Any]:
         """Guarded status move: read current, check the table, write.
 
-        Callers with side effects between check and write (bridge
-        retirement, closure activation) keep the manual sequence;
-        plain lifecycle moves go through here so the guard cannot be
-        forgotten.
+        The read, guard, update, and audit row are one transaction
+        here, so no caller can check against a status that changes
+        before the write. Callers with side effects between check
+        and write (bridge retirement, closure activation) keep the
+        manual sequence inside their own transaction, which this
+        joins when nested.
         """
-        current = str(self.require_row(table, row_id)["status"])
-        require_transition(transitions, label=label, current=current, target=status)
-        return self.set_status(table, row_id, status, actor, entity, current)
+        with self.transaction():
+            current = str(self.require_row(table, row_id)["status"])
+            require_transition(transitions, label=label, current=current, target=status)
+            return self.set_status(table, row_id, status, actor, entity, current)
 
     def update_row(
         self,
