@@ -106,3 +106,109 @@ def transition_cable(store: Store, *, actor: str, cable_id: int, status: str) ->
     cable, not to the distressed one it succeeds.
     """
     return transition_component(store, "stay_cables", cable_id, actor, status, "stay_cable")
+
+
+def tension_deviation_pct(design_tension_kn: float, measured_tension_kn: float) -> float:
+    """Signed percentage drift of measured tension from design.
+
+    Positive means the stay has picked up load its neighbours shed;
+    negative means it has relaxed or slipped at an anchorage. The
+    sign matters because the two directions have different causes
+    and different remedies, so it is never folded to an absolute.
+    """
+    return round(100.0 * (measured_tension_kn - design_tension_kn) / design_tension_kn, 2)
+
+
+def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, Any]:
+    design = float(cable["design_tension_kn"])
+    result: dict[str, Any] = {
+        "cable_id": int(cable["id"]),
+        "bridge_id": int(cable["bridge_id"]),
+        "code": cable["code"],
+        "plane": cable["plane"],
+        "anchor_location": cable["anchor_location"],
+        "strand_count": int(cable["strand_count"]),
+        "design_tension_kn": design,
+        "condition": int(cable["condition"]),
+    }
+    if latest is None:
+        result.update(
+            {
+                "state": "no_reading",
+                "latest_tension_kn": None,
+                "deviation_pct": None,
+                "broken_wires": None,
+                "measured_on": None,
+            }
+        )
+        return result
+    measured = float(latest["tension_kn"])
+    deviation = tension_deviation_pct(design, measured)
+    broken = int(latest["broken_wires"])
+    if broken >= BROKEN_WIRE_ALERT:
+        state = "wire_breaks"
+    elif deviation > TENSION_TOLERANCE_PCT:
+        state = "over_tensioned"
+    elif deviation < -TENSION_TOLERANCE_PCT:
+        state = "under_tensioned"
+    elif broken > 0:
+        state = "monitor"
+    else:
+        state = "within_tolerance"
+    result.update(
+        {
+            "state": state,
+            "latest_tension_kn": measured,
+            "deviation_pct": deviation,
+            "broken_wires": broken,
+            "measured_on": latest["measured_on"],
+        }
+    )
+    return result
+
+
+def cable_assessment(store: Store, cable_id: int) -> dict[str, Any]:
+    cable = store.require_row("stay_cables", cable_id)
+    latest = store.fetch_one(
+        "SELECT tension_kn, broken_wires, measured_on FROM cable_readings "
+        "WHERE cable_id = ? ORDER BY measured_on DESC, id DESC LIMIT 1",
+        (cable_id,),
+    )
+    return _assess(cable, latest)
+
+
+def cable_attention(store: Store) -> dict[str, Any]:
+    """In-service stays outside tolerance or shedding wires.
+
+    One query joins every in-service cable to its newest reading;
+    the state arithmetic runs over those rows so a cable with no
+    reading is reported as unmeasured, not silently healthy.
+    """
+    rows = store.fetch_all(
+        """
+        SELECT c.*, r.tension_kn AS latest_tension_kn,
+               r.broken_wires AS latest_broken_wires,
+               r.measured_on AS latest_measured_on
+        FROM stay_cables c
+        LEFT JOIN cable_readings r ON r.id = (
+            SELECT r2.id FROM cable_readings r2
+            WHERE r2.cable_id = c.id
+            ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+        )
+        WHERE c.status = 'in_service'
+        ORDER BY c.bridge_id, c.code
+        """
+    )
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        latest = None
+        if row["latest_tension_kn"] is not None:
+            latest = {
+                "tension_kn": row["latest_tension_kn"],
+                "broken_wires": row["latest_broken_wires"],
+                "measured_on": row["latest_measured_on"],
+            }
+        assessed = _assess(row, latest)
+        if assessed["state"] != "within_tolerance":
+            items.append(assessed)
+    return {"cables_checked": len(rows), "needing_attention": len(items), "items": items}
