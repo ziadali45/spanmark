@@ -56,6 +56,8 @@ TABLES = frozenset(
         "drainage_readings",
         "barriers",
         "barrier_impacts",
+        "stay_cables",
+        "cable_readings",
         "audit_log",
     }
 )
