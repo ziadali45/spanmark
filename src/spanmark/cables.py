@@ -177,12 +177,12 @@ def cable_assessment(store: Store, cable_id: int) -> dict[str, Any]:
     return _assess(cable, latest)
 
 
-def cable_attention(store: Store) -> dict[str, Any]:
-    """In-service stays outside tolerance or shedding wires.
+def _assessed_cables(store: Store, bridge_id: int | None) -> list[dict[str, Any]]:
+    """Every in-service cable assessed against its newest reading.
 
-    One query joins every in-service cable to its newest reading;
-    the state arithmetic runs over those rows so a cable with no
-    reading is reported as unmeasured, not silently healthy.
+    One query joins cables to their latest reading; a null bridge
+    filter means the whole network. A cable with no reading is
+    assessed as unmeasured, never silently healthy.
     """
     rows = store.fetch_all(
         """
@@ -195,11 +195,12 @@ def cable_attention(store: Store) -> dict[str, Any]:
             WHERE r2.cable_id = c.id
             ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
         )
-        WHERE c.status = 'in_service'
+        WHERE c.status = 'in_service' AND (? IS NULL OR c.bridge_id = ?)
         ORDER BY c.bridge_id, c.code
-        """
+        """,
+        (bridge_id, bridge_id),
     )
-    items: list[dict[str, Any]] = []
+    assessed_rows: list[dict[str, Any]] = []
     for row in rows:
         latest = None
         if row["latest_tension_kn"] is not None:
@@ -208,7 +209,63 @@ def cable_attention(store: Store) -> dict[str, Any]:
                 "broken_wires": row["latest_broken_wires"],
                 "measured_on": row["latest_measured_on"],
             }
-        assessed = _assess(row, latest)
-        if assessed["state"] != "within_tolerance":
-            items.append(assessed)
-    return {"cables_checked": len(rows), "needing_attention": len(items), "items": items}
+        assessed_rows.append(_assess(row, latest))
+    return assessed_rows
+
+
+def cable_attention(store: Store) -> dict[str, Any]:
+    """In-service stays outside tolerance or shedding wires."""
+    assessed = _assessed_cables(store, None)
+    items = [row for row in assessed if row["state"] != "within_tolerance"]
+    return {"cables_checked": len(assessed), "needing_attention": len(items), "items": items}
+
+
+def fan_summary(store: Store, bridge_id: int) -> dict[str, Any]:
+    """Load picture of one bridge's whole stay fan.
+
+    Totals compare design tension against the newest measured
+    tension per in-service cable, split by plane, so a fan that is
+    shedding load from one edge to the other shows up as opposite
+    signed deviations rather than a reassuring net zero. Cables
+    with no reading count as unmeasured and contribute design
+    tension only; they never borrow a neighbour's measurement.
+    """
+    store.require_row("bridges", bridge_id)
+    assessed_rows = _assessed_cables(store, bridge_id)
+    planes: dict[str, dict[str, Any]] = {}
+    states: dict[str, int] = {}
+    worst: dict[str, Any] | None = None
+    unmeasured = 0
+    for assessed in assessed_rows:
+        states[str(assessed["state"])] = states.get(str(assessed["state"]), 0) + 1
+        plane = planes.setdefault(
+            str(assessed["plane"]),
+            {
+                "plane": assessed["plane"],
+                "cables": 0,
+                "design_tension_kn": 0.0,
+                "measured_tension_kn": 0.0,
+                "measured_cables": 0,
+            },
+        )
+        plane["cables"] += 1
+        plane["design_tension_kn"] += float(assessed["design_tension_kn"])
+        if assessed["latest_tension_kn"] is None:
+            unmeasured += 1
+        else:
+            plane["measured_tension_kn"] += float(assessed["latest_tension_kn"])
+            plane["measured_cables"] += 1
+            deviation = abs(float(assessed["deviation_pct"]))
+            if worst is None or deviation > abs(float(worst["deviation_pct"])):
+                worst = assessed
+    for plane in planes.values():
+        plane["design_tension_kn"] = round(float(plane["design_tension_kn"]), 2)
+        plane["measured_tension_kn"] = round(float(plane["measured_tension_kn"]), 2)
+    return {
+        "bridge_id": bridge_id,
+        "cables_in_service": len(assessed_rows),
+        "unmeasured_cables": unmeasured,
+        "states": states,
+        "planes": [planes[name] for name in sorted(planes)],
+        "worst_deviation": worst,
+    }
