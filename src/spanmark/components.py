@@ -1,4 +1,4 @@
-"""Cross-register component view: joints, bearings, and coatings.
+"""Cross-register component view across every component register.
 
 Each component register assesses its own state; this module answers
 the questions that span registers — which bridges carry component
@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import bearings, coatings, joints
+from spanmark import barriers, bearings, cables, coatings, drainage, joints
 from spanmark.store import Store
 
 # States that need action before the next routine cycle, per register.
 _URGENT = {"closure_risk", "over_open", "offset_alert", "breakdown_alert", "overdue"}
+_CABLE_URGENT = {"wire_breaks", "over_tensioned", "under_tensioned"}
 
 
 def _bearing_states(store: Store, as_of: str) -> list[dict[str, Any]]:
@@ -32,17 +33,34 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     joint_rows = joints.joints_needing_attention(store, as_of=as_of)
     bearing_rows = [row for row in _bearing_states(store, as_of) if row["state"] in _URGENT]
     coating_rows = [row for row in _coating_states(store, as_of) if row["state"] in _URGENT]
+    cable_rows = [
+        row for row in cables.cable_attention(store)["items"] if row["state"] in _CABLE_URGENT
+    ]
+    drainage_rows = list(drainage.drainage_attention(store)["items"])
+    barrier_rows = list(barriers.barrier_attention(store)["items"])
     by_bridge: dict[int, dict[str, Any]] = {}
     for register, rows in (
         ("joints", joint_rows),
         ("bearings", bearing_rows),
         ("coatings", coating_rows),
+        ("cables", cable_rows),
+        ("drainage", drainage_rows),
+        ("barriers", barrier_rows),
     ):
         for row in rows:
             bridge_id = int(row["bridge_id"])
             entry = by_bridge.setdefault(
                 bridge_id,
-                {"bridge_id": bridge_id, "joints": 0, "bearings": 0, "coatings": 0, "total": 0},
+                {
+                    "bridge_id": bridge_id,
+                    "joints": 0,
+                    "bearings": 0,
+                    "coatings": 0,
+                    "cables": 0,
+                    "drainage": 0,
+                    "barriers": 0,
+                    "total": 0,
+                },
             )
             entry[register] += 1
             entry["total"] += 1
@@ -52,6 +70,9 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         "joints_needing_attention": len(joint_rows),
         "bearings_urgent": len(bearing_rows),
         "coatings_urgent": len(coating_rows),
+        "cables_urgent": len(cable_rows),
+        "drainage_needing_attention": len(drainage_rows),
+        "barriers_needing_attention": len(barrier_rows),
         "bridges_affected": len(bridges),
         "bridges": bridges,
     }
