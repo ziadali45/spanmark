@@ -111,3 +111,28 @@ def test_replaced_cable_leaves_attention_and_refuses_readings(store: Store) -> N
     with pytest.raises(ValidationError, match="stay cable is replaced, not in service"):
         _reading(store, cable_id, 2000.0)
     assert [row["code"] for row in cables.list_cables(store, bridge_id)] == ["S1"]
+
+
+def test_fan_summary_totals_by_plane_and_worst_deviation(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    first = _cable(store, bridge_id, "S1")
+    second = _cable(store, bridge_id, "S2")
+    _cable(store, bridge_id, "S3")
+    _reading(store, first, 2600.0)
+    _reading(store, second, 1900.0)
+    summary = cables.fan_summary(store, bridge_id)
+    assert summary["cables_in_service"] == 3
+    assert summary["unmeasured_cables"] == 1
+    assert summary["states"] == {"over_tensioned": 1, "within_tolerance": 1, "no_reading": 1}
+    assert summary["planes"] == [
+        {
+            "plane": "double_edge",
+            "cables": 3,
+            "design_tension_kn": 6000.0,
+            "measured_tension_kn": 4500.0,
+            "measured_cables": 2,
+        }
+    ]
+    worst = summary["worst_deviation"]
+    assert worst["code"] == "S1"
+    assert worst["deviation_pct"] == 30.0
