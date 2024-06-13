@@ -6,7 +6,17 @@ domain module; derivations stay in the domain layer.
 
 from __future__ import annotations
 
-from spanmark import barriers, bearings, cables, coatings, components, drainage, joints, registers
+from spanmark import (
+    barriers,
+    bearings,
+    cables,
+    coatings,
+    components,
+    drainage,
+    joints,
+    registers,
+    trends,
+)
 from spanmark.cli import (
     Subparsers,
     _choice,
@@ -188,10 +198,14 @@ def add_component_commands(subparsers: Subparsers) -> None:
     cashflow = _leaf(group, "cashflow", "component_cashflow")
     _required(cashflow, "--as-of")
     _int_default(cashflow, "--horizon-years", 10)
+    trend = _leaf(group, "trend", "component_trend")
+    _choice(trend, "register", trends.REGISTERS)
+    _ids(trend, "component_id")
 
 
 forward("component_attention", components.component_attention, "as_of")
 forward("component_cashflow", components.renewal_cashflow, "as_of", "horizon_years")
+forward("component_trend", trends.component_trend, ".register", ".component_id")
 
 
 def add_drainage_commands(subparsers: Subparsers) -> None:
