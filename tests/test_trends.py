@@ -1,0 +1,139 @@
+"""Component trends: fit, projection, and insufficient data."""
+
+from __future__ import annotations
+
+import pytest
+
+from spanmark import bearings, coatings, joints, trends
+from spanmark.errors import ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+
+def test_least_squares_exact_line() -> None:
+    slope, intercept, rmse = trends.least_squares([(0.0, 1.0), (10.0, 3.0), (20.0, 5.0)])
+    assert slope == 0.2
+    assert intercept == 1.0
+    assert rmse == 0.0
+
+
+def _coating(store: Store, bridge_id: int) -> int:
+    row = coatings.register_coating(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="C1",
+        zone="girder",
+        system="galvanised",
+        applied_on="2015-01-01",
+        expected_life_years=20,
+        area_m2=100.0,
+        dry_film_um=200,
+        condition=7,
+    )
+    return int(row["id"])
+
+
+def _breakdown(store: Store, coating_id: int, on: str, pct: float) -> None:
+    coatings.record_breakdown(
+        store,
+        actor=ACTOR,
+        coating_id=coating_id,
+        measured_on=on,
+        breakdown_pct=pct,
+        measured_by="sam",
+    )
+
+
+def test_coating_trend_projects_alert_crossing(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    coating_id = _coating(store, bridge_id)
+    _breakdown(store, coating_id, "2024-01-01", 1.0)
+    _breakdown(store, coating_id, "2025-01-01", 2.0)
+    _breakdown(store, coating_id, "2026-01-01", 3.0)
+    result = trends.component_trend(store, "coating", coating_id)
+    assert result["state"] == "approaching"
+    assert result["readings"] == 3
+    assert result["threshold"] == 5.0
+    assert result["latest_value"] == 3.0
+    # 1 pct per year from 3.0 at 2026-01-01 reaches 5.0 two years on;
+    # the fitted line over leap-spaced readings crosses 2028-01-03.
+    assert result["crossing_on"] == "2028-01-03"
+    assert result["slope_per_year"] == pytest.approx(1.0, abs=0.01)
+
+
+def test_short_series_is_insufficient_not_fitted(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    coating_id = _coating(store, bridge_id)
+    _breakdown(store, coating_id, "2026-01-01", 1.0)
+    _breakdown(store, coating_id, "2026-06-01", 2.0)
+    result = trends.component_trend(store, "coating", coating_id)
+    assert result["state"] == "insufficient_data"
+    assert result["crossing_on"] is None
+    assert result["slope_per_year"] is None
+
+
+def test_bearing_trend_fits_offset_magnitude(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    bearing = bearings.register_bearing(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="B1",
+        location="pier 1",
+        bearing_type="pot",
+        installed_on="2010-01-01",
+        design_life_years=30,
+        vertical_capacity_kn=5000.0,
+        condition=7,
+    )
+    bearing_id = int(bearing["id"])
+    for on, offset in (("2024-01-01", -5.0), ("2025-01-01", -15.0), ("2026-01-01", -26.0)):
+        bearings.record_offset(
+            store,
+            actor=ACTOR,
+            bearing_id=bearing_id,
+            measured_on=on,
+            offset_mm=offset,
+            rotation_mrad=0.0,
+            measured_by="sam",
+        )
+    result = trends.component_trend(store, "bearing", bearing_id)
+    assert result["state"] == "threshold_reached"
+    assert result["latest_value"] == 26.0
+    assert result["crossing_on"] == "2026-01-01"
+
+
+def test_joint_trend_uses_reference_gap(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    joint = joints.register_joint(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="J1",
+        location="abutment",
+        joint_type="strip_seal",
+        movement_capacity_mm=80.0,
+        installed_on="2015-01-01",
+        condition=7,
+    )
+    joint_id = int(joint["id"])
+    for on, gap in (("2024-01-01", 40.0), ("2025-01-01", 30.0), ("2026-01-01", 20.0)):
+        joints.record_reading(
+            store,
+            actor=ACTOR,
+            joint_id=joint_id,
+            measured_on=on,
+            gap_mm=gap,
+            temperature_c=20.0,
+            measured_by="sam",
+        )
+    result = trends.component_trend(store, "joint", joint_id)
+    assert result["state"] == "approaching"
+    assert result["threshold"] == joints.MARGIN_ALERT_MM
+    assert result["slope_per_year"] == pytest.approx(-10.0, abs=0.05)
+
+
+def test_unknown_register_refused(store: Store) -> None:
+    with pytest.raises(ValidationError, match="register must be one of"):
+        trends.component_trend(store, "sign", 1)
