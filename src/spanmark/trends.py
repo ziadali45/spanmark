@@ -12,7 +12,8 @@ instead of projecting false precision.
 from __future__ import annotations
 
 import math
-from datetime import date
+from datetime import date, timedelta
+from typing import Any
 
 from spanmark import joints
 from spanmark.errors import ValidationError
@@ -67,8 +68,14 @@ def _series_points(
         f"WHERE {foreign_key} = ? ORDER BY measured_on, id",
         (component_id,),
     )
+    # Bearing offset alerts on magnitude, so its series is fitted
+    # as absolute travel from the plinth centre, not signed drift.
     points = [
-        (parse_date(str(row["measured_on"]), "measured_on"), float(row["value"])) for row in rows
+        (
+            parse_date(str(row["measured_on"]), "measured_on"),
+            abs(float(row["value"])) if register == "bearing" else float(row["value"]),
+        )
+        for row in rows
     ]
     if register == "cable":
         cable = store.require_row("stay_cables", component_id)
@@ -101,3 +108,60 @@ def _joint_points(store: Store, joint_id: int) -> tuple[list[tuple[date, float]]
         for row in rows
     ]
     return points, joints.MARGIN_ALERT_MM
+
+
+def component_trend(store: Store, register: str, component_id: int) -> dict[str, Any]:
+    """Trend and threshold-crossing projection for one component.
+
+    Direction is judged against the threshold: a series moving
+    toward it projects a crossing date, a series moving away or
+    flat projects none, and a series already past the threshold
+    reports the crossing as reached. Short or single-month series
+    are reported as insufficient rather than fitted.
+    """
+    if register not in REGISTERS:
+        raise ValidationError(f"register must be one of: {', '.join(REGISTERS)}")
+    points, threshold = _series_points(store, register, component_id)
+    result: dict[str, Any] = {
+        "register": register,
+        "component_id": component_id,
+        "readings": len(points),
+        "threshold": threshold,
+        "latest_value": points[-1][1] if points else None,
+        "latest_on": points[-1][0].isoformat() if points else None,
+    }
+    span_days = (points[-1][0] - points[0][0]).days if len(points) > 1 else 0
+    if len(points) < MIN_READINGS or span_days < MIN_SPAN_DAYS:
+        result.update(
+            {
+                "state": "insufficient_data",
+                "slope_per_year": None,
+                "rmse": None,
+                "crossing_on": None,
+            }
+        )
+        return result
+    origin = points[0][0]
+    xy = [(float((day - origin).days), value) for day, value in points]
+    slope, intercept, rmse = least_squares(xy)
+    latest_fit = intercept + slope * xy[-1][0]
+    result.update(
+        {
+            "slope_per_year": round(slope * 365.25, 4),
+            "rmse": round(rmse, 4),
+            "fitted_latest": round(latest_fit, 4),
+        }
+    )
+    already_past = (slope >= 0 and latest_fit >= threshold) or (
+        slope < 0 and latest_fit <= threshold
+    )
+    moving_toward = (slope > 0 and latest_fit < threshold) or (slope < 0 and latest_fit > threshold)
+    if already_past:
+        result.update({"state": "threshold_reached", "crossing_on": result["latest_on"]})
+    elif moving_toward:
+        days_to_cross = (threshold - intercept) / slope
+        crossing = origin + timedelta(days=math.ceil(days_to_cross))
+        result.update({"state": "approaching", "crossing_on": crossing.isoformat()})
+    else:
+        result.update({"state": "stable_or_improving", "crossing_on": None})
+    return result
