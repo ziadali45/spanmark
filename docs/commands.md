@@ -53,6 +53,30 @@ conflict, invalid state), 2 unusable input or environment.
 - `analytics recurrence|estimates|condition-trend|ageing|closure-impact`.
 - `report summary|condition|health|audit`.
 
+## Component registers
+
+- `joint add|reading|list|assess|attention|status` — expansion joints;
+  sealing is reversible, replacement and removal are terminal.
+- `bearing add|reading|list|assess|programme|status` — bearings and
+  the replacement programme costed by due year.
+- `coating add|reading|list|assess|programme|status` — protective
+  coatings and the recoat programme.
+- `drainage add|reading|list|assess|attention|status` — deck drainage
+  checked against the design storm.
+- `barrier add|impact|repair|list|assess|attention|status` — safety
+  barriers, impact damage, and containment against traffic exposure.
+- `cable add|reading|list|assess|attention|fan|status` — stay cables,
+  tension drift from design, broken wires, and fan load by plane.
+- `component attention|cashflow|trend` — urgent components across all
+  registers, combined renewal cashflow, and reading-trend projection
+  to each register's alert threshold.
+- `planning allocate --budget <amount>` — exact budget allocation over
+  draft work orders.
+
+Retired components (`replaced` or `removed`) leave attention lists
+and programmes and refuse new readings; a successor is registered
+fresh so its history starts clean.
+
 ## Data and system
 
 - `data export|import-bridges|backup|import-structure|verify-backup`.

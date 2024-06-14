@@ -349,4 +349,92 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON coating_readings(coating_id, measured_on);
         """,
     ),
+    (
+        11,
+        """
+        CREATE TABLE drainage_assets (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            location TEXT NOT NULL,
+            catchment_m2 REAL NOT NULL,
+            runoff_coefficient REAL NOT NULL,
+            capacity_l_s REAL NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE drainage_readings (
+            id INTEGER PRIMARY KEY,
+            drainage_id INTEGER NOT NULL REFERENCES drainage_assets(id),
+            measured_on TEXT NOT NULL,
+            blockage_pct REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_drainage_bridge ON drainage_assets(bridge_id, status);
+        CREATE INDEX idx_drainage_readings_asset
+            ON drainage_readings(drainage_id, measured_on);
+        """,
+    ),
+    (
+        12,
+        """
+        CREATE TABLE barriers (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            side TEXT NOT NULL,
+            barrier_type TEXT NOT NULL,
+            containment TEXT NOT NULL,
+            length_m REAL NOT NULL,
+            height_m REAL NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE barrier_impacts (
+            id INTEGER PRIMARY KEY,
+            barrier_id INTEGER NOT NULL REFERENCES barriers(id),
+            struck_on TEXT NOT NULL,
+            damaged_length_m REAL NOT NULL,
+            repaired_on TEXT,
+            reported_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_barriers_bridge ON barriers(bridge_id, status);
+        CREATE INDEX idx_barrier_impacts_barrier
+            ON barrier_impacts(barrier_id, struck_on);
+        """,
+    ),
+    (
+        13,
+        """
+        CREATE TABLE stay_cables (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            plane TEXT NOT NULL,
+            anchor_location TEXT NOT NULL,
+            strand_count INTEGER NOT NULL,
+            design_tension_kn REAL NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE cable_readings (
+            id INTEGER PRIMARY KEY,
+            cable_id INTEGER NOT NULL REFERENCES stay_cables(id),
+            measured_on TEXT NOT NULL,
+            tension_kn REAL NOT NULL,
+            broken_wires INTEGER NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_stay_cables_bridge ON stay_cables(bridge_id, status);
+        CREATE INDEX idx_cable_readings_cable
+            ON cable_readings(cable_id, measured_on);
+        """,
+    ),
 )

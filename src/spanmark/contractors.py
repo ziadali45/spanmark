@@ -31,10 +31,7 @@ def create_contractor(
         "insurance_expiry": parse_date(insurance_expiry, "insurance_expiry").isoformat(),
         "active": 1,
     }
-    with store.transaction():
-        detail = str(values["code"])
-        conflict = f"contractor code {values['code']} already exists"
-        return store.create_unique("contractors", values, actor, "contractor", detail, conflict)
+    return store.create_coded("contractors", values, actor, "contractor", "contractor")
 
 
 def list_contractors(store: Store, *, active_only: bool = False) -> list[dict[str, Any]]:

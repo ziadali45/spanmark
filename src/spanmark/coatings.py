@@ -12,14 +12,14 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.errors import ValidationError
+from spanmark.registers import component_values, reading_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
-    add_months,
+    life_due_on,
     parse_date,
     require_choice,
-    require_code,
     require_finite_range,
+    require_horizon_years,
     require_int_range,
     require_positive,
     require_text,
@@ -61,23 +61,18 @@ def register_coating(
     dry_film_um: int,
     condition: int,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "bridge_id": bridge_id,
-        "code": require_code(code),
-        "zone": require_text(zone, "zone"),
-        "system": require_choice(system, "system", COATING_SYSTEMS),
-        "applied_on": parse_date(applied_on, "applied_on").isoformat(),
-        "expected_life_years": require_int_range(expected_life_years, "expected_life_years", 1, 60),
-        "area_m2": require_positive(area_m2, "area_m2"),
-        "dry_film_um": require_int_range(dry_film_um, "dry_film_um", 20, 2000),
-        "condition": require_int_range(condition, "condition", 0, 9),
-        "status": "in_service",
-    }
-    with store.transaction():
-        store.require_row("bridges", bridge_id)
-        detail = str(values["code"])
-        conflict = f"coating code {values['code']} already exists on bridge {bridge_id}"
-        return store.create_unique("coatings", values, actor, "coating", detail, conflict)
+    values = component_values(
+        bridge_id,
+        code,
+        condition,
+        zone=require_text(zone, "zone"),
+        system=require_choice(system, "system", COATING_SYSTEMS),
+        applied_on=parse_date(applied_on, "applied_on").isoformat(),
+        expected_life_years=require_int_range(expected_life_years, "expected_life_years", 1, 60),
+        area_m2=require_positive(area_m2, "area_m2"),
+        dry_film_um=require_int_range(dry_film_um, "dry_film_um", 20, 2000),
+    )
+    return store.create_on_bridge("coatings", values, actor, "coating", label="coating")
 
 
 def record_breakdown(
@@ -89,28 +84,43 @@ def record_breakdown(
     breakdown_pct: float,
     measured_by: str,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "coating_id": coating_id,
-        "measured_on": parse_date(measured_on, "measured_on").isoformat(),
-        "breakdown_pct": require_finite_range(breakdown_pct, "breakdown_pct", 0.0, 100.0),
-        "measured_by": require_text(measured_by, "measured_by"),
-    }
-    with store.transaction():
-        coating = store.require_row("coatings", coating_id)
-        if coating["status"] != "in_service":
-            raise ValidationError("breakdown readings need an in-service coating")
-        detail = f"coating {coating_id} breakdown {values['breakdown_pct']}%"
-        return store.create_row("coating_readings", values, actor, "coating", detail, "reading")
+    values = reading_values(
+        "coating_id",
+        coating_id,
+        measured_on,
+        measured_by,
+        breakdown_pct=require_finite_range(breakdown_pct, "breakdown_pct", 0.0, 100.0),
+    )
+    detail = f"coating {coating_id} breakdown {values['breakdown_pct']}%"
+    return store.create_reading(
+        "coatings",
+        coating_id,
+        "coating",
+        "coating_readings",
+        values,
+        actor,
+        "coating",
+        detail,
+        "reading",
+    )
 
 
 def list_coatings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id)
-    return store.rows("coatings", "code", "bridge_id = ?", (bridge_id,))
+    return store.rows_on_bridge("coatings", bridge_id)
+
+
+def transition_coating(store: Store, *, actor: str, coating_id: int, status: str) -> dict[str, Any]:
+    """Retire a coating zone as replaced or removed; no return.
+
+    Recoating a zone registers a fresh entry with its own applied
+    date and expected life, so breakdown history never mixes two
+    paint systems. A retired zone leaves the recoat programme.
+    """
+    return transition_component(store, "coatings", coating_id, actor, status, "coating")
 
 
 def recoat_due_on(applied_on: str, expected_life_years: int) -> str:
-    applied = parse_date(applied_on, "applied_on")
-    return add_months(applied, expected_life_years * 12).isoformat()
+    return life_due_on(applied_on, "applied_on", expected_life_years)
 
 
 def _assess(coating: dict[str, Any], latest_pct: float | None, as_of: str) -> dict[str, Any]:
@@ -157,24 +167,12 @@ def recoat_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     One query fetches every in-service coating with its latest
     breakdown reading; grouping by due year happens over those rows.
     """
-    if horizon_years < 0 or horizon_years > 50:
-        raise ValidationError("horizon_years must be between 0 and 50")
-    rows = store.fetch_all(
-        """
-        SELECT c.*, (
-            SELECT r.breakdown_pct FROM coating_readings r
-            WHERE r.coating_id = c.id
-            ORDER BY r.measured_on DESC, r.id DESC LIMIT 1
-        ) AS latest_pct
-        FROM coatings c
-        WHERE c.status = 'in_service'
-        ORDER BY c.bridge_id, c.code
-        """
-    )
-    horizon_end = add_months(parse_date(as_of, "as_of"), horizon_years * 12).isoformat()
+    horizon_years = require_horizon_years(horizon_years)
+    rows = store.rows_with_latest("coatings", "coating_readings", "coating_id", "breakdown_pct")
+    horizon_end = life_due_on(as_of, "as_of", horizon_years)
     items: list[dict[str, Any]] = []
     for row in rows:
-        latest = row.pop("latest_pct")
+        latest = row.pop("latest_value")
         assessed = _assess(row, float(latest) if latest is not None else None, as_of)
         if assessed["state"] == "breakdown_alert" or assessed["recoat_due_on"] <= horizon_end:
             items.append(assessed)

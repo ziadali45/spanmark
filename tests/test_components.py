@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from spanmark import bearings, coatings, components, joints
+from spanmark import barriers, bearings, cables, coatings, components, drainage, joints
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
 
@@ -44,6 +44,61 @@ def _seed(store: Store) -> int:
         dry_film_um=240,
         condition=4,
     )
+    cable = cables.register_cable(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="S-1",
+        plane="double_edge",
+        anchor_location="deck chainage 42",
+        strand_count=37,
+        design_tension_kn=2000.0,
+        installed_on="2010-05-01",
+        condition=6,
+    )
+    cables.record_tension(
+        store,
+        actor=ACTOR,
+        cable_id=int(cable["id"]),
+        measured_on="2025-12-01",
+        tension_kn=2600.0,
+        broken_wires=0,
+        measured_by="sam",
+    )
+    drainage.register_drainage(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="D-1",
+        kind="gully",
+        location="deck",
+        catchment_m2=500.0,
+        runoff_coefficient=0.9,
+        capacity_l_s=1.0,
+        installed_on="2010-01-01",
+        condition=3,
+    )
+    barrier = barriers.register_barrier(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="P-1",
+        side="north",
+        barrier_type="steel_beam",
+        containment="N1",
+        length_m=100.0,
+        height_m=0.6,
+        installed_on="2010-01-01",
+        condition=5,
+    )
+    barriers.record_impact(
+        store,
+        actor=ACTOR,
+        barrier_id=int(barrier["id"]),
+        struck_on="2025-12-15",
+        damaged_length_m=10.0,
+        reported_by="sam",
+    )
     return bridge_id
 
 
@@ -53,9 +108,21 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["joints_needing_attention"] == 1
     assert result["bearings_urgent"] == 1
     assert result["coatings_urgent"] == 1
+    assert result["cables_urgent"] == 1
+    assert result["drainage_needing_attention"] == 1
+    assert result["barriers_needing_attention"] == 1
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
-        {"bridge_id": bridge_id, "joints": 1, "bearings": 1, "coatings": 1, "total": 3}
+        {
+            "bridge_id": bridge_id,
+            "joints": 1,
+            "bearings": 1,
+            "coatings": 1,
+            "cables": 1,
+            "drainage": 1,
+            "barriers": 1,
+            "total": 6,
+        }
     ]
 
 

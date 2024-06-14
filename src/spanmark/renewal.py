@@ -10,8 +10,8 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import forecast
-from spanmark.errors import ValidationError
 from spanmark.store import Store
+from spanmark.validation import require_horizon_years
 
 # Planning renewal rates, cents per unit of element quantity.
 RENEWAL_RATES_CENTS: dict[str, int] = {
@@ -34,8 +34,7 @@ DEFAULT_RENEWAL_CENTS = 200_000
 def renewal_candidates(
     store: Store, *, horizon_years: int = 10, threshold_pct: float = 15.0
 ) -> list[dict[str, Any]]:
-    if horizon_years < 0 or horizon_years > 50:
-        raise ValidationError("horizon_years must be between 0 and 50")
+    horizon_years = require_horizon_years(horizon_years)
     elements = store.fetch_all(
         """
         SELECT e.*, s.number AS span_number, b.code AS bridge_code,
