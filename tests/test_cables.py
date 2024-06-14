@@ -1,0 +1,138 @@
+"""Stay cables: tension drift states and wire-break attention."""
+
+from __future__ import annotations
+
+import pytest
+
+from spanmark import cables
+from spanmark.errors import ConflictError, ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+
+def _cable(store: Store, bridge_id: int, code: str = "S1") -> int:
+    row = cables.register_cable(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code=code,
+        plane="double_edge",
+        anchor_location="deck chainage 42",
+        strand_count=37,
+        design_tension_kn=2000.0,
+        installed_on="2010-05-01",
+        condition=8,
+    )
+    return int(row["id"])
+
+
+def _reading(store: Store, cable_id: int, tension: float, broken: int = 0) -> None:
+    cables.record_tension(
+        store,
+        actor=ACTOR,
+        cable_id=cable_id,
+        measured_on="2026-01-01",
+        tension_kn=tension,
+        broken_wires=broken,
+        measured_by="sam",
+    )
+
+
+def test_tension_deviation_is_signed_and_exact() -> None:
+    assert cables.tension_deviation_pct(2000.0, 2200.0) == 10.0
+    assert cables.tension_deviation_pct(2000.0, 1700.0) == -15.0
+    assert cables.tension_deviation_pct(2000.0, 2000.0) == 0.0
+
+
+def test_cable_without_reading_is_unmeasured_not_healthy(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    cable_id = _cable(store, bridge_id)
+    assessed = cables.cable_assessment(store, cable_id)
+    assert assessed["state"] == "no_reading"
+    assert assessed["deviation_pct"] is None
+    attention = cables.cable_attention(store)
+    assert attention["cables_checked"] == 1
+    assert attention["needing_attention"] == 1
+
+
+def test_tension_states_at_tolerance_boundary(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    cable_id = _cable(store, bridge_id)
+    _reading(store, cable_id, 2200.0)
+    assert cables.cable_assessment(store, cable_id)["state"] == "within_tolerance"
+    _reading(store, cable_id, 2202.0)
+    assessed = cables.cable_assessment(store, cable_id)
+    assert assessed["state"] == "over_tensioned"
+    assert assessed["deviation_pct"] == 10.1
+    _reading(store, cable_id, 1700.0)
+    assert cables.cable_assessment(store, cable_id)["state"] == "under_tensioned"
+
+
+def test_wire_breaks_outrank_tension_state(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    cable_id = _cable(store, bridge_id)
+    _reading(store, cable_id, 2000.0, broken=1)
+    assert cables.cable_assessment(store, cable_id)["state"] == "monitor"
+    _reading(store, cable_id, 2000.0, broken=3)
+    assessed = cables.cable_assessment(store, cable_id)
+    assert assessed["state"] == "wire_breaks"
+    assert assessed["broken_wires"] == 3
+
+
+def test_duplicate_code_and_bad_plane_refused(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    _cable(store, bridge_id)
+    with pytest.raises(ConflictError, match="cable code S1 already exists on bridge"):
+        _cable(store, bridge_id)
+    with pytest.raises(ValidationError, match="plane must be one of"):
+        cables.register_cable(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge_id,
+            code="S2",
+            plane="diagonal",
+            anchor_location="deck",
+            strand_count=10,
+            design_tension_kn=1000.0,
+            installed_on="2010-05-01",
+            condition=8,
+        )
+
+
+def test_replaced_cable_leaves_attention_and_refuses_readings(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    cable_id = _cable(store, bridge_id)
+    _reading(store, cable_id, 2600.0)
+    assert cables.cable_attention(store)["needing_attention"] == 1
+    cables.transition_cable(store, actor=ACTOR, cable_id=cable_id, status="replaced")
+    attention = cables.cable_attention(store)
+    assert attention["cables_checked"] == 0
+    assert attention["needing_attention"] == 0
+    with pytest.raises(ValidationError, match="stay cable is replaced, not in service"):
+        _reading(store, cable_id, 2000.0)
+    assert [row["code"] for row in cables.list_cables(store, bridge_id)] == ["S1"]
+
+
+def test_fan_summary_totals_by_plane_and_worst_deviation(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    first = _cable(store, bridge_id, "S1")
+    second = _cable(store, bridge_id, "S2")
+    _cable(store, bridge_id, "S3")
+    _reading(store, first, 2600.0)
+    _reading(store, second, 1900.0)
+    summary = cables.fan_summary(store, bridge_id)
+    assert summary["cables_in_service"] == 3
+    assert summary["unmeasured_cables"] == 1
+    assert summary["states"] == {"over_tensioned": 1, "within_tolerance": 1, "no_reading": 1}
+    assert summary["planes"] == [
+        {
+            "plane": "double_edge",
+            "cables": 3,
+            "design_tension_kn": 6000.0,
+            "measured_tension_kn": 4500.0,
+            "measured_cables": 2,
+        }
+    ]
+    worst = summary["worst_deviation"]
+    assert worst["code"] == "S1"
+    assert worst["deviation_pct"] == 30.0

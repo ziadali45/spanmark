@@ -38,10 +38,7 @@ def create_crew(
         "home_base": require_text(home_base, "home_base"),
         "active": 1,
     }
-    with store.transaction():
-        detail = str(values["code"])
-        conflict = f"crew code {values['code']} already exists"
-        return store.create_unique("crews", values, actor, "crew", detail, conflict)
+    return store.create_coded("crews", values, actor, "crew", "crew")
 
 
 def book_crew(
@@ -85,16 +82,9 @@ def book_crew(
 
 def transition_booking(store: Store, *, actor: str, booking_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", BOOKING_STATUSES)
-    with store.transaction():
-        return store.transition_status(
-            "crew_bookings",
-            booking_id,
-            status,
-            actor,
-            "crew_booking",
-            BOOKING_TRANSITIONS,
-            "booking",
-        )
+    return store.transition_status(
+        "crew_bookings", booking_id, status, actor, "crew_booking", BOOKING_TRANSITIONS, "booking"
+    )
 
 
 def crew_schedule(

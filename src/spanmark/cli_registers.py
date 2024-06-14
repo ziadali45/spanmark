@@ -6,7 +6,17 @@ domain module; derivations stay in the domain layer.
 
 from __future__ import annotations
 
-from spanmark import bearings, coatings, components, joints
+from spanmark import (
+    barriers,
+    bearings,
+    cables,
+    coatings,
+    components,
+    drainage,
+    joints,
+    registers,
+    trends,
+)
 from spanmark.cli import (
     Subparsers,
     _choice,
@@ -17,7 +27,7 @@ from spanmark.cli import (
     _required,
     _required_float,
     _required_int,
-    delegate,
+    forward,
 )
 
 
@@ -40,43 +50,37 @@ def add_joint_commands(subparsers: Subparsers) -> None:
     _required(assess, "--as-of")
     attention = _leaf(group, "attention", "joint_attention")
     _required(attention, "--as-of")
+    status = _leaf(group, "status", "joint_status")
+    _ids(status, "joint_id")
+    _choice(status, "status", joints.JOINT_STATUSES)
 
 
-delegate(
+forward(
     "joint_add",
-    lambda store, args: joints.register_joint(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        code=args.code,
-        location=args.location,
-        joint_type=args.type,
-        movement_capacity_mm=args.capacity_mm,
-        installed_on=args.installed_on,
-        condition=args.condition,
-    ),
+    joints.register_joint,
+    "actor",
+    "bridge_id",
+    "code",
+    "location",
+    "installed_on",
+    "condition",
+    joint_type="type",
+    movement_capacity_mm="capacity_mm",
 )
-delegate(
+forward(
     "joint_reading",
-    lambda store, args: joints.record_reading(
-        store,
-        actor=args.actor,
-        joint_id=args.joint_id,
-        measured_on=args.measured_on,
-        gap_mm=args.gap_mm,
-        temperature_c=args.temperature_c,
-        measured_by=args.measured_by,
-    ),
+    joints.record_reading,
+    "actor",
+    "joint_id",
+    "measured_on",
+    "gap_mm",
+    "temperature_c",
+    "measured_by",
 )
-delegate("joint_list", lambda store, args: joints.list_joints(store, args.bridge_id))
-delegate(
-    "joint_assess",
-    lambda store, args: joints.joint_assessment(store, args.joint_id, as_of=args.as_of),
-)
-delegate(
-    "joint_attention",
-    lambda store, args: joints.joints_needing_attention(store, as_of=args.as_of),
-)
+forward("joint_list", joints.list_joints, ".bridge_id")
+forward("joint_assess", joints.joint_assessment, ".joint_id", "as_of")
+forward("joint_attention", joints.joints_needing_attention, "as_of")
+forward("joint_status", joints.transition_joint, "actor", "joint_id", "status")
 
 
 def add_bearing_commands(subparsers: Subparsers) -> None:
@@ -99,46 +103,38 @@ def add_bearing_commands(subparsers: Subparsers) -> None:
     programme = _leaf(group, "programme", "bearing_programme")
     _required(programme, "--as-of")
     _int_default(programme, "--horizon-years", 10)
+    status = _leaf(group, "status", "bearing_status")
+    _ids(status, "bearing_id")
+    _choice(status, "status", registers.COMPONENT_STATUSES)
 
 
-delegate(
+forward(
     "bearing_add",
-    lambda store, args: bearings.register_bearing(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        code=args.code,
-        location=args.location,
-        bearing_type=args.type,
-        installed_on=args.installed_on,
-        design_life_years=args.design_life_years,
-        vertical_capacity_kn=args.vertical_capacity_kn,
-        condition=args.condition,
-    ),
+    bearings.register_bearing,
+    "actor",
+    "bridge_id",
+    "code",
+    "location",
+    "installed_on",
+    "design_life_years",
+    "vertical_capacity_kn",
+    "condition",
+    bearing_type="type",
 )
-delegate(
+forward(
     "bearing_reading",
-    lambda store, args: bearings.record_offset(
-        store,
-        actor=args.actor,
-        bearing_id=args.bearing_id,
-        measured_on=args.measured_on,
-        offset_mm=args.offset_mm,
-        rotation_mrad=args.rotation_mrad,
-        measured_by=args.measured_by,
-    ),
+    bearings.record_offset,
+    "actor",
+    "bearing_id",
+    "measured_on",
+    "offset_mm",
+    "rotation_mrad",
+    "measured_by",
 )
-delegate("bearing_list", lambda store, args: bearings.list_bearings(store, args.bridge_id))
-delegate(
-    "bearing_assess",
-    lambda store, args: bearings.bearing_assessment(store, args.bearing_id, as_of=args.as_of),
-)
-delegate(
-    "bearing_programme",
-    lambda store, args: bearings.replacement_programme(
-        store, as_of=args.as_of, horizon_years=args.horizon_years
-    ),
-)
+forward("bearing_list", bearings.list_bearings, ".bridge_id")
+forward("bearing_assess", bearings.bearing_assessment, ".bearing_id", "as_of")
+forward("bearing_programme", bearings.replacement_programme, "as_of", "horizon_years")
+forward("bearing_status", bearings.transition_bearing, "actor", "bearing_id", "status")
 
 
 def add_coating_commands(subparsers: Subparsers) -> None:
@@ -161,46 +157,38 @@ def add_coating_commands(subparsers: Subparsers) -> None:
     programme = _leaf(group, "programme", "coating_programme")
     _required(programme, "--as-of")
     _int_default(programme, "--horizon-years", 10)
+    status = _leaf(group, "status", "coating_status")
+    _ids(status, "coating_id")
+    _choice(status, "status", registers.COMPONENT_STATUSES)
 
 
-delegate(
+forward(
     "coating_add",
-    lambda store, args: coatings.register_coating(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        code=args.code,
-        zone=args.zone,
-        system=args.system,
-        applied_on=args.applied_on,
-        expected_life_years=args.expected_life_years,
-        area_m2=args.area_m2,
-        dry_film_um=args.dry_film_um,
-        condition=args.condition,
-    ),
+    coatings.register_coating,
+    "actor",
+    "bridge_id",
+    "code",
+    "zone",
+    "system",
+    "applied_on",
+    "expected_life_years",
+    "area_m2",
+    "dry_film_um",
+    "condition",
 )
-delegate(
+forward(
     "coating_reading",
-    lambda store, args: coatings.record_breakdown(
-        store,
-        actor=args.actor,
-        coating_id=args.coating_id,
-        measured_on=args.measured_on,
-        breakdown_pct=args.breakdown_pct,
-        measured_by=args.measured_by,
-    ),
+    coatings.record_breakdown,
+    "actor",
+    "coating_id",
+    "measured_on",
+    "breakdown_pct",
+    "measured_by",
 )
-delegate("coating_list", lambda store, args: coatings.list_coatings(store, args.bridge_id))
-delegate(
-    "coating_assess",
-    lambda store, args: coatings.coating_assessment(store, args.coating_id, as_of=args.as_of),
-)
-delegate(
-    "coating_programme",
-    lambda store, args: coatings.recoat_programme(
-        store, as_of=args.as_of, horizon_years=args.horizon_years
-    ),
-)
+forward("coating_list", coatings.list_coatings, ".bridge_id")
+forward("coating_assess", coatings.coating_assessment, ".coating_id", "as_of")
+forward("coating_programme", coatings.recoat_programme, "as_of", "horizon_years")
+forward("coating_status", coatings.transition_coating, "actor", "coating_id", "status")
 
 
 def add_component_commands(subparsers: Subparsers) -> None:
@@ -210,15 +198,174 @@ def add_component_commands(subparsers: Subparsers) -> None:
     cashflow = _leaf(group, "cashflow", "component_cashflow")
     _required(cashflow, "--as-of")
     _int_default(cashflow, "--horizon-years", 10)
+    trend = _leaf(group, "trend", "component_trend")
+    _choice(trend, "register", trends.REGISTERS)
+    _ids(trend, "component_id")
 
 
-delegate(
-    "component_attention",
-    lambda store, args: components.component_attention(store, as_of=args.as_of),
+forward("component_attention", components.component_attention, "as_of")
+forward("component_cashflow", components.renewal_cashflow, "as_of", "horizon_years")
+forward("component_trend", trends.component_trend, ".register", ".component_id")
+
+
+def add_drainage_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "drainage")
+    add = _leaf(group, "add", "drainage_add")
+    _ids(add, "bridge_id")
+    _required(add, "--code", "--location", "--installed-on")
+    _choice(add, "--kind", drainage.DRAINAGE_KINDS, required=True)
+    _required_float(add, "--catchment-m2", "--runoff-coefficient", "--capacity-l-s")
+    _required_int(add, "--condition")
+    reading = _leaf(group, "reading", "drainage_reading")
+    _ids(reading, "drainage_id")
+    _required(reading, "--measured-on", "--measured-by")
+    _required_float(reading, "--blockage-pct")
+    listing = _leaf(group, "list", "drainage_list")
+    _ids(listing, "bridge_id")
+    assess = _leaf(group, "assess", "drainage_assess")
+    _ids(assess, "drainage_id")
+    _leaf(group, "attention", "drainage_attention")
+    status = _leaf(group, "status", "drainage_status")
+    _ids(status, "drainage_id")
+    _choice(status, "status", registers.COMPONENT_STATUSES)
+
+
+forward(
+    "drainage_add",
+    drainage.register_drainage,
+    "actor",
+    "bridge_id",
+    "code",
+    "kind",
+    "location",
+    "catchment_m2",
+    "runoff_coefficient",
+    "capacity_l_s",
+    "installed_on",
+    "condition",
 )
-delegate(
-    "component_cashflow",
-    lambda store, args: components.renewal_cashflow(
-        store, as_of=args.as_of, horizon_years=args.horizon_years
-    ),
+forward(
+    "drainage_reading",
+    drainage.record_blockage,
+    "actor",
+    "drainage_id",
+    "measured_on",
+    "blockage_pct",
+    "measured_by",
 )
+forward("drainage_list", drainage.list_drainage, ".bridge_id")
+forward("drainage_assess", drainage.drainage_assessment, ".drainage_id")
+forward("drainage_attention", drainage.drainage_attention)
+forward("drainage_status", drainage.transition_drainage, "actor", "drainage_id", "status")
+
+
+def add_barrier_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "barrier")
+    add = _leaf(group, "add", "barrier_add")
+    _ids(add, "bridge_id")
+    _required(add, "--code", "--installed-on")
+    _choice(add, "--side", barriers.SIDES, required=True)
+    _choice(add, "--type", barriers.BARRIER_TYPES, required=True)
+    _choice(add, "--containment", barriers.CONTAINMENT, required=True)
+    _required_float(add, "--length-m", "--height-m")
+    _required_int(add, "--condition")
+    impact = _leaf(group, "impact", "barrier_impact")
+    _ids(impact, "barrier_id")
+    _required(impact, "--struck-on", "--reported-by")
+    _required_float(impact, "--damaged-length-m")
+    repair = _leaf(group, "repair", "barrier_repair")
+    _ids(repair, "impact_id")
+    _required(repair, "--repaired-on")
+    listing = _leaf(group, "list", "barrier_list")
+    _ids(listing, "bridge_id")
+    assess = _leaf(group, "assess", "barrier_assess")
+    _ids(assess, "barrier_id")
+    _leaf(group, "attention", "barrier_attention")
+    status = _leaf(group, "status", "barrier_status")
+    _ids(status, "barrier_id")
+    _choice(status, "status", registers.COMPONENT_STATUSES)
+
+
+forward(
+    "barrier_add",
+    barriers.register_barrier,
+    "actor",
+    "bridge_id",
+    "code",
+    "side",
+    "containment",
+    "length_m",
+    "height_m",
+    "installed_on",
+    "condition",
+    barrier_type="type",
+)
+forward(
+    "barrier_impact",
+    barriers.record_impact,
+    "actor",
+    "barrier_id",
+    "struck_on",
+    "damaged_length_m",
+    "reported_by",
+)
+forward("barrier_repair", barriers.repair_impact, "actor", "impact_id", "repaired_on")
+forward("barrier_list", barriers.list_barriers, ".bridge_id")
+forward("barrier_assess", barriers.barrier_assessment, ".barrier_id")
+forward("barrier_attention", barriers.barrier_attention)
+forward("barrier_status", barriers.transition_barrier, "actor", "barrier_id", "status")
+
+
+def add_cable_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "cable")
+    add = _leaf(group, "add", "cable_add")
+    _ids(add, "bridge_id")
+    _required(add, "--code", "--anchor-location", "--installed-on")
+    _choice(add, "--plane", cables.CABLE_PLANES, required=True)
+    _required_int(add, "--strand-count", "--condition")
+    _required_float(add, "--design-tension-kn")
+    reading = _leaf(group, "reading", "cable_reading")
+    _ids(reading, "cable_id")
+    _required(reading, "--measured-on", "--measured-by")
+    _required_float(reading, "--tension-kn")
+    _required_int(reading, "--broken-wires")
+    listing = _leaf(group, "list", "cable_list")
+    _ids(listing, "bridge_id")
+    assess = _leaf(group, "assess", "cable_assess")
+    _ids(assess, "cable_id")
+    _leaf(group, "attention", "cable_attention")
+    fan = _leaf(group, "fan", "cable_fan")
+    _ids(fan, "bridge_id")
+    status = _leaf(group, "status", "cable_status")
+    _ids(status, "cable_id")
+    _choice(status, "status", registers.COMPONENT_STATUSES)
+
+
+forward(
+    "cable_add",
+    cables.register_cable,
+    "actor",
+    "bridge_id",
+    "code",
+    "plane",
+    "anchor_location",
+    "strand_count",
+    "design_tension_kn",
+    "installed_on",
+    "condition",
+)
+forward(
+    "cable_reading",
+    cables.record_tension,
+    "actor",
+    "cable_id",
+    "measured_on",
+    "tension_kn",
+    "broken_wires",
+    "measured_by",
+)
+forward("cable_list", cables.list_cables, ".bridge_id")
+forward("cable_assess", cables.cable_assessment, ".cable_id")
+forward("cable_attention", cables.cable_attention)
+forward("cable_fan", cables.fan_summary, ".bridge_id")
+forward("cable_status", cables.transition_cable, "actor", "cable_id", "status")

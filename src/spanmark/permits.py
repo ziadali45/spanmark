@@ -85,17 +85,17 @@ def issue_permit(
             "status": "issued",
             "fee_cents": fee_cents(gross, float(posted) if posted is not None else None),
         }
-        detail = str(values["code"])
         conflict = f"permit code {values['code']} already exists"
-        return store.create_unique("permits", values, actor, "permit", detail, conflict, "issue")
+        return store.create_unique(
+            "permits", values, actor, "permit", conflict=conflict, action="issue"
+        )
 
 
 def transition_permit(store: Store, *, actor: str, permit_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", PERMIT_STATUSES)
-    with store.transaction():
-        return store.transition_status(
-            "permits", permit_id, status, actor, "permit", PERMIT_TRANSITIONS, "permit"
-        )
+    return store.transition_status(
+        "permits", permit_id, status, actor, "permit", PERMIT_TRANSITIONS, "permit"
+    )
 
 
 def list_permits(

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from spanmark import (
+    allocation,
     budgets,
     closures,
     csv_transfer,
@@ -43,6 +44,7 @@ from spanmark.cli import (
     _required_int,
     command,
     delegate,
+    forward,
 )
 from spanmark.errors import EnvironmentError_
 from spanmark.store import Store
@@ -70,51 +72,29 @@ def add_inspection_commands(subparsers: Subparsers) -> None:
     _required(overdue, "--as-of")
 
 
-delegate(
+forward(
     "inspection_schedule",
-    lambda store, args: inspections.schedule_inspection(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        kind=args.kind,
-        inspector=args.inspector,
-        scheduled_on=args.scheduled_on,
-        due_on=args.due_on,
-    ),
+    inspections.schedule_inspection,
+    "actor",
+    "bridge_id",
+    "kind",
+    "inspector",
+    "scheduled_on",
+    "due_on",
 )
-delegate(
-    "inspection_start",
-    lambda store, args: inspections.start_inspection(
-        store, actor=args.actor, inspection_id=args.inspection_id
-    ),
-)
-delegate(
-    "inspection_cancel",
-    lambda store, args: inspections.cancel_inspection(
-        store, actor=args.actor, inspection_id=args.inspection_id
-    ),
-)
-delegate(
+forward("inspection_start", inspections.start_inspection, "actor", "inspection_id")
+forward("inspection_cancel", inspections.cancel_inspection, "actor", "inspection_id")
+forward(
     "inspection_complete",
-    lambda store, args: inspections.complete_inspection(
-        store,
-        actor=args.actor,
-        inspection_id=args.inspection_id,
-        completed_on=args.completed_on,
-        condition=args.condition,
-        notes=args.notes,
-    ),
+    inspections.complete_inspection,
+    "actor",
+    "inspection_id",
+    "completed_on",
+    "condition",
+    "notes",
 )
-delegate(
-    "inspection_list",
-    lambda store, args: inspections.list_inspections(
-        store, bridge_id=args.bridge_id, status=args.status
-    ),
-)
-delegate(
-    "inspection_overdue",
-    lambda store, args: inspections.overdue_inspections(store, as_of=args.as_of),
-)
+forward("inspection_list", inspections.list_inspections, "bridge_id", "status")
+forward("inspection_overdue", inspections.overdue_inspections, "as_of")
 
 
 def add_defect_commands(subparsers: Subparsers) -> None:
@@ -148,21 +128,8 @@ delegate(
         inspection_id=args.inspection_id,
     ),
 )
-delegate(
-    "defect_status",
-    lambda store, args: defects.transition_defect(
-        store, actor=args.actor, defect_id=args.defect_id, status=args.status
-    ),
-)
-delegate(
-    "defect_list",
-    lambda store, args: defects.list_defects(
-        store,
-        bridge_id=args.bridge_id,
-        status=args.status,
-        max_severity=args.max_severity,
-    ),
-)
+forward("defect_status", defects.transition_defect, "actor", "defect_id", "status")
+forward("defect_list", defects.list_defects, "bridge_id", "status", "max_severity")
 
 
 def add_rating_commands(subparsers: Subparsers) -> None:
@@ -183,20 +150,18 @@ def add_rating_commands(subparsers: Subparsers) -> None:
     _int_default(expiring, "--within-days", 90)
 
 
-delegate(
+forward(
     "rating_record",
-    lambda store, args: ratings.record_rating(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        method=args.method,
-        inventory_t=args.inventory_t,
-        operating_t=args.operating_t,
-        posted_t=args.posted_t,
-        engineer=args.engineer,
-        effective_on=args.effective_on,
-        expires_on=args.expires_on,
-    ),
+    ratings.record_rating,
+    "actor",
+    "bridge_id",
+    "method",
+    "inventory_t",
+    "operating_t",
+    "posted_t",
+    "engineer",
+    "effective_on",
+    "expires_on",
 )
 
 
@@ -208,13 +173,8 @@ def _rating_current(store: Store, args: argparse.Namespace) -> Any:
     return result
 
 
-delegate("rating_list", lambda store, args: ratings.list_ratings(store, args.bridge_id))
-delegate(
-    "rating_expiring",
-    lambda store, args: ratings.expiring_ratings(
-        store, as_of=args.as_of, within_days=args.within_days
-    ),
-)
+forward("rating_list", ratings.list_ratings, ".bridge_id")
+forward("rating_expiring", ratings.expiring_ratings, "as_of", "within_days")
 
 
 def add_work_commands(subparsers: Subparsers) -> None:
@@ -256,28 +216,16 @@ delegate(
         planned_end=args.planned_end,
     ),
 )
-delegate(
-    "work_approve",
-    lambda store, args: work_orders.approve_work_order(
-        store, actor=args.actor, order_id=args.order_id
-    ),
-)
-delegate(
+forward("work_approve", work_orders.approve_work_order, "actor", "order_id")
+forward(
     "work_assign",
-    lambda store, args: work_orders.assign_contractor(
-        store,
-        actor=args.actor,
-        order_id=args.order_id,
-        contractor_id=args.contractor_id,
-        start_on=args.start_on,
-    ),
+    work_orders.assign_contractor,
+    "actor",
+    "order_id",
+    "contractor_id",
+    "start_on",
 )
-delegate(
-    "work_start",
-    lambda store, args: work_orders.start_work_order(
-        store, actor=args.actor, order_id=args.order_id
-    ),
-)
+forward("work_start", work_orders.start_work_order, "actor", "order_id")
 delegate(
     "work_complete",
     lambda store, args: work_orders.complete_work_order(
@@ -288,18 +236,8 @@ delegate(
         completed_on=args.completed_on,
     ),
 )
-delegate(
-    "work_cancel",
-    lambda store, args: work_orders.cancel_work_order(
-        store, actor=args.actor, order_id=args.order_id
-    ),
-)
-delegate(
-    "work_list",
-    lambda store, args: work_orders.list_work_orders(
-        store, bridge_id=args.bridge_id, status=args.status, priority=args.priority
-    ),
-)
+forward("work_cancel", work_orders.cancel_work_order, "actor", "order_id")
+forward("work_list", work_orders.list_work_orders, "bridge_id", "status", "priority")
 
 
 def add_closure_commands(subparsers: Subparsers) -> None:
@@ -323,18 +261,16 @@ def add_closure_commands(subparsers: Subparsers) -> None:
     _optional(listing, "--on-date")
 
 
-delegate(
+forward(
     "closure_plan",
-    lambda store, args: closures.plan_closure(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        kind=args.kind,
-        starts_on=args.starts_on,
-        ends_on=args.ends_on,
-        reason=args.reason,
-        detour=args.detour,
-    ),
+    closures.plan_closure,
+    "actor",
+    "bridge_id",
+    "kind",
+    "starts_on",
+    "ends_on",
+    "reason",
+    "detour",
 )
 
 
@@ -350,12 +286,7 @@ def _closure_transition(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-delegate(
-    "closure_list",
-    lambda store, args: closures.list_closures(
-        store, bridge_id=args.bridge_id, status=args.status, on_date=args.on_date
-    ),
-)
+forward("closure_list", closures.list_closures, "bridge_id", "status", "on_date")
 
 
 def add_budget_commands(subparsers: Subparsers) -> None:
@@ -378,10 +309,7 @@ delegate(
         allocated_cents=parse_cents(args.allocated, "allocated"),
     ),
 )
-delegate(
-    "budget_list",
-    lambda store, args: budgets.budget_utilisation(store, fiscal_year=args.fiscal_year),
-)
+forward("budget_list", budgets.budget_utilisation, "fiscal_year")
 
 
 def add_report_commands(subparsers: Subparsers) -> None:
@@ -406,14 +334,11 @@ def add_report_commands(subparsers: Subparsers) -> None:
         _optional(_leaf(data, leaf_name, command_name), argument)
 
 
-delegate("report_summary", lambda store, args: reports.network_summary(store, as_of=args.as_of))
-delegate("report_condition", lambda store, args: reports.condition_by_element_kind(store))
-delegate("report_health", lambda store, args: reports.bridge_health(store, args.bridge_id))
-delegate(
-    "report_audit",
-    lambda store, args: reports.audit_trail(store, entity=args.entity, limit=args.limit),
-)
-delegate("data_export", lambda store, args: transfer.export_json(store))
+forward("report_summary", reports.network_summary, "as_of")
+forward("report_condition", reports.condition_by_element_kind)
+forward("report_health", reports.bridge_health, ".bridge_id")
+forward("report_audit", reports.audit_trail, "entity", "limit")
+forward("data_export", transfer.export_json)
 
 
 @command("data_import")
@@ -453,19 +378,17 @@ def add_permit_commands(subparsers: Subparsers) -> None:
     _choice(listing, "--status", permits.PERMIT_STATUSES)
 
 
-delegate(
+forward(
     "permit_issue",
-    lambda store, args: permits.issue_permit(
-        store,
-        actor=args.actor,
-        code=args.code,
-        bridge_id=args.bridge_id,
-        vehicle=args.vehicle,
-        gross_t=args.gross_t,
-        axle_t=args.axle_t,
-        valid_from=args.valid_from,
-        valid_to=args.valid_to,
-    ),
+    permits.issue_permit,
+    "actor",
+    "code",
+    "bridge_id",
+    "vehicle",
+    "gross_t",
+    "axle_t",
+    "valid_from",
+    "valid_to",
 )
 
 
@@ -478,10 +401,7 @@ def _permit_transition(store: Store, args: argparse.Namespace) -> Any:
     )
 
 
-delegate(
-    "permit_list",
-    lambda store, args: permits.list_permits(store, bridge_id=args.bridge_id, status=args.status),
-)
+forward("permit_list", permits.list_permits, "bridge_id", "status")
 
 
 def add_finding_commands(subparsers: Subparsers) -> None:
@@ -500,29 +420,25 @@ def add_finding_commands(subparsers: Subparsers) -> None:
     _int_default(worst, "--limit", 20)
 
 
-delegate(
+forward(
     "finding_record",
-    lambda store, args: findings.record_finding(
-        store,
-        actor=args.actor,
-        inspection_id=args.inspection_id,
-        element_id=args.element_id,
-        condition=args.condition,
-        note=args.note,
-    ),
+    findings.record_finding,
+    "actor",
+    "inspection_id",
+    "element_id",
+    "condition",
+    "note",
 )
-delegate(
+forward(
     "finding_amend",
-    lambda store, args: findings.amend_finding(
-        store,
-        actor=args.actor,
-        finding_id=args.finding_id,
-        condition=args.condition,
-        note=args.note,
-    ),
+    findings.amend_finding,
+    "actor",
+    "finding_id",
+    "condition",
+    "note",
 )
-delegate("finding_list", lambda store, args: findings.list_findings(store, args.inspection_id))
-delegate("finding_worst", lambda store, args: findings.worst_elements(store, limit=args.limit))
+forward("finding_list", findings.list_findings, ".inspection_id")
+forward("finding_worst", findings.worst_elements, "limit")
 
 
 def add_forecast_commands(subparsers: Subparsers) -> None:
@@ -546,34 +462,18 @@ def add_forecast_commands(subparsers: Subparsers) -> None:
     _required(schedule, "--inspector", "--scheduled-on", "--due-on")
 
 
-delegate(
-    "forecast_element",
-    lambda store, args: forecast.element_forecast(store, args.element_id, years=args.years),
-)
-delegate(
-    "forecast_bridge",
-    lambda store, args: forecast.bridge_forecast(store, args.bridge_id, years=args.years),
-)
-delegate(
-    "forecast_severe",
-    lambda store, args: forecast.years_until_severe(
-        store, args.element_id, threshold_pct=args.threshold_pct
-    ),
-)
-delegate(
-    "programme_due",
-    lambda store, args: programme.due_bridges(store, kind=args.kind, as_of=args.as_of),
-)
-delegate(
+forward("forecast_element", forecast.element_forecast, ".element_id", "years")
+forward("forecast_bridge", forecast.bridge_forecast, ".bridge_id", "years")
+forward("forecast_severe", forecast.years_until_severe, ".element_id", "threshold_pct")
+forward("programme_due", programme.due_bridges, "kind", "as_of")
+forward(
     "programme_schedule",
-    lambda store, args: programme.schedule_programme(
-        store,
-        actor=args.actor,
-        kind=args.kind,
-        inspector=args.inspector,
-        scheduled_on=args.scheduled_on,
-        due_on=args.due_on,
-    ),
+    programme.schedule_programme,
+    "actor",
+    "kind",
+    "inspector",
+    "scheduled_on",
+    "due_on",
 )
 
 
@@ -591,16 +491,10 @@ def add_priority_commands(subparsers: Subparsers) -> None:
     _required(report, "--as-of")
 
 
-delegate(
-    "priority_defects",
-    lambda store, args: prioritisation.ranked_defects(store, as_of=args.as_of, limit=args.limit),
-)
-delegate("priority_backlog", lambda store, args: prioritisation.backlog_value(store))
-delegate(
-    "priority_work",
-    lambda store, args: prioritisation.ranked_work(store, as_of=args.as_of),
-)
-delegate("quality_report", lambda store, args: quality.quality_report(store, as_of=args.as_of))
+forward("priority_defects", prioritisation.ranked_defects, "as_of", "limit")
+forward("priority_backlog", prioritisation.backlog_value)
+forward("priority_work", prioritisation.ranked_work, "as_of")
+forward("quality_report", quality.quality_report, "as_of")
 
 
 def add_csv_commands(subparsers: Subparsers) -> None:
@@ -632,12 +526,9 @@ def _csv_import(store: Store, args: argparse.Namespace) -> Any:
     return {"imported_bridges": count}
 
 
-delegate("performance_contractors", lambda store, args: performance.contractor_performance(store))
-delegate("performance_inspectors", lambda store, args: performance.inspector_workload(store))
-delegate(
-    "performance_bridge_cost",
-    lambda store, args: performance.bridge_cost_history(store, args.bridge_id),
-)
+forward("performance_contractors", performance.contractor_performance)
+forward("performance_inspectors", performance.inspector_workload)
+forward("performance_bridge_cost", performance.bridge_cost_history, ".bridge_id")
 
 
 def add_portfolio_commands(subparsers: Subparsers) -> None:
@@ -659,30 +550,25 @@ def add_portfolio_commands(subparsers: Subparsers) -> None:
     digest = _leaf(planning_group, "digest", "planning_digest")
     _required(digest, "--as-of")
     _int_default(digest, "--horizon-days", 90)
+    allocate = _leaf(planning_group, "allocate", "planning_allocate")
+    _required(allocate, "--budget")
+    _optional_int(allocate, "--bridge-id")
 
 
-delegate("portfolio_owners", lambda store, args: portfolio.by_owner(store))
-delegate("portfolio_routes", lambda store, args: portfolio.by_route(store))
-delegate("portfolio_ages", lambda store, args: portfolio.age_bands(store, as_of=args.as_of))
-delegate("portfolio_materials", lambda store, args: portfolio.by_material(store))
-delegate("portfolio_oldest", lambda store, args: portfolio.oldest_bridges(store, limit=args.limit))
+forward("portfolio_owners", portfolio.by_owner)
+forward("portfolio_routes", portfolio.by_route)
+forward("portfolio_ages", portfolio.age_bands, "as_of")
+forward("portfolio_materials", portfolio.by_material)
+forward("portfolio_oldest", portfolio.oldest_bridges, "limit")
+forward("portfolio_longest", portfolio.longest_bridges, "limit")
+forward("planning_burn", planning.budget_burn, "fiscal_year", "as_of")
+forward("planning_calendar", planning.closure_calendar, "starts_on", "ends_on")
+forward("planning_digest", planning.due_digest, "as_of", "horizon_days")
 delegate(
-    "portfolio_longest",
-    lambda store, args: portfolio.longest_bridges(store, limit=args.limit),
-)
-delegate(
-    "planning_burn",
-    lambda store, args: planning.budget_burn(store, fiscal_year=args.fiscal_year, as_of=args.as_of),
-)
-delegate(
-    "planning_calendar",
-    lambda store, args: planning.closure_calendar(
-        store, starts_on=args.starts_on, ends_on=args.ends_on
-    ),
-)
-delegate(
-    "planning_digest",
-    lambda store, args: planning.due_digest(
-        store, as_of=args.as_of, horizon_days=args.horizon_days
+    "planning_allocate",
+    lambda store, args: allocation.allocate_budget(
+        store,
+        budget_cents=parse_cents(args.budget, "budget"),
+        bridge_id=args.bridge_id,
     ),
 )

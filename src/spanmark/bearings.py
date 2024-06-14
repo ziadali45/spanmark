@@ -13,13 +13,14 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.errors import ValidationError
+from spanmark.registers import component_values, reading_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
-    add_months,
+    life_due_on,
     parse_date,
     require_choice,
-    require_code,
     require_finite_range,
+    require_horizon_years,
     require_int_range,
     require_positive,
     require_text,
@@ -54,24 +55,19 @@ def register_bearing(
     vertical_capacity_kn: float,
     condition: int,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "bridge_id": bridge_id,
-        "code": require_code(code),
-        "location": require_text(location, "location"),
-        "bearing_type": require_choice(bearing_type, "bearing_type", BEARING_TYPES),
-        "installed_on": parse_date(installed_on, "installed_on").isoformat(),
-        "design_life_years": require_int_range(design_life_years, "design_life_years", 5, 100),
-        "vertical_capacity_kn": require_positive(
+    values = component_values(
+        bridge_id,
+        code,
+        condition,
+        location=require_text(location, "location"),
+        bearing_type=require_choice(bearing_type, "bearing_type", BEARING_TYPES),
+        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+        design_life_years=require_int_range(design_life_years, "design_life_years", 5, 100),
+        vertical_capacity_kn=require_positive(
             vertical_capacity_kn, "vertical_capacity_kn", max_value=200_000.0
         ),
-        "condition": require_int_range(condition, "condition", 0, 9),
-        "status": "in_service",
-    }
-    with store.transaction():
-        store.require_row("bridges", bridge_id)
-        detail = str(values["code"])
-        conflict = f"bearing code {values['code']} already exists on bridge {bridge_id}"
-        return store.create_unique("bearings", values, actor, "bearing", detail, conflict)
+    )
+    return store.create_on_bridge("bearings", values, actor, "bearing", label="bearing")
 
 
 def record_offset(
@@ -86,29 +82,43 @@ def record_offset(
 ) -> dict[str, Any]:
     offset_mm = require_finite_range(offset_mm, "offset_mm", -500, 500)
     rotation_mrad = require_finite_range(rotation_mrad, "rotation_mrad", -100, 100)
-    values: dict[str, Any] = {
-        "bearing_id": bearing_id,
-        "measured_on": parse_date(measured_on, "measured_on").isoformat(),
-        "offset_mm": float(offset_mm),
-        "rotation_mrad": float(rotation_mrad),
-        "measured_by": require_text(measured_by, "measured_by", max_length=120),
-    }
-    with store.transaction():
-        bearing = store.require_row("bearings", bearing_id)
-        if bearing["status"] != "in_service":
-            raise ValidationError(f"bearing is {bearing['status']}, not in service")
-        detail = f"offset {offset_mm:g} mm"
-        return store.create_row("bearing_readings", values, actor, "bearing_reading", detail)
+    values = reading_values(
+        "bearing_id",
+        bearing_id,
+        measured_on,
+        measured_by,
+        offset_mm=float(offset_mm),
+        rotation_mrad=float(rotation_mrad),
+    )
+    detail = f"offset {offset_mm:g} mm"
+    return store.create_reading(
+        "bearings",
+        bearing_id,
+        "bearing",
+        "bearing_readings",
+        values,
+        actor,
+        "bearing_reading",
+        detail,
+    )
 
 
 def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id)
-    return store.rows("bearings", "code", "bridge_id = ?", (bridge_id,))
+    return store.rows_on_bridge("bearings", bridge_id)
+
+
+def transition_bearing(store: Store, *, actor: str, bearing_id: int, status: str) -> dict[str, Any]:
+    """Retire a bearing as replaced or removed; it cannot return.
+
+    A replaced bearing leaves the replacement programme and stops
+    accepting offset readings; its successor is a new register
+    entry with its own design life.
+    """
+    return transition_component(store, "bearings", bearing_id, actor, status, "bearing")
 
 
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:
-    installed = parse_date(installed_on, "installed_on")
-    return add_months(installed, design_life_years * 12).isoformat()
+    return life_due_on(installed_on, "installed_on", design_life_years)
 
 
 _LATEST_OFFSET_SQL = """
@@ -168,8 +178,7 @@ def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str
 
 def replacement_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
     """Bearings due within the horizon, costed by due year."""
-    if horizon_years < 0 or horizon_years > 50:
-        raise ValidationError("horizon_years must be between 0 and 50")
+    horizon_years = require_horizon_years(horizon_years)
     rows = store.fetch_all(_LATEST_OFFSET_SQL, (None, None))
     assessed = [_assess(row, as_of) for row in rows]
     horizon_days = horizon_years * 366

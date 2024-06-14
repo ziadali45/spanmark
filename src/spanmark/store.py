@@ -52,6 +52,12 @@ TABLES = frozenset(
         "bearing_readings",
         "coatings",
         "coating_readings",
+        "drainage_assets",
+        "drainage_readings",
+        "barriers",
+        "barrier_impacts",
+        "stay_cables",
+        "cable_readings",
         "audit_log",
     }
 )
@@ -186,6 +192,35 @@ class Store:
             params = [*params, limit]
         return self.fetch_all(sql, params)
 
+    def rows_with_latest(
+        self, table: str, readings: str, foreign_key: str, value_column: str
+    ) -> list[dict[str, Any]]:
+        """In-service register rows with their latest reading value.
+
+        Component registers all ask the same question — current state
+        per asset from the newest reading — so the correlated
+        subquery lives once here. Identifiers come only from code
+        constants: tables are allowlisted, columns must be plain
+        names. The reading value arrives as ``latest_value``.
+        """
+        _identifier(table, TABLES, "table")
+        _identifier(readings, TABLES, "table")
+        for column in (foreign_key, value_column):
+            if _COLUMN.fullmatch(column) is None:
+                raise ValidationError(f"unknown column: {column}")
+        return self.fetch_all(
+            f"""
+            SELECT t.*, (
+                SELECT r.{value_column} FROM {readings} r
+                WHERE r.{foreign_key} = t.id
+                ORDER BY r.measured_on DESC, r.id DESC LIMIT 1
+            ) AS latest_value
+            FROM {table} t
+            WHERE t.status = 'in_service'
+            ORDER BY t.bridge_id, t.code
+            """
+        )
+
     def require_row(self, table: str, row_id: int) -> dict[str, Any]:
         """Fetch one row or raise NotFoundError naming the entity.
 
@@ -226,19 +261,101 @@ class Store:
         values: Mapping[str, Any],
         actor: str,
         entity: str,
-        detail: str,
-        conflict: str,
+        detail: str | None = None,
+        conflict: str = "",
         action: str = "create",
     ) -> dict[str, Any]:
         """create_row for registers with a uniqueness rule.
 
         A duplicate key is a domain conflict with the caller's
-        message, never a raw sqlite error leaking to the CLI.
+        message, never a raw sqlite error leaking to the CLI. The
+        audit detail defaults to the register code.
         """
+        if detail is None:
+            detail = str(values.get("code", ""))
         try:
             return self.create_row(table, values, actor, entity, detail, action)
         except sqlite3.IntegrityError:
             raise ConflictError(conflict) from None
+
+    def create_on_bridge(
+        self,
+        table: str,
+        values: Mapping[str, Any],
+        actor: str,
+        entity: str,
+        *,
+        label: str | None = None,
+        detail: str | None = None,
+        action: str = "create",
+    ) -> dict[str, Any]:
+        """Register a row that belongs to a bridge, atomically.
+
+        Bridge-scoped registers all share this tail: the bridge must
+        exist, the insert and its audit row commit together, and a
+        code that is unique per bridge reports a domain conflict
+        naming the register. ``label`` selects that unique-code
+        behaviour; without it the row is a plain audited create with
+        the caller's detail and action.
+        """
+        bridge_id = values["bridge_id"]
+        with self.transaction():
+            self.require_row("bridges", int(bridge_id))
+            if label is not None:
+                conflict = f"{label} code {values['code']} already exists on bridge {bridge_id}"
+                return self.create_unique(table, values, actor, entity, conflict=conflict)
+            return self.create_row(table, values, actor, entity, detail or "", action)
+
+    def create_coded(
+        self, table: str, values: Mapping[str, Any], actor: str, entity: str, label: str
+    ) -> dict[str, Any]:
+        """Register a row whose code is unique across the whole table.
+
+        Bridges, contractors, and crews are global registers: the
+        insert and its audit row commit together, and a repeated
+        code is a domain conflict naming the register, never a raw
+        database error.
+        """
+        with self.transaction():
+            conflict = f"{label} code {values['code']} already exists"
+            return self.create_unique(table, values, actor, entity, conflict=conflict)
+
+    def rows_on_bridge(
+        self, table: str, bridge_id: int, order: str = "code"
+    ) -> list[dict[str, Any]]:
+        """One bridge's register rows, refusing an unknown bridge.
+
+        Listing a register for a bridge that does not exist is a
+        not-found error, never an empty list that looks like "this
+        bridge has none".
+        """
+        self.require_row("bridges", bridge_id)
+        return self.rows(table, order, "bridge_id = ?", (bridge_id,))
+
+    def create_reading(
+        self,
+        parent_table: str,
+        parent_id: int,
+        label: str,
+        table: str,
+        values: Mapping[str, Any],
+        actor: str,
+        entity: str,
+        detail: str,
+        action: str = "create",
+    ) -> dict[str, Any]:
+        """Record a reading against an in-service parent asset.
+
+        Component readings share the guard: the parent must exist
+        and still be in service, checked inside the same transaction
+        as the insert so a status change cannot slip between the
+        check and the write. The refusal names the current status.
+        """
+        with self.transaction():
+            parent = self.require_row(parent_table, parent_id)
+            if parent["status"] != "in_service":
+                raise ValidationError(f"{label} is {parent['status']}, not in service")
+            return self.create_row(table, values, actor, entity, detail, action)
 
     def set_status(
         self, table: str, row_id: int, status: str, actor: str, entity: str, current: str
@@ -266,14 +383,17 @@ class Store:
     ) -> dict[str, Any]:
         """Guarded status move: read current, check the table, write.
 
-        Callers with side effects between check and write (bridge
-        retirement, closure activation) keep the manual sequence;
-        plain lifecycle moves go through here so the guard cannot be
-        forgotten.
+        The read, guard, update, and audit row are one transaction
+        here, so no caller can check against a status that changes
+        before the write. Callers with side effects between check
+        and write (bridge retirement, closure activation) keep the
+        manual sequence inside their own transaction, which this
+        joins when nested.
         """
-        current = str(self.require_row(table, row_id)["status"])
-        require_transition(transitions, label=label, current=current, target=status)
-        return self.set_status(table, row_id, status, actor, entity, current)
+        with self.transaction():
+            current = str(self.require_row(table, row_id)["status"])
+            require_transition(transitions, label=label, current=current, target=status)
+            return self.set_status(table, row_id, status, actor, entity, current)
 
     def update_row(
         self,

@@ -78,10 +78,9 @@ def report_defect(
 
 def transition_defect(store: Store, *, actor: str, defect_id: int, status: str) -> dict[str, Any]:
     require_choice(status, "status", DEFECT_STATUSES)
-    with store.transaction():
-        return store.transition_status(
-            "defects", defect_id, status, actor, "defect", DEFECT_TRANSITIONS, "defect"
-        )
+    return store.transition_status(
+        "defects", defect_id, status, actor, "defect", DEFECT_TRANSITIONS, "defect"
+    )
 
 
 def list_defects(

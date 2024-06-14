@@ -14,19 +14,27 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.registers import component_values, reading_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
     require_choice,
-    require_code,
     require_finite_range,
-    require_int_range,
     require_positive,
     require_text,
 )
 
 JOINT_TYPES = ("strip_seal", "modular", "finger", "sliding_plate", "asphaltic_plug", "open")
 JOINT_STATUSES = ("in_service", "sealed", "replaced", "removed")
+# Sealing is reversible maintenance, not retirement: a sealed joint
+# can return to service or still be replaced; replaced and removed
+# are terminal, as for every component register.
+JOINT_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "in_service": ("sealed", "replaced", "removed"),
+    "sealed": ("in_service", "replaced", "removed"),
+    "replaced": (),
+    "removed": (),
+}
 REFERENCE_TEMPERATURE_C = 20.0
 # Thermal expansion coefficient for steel and concrete decks, per C.
 THERMAL_COEFFICIENT = 12e-6
@@ -47,25 +55,20 @@ def register_joint(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "bridge_id": bridge_id,
-        "code": require_code(code),
-        "location": require_text(location, "location"),
-        "joint_type": require_choice(joint_type, "joint_type", JOINT_TYPES),
-        "movement_capacity_mm": require_positive(
+    values = component_values(
+        bridge_id,
+        code,
+        condition,
+        location=require_text(location, "location"),
+        joint_type=require_choice(joint_type, "joint_type", JOINT_TYPES),
+        movement_capacity_mm=require_positive(
             movement_capacity_mm, "movement_capacity_mm", max_value=2_000.0
         ),
-        "installed_on": parse_date(installed_on, "installed_on").isoformat(),
-        "condition": require_int_range(condition, "condition", 0, 9),
-        "status": "in_service",
-    }
-    with store.transaction():
-        store.require_row("bridges", bridge_id)
-        detail = str(values["code"])
-        conflict = f"joint code {values['code']} already exists on bridge {bridge_id}"
-        return store.create_unique(
-            "expansion_joints", values, actor, "expansion_joint", detail, conflict
-        )
+        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+    )
+    return store.create_on_bridge(
+        "expansion_joints", values, actor, "expansion_joint", label="joint"
+    )
 
 
 def record_reading(
@@ -80,24 +83,47 @@ def record_reading(
 ) -> dict[str, Any]:
     gap_mm = require_finite_range(gap_mm, "gap_mm", 0, 2_000)
     temperature_c = require_finite_range(temperature_c, "temperature_c", -40, 60)
-    values: dict[str, Any] = {
-        "joint_id": joint_id,
-        "measured_on": parse_date(measured_on, "measured_on").isoformat(),
-        "gap_mm": float(gap_mm),
-        "temperature_c": float(temperature_c),
-        "measured_by": require_text(measured_by, "measured_by", max_length=120),
-    }
-    with store.transaction():
-        joint = store.require_row("expansion_joints", joint_id)
-        if joint["status"] != "in_service":
-            raise ValidationError(f"joint is {joint['status']}, not in service")
-        detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
-        return store.create_row("joint_readings", values, actor, "joint_reading", detail)
+    values = reading_values(
+        "joint_id",
+        joint_id,
+        measured_on,
+        measured_by,
+        gap_mm=float(gap_mm),
+        temperature_c=float(temperature_c),
+    )
+    detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
+    return store.create_reading(
+        "expansion_joints",
+        joint_id,
+        "joint",
+        "joint_readings",
+        values,
+        actor,
+        "joint_reading",
+        detail,
+    )
 
 
 def list_joints(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    store.require_row("bridges", bridge_id)
-    return store.rows("expansion_joints", "code", "bridge_id = ?", (bridge_id,))
+    return store.rows_on_bridge("expansion_joints", bridge_id)
+
+
+def transition_joint(store: Store, *, actor: str, joint_id: int, status: str) -> dict[str, Any]:
+    """Seal, unseal, replace, or remove a joint under its table.
+
+    A sealed joint stops accepting gap readings until it returns
+    to service; replaced and removed joints are terminal.
+    """
+    return transition_component(
+        store,
+        "expansion_joints",
+        joint_id,
+        actor,
+        status,
+        "expansion_joint",
+        JOINT_STATUSES,
+        JOINT_TRANSITIONS,
+    )
 
 
 def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float) -> float:

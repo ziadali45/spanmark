@@ -5,6 +5,31 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.4.0] - 2024-12-27
+
+### Added
+
+- Deck drainage register with blockage readings and design-storm
+  capacity checks.
+- Safety barrier register with impact damage, repair, and
+  containment checked against traffic exposure.
+- Exact budget allocation over draft work orders.
+- Guarded lifecycle transitions for every component register:
+  retirement is terminal, joint sealing is reversible, and retired
+  components leave attention lists and refuse readings.
+- Stay-cable register with tension readings, signed drift from
+  design tension, broken-wire attention, and fan load by plane.
+- Component reading trends: least-squares fit per register with
+  projection to the alert threshold.
+- Component attention now spans joints, bearings, coatings,
+  cables, drainage, and barriers.
+
+### Changed
+
+- Shared register, reading, lifecycle, horizon, and due-date
+  spines replace repeated per-module tails; duplication is back
+  under its 20 percent ceiling without raising it.
+
 ## [0.3.0] - 2024-12-27
 
 ### Added
