@@ -5,6 +5,8 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Added
 
 - Deck drainage register with blockage readings and design-storm
