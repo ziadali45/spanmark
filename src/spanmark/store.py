@@ -58,6 +58,8 @@ TABLES = frozenset(
         "barrier_impacts",
         "stay_cables",
         "cable_readings",
+        "fatigue_details",
+        "crack_readings",
         "audit_log",
     }
 )
