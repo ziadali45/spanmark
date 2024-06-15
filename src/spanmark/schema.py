@@ -437,4 +437,34 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON cable_readings(cable_id, measured_on);
         """,
     ),
+    (
+        14,
+        """
+        CREATE TABLE fatigue_details (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            location TEXT NOT NULL,
+            detail_category TEXT NOT NULL,
+            stress_range_mpa REAL NOT NULL,
+            cycles_per_year INTEGER NOT NULL,
+            critical_crack_mm REAL NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE crack_readings (
+            id INTEGER PRIMARY KEY,
+            detail_id INTEGER NOT NULL REFERENCES fatigue_details(id),
+            measured_on TEXT NOT NULL,
+            crack_length_mm REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_fatigue_details_bridge
+            ON fatigue_details(bridge_id, status);
+        CREATE INDEX idx_crack_readings_detail
+            ON crack_readings(detail_id, measured_on);
+        """,
+    ),
 )
