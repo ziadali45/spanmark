@@ -13,6 +13,7 @@ from spanmark import (
     coatings,
     components,
     drainage,
+    fatigue,
     joints,
     registers,
     trends,
@@ -369,3 +370,56 @@ forward("cable_assess", cables.cable_assessment, ".cable_id")
 forward("cable_attention", cables.cable_attention)
 forward("cable_fan", cables.fan_summary, ".bridge_id")
 forward("cable_status", cables.transition_cable, "actor", "cable_id", "status")
+
+
+def add_fatigue_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "fatigue")
+    add = _leaf(group, "add", "fatigue_add")
+    _ids(add, "bridge_id")
+    _required(add, "--code", "--location", "--installed-on")
+    _choice(add, "--category", tuple(fatigue.DETAIL_CATEGORIES), required=True)
+    _required_float(add, "--stress-range-mpa", "--critical-crack-mm")
+    _required_int(add, "--cycles-per-year", "--condition")
+    reading = _leaf(group, "reading", "fatigue_reading")
+    _ids(reading, "detail_id")
+    _required(reading, "--measured-on", "--measured-by")
+    _required_float(reading, "--crack-length-mm")
+    listing = _leaf(group, "list", "fatigue_list")
+    _ids(listing, "bridge_id")
+    assess = _leaf(group, "assess", "fatigue_assess")
+    _ids(assess, "detail_id")
+    _required(assess, "--as-of")
+    attention = _leaf(group, "attention", "fatigue_attention")
+    _required(attention, "--as-of")
+    status = _leaf(group, "status", "fatigue_status")
+    _ids(status, "detail_id")
+    _choice(status, "status", registers.COMPONENT_STATUSES)
+
+
+forward(
+    "fatigue_add",
+    fatigue.register_detail,
+    "actor",
+    "bridge_id",
+    "code",
+    "location",
+    "stress_range_mpa",
+    "cycles_per_year",
+    "critical_crack_mm",
+    "installed_on",
+    "condition",
+    detail_category="category",
+)
+forward(
+    "fatigue_reading",
+    fatigue.record_crack,
+    "actor",
+    "detail_id",
+    "measured_on",
+    "crack_length_mm",
+    "measured_by",
+)
+forward("fatigue_list", fatigue.list_details, ".bridge_id")
+forward("fatigue_assess", fatigue.detail_assessment, ".detail_id", "as_of")
+forward("fatigue_attention", fatigue.fatigue_attention, "as_of")
+forward("fatigue_status", fatigue.transition_detail, "actor", "detail_id", "status")

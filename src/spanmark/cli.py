@@ -329,6 +329,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_registers.add_drainage_commands(subparsers)
     cli_registers.add_barrier_commands(subparsers)
     cli_registers.add_cable_commands(subparsers)
+    cli_registers.add_fatigue_commands(subparsers)
     return parser
 
 

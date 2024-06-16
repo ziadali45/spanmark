@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import barriers, bearings, cables, coatings, drainage, joints
+from spanmark import barriers, bearings, cables, coatings, drainage, fatigue, joints
 from spanmark.store import Store
 
 # States that need action before the next routine cycle, per register.
@@ -38,6 +38,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     ]
     drainage_rows = list(drainage.drainage_attention(store)["items"])
     barrier_rows = list(barriers.barrier_attention(store)["items"])
+    fatigue_rows = list(fatigue.fatigue_attention(store, as_of=as_of)["items"])
     by_bridge: dict[int, dict[str, Any]] = {}
     for register, rows in (
         ("joints", joint_rows),
@@ -46,6 +47,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         ("cables", cable_rows),
         ("drainage", drainage_rows),
         ("barriers", barrier_rows),
+        ("fatigue", fatigue_rows),
     ):
         for row in rows:
             bridge_id = int(row["bridge_id"])
@@ -59,6 +61,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
                     "cables": 0,
                     "drainage": 0,
                     "barriers": 0,
+                    "fatigue": 0,
                     "total": 0,
                 },
             )
@@ -73,6 +76,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         "cables_urgent": len(cable_rows),
         "drainage_needing_attention": len(drainage_rows),
         "barriers_needing_attention": len(barrier_rows),
+        "fatigue_needing_attention": len(fatigue_rows),
         "bridges_affected": len(bridges),
         "bridges": bridges,
     }

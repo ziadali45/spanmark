@@ -111,6 +111,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["cables_urgent"] == 1
     assert result["drainage_needing_attention"] == 1
     assert result["barriers_needing_attention"] == 1
+    assert result["fatigue_needing_attention"] == 0
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
         {
@@ -121,6 +122,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "cables": 1,
             "drainage": 1,
             "barriers": 1,
+            "fatigue": 0,
             "total": 6,
         }
     ]
