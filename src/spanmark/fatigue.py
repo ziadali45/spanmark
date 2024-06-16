@@ -17,8 +17,10 @@ they are stated once, in one table, so a policy change is one edit.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
+from spanmark import trends
 from spanmark.registers import component_values, reading_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
@@ -134,3 +136,131 @@ def transition_detail(store: Store, *, actor: str, detail_id: int, status: str) 
     return transition_component(
         store, "fatigue_details", detail_id, actor, status, "fatigue_detail"
     )
+
+
+def _crack_growth(
+    readings: list[dict[str, Any]], critical_mm: float
+) -> tuple[float | None, float | None]:
+    """Fitted crack growth per year and years to critical length.
+
+    Growth is a least-squares fit over the reading series, so one
+    generous measurement does not set the rate. A flat or shrinking
+    fit projects no critical date; a crack already at critical
+    length has zero years left however slow it grew.
+    """
+    if not readings:
+        return None, None
+    latest = float(readings[-1]["crack_length_mm"])
+    if latest >= critical_mm:
+        return None, 0.0
+    if len(readings) < trends.MIN_READINGS:
+        return None, None
+    origin = parse_date(str(readings[0]["measured_on"]), "measured_on")
+    points = [
+        (
+            float((parse_date(str(row["measured_on"]), "measured_on") - origin).days),
+            float(row["crack_length_mm"]),
+        )
+        for row in readings
+    ]
+    if points[-1][0] < trends.MIN_SPAN_DAYS:
+        return None, None
+    slope, intercept, _rmse = trends.least_squares(points)
+    growth_per_year = slope * 365.25
+    if growth_per_year <= 0:
+        return round(growth_per_year, 4), None
+    fitted_latest = intercept + slope * points[-1][0]
+    years_left = (critical_mm - fitted_latest) / growth_per_year
+    return round(growth_per_year, 4), round(max(years_left, 0.0), 2)
+
+
+def _assess(detail: dict[str, Any], readings: list[dict[str, Any]], as_of: str) -> dict[str, Any]:
+    category = str(detail["detail_category"])
+    stress = float(detail["stress_range_mpa"])
+    cycles = int(detail["cycles_per_year"])
+    installed = parse_date(str(detail["installed_on"]), "installed_on")
+    age_years = max((parse_date(as_of, "as_of") - installed).days, 0) / 365.25
+    allowable = allowable_cycles(category, stress)
+    if allowable is None:
+        damage = 0.0
+        remaining: float | None = None
+    else:
+        damage = cycles * age_years / allowable
+        remaining = round(max(allowable / cycles - age_years, 0.0), 2)
+    growth, crack_years = _crack_growth(readings, float(detail["critical_crack_mm"]))
+    latest_crack = float(readings[-1]["crack_length_mm"]) if readings else None
+    if crack_years == 0.0 or (remaining is not None and remaining == 0.0):
+        state = "life_exhausted"
+    elif crack_years is not None and crack_years <= RETROFIT_HORIZON_YEARS:
+        state = "crack_growing"
+    elif remaining is not None and remaining <= RETROFIT_HORIZON_YEARS:
+        state = "retrofit_due"
+    elif allowable is None:
+        state = "below_fatigue_limit"
+    else:
+        state = "in_life"
+    return {
+        "detail_id": int(detail["id"]),
+        "bridge_id": int(detail["bridge_id"]),
+        "code": detail["code"],
+        "location": detail["location"],
+        "detail_category": category,
+        "stress_range_mpa": stress,
+        "cycles_per_year": cycles,
+        "age_years": round(age_years, 2),
+        "allowable_cycles": round(allowable) if allowable is not None else None,
+        "damage_fraction": round(damage, 4),
+        "remaining_life_years": remaining,
+        "latest_crack_mm": latest_crack,
+        "crack_growth_mm_per_year": growth,
+        "years_to_critical_crack": crack_years,
+        "state": state,
+    }
+
+
+def _readings_for(store: Store, detail_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+    """Crack readings grouped by detail, one query for the set."""
+    if not detail_ids:
+        return {}
+    rows = store.fetch_all(
+        "SELECT * FROM crack_readings WHERE detail_id IN "
+        "(SELECT value FROM json_each(?)) ORDER BY detail_id, measured_on, id",
+        (json.dumps(detail_ids),),
+    )
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for row in rows:
+        grouped.setdefault(int(row["detail_id"]), []).append(row)
+    return grouped
+
+
+def detail_assessment(store: Store, detail_id: int, *, as_of: str) -> dict[str, Any]:
+    detail = store.require_row("fatigue_details", detail_id)
+    readings = _readings_for(store, [detail_id]).get(detail_id, [])
+    return _assess(detail, readings, as_of)
+
+
+def fatigue_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """In-service details needing retrofit planning or worse.
+
+    Details are ranked by whichever clock runs out first — Miner
+    remaining life or crack growth to critical length — so the
+    shortest fuse is always at the top of the list.
+    """
+    parse_date(as_of, "as_of")
+    details = store.fetch_all(
+        "SELECT * FROM fatigue_details WHERE status = 'in_service' ORDER BY bridge_id, code"
+    )
+    grouped = _readings_for(store, [int(row["id"]) for row in details])
+    assessed = [_assess(row, grouped.get(int(row["id"]), []), as_of) for row in details]
+    urgent = [row for row in assessed if row["state"] not in ("in_life", "below_fatigue_limit")]
+
+    def fuse(row: dict[str, Any]) -> float:
+        clocks = [
+            float(row[key])
+            for key in ("remaining_life_years", "years_to_critical_crack")
+            if row[key] is not None
+        ]
+        return min(clocks) if clocks else float("inf")
+
+    urgent.sort(key=lambda row: (fuse(row), int(row["detail_id"])))
+    return {"details_checked": len(assessed), "needing_attention": len(urgent), "items": urgent}
