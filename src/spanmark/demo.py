@@ -10,13 +10,16 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import (
+    barriers,
     bearings,
     bridges,
     budgets,
+    cables,
     coatings,
     contractors,
     defects,
     drainage,
+    fatigue,
     inspections,
     joints,
     ratings,
@@ -230,5 +233,69 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             blockage_pct=15.0,
             measured_by="demo-inspector",
         )
+        barriers.register_barrier(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="P-DEMO-1",
+            side="north",
+            barrier_type="steel_beam",
+            containment="H1",
+            length_m=120.0,
+            height_m=0.75,
+            installed_on="2015-06-01",
+            condition=8,
+        )
+        cable = cables.register_cable(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="S-DEMO-1",
+            plane="double_edge",
+            anchor_location="deck chainage 42",
+            strand_count=37,
+            design_tension_kn=2100.0,
+            installed_on="2005-04-01",
+            condition=7,
+        )
+        cables.record_tension(
+            store,
+            actor=actor,
+            cable_id=int(cable["id"]),
+            measured_on="2026-01-20",
+            tension_kn=2180.0,
+            broken_wires=0,
+            measured_by="demo-inspector",
+        )
+        detail = fatigue.register_detail(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="F-DEMO-1",
+            location="girder flange splice",
+            detail_category="C",
+            stress_range_mpa=55.0,
+            cycles_per_year=180_000,
+            critical_crack_mm=60.0,
+            installed_on="2005-04-01",
+            condition=7,
+        )
+        fatigue.record_crack(
+            store,
+            actor=actor,
+            detail_id=int(detail["id"]),
+            measured_on="2026-01-20",
+            crack_length_mm=4.0,
+            measured_by="demo-inspector",
+        )
+        created["components"] = [
+            joint["code"],
+            bearing["code"],
+            coating["code"],
+            gully["code"],
+            "P-DEMO-1",
+            cable["code"],
+            detail["code"],
+        ]
     created["seeded"] = True
     return created
