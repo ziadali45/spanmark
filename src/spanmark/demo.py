@@ -10,11 +10,15 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import (
+    bearings,
     bridges,
     budgets,
+    coatings,
     contractors,
     defects,
+    drainage,
     inspections,
+    joints,
     ratings,
     structure,
     traffic,
@@ -141,6 +145,90 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             fiscal_year=2026,
             category="rehabilitation",
             allocated_cents=50_000_000,
+        )
+        river_id = int(river["id"])
+        joint = joints.register_joint(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="J-DEMO-1",
+            location="west abutment",
+            joint_type="strip_seal",
+            movement_capacity_mm=80.0,
+            installed_on="2015-06-01",
+            condition=7,
+        )
+        joints.record_reading(
+            store,
+            actor=actor,
+            joint_id=int(joint["id"]),
+            measured_on="2026-01-20",
+            gap_mm=42.0,
+            temperature_c=8.0,
+            measured_by="demo-inspector",
+        )
+        bearing = bearings.register_bearing(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="B-DEMO-1",
+            location="pier 1",
+            bearing_type="pot",
+            installed_on="2005-04-01",
+            design_life_years=30,
+            vertical_capacity_kn=6500.0,
+            condition=6,
+        )
+        bearings.record_offset(
+            store,
+            actor=actor,
+            bearing_id=int(bearing["id"]),
+            measured_on="2026-01-20",
+            offset_mm=9.0,
+            rotation_mrad=1.5,
+            measured_by="demo-inspector",
+        )
+        coating = coatings.register_coating(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="C-DEMO-1",
+            zone="girder webs",
+            system="zinc_rich_epoxy",
+            applied_on="2012-09-01",
+            expected_life_years=20,
+            area_m2=840.0,
+            dry_film_um=240,
+            condition=6,
+        )
+        coatings.record_breakdown(
+            store,
+            actor=actor,
+            coating_id=int(coating["id"]),
+            measured_on="2026-01-20",
+            breakdown_pct=2.5,
+            measured_by="demo-inspector",
+        )
+        gully = drainage.register_drainage(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="D-DEMO-1",
+            kind="gully",
+            location="deck chainage 30",
+            catchment_m2=420.0,
+            runoff_coefficient=0.9,
+            capacity_l_s=9.0,
+            installed_on="2015-06-01",
+            condition=7,
+        )
+        drainage.record_blockage(
+            store,
+            actor=actor,
+            drainage_id=int(gully["id"]),
+            measured_on="2026-01-20",
+            blockage_pct=15.0,
+            measured_by="demo-inspector",
         )
     created["seeded"] = True
     return created
