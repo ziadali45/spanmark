@@ -32,6 +32,18 @@ from spanmark.cli import (
 )
 
 
+def _status_leaf(group: Subparsers, command: str, id_name: str, statuses: tuple[str, ...]) -> None:
+    """Lifecycle status leaf shared by every component register.
+
+    Every register moves through the same CLI shape — component id
+    plus a status word from its own status set — so the shape is
+    declared once and each group supplies only its names.
+    """
+    status = _leaf(group, "status", command)
+    _ids(status, id_name)
+    _choice(status, "status", statuses)
+
+
 def add_joint_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "joint")
     add = _leaf(group, "add", "joint_add")
@@ -51,9 +63,7 @@ def add_joint_commands(subparsers: Subparsers) -> None:
     _required(assess, "--as-of")
     attention = _leaf(group, "attention", "joint_attention")
     _required(attention, "--as-of")
-    status = _leaf(group, "status", "joint_status")
-    _ids(status, "joint_id")
-    _choice(status, "status", joints.JOINT_STATUSES)
+    _status_leaf(group, "joint_status", "joint_id", joints.JOINT_STATUSES)
 
 
 forward(
@@ -104,9 +114,7 @@ def add_bearing_commands(subparsers: Subparsers) -> None:
     programme = _leaf(group, "programme", "bearing_programme")
     _required(programme, "--as-of")
     _int_default(programme, "--horizon-years", 10)
-    status = _leaf(group, "status", "bearing_status")
-    _ids(status, "bearing_id")
-    _choice(status, "status", registers.COMPONENT_STATUSES)
+    _status_leaf(group, "bearing_status", "bearing_id", registers.COMPONENT_STATUSES)
 
 
 forward(
@@ -158,9 +166,7 @@ def add_coating_commands(subparsers: Subparsers) -> None:
     programme = _leaf(group, "programme", "coating_programme")
     _required(programme, "--as-of")
     _int_default(programme, "--horizon-years", 10)
-    status = _leaf(group, "status", "coating_status")
-    _ids(status, "coating_id")
-    _choice(status, "status", registers.COMPONENT_STATUSES)
+    _status_leaf(group, "coating_status", "coating_id", registers.COMPONENT_STATUSES)
 
 
 forward(
@@ -226,9 +232,7 @@ def add_drainage_commands(subparsers: Subparsers) -> None:
     assess = _leaf(group, "assess", "drainage_assess")
     _ids(assess, "drainage_id")
     _leaf(group, "attention", "drainage_attention")
-    status = _leaf(group, "status", "drainage_status")
-    _ids(status, "drainage_id")
-    _choice(status, "status", registers.COMPONENT_STATUSES)
+    _status_leaf(group, "drainage_status", "drainage_id", registers.COMPONENT_STATUSES)
 
 
 forward(
@@ -282,9 +286,7 @@ def add_barrier_commands(subparsers: Subparsers) -> None:
     assess = _leaf(group, "assess", "barrier_assess")
     _ids(assess, "barrier_id")
     _leaf(group, "attention", "barrier_attention")
-    status = _leaf(group, "status", "barrier_status")
-    _ids(status, "barrier_id")
-    _choice(status, "status", registers.COMPONENT_STATUSES)
+    _status_leaf(group, "barrier_status", "barrier_id", registers.COMPONENT_STATUSES)
 
 
 forward(
@@ -337,9 +339,7 @@ def add_cable_commands(subparsers: Subparsers) -> None:
     _leaf(group, "attention", "cable_attention")
     fan = _leaf(group, "fan", "cable_fan")
     _ids(fan, "bridge_id")
-    status = _leaf(group, "status", "cable_status")
-    _ids(status, "cable_id")
-    _choice(status, "status", registers.COMPONENT_STATUSES)
+    _status_leaf(group, "cable_status", "cable_id", registers.COMPONENT_STATUSES)
 
 
 forward(
@@ -391,9 +391,7 @@ def add_fatigue_commands(subparsers: Subparsers) -> None:
     _required(assess, "--as-of")
     attention = _leaf(group, "attention", "fatigue_attention")
     _required(attention, "--as-of")
-    status = _leaf(group, "status", "fatigue_status")
-    _ids(status, "detail_id")
-    _choice(status, "status", registers.COMPONENT_STATUSES)
+    _status_leaf(group, "fatigue_status", "detail_id", registers.COMPONENT_STATUSES)
 
 
 forward(
