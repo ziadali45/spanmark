@@ -28,20 +28,9 @@ from spanmark.cli import (
     _required,
     _required_float,
     _required_int,
+    _status_leaf,
     forward,
 )
-
-
-def _status_leaf(group: Subparsers, command: str, id_name: str, statuses: tuple[str, ...]) -> None:
-    """Lifecycle status leaf shared by every component register.
-
-    Every register moves through the same CLI shape — component id
-    plus a status word from its own status set — so the shape is
-    declared once and each group supplies only its names.
-    """
-    status = _leaf(group, "status", command)
-    _ids(status, id_name)
-    _choice(status, "status", statuses)
 
 
 def add_joint_commands(subparsers: Subparsers) -> None:

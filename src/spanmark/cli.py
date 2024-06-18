@@ -147,6 +147,18 @@ def _choice(
         parser.add_argument(name, choices=choices)
 
 
+def _status_leaf(group: Subparsers, command: str, id_name: str, statuses: tuple[str, ...]) -> None:
+    """Lifecycle status leaf shared by every component register.
+
+    Every register moves through the same CLI shape — component id
+    plus a status word from its own status set — so the shape is
+    declared once and each group supplies only its names.
+    """
+    status = _leaf(group, "status", command)
+    _ids(status, id_name)
+    _choice(status, "status", statuses)
+
+
 def _add_bridge_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "bridge")
     add = _leaf(group, "add", "bridge_add")
