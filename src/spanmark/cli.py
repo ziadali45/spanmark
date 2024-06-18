@@ -339,7 +339,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_registers.add_coating_commands(subparsers)
     cli_registers.add_component_commands(subparsers)
     cli_registers.add_drainage_commands(subparsers)
-    cli_registers.add_barrier_commands(subparsers)
+    cli_structural.add_barrier_commands(subparsers)
     cli_registers.add_cable_commands(subparsers)
     cli_registers.add_fatigue_commands(subparsers)
     return parser
@@ -372,4 +372,4 @@ def main(argv: list[str] | None = None) -> int:
 
 # Imported last: command modules register their handlers against the
 # registry defined above, so they can only load once it exists.
-from spanmark import cli_ops, cli_registers, cli_views  # noqa: E402
+from spanmark import cli_ops, cli_registers, cli_structural, cli_views  # noqa: E402
