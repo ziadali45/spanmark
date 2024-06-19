@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from spanmark import (
     bearings,
-    cables,
     coatings,
     components,
     drainage,
@@ -250,59 +249,6 @@ forward("drainage_list", drainage.list_drainage, ".bridge_id")
 forward("drainage_assess", drainage.drainage_assessment, ".drainage_id")
 forward("drainage_attention", drainage.drainage_attention)
 forward("drainage_status", drainage.transition_drainage, "actor", "drainage_id", "status")
-
-
-def add_cable_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "cable")
-    add = _leaf(group, "add", "cable_add")
-    _ids(add, "bridge_id")
-    _required(add, "--code", "--anchor-location", "--installed-on")
-    _choice(add, "--plane", cables.CABLE_PLANES, required=True)
-    _required_int(add, "--strand-count", "--condition")
-    _required_float(add, "--design-tension-kn")
-    reading = _leaf(group, "reading", "cable_reading")
-    _ids(reading, "cable_id")
-    _required(reading, "--measured-on", "--measured-by")
-    _required_float(reading, "--tension-kn")
-    _required_int(reading, "--broken-wires")
-    listing = _leaf(group, "list", "cable_list")
-    _ids(listing, "bridge_id")
-    assess = _leaf(group, "assess", "cable_assess")
-    _ids(assess, "cable_id")
-    _leaf(group, "attention", "cable_attention")
-    fan = _leaf(group, "fan", "cable_fan")
-    _ids(fan, "bridge_id")
-    _status_leaf(group, "cable_status", "cable_id", registers.COMPONENT_STATUSES)
-
-
-forward(
-    "cable_add",
-    cables.register_cable,
-    "actor",
-    "bridge_id",
-    "code",
-    "plane",
-    "anchor_location",
-    "strand_count",
-    "design_tension_kn",
-    "installed_on",
-    "condition",
-)
-forward(
-    "cable_reading",
-    cables.record_tension,
-    "actor",
-    "cable_id",
-    "measured_on",
-    "tension_kn",
-    "broken_wires",
-    "measured_by",
-)
-forward("cable_list", cables.list_cables, ".bridge_id")
-forward("cable_assess", cables.cable_assessment, ".cable_id")
-forward("cable_attention", cables.cable_attention)
-forward("cable_fan", cables.fan_summary, ".bridge_id")
-forward("cable_status", cables.transition_cable, "actor", "cable_id", "status")
 
 
 def add_fatigue_commands(subparsers: Subparsers) -> None:
