@@ -159,6 +159,43 @@ def _status_leaf(group: Subparsers, command: str, id_name: str, statuses: tuple[
     _choice(status, "status", statuses)
 
 
+# The remaining register leaves repeat one shape per verb across
+# every component group: a reading names its component and who
+# measured it, a list is scoped to one bridge, an assessment names
+# one component, and attention/programme views are dated. Declaring
+# each shape once keeps a flag change from landing in one register
+# and missing the others.
+def _reading_leaf(group: Subparsers, command: str, id_name: str) -> argparse.ArgumentParser:
+    reading = _leaf(group, "reading", command)
+    _ids(reading, id_name)
+    _required(reading, "--measured-on", "--measured-by")
+    return reading
+
+
+def _list_leaf(group: Subparsers, command: str) -> None:
+    listing = _leaf(group, "list", command)
+    _ids(listing, "bridge_id")
+
+
+def _assess_leaf(group: Subparsers, command: str, id_name: str, *, as_of: bool = False) -> None:
+    assess = _leaf(group, "assess", command)
+    _ids(assess, id_name)
+    if as_of:
+        _required(assess, "--as-of")
+
+
+def _attention_leaf(group: Subparsers, command: str, *, as_of: bool = False) -> None:
+    attention = _leaf(group, "attention", command)
+    if as_of:
+        _required(attention, "--as-of")
+
+
+def _programme_leaf(group: Subparsers, command: str) -> None:
+    programme = _leaf(group, "programme", command)
+    _required(programme, "--as-of")
+    _int_default(programme, "--horizon-years", 10)
+
+
 def _add_bridge_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "bridge")
     add = _leaf(group, "add", "bridge_add")
