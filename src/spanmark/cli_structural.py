@@ -11,10 +11,14 @@ from __future__ import annotations
 from spanmark import barriers, cables, fatigue, registers
 from spanmark.cli import (
     Subparsers,
+    _assess_leaf,
+    _attention_leaf,
     _choice,
     _group,
     _ids,
     _leaf,
+    _list_leaf,
+    _reading_leaf,
     _required,
     _required_float,
     _required_int,
@@ -40,11 +44,9 @@ def add_barrier_commands(subparsers: Subparsers) -> None:
     repair = _leaf(group, "repair", "barrier_repair")
     _ids(repair, "impact_id")
     _required(repair, "--repaired-on")
-    listing = _leaf(group, "list", "barrier_list")
-    _ids(listing, "bridge_id")
-    assess = _leaf(group, "assess", "barrier_assess")
-    _ids(assess, "barrier_id")
-    _leaf(group, "attention", "barrier_attention")
+    _list_leaf(group, "barrier_list")
+    _assess_leaf(group, "barrier_assess", "barrier_id")
+    _attention_leaf(group, "barrier_attention")
     _status_leaf(group, "barrier_status", "barrier_id", registers.COMPONENT_STATUSES)
 
 
@@ -86,16 +88,12 @@ def add_cable_commands(subparsers: Subparsers) -> None:
     _choice(add, "--plane", cables.CABLE_PLANES, required=True)
     _required_int(add, "--strand-count", "--condition")
     _required_float(add, "--design-tension-kn")
-    reading = _leaf(group, "reading", "cable_reading")
-    _ids(reading, "cable_id")
-    _required(reading, "--measured-on", "--measured-by")
+    reading = _reading_leaf(group, "cable_reading", "cable_id")
     _required_float(reading, "--tension-kn")
     _required_int(reading, "--broken-wires")
-    listing = _leaf(group, "list", "cable_list")
-    _ids(listing, "bridge_id")
-    assess = _leaf(group, "assess", "cable_assess")
-    _ids(assess, "cable_id")
-    _leaf(group, "attention", "cable_attention")
+    _list_leaf(group, "cable_list")
+    _assess_leaf(group, "cable_assess", "cable_id")
+    _attention_leaf(group, "cable_attention")
     fan = _leaf(group, "fan", "cable_fan")
     _ids(fan, "bridge_id")
     _status_leaf(group, "cable_status", "cable_id", registers.COMPONENT_STATUSES)
@@ -139,17 +137,11 @@ def add_fatigue_commands(subparsers: Subparsers) -> None:
     _choice(add, "--category", tuple(fatigue.DETAIL_CATEGORIES), required=True)
     _required_float(add, "--stress-range-mpa", "--critical-crack-mm")
     _required_int(add, "--cycles-per-year", "--condition")
-    reading = _leaf(group, "reading", "fatigue_reading")
-    _ids(reading, "detail_id")
-    _required(reading, "--measured-on", "--measured-by")
+    reading = _reading_leaf(group, "fatigue_reading", "detail_id")
     _required_float(reading, "--crack-length-mm")
-    listing = _leaf(group, "list", "fatigue_list")
-    _ids(listing, "bridge_id")
-    assess = _leaf(group, "assess", "fatigue_assess")
-    _ids(assess, "detail_id")
-    _required(assess, "--as-of")
-    attention = _leaf(group, "attention", "fatigue_attention")
-    _required(attention, "--as-of")
+    _list_leaf(group, "fatigue_list")
+    _assess_leaf(group, "fatigue_assess", "detail_id", as_of=True)
+    _attention_leaf(group, "fatigue_attention", as_of=True)
     _status_leaf(group, "fatigue_status", "detail_id", registers.COMPONENT_STATUSES)
 
 
