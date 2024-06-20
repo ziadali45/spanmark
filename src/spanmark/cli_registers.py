@@ -19,11 +19,16 @@ from spanmark import (
 )
 from spanmark.cli import (
     Subparsers,
+    _assess_leaf,
+    _attention_leaf,
     _choice,
     _group,
     _ids,
     _int_default,
     _leaf,
+    _list_leaf,
+    _programme_leaf,
+    _reading_leaf,
     _required,
     _required_float,
     _required_int,
@@ -40,17 +45,11 @@ def add_joint_commands(subparsers: Subparsers) -> None:
     _choice(add, "--type", joints.JOINT_TYPES, required=True)
     _required_float(add, "--capacity-mm")
     _required_int(add, "--condition")
-    reading = _leaf(group, "reading", "joint_reading")
-    _ids(reading, "joint_id")
-    _required(reading, "--measured-on", "--measured-by")
+    reading = _reading_leaf(group, "joint_reading", "joint_id")
     _required_float(reading, "--gap-mm", "--temperature-c")
-    listing = _leaf(group, "list", "joint_list")
-    _ids(listing, "bridge_id")
-    assess = _leaf(group, "assess", "joint_assess")
-    _ids(assess, "joint_id")
-    _required(assess, "--as-of")
-    attention = _leaf(group, "attention", "joint_attention")
-    _required(attention, "--as-of")
+    _list_leaf(group, "joint_list")
+    _assess_leaf(group, "joint_assess", "joint_id", as_of=True)
+    _attention_leaf(group, "joint_attention", as_of=True)
     _status_leaf(group, "joint_status", "joint_id", joints.JOINT_STATUSES)
 
 
@@ -90,18 +89,11 @@ def add_bearing_commands(subparsers: Subparsers) -> None:
     _choice(add, "--type", bearings.BEARING_TYPES, required=True)
     _required_int(add, "--design-life-years", "--condition")
     _required_float(add, "--vertical-capacity-kn")
-    reading = _leaf(group, "reading", "bearing_reading")
-    _ids(reading, "bearing_id")
-    _required(reading, "--measured-on", "--measured-by")
+    reading = _reading_leaf(group, "bearing_reading", "bearing_id")
     _required_float(reading, "--offset-mm", "--rotation-mrad")
-    listing = _leaf(group, "list", "bearing_list")
-    _ids(listing, "bridge_id")
-    assess = _leaf(group, "assess", "bearing_assess")
-    _ids(assess, "bearing_id")
-    _required(assess, "--as-of")
-    programme = _leaf(group, "programme", "bearing_programme")
-    _required(programme, "--as-of")
-    _int_default(programme, "--horizon-years", 10)
+    _list_leaf(group, "bearing_list")
+    _assess_leaf(group, "bearing_assess", "bearing_id", as_of=True)
+    _programme_leaf(group, "bearing_programme")
     _status_leaf(group, "bearing_status", "bearing_id", registers.COMPONENT_STATUSES)
 
 
@@ -142,18 +134,11 @@ def add_coating_commands(subparsers: Subparsers) -> None:
     _choice(add, "--system", coatings.COATING_SYSTEMS, required=True)
     _required_int(add, "--expected-life-years", "--dry-film-um", "--condition")
     _required_float(add, "--area-m2")
-    reading = _leaf(group, "reading", "coating_reading")
-    _ids(reading, "coating_id")
-    _required(reading, "--measured-on", "--measured-by")
+    reading = _reading_leaf(group, "coating_reading", "coating_id")
     _required_float(reading, "--breakdown-pct")
-    listing = _leaf(group, "list", "coating_list")
-    _ids(listing, "bridge_id")
-    assess = _leaf(group, "assess", "coating_assess")
-    _ids(assess, "coating_id")
-    _required(assess, "--as-of")
-    programme = _leaf(group, "programme", "coating_programme")
-    _required(programme, "--as-of")
-    _int_default(programme, "--horizon-years", 10)
+    _list_leaf(group, "coating_list")
+    _assess_leaf(group, "coating_assess", "coating_id", as_of=True)
+    _programme_leaf(group, "coating_programme")
     _status_leaf(group, "coating_status", "coating_id", registers.COMPONENT_STATUSES)
 
 
@@ -188,8 +173,7 @@ forward("coating_status", coatings.transition_coating, "actor", "coating_id", "s
 
 def add_component_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "component")
-    attention = _leaf(group, "attention", "component_attention")
-    _required(attention, "--as-of")
+    _attention_leaf(group, "component_attention", as_of=True)
     cashflow = _leaf(group, "cashflow", "component_cashflow")
     _required(cashflow, "--as-of")
     _int_default(cashflow, "--horizon-years", 10)
@@ -211,15 +195,11 @@ def add_drainage_commands(subparsers: Subparsers) -> None:
     _choice(add, "--kind", drainage.DRAINAGE_KINDS, required=True)
     _required_float(add, "--catchment-m2", "--runoff-coefficient", "--capacity-l-s")
     _required_int(add, "--condition")
-    reading = _leaf(group, "reading", "drainage_reading")
-    _ids(reading, "drainage_id")
-    _required(reading, "--measured-on", "--measured-by")
+    reading = _reading_leaf(group, "drainage_reading", "drainage_id")
     _required_float(reading, "--blockage-pct")
-    listing = _leaf(group, "list", "drainage_list")
-    _ids(listing, "bridge_id")
-    assess = _leaf(group, "assess", "drainage_assess")
-    _ids(assess, "drainage_id")
-    _leaf(group, "attention", "drainage_attention")
+    _list_leaf(group, "drainage_list")
+    _assess_leaf(group, "drainage_assess", "drainage_id")
+    _attention_leaf(group, "drainage_attention")
     _status_leaf(group, "drainage_status", "drainage_id", registers.COMPONENT_STATUSES)
 
 
