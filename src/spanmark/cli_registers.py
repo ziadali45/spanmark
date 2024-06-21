@@ -34,6 +34,8 @@ from spanmark.cli import (
     _required_int,
     _status_leaf,
     forward,
+    forward_register_add,
+    forward_register_reading,
 )
 
 
@@ -53,27 +55,17 @@ def add_joint_commands(subparsers: Subparsers) -> None:
     _status_leaf(group, "joint_status", "joint_id", joints.JOINT_STATUSES)
 
 
-forward(
+forward_register_add(
     "joint_add",
     joints.register_joint,
-    "actor",
-    "bridge_id",
     "code",
     "location",
     "installed_on",
-    "condition",
     joint_type="type",
     movement_capacity_mm="capacity_mm",
 )
-forward(
-    "joint_reading",
-    joints.record_reading,
-    "actor",
-    "joint_id",
-    "measured_on",
-    "gap_mm",
-    "temperature_c",
-    "measured_by",
+forward_register_reading(
+    "joint_reading", joints.record_reading, "joint_id", "gap_mm", "temperature_c"
 )
 forward("joint_list", joints.list_joints, ".bridge_id")
 forward("joint_assess", joints.joint_assessment, ".joint_id", "as_of")
@@ -97,28 +89,18 @@ def add_bearing_commands(subparsers: Subparsers) -> None:
     _status_leaf(group, "bearing_status", "bearing_id", registers.COMPONENT_STATUSES)
 
 
-forward(
+forward_register_add(
     "bearing_add",
     bearings.register_bearing,
-    "actor",
-    "bridge_id",
     "code",
     "location",
     "installed_on",
     "design_life_years",
     "vertical_capacity_kn",
-    "condition",
     bearing_type="type",
 )
-forward(
-    "bearing_reading",
-    bearings.record_offset,
-    "actor",
-    "bearing_id",
-    "measured_on",
-    "offset_mm",
-    "rotation_mrad",
-    "measured_by",
+forward_register_reading(
+    "bearing_reading", bearings.record_offset, "bearing_id", "offset_mm", "rotation_mrad"
 )
 forward("bearing_list", bearings.list_bearings, ".bridge_id")
 forward("bearing_assess", bearings.bearing_assessment, ".bearing_id", "as_of")
@@ -142,11 +124,9 @@ def add_coating_commands(subparsers: Subparsers) -> None:
     _status_leaf(group, "coating_status", "coating_id", registers.COMPONENT_STATUSES)
 
 
-forward(
+forward_register_add(
     "coating_add",
     coatings.register_coating,
-    "actor",
-    "bridge_id",
     "code",
     "zone",
     "system",
@@ -154,16 +134,9 @@ forward(
     "expected_life_years",
     "area_m2",
     "dry_film_um",
-    "condition",
 )
-forward(
-    "coating_reading",
-    coatings.record_breakdown,
-    "actor",
-    "coating_id",
-    "measured_on",
-    "breakdown_pct",
-    "measured_by",
+forward_register_reading(
+    "coating_reading", coatings.record_breakdown, "coating_id", "breakdown_pct"
 )
 forward("coating_list", coatings.list_coatings, ".bridge_id")
 forward("coating_assess", coatings.coating_assessment, ".coating_id", "as_of")
@@ -203,11 +176,9 @@ def add_drainage_commands(subparsers: Subparsers) -> None:
     _status_leaf(group, "drainage_status", "drainage_id", registers.COMPONENT_STATUSES)
 
 
-forward(
+forward_register_add(
     "drainage_add",
     drainage.register_drainage,
-    "actor",
-    "bridge_id",
     "code",
     "kind",
     "location",
@@ -215,16 +186,9 @@ forward(
     "runoff_coefficient",
     "capacity_l_s",
     "installed_on",
-    "condition",
 )
-forward(
-    "drainage_reading",
-    drainage.record_blockage,
-    "actor",
-    "drainage_id",
-    "measured_on",
-    "blockage_pct",
-    "measured_by",
+forward_register_reading(
+    "drainage_reading", drainage.record_blockage, "drainage_id", "blockage_pct"
 )
 forward("drainage_list", drainage.list_drainage, ".bridge_id")
 forward("drainage_assess", drainage.drainage_assessment, ".drainage_id")

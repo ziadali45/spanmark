@@ -64,6 +64,25 @@ def forward(
     HANDLERS[name] = handler
 
 
+def forward_register_add(
+    name: str, function: Callable[..., Any], *fields: str, **renames: str
+) -> None:
+    """Forward a component-register add: actor, bridge, condition.
+
+    Every register creation carries those three plus its own fields,
+    so groups state only what differs. Keyword order is irrelevant
+    to the domain call, which is what makes one shape serve all.
+    """
+    forward(name, function, "actor", "bridge_id", *fields, "condition", **renames)
+
+
+def forward_register_reading(
+    name: str, function: Callable[..., Any], id_name: str, *fields: str
+) -> None:
+    """Forward a component reading: actor, component, date, measurer."""
+    forward(name, function, "actor", id_name, "measured_on", *fields, "measured_by")
+
+
 def render(result: Any, *, as_json: bool) -> str:
     if as_json:
         return json.dumps(result, indent=2, sort_keys=True, default=str)
