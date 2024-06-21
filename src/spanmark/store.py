@@ -60,6 +60,8 @@ TABLES = frozenset(
         "cable_readings",
         "fatigue_details",
         "crack_readings",
+        "cathodic_systems",
+        "cathodic_readings",
         "audit_log",
     }
 )
