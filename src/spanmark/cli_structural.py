@@ -24,6 +24,8 @@ from spanmark.cli import (
     _required_int,
     _status_leaf,
     forward,
+    forward_register_add,
+    forward_register_reading,
 )
 
 
@@ -50,18 +52,15 @@ def add_barrier_commands(subparsers: Subparsers) -> None:
     _status_leaf(group, "barrier_status", "barrier_id", registers.COMPONENT_STATUSES)
 
 
-forward(
+forward_register_add(
     "barrier_add",
     barriers.register_barrier,
-    "actor",
-    "bridge_id",
     "code",
     "side",
     "containment",
     "length_m",
     "height_m",
     "installed_on",
-    "condition",
     barrier_type="type",
 )
 forward(
@@ -99,28 +98,18 @@ def add_cable_commands(subparsers: Subparsers) -> None:
     _status_leaf(group, "cable_status", "cable_id", registers.COMPONENT_STATUSES)
 
 
-forward(
+forward_register_add(
     "cable_add",
     cables.register_cable,
-    "actor",
-    "bridge_id",
     "code",
     "plane",
     "anchor_location",
     "strand_count",
     "design_tension_kn",
     "installed_on",
-    "condition",
 )
-forward(
-    "cable_reading",
-    cables.record_tension,
-    "actor",
-    "cable_id",
-    "measured_on",
-    "tension_kn",
-    "broken_wires",
-    "measured_by",
+forward_register_reading(
+    "cable_reading", cables.record_tension, "cable_id", "tension_kn", "broken_wires"
 )
 forward("cable_list", cables.list_cables, ".bridge_id")
 forward("cable_assess", cables.cable_assessment, ".cable_id")
@@ -145,29 +134,18 @@ def add_fatigue_commands(subparsers: Subparsers) -> None:
     _status_leaf(group, "fatigue_status", "detail_id", registers.COMPONENT_STATUSES)
 
 
-forward(
+forward_register_add(
     "fatigue_add",
     fatigue.register_detail,
-    "actor",
-    "bridge_id",
     "code",
     "location",
     "stress_range_mpa",
     "cycles_per_year",
     "critical_crack_mm",
     "installed_on",
-    "condition",
     detail_category="category",
 )
-forward(
-    "fatigue_reading",
-    fatigue.record_crack,
-    "actor",
-    "detail_id",
-    "measured_on",
-    "crack_length_mm",
-    "measured_by",
-)
+forward_register_reading("fatigue_reading", fatigue.record_crack, "detail_id", "crack_length_mm")
 forward("fatigue_list", fatigue.list_details, ".bridge_id")
 forward("fatigue_assess", fatigue.detail_assessment, ".detail_id", "as_of")
 forward("fatigue_attention", fatigue.fatigue_attention, "as_of")
