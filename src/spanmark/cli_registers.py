@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from spanmark import (
     bearings,
+    cathodic,
     coatings,
     components,
     drainage,
@@ -194,3 +195,41 @@ forward("drainage_list", drainage.list_drainage, ".bridge_id")
 forward("drainage_assess", drainage.drainage_assessment, ".drainage_id")
 forward("drainage_attention", drainage.drainage_attention)
 forward("drainage_status", drainage.transition_drainage, "actor", "drainage_id", "status")
+
+
+def add_cathodic_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "cathodic")
+    add = _leaf(group, "add", "cathodic_add")
+    _ids(add, "bridge_id")
+    _required(add, "--code", "--zone", "--installed-on")
+    _choice(add, "--type", cathodic.SYSTEM_TYPES, required=True)
+    _required_float(add, "--protected-area-m2", "--design-current-a")
+    _required_int(add, "--anode-life-years", "--condition")
+    reading = _reading_leaf(group, "cathodic_reading", "system_id")
+    _required_float(reading, "--potential-mv", "--current-a")
+    _list_leaf(group, "cathodic_list")
+    _assess_leaf(group, "cathodic_assess", "system_id", as_of=True)
+    _attention_leaf(group, "cathodic_attention", as_of=True)
+    _programme_leaf(group, "cathodic_programme")
+    _status_leaf(group, "cathodic_status", "system_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "cathodic_add",
+    cathodic.register_system,
+    "code",
+    "zone",
+    "protected_area_m2",
+    "design_current_a",
+    "anode_life_years",
+    "installed_on",
+    system_type="type",
+)
+forward_register_reading(
+    "cathodic_reading", cathodic.record_potential, "system_id", "potential_mv", "current_a"
+)
+forward("cathodic_list", cathodic.list_systems, ".bridge_id")
+forward("cathodic_assess", cathodic.system_assessment, ".system_id", "as_of")
+forward("cathodic_attention", cathodic.cathodic_attention, "as_of")
+forward("cathodic_programme", cathodic.anode_renewal_programme, "as_of", "horizon_years")
+forward("cathodic_status", cathodic.transition_system, "actor", "system_id", "status")
