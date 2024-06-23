@@ -15,6 +15,7 @@ from spanmark import (
     bridges,
     budgets,
     cables,
+    cathodic,
     coatings,
     contractors,
     defects,
@@ -288,6 +289,28 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             crack_length_mm=4.0,
             measured_by="demo-inspector",
         )
+        system = cathodic.register_system(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="CP-DEMO-1",
+            zone="pier 2 splash zone",
+            system_type="galvanic",
+            protected_area_m2=340.0,
+            design_current_a=6.5,
+            anode_life_years=20,
+            installed_on="2018-06-01",
+            condition=7,
+        )
+        cathodic.record_potential(
+            store,
+            actor=actor,
+            system_id=int(system["id"]),
+            measured_on="2026-01-20",
+            potential_mv=-920.0,
+            current_a=5.8,
+            measured_by="demo-inspector",
+        )
         created["components"] = [
             joint["code"],
             bearing["code"],
@@ -296,6 +319,7 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             "P-DEMO-1",
             cable["code"],
             detail["code"],
+            system["code"],
         ]
     created["seeded"] = True
     return created
