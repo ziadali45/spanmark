@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from spanmark import barriers, bearings, cables, coatings, components, drainage, joints
+from spanmark import barriers, bearings, cables, cathodic, coatings, components, drainage, joints
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
 
@@ -99,6 +99,28 @@ def _seed(store: Store) -> int:
         damaged_length_m=10.0,
         reported_by="sam",
     )
+    system = cathodic.register_system(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="CP-1",
+        zone="pier 2 splash zone",
+        system_type="galvanic",
+        protected_area_m2=340.0,
+        design_current_a=6.5,
+        anode_life_years=20,
+        installed_on="2020-06-01",
+        condition=7,
+    )
+    cathodic.record_potential(
+        store,
+        actor=ACTOR,
+        system_id=int(system["id"]),
+        measured_on="2025-12-01",
+        potential_mv=-700.0,
+        current_a=3.4,
+        measured_by="sam",
+    )
     return bridge_id
 
 
@@ -112,6 +134,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["drainage_needing_attention"] == 1
     assert result["barriers_needing_attention"] == 1
     assert result["fatigue_needing_attention"] == 0
+    assert result["cathodic_needing_attention"] == 1
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
         {
@@ -123,7 +146,8 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "drainage": 1,
             "barriers": 1,
             "fatigue": 0,
-            "total": 6,
+            "cathodic": 1,
+            "total": 7,
         }
     ]
 

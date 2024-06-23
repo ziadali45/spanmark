@@ -98,6 +98,7 @@ _READING_REGISTERS = (
     ("drainage", "drainage_assets", "drainage_readings", "drainage_id"),
     ("cable", "stay_cables", "cable_readings", "cable_id"),
     ("fatigue", "fatigue_details", "crack_readings", "detail_id"),
+    ("cathodic", "cathodic_systems", "cathodic_readings", "system_id"),
 )
 
 
