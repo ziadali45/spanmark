@@ -395,6 +395,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_registers.add_coating_commands(subparsers)
     cli_registers.add_component_commands(subparsers)
     cli_registers.add_drainage_commands(subparsers)
+    cli_registers.add_cathodic_commands(subparsers)
     cli_structural.add_barrier_commands(subparsers)
     cli_structural.add_cable_commands(subparsers)
     cli_structural.add_fatigue_commands(subparsers)
