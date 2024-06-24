@@ -67,6 +67,11 @@ conflict, invalid state), 2 unusable input or environment.
   barriers, impact damage, and containment against traffic exposure.
 - `cable add|reading|list|assess|attention|fan|status` — stay cables,
   tension drift from design, broken wires, and fan load by plane.
+- `fatigue add|reading|list|assess|attention|status` — fatigue-prone
+  details, S-N remaining life, and crack growth to critical length.
+- `cathodic add|reading|list|assess|attention|programme|status` —
+  cathodic protection potentials against the -850 mV criterion,
+  overprotection below -1100 mV, and anode renewal by due year.
 - `component attention|cashflow|trend` — urgent components across all
   registers, combined renewal cashflow, and reading-trend projection
   to each register's alert threshold.
