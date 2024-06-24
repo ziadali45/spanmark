@@ -5,6 +5,23 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Fatigue detail register with S-N remaining life, Miner damage,
+  crack-growth projection, and shortest-fuse attention ranking.
+- Quality checks for component registers that have never been
+  measured or whose newest reading has gone stale.
+- Cathodic protection register with potential readings judged
+  against the -850 mV protection criterion, overprotection
+  detection, current density, and anode renewal costed by due
+  year; included in component attention and quality checks.
+
+### Changed
+
+- Structural register commands (barriers, cables, fatigue) moved
+  to their own CLI module, and register leaf and forwarding shapes
+  are shared across deck and structural groups.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added
