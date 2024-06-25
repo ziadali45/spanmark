@@ -42,4 +42,4 @@ jobs:
       - name: Tests with coverage gate
         run: >-
           pytest --cov=src/spanmark --cov-report=term
-          --cov-fail-under=95.5
+          --cov-fail-under=95.8
