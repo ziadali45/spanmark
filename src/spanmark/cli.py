@@ -369,7 +369,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_ops.add_work_commands(subparsers)
     cli_ops.add_closure_commands(subparsers)
     cli_ops.add_budget_commands(subparsers)
-    cli_ops.add_report_commands(subparsers)
+    cli_reports.add_report_commands(subparsers)
     cli_ops.add_permit_commands(subparsers)
     cli_ops.add_finding_commands(subparsers)
     cli_ops.add_forecast_commands(subparsers)
@@ -429,4 +429,4 @@ def main(argv: list[str] | None = None) -> int:
 
 # Imported last: command modules register their handlers against the
 # registry defined above, so they can only load once it exists.
-from spanmark import cli_ops, cli_registers, cli_structural, cli_views  # noqa: E402
+from spanmark import cli_ops, cli_registers, cli_reports, cli_structural, cli_views  # noqa: E402
