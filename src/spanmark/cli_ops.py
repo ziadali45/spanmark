@@ -5,19 +5,16 @@ cli_reports. Registration happens on import."""
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 from typing import Any
 
 from spanmark import (
     allocation,
     budgets,
     closures,
-    csv_transfer,
     defects,
     findings,
     forecast,
     inspections,
-    performance,
     permits,
     planning,
     portfolio,
@@ -44,7 +41,6 @@ from spanmark.cli import (
     delegate,
     forward,
 )
-from spanmark.errors import EnvironmentError_
 from spanmark.store import Store
 from spanmark.validation import parse_cents
 
@@ -442,40 +438,6 @@ forward("priority_defects", prioritisation.ranked_defects, "as_of", "limit")
 forward("priority_backlog", prioritisation.backlog_value)
 forward("priority_work", prioritisation.ranked_work, "as_of")
 forward("quality_report", quality.quality_report, "as_of")
-
-
-def add_csv_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "csv")
-    _leaf(group, "bridges", "csv_bridges")
-    _leaf(group, "defects", "csv_defects")
-    _leaf(group, "work", "csv_work")
-    _optional(_leaf(group, "import-bridges", "csv_import"), "path")
-
-    performance_group = _group(subparsers, "performance")
-    _leaf(performance_group, "contractors", "performance_contractors")
-    _leaf(performance_group, "inspectors", "performance_inspectors")
-    history = _leaf(performance_group, "bridge-cost", "performance_bridge_cost")
-    _ids(history, "bridge_id")
-
-
-delegate("csv_bridges", lambda store, args: csv_transfer.bridges_to_csv(store).rstrip("\n"))
-delegate("csv_defects", lambda store, args: csv_transfer.defects_to_csv(store).rstrip("\n"))
-delegate("csv_work", lambda store, args: csv_transfer.work_orders_to_csv(store).rstrip("\n"))
-
-
-@command("csv_import")
-def _csv_import(store: Store, args: argparse.Namespace) -> Any:
-    try:
-        text = Path(args.path).read_text(encoding="utf-8")
-    except OSError as exc:
-        raise EnvironmentError_(f"cannot read {args.path}: {exc}") from exc
-    count = csv_transfer.import_bridges_csv(store, actor=args.actor, text=text)
-    return {"imported_bridges": count}
-
-
-forward("performance_contractors", performance.contractor_performance)
-forward("performance_inspectors", performance.inspector_workload)
-forward("performance_bridge_cost", performance.bridge_cost_history, ".bridge_id")
 
 
 def add_portfolio_commands(subparsers: Subparsers) -> None:
