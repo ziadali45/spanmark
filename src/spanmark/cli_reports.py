@@ -11,7 +11,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from spanmark import csv_transfer, performance, reports, transfer
+from spanmark import allocation, csv_transfer, performance, planning, portfolio, reports, transfer
 from spanmark.cli import (
     Subparsers,
     _group,
@@ -19,13 +19,16 @@ from spanmark.cli import (
     _int_default,
     _leaf,
     _optional,
+    _optional_int,
     _required,
+    _required_int,
     command,
     delegate,
     forward,
 )
 from spanmark.errors import EnvironmentError_
 from spanmark.store import Store
+from spanmark.validation import parse_cents
 
 
 def add_report_commands(subparsers: Subparsers) -> None:
@@ -111,3 +114,46 @@ def _csv_import(store: Store, args: argparse.Namespace) -> Any:
 forward("performance_contractors", performance.contractor_performance)
 forward("performance_inspectors", performance.inspector_workload)
 forward("performance_bridge_cost", performance.bridge_cost_history, ".bridge_id")
+
+
+def add_portfolio_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "portfolio")
+    _leaf(group, "owners", "portfolio_owners")
+    _leaf(group, "routes", "portfolio_routes")
+    ages = _leaf(group, "ages", "portfolio_ages")
+    _required(ages, "--as-of")
+    _leaf(group, "materials", "portfolio_materials")
+    _int_default(_leaf(group, "oldest", "portfolio_oldest"), "--limit", 10)
+    _int_default(_leaf(group, "longest", "portfolio_longest"), "--limit", 10)
+
+    planning_group = _group(subparsers, "planning")
+    burn = _leaf(planning_group, "burn", "planning_burn")
+    _required_int(burn, "--fiscal-year")
+    _required(burn, "--as-of")
+    calendar = _leaf(planning_group, "calendar", "planning_calendar")
+    _required(calendar, "--starts-on", "--ends-on")
+    digest = _leaf(planning_group, "digest", "planning_digest")
+    _required(digest, "--as-of")
+    _int_default(digest, "--horizon-days", 90)
+    allocate = _leaf(planning_group, "allocate", "planning_allocate")
+    _required(allocate, "--budget")
+    _optional_int(allocate, "--bridge-id")
+
+
+forward("portfolio_owners", portfolio.by_owner)
+forward("portfolio_routes", portfolio.by_route)
+forward("portfolio_ages", portfolio.age_bands, "as_of")
+forward("portfolio_materials", portfolio.by_material)
+forward("portfolio_oldest", portfolio.oldest_bridges, "limit")
+forward("portfolio_longest", portfolio.longest_bridges, "limit")
+forward("planning_burn", planning.budget_burn, "fiscal_year", "as_of")
+forward("planning_calendar", planning.closure_calendar, "starts_on", "ends_on")
+forward("planning_digest", planning.due_digest, "as_of", "horizon_days")
+delegate(
+    "planning_allocate",
+    lambda store, args: allocation.allocate_budget(
+        store,
+        budget_cents=parse_cents(args.budget, "budget"),
+        bridge_id=args.bridge_id,
+    ),
+)

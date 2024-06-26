@@ -8,7 +8,6 @@ import argparse
 from typing import Any
 
 from spanmark import (
-    allocation,
     budgets,
     closures,
     defects,
@@ -16,8 +15,6 @@ from spanmark import (
     forecast,
     inspections,
     permits,
-    planning,
-    portfolio,
     prioritisation,
     programme,
     quality,
@@ -438,46 +435,3 @@ forward("priority_defects", prioritisation.ranked_defects, "as_of", "limit")
 forward("priority_backlog", prioritisation.backlog_value)
 forward("priority_work", prioritisation.ranked_work, "as_of")
 forward("quality_report", quality.quality_report, "as_of")
-
-
-def add_portfolio_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "portfolio")
-    _leaf(group, "owners", "portfolio_owners")
-    _leaf(group, "routes", "portfolio_routes")
-    ages = _leaf(group, "ages", "portfolio_ages")
-    _required(ages, "--as-of")
-    _leaf(group, "materials", "portfolio_materials")
-    _int_default(_leaf(group, "oldest", "portfolio_oldest"), "--limit", 10)
-    _int_default(_leaf(group, "longest", "portfolio_longest"), "--limit", 10)
-
-    planning_group = _group(subparsers, "planning")
-    burn = _leaf(planning_group, "burn", "planning_burn")
-    _required_int(burn, "--fiscal-year")
-    _required(burn, "--as-of")
-    calendar = _leaf(planning_group, "calendar", "planning_calendar")
-    _required(calendar, "--starts-on", "--ends-on")
-    digest = _leaf(planning_group, "digest", "planning_digest")
-    _required(digest, "--as-of")
-    _int_default(digest, "--horizon-days", 90)
-    allocate = _leaf(planning_group, "allocate", "planning_allocate")
-    _required(allocate, "--budget")
-    _optional_int(allocate, "--bridge-id")
-
-
-forward("portfolio_owners", portfolio.by_owner)
-forward("portfolio_routes", portfolio.by_route)
-forward("portfolio_ages", portfolio.age_bands, "as_of")
-forward("portfolio_materials", portfolio.by_material)
-forward("portfolio_oldest", portfolio.oldest_bridges, "limit")
-forward("portfolio_longest", portfolio.longest_bridges, "limit")
-forward("planning_burn", planning.budget_burn, "fiscal_year", "as_of")
-forward("planning_calendar", planning.closure_calendar, "starts_on", "ends_on")
-forward("planning_digest", planning.due_digest, "as_of", "horizon_days")
-delegate(
-    "planning_allocate",
-    lambda store, args: allocation.allocate_budget(
-        store,
-        budget_cents=parse_cents(args.budget, "budget"),
-        bridge_id=args.bridge_id,
-    ),
-)
