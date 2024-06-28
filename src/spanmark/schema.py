@@ -498,4 +498,35 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON cathodic_readings(system_id, measured_on);
         """,
     ),
+    (
+        16,
+        """
+        CREATE TABLE seismic_devices (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            location TEXT NOT NULL,
+            device_type TEXT NOT NULL,
+            design_displacement_mm REAL NOT NULL,
+            force_capacity_kn REAL NOT NULL,
+            gap_mm REAL NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE seismic_readings (
+            id INTEGER PRIMARY KEY,
+            device_id INTEGER NOT NULL REFERENCES seismic_devices(id),
+            measured_on TEXT NOT NULL,
+            displacement_mm REAL NOT NULL,
+            force_kn REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_seismic_devices_bridge
+            ON seismic_devices(bridge_id, status);
+        CREATE INDEX idx_seismic_readings_device
+            ON seismic_readings(device_id, measured_on);
+        """,
+    ),
 )
