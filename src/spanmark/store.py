@@ -62,6 +62,8 @@ TABLES = frozenset(
         "crack_readings",
         "cathodic_systems",
         "cathodic_readings",
+        "seismic_devices",
+        "seismic_readings",
         "audit_log",
     }
 )
