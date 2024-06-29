@@ -184,6 +184,13 @@ def _status_leaf(group: Subparsers, command: str, id_name: str, statuses: tuple[
 # one component, and attention/programme views are dated. Declaring
 # each shape once keeps a flag change from landing in one register
 # and missing the others.
+def _add_leaf(group: Subparsers, command: str) -> argparse.ArgumentParser:
+    """Register-add leaf: every component is added to one bridge."""
+    add = _leaf(group, "add", command)
+    _ids(add, "bridge_id")
+    return add
+
+
 def _reading_leaf(group: Subparsers, command: str, id_name: str) -> argparse.ArgumentParser:
     reading = _leaf(group, "reading", command)
     _ids(reading, id_name)
