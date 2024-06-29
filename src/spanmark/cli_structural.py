@@ -11,6 +11,7 @@ from __future__ import annotations
 from spanmark import barriers, cables, fatigue, registers
 from spanmark.cli import (
     Subparsers,
+    _add_leaf,
     _assess_leaf,
     _attention_leaf,
     _choice,
@@ -31,8 +32,7 @@ from spanmark.cli import (
 
 def add_barrier_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "barrier")
-    add = _leaf(group, "add", "barrier_add")
-    _ids(add, "bridge_id")
+    add = _add_leaf(group, "barrier_add")
     _required(add, "--code", "--installed-on")
     _choice(add, "--side", barriers.SIDES, required=True)
     _choice(add, "--type", barriers.BARRIER_TYPES, required=True)
@@ -81,8 +81,7 @@ forward("barrier_status", barriers.transition_barrier, "actor", "barrier_id", "s
 
 def add_cable_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "cable")
-    add = _leaf(group, "add", "cable_add")
-    _ids(add, "bridge_id")
+    add = _add_leaf(group, "cable_add")
     _required(add, "--code", "--anchor-location", "--installed-on")
     _choice(add, "--plane", cables.CABLE_PLANES, required=True)
     _required_int(add, "--strand-count", "--condition")
@@ -120,8 +119,7 @@ forward("cable_status", cables.transition_cable, "actor", "cable_id", "status")
 
 def add_fatigue_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "fatigue")
-    add = _leaf(group, "add", "fatigue_add")
-    _ids(add, "bridge_id")
+    add = _add_leaf(group, "fatigue_add")
     _required(add, "--code", "--location", "--installed-on")
     _choice(add, "--category", tuple(fatigue.DETAIL_CATEGORIES), required=True)
     _required_float(add, "--stress-range-mpa", "--critical-crack-mm")
