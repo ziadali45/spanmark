@@ -20,6 +20,7 @@ from spanmark import (
 )
 from spanmark.cli import (
     Subparsers,
+    _add_leaf,
     _assess_leaf,
     _attention_leaf,
     _choice,
@@ -42,8 +43,7 @@ from spanmark.cli import (
 
 def add_joint_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "joint")
-    add = _leaf(group, "add", "joint_add")
-    _ids(add, "bridge_id")
+    add = _add_leaf(group, "joint_add")
     _required(add, "--code", "--location", "--installed-on")
     _choice(add, "--type", joints.JOINT_TYPES, required=True)
     _required_float(add, "--capacity-mm")
@@ -76,8 +76,7 @@ forward("joint_status", joints.transition_joint, "actor", "joint_id", "status")
 
 def add_bearing_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "bearing")
-    add = _leaf(group, "add", "bearing_add")
-    _ids(add, "bridge_id")
+    add = _add_leaf(group, "bearing_add")
     _required(add, "--code", "--location", "--installed-on")
     _choice(add, "--type", bearings.BEARING_TYPES, required=True)
     _required_int(add, "--design-life-years", "--condition")
@@ -111,8 +110,7 @@ forward("bearing_status", bearings.transition_bearing, "actor", "bearing_id", "s
 
 def add_coating_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "coating")
-    add = _leaf(group, "add", "coating_add")
-    _ids(add, "bridge_id")
+    add = _add_leaf(group, "coating_add")
     _required(add, "--code", "--zone", "--applied-on")
     _choice(add, "--system", coatings.COATING_SYSTEMS, required=True)
     _required_int(add, "--expected-life-years", "--dry-film-um", "--condition")
@@ -163,8 +161,7 @@ forward("component_trend", trends.component_trend, ".register", ".component_id")
 
 def add_drainage_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "drainage")
-    add = _leaf(group, "add", "drainage_add")
-    _ids(add, "bridge_id")
+    add = _add_leaf(group, "drainage_add")
     _required(add, "--code", "--location", "--installed-on")
     _choice(add, "--kind", drainage.DRAINAGE_KINDS, required=True)
     _required_float(add, "--catchment-m2", "--runoff-coefficient", "--capacity-l-s")
@@ -199,8 +196,7 @@ forward("drainage_status", drainage.transition_drainage, "actor", "drainage_id",
 
 def add_cathodic_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "cathodic")
-    add = _leaf(group, "add", "cathodic_add")
-    _ids(add, "bridge_id")
+    add = _add_leaf(group, "cathodic_add")
     _required(add, "--code", "--zone", "--installed-on")
     _choice(add, "--type", cathodic.SYSTEM_TYPES, required=True)
     _required_float(add, "--protected-area-m2", "--design-current-a")
