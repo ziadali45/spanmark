@@ -14,7 +14,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    assessed_identity,
+    component_values,
+    reading_values,
+    transition_component,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -141,15 +146,8 @@ def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     capacity = float(row["movement_capacity_mm"])
-    result: dict[str, Any] = {
-        "joint_id": int(row["id"]),
-        "bridge_id": int(row["bridge_id"]),
-        "bridge_code": row["bridge_code"],
-        "code": row["code"],
-        "joint_type": row["joint_type"],
-        "condition": int(row["condition"]),
-        "movement_capacity_mm": capacity,
-    }
+    result = assessed_identity(row, "joint_id", "joint_type")
+    result["movement_capacity_mm"] = capacity
     if row["measured_on"] is None:
         result.update({"state": "no_reading", "reference_gap_mm": None})
         return result
