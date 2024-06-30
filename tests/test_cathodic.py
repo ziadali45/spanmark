@@ -75,6 +75,8 @@ def test_current_density_and_design_fraction(store: Store) -> None:
     # 3.4 A over 340 m2 is 10 mA/m2; 3.4 of 6.5 A design is 0.523.
     assert assessed["current_density_ma_m2"] == 10.0
     assert assessed["design_current_fraction"] == 0.523
+    assert assessed["protection_margin_mv"] == 70.0
+    assert cathodic.protection_margin_mv(-700.0) == -150.0
     assert assessed["state"] == "protected"
 
 
