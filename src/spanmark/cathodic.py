@@ -20,7 +20,12 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    assessed_identity,
+    component_values,
+    reading_values,
+    transition_component,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     life_due_on,
@@ -165,25 +170,25 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     else:
         state = "protected"
     area = float(row["protected_area_m2"])
-    return {
-        "system_id": int(row["id"]),
-        "bridge_id": int(row["bridge_id"]),
-        "bridge_code": row["bridge_code"],
-        "code": row["code"],
-        "zone": row["zone"],
-        "system_type": row["system_type"],
-        "condition": int(row["condition"]),
-        "anode_due_on": due,
-        "anode_remaining_days": remaining,
-        "latest_potential_mv": potential,
-        "latest_current_a": current,
-        "current_density_ma_m2": round(current * 1000.0 / area, 2) if current is not None else None,
-        "design_current_fraction": (
-            round(current / float(row["design_current_a"]), 3) if current is not None else None
-        ),
-        "state": state,
-        "renewal_cents": RENEWAL_CENTS[str(row["system_type"])],
-    }
+    assessed = assessed_identity(row, "system_id", "system_type")
+    assessed.update(
+        {
+            "zone": row["zone"],
+            "anode_due_on": due,
+            "anode_remaining_days": remaining,
+            "latest_potential_mv": potential,
+            "latest_current_a": current,
+            "current_density_ma_m2": (
+                round(current * 1000.0 / area, 2) if current is not None else None
+            ),
+            "design_current_fraction": (
+                round(current / float(row["design_current_a"]), 3) if current is not None else None
+            ),
+            "state": state,
+            "renewal_cents": RENEWAL_CENTS[str(row["system_type"])],
+        }
+    )
+    return assessed
 
 
 def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:

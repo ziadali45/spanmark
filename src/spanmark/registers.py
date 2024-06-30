@@ -101,3 +101,21 @@ def transition_component(
     require_choice(status, "status", statuses)
     label = entity.replace("_", " ")
     return store.transition_status(table, component_id, status, actor, entity, transitions, label)
+
+
+def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[str, Any]:
+    """Identity block every component assessment starts with.
+
+    Assessments join the bridge code onto the component row; the
+    id, bridge, code, type, and condition fields are the same
+    shape in each register, so they are built once here and each
+    module adds only its own measured state.
+    """
+    return {
+        id_key: int(row["id"]),
+        "bridge_id": int(row["bridge_id"]),
+        "bridge_code": row["bridge_code"],
+        "code": row["code"],
+        type_key: row[type_key],
+        "condition": int(row["condition"]),
+    }
