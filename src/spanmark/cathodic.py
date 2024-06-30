@@ -52,6 +52,18 @@ RENEWAL_CENTS: dict[str, int] = {
 }
 
 
+def protection_margin_mv(potential_mv: float) -> float:
+    """Millivolts of headroom beyond the protection criterion.
+
+    Positive means the steel sits that far below -850 mV; negative
+    is the shortfall an operator must close by raising current or
+    renewing anodes. Reporting the margin, not just the state, is
+    what lets a zone drifting toward the criterion be caught while
+    it is still protected.
+    """
+    return round(PROTECTION_POTENTIAL_MV - potential_mv, 1)
+
+
 def register_system(
     store: Store,
     *,
@@ -177,6 +189,9 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
             "anode_due_on": due,
             "anode_remaining_days": remaining,
             "latest_potential_mv": potential,
+            "protection_margin_mv": (
+                protection_margin_mv(potential) if potential is not None else None
+            ),
             "latest_current_a": current,
             "current_density_ma_m2": (
                 round(current * 1000.0 / area, 2) if current is not None else None
