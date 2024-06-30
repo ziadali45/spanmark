@@ -203,6 +203,13 @@ def _list_leaf(group: Subparsers, command: str) -> None:
     _ids(listing, "bridge_id")
 
 
+def _filtered_list_leaf(group: Subparsers, command: str) -> argparse.ArgumentParser:
+    """List leaf filtered optionally to one bridge, for network lists."""
+    listing = _leaf(group, "list", command)
+    _optional_int(listing, "--bridge-id")
+    return listing
+
+
 def _assess_leaf(group: Subparsers, command: str, id_name: str, *, as_of: bool = False) -> None:
     assess = _leaf(group, "assess", command)
     _ids(assess, id_name)

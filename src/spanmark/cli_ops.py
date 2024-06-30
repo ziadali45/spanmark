@@ -24,6 +24,7 @@ from spanmark import (
 from spanmark.cli import (
     Subparsers,
     _choice,
+    _filtered_list_leaf,
     _group,
     _ids,
     _int_default,
@@ -56,8 +57,7 @@ def add_inspection_commands(subparsers: Subparsers) -> None:
     _required(complete, "--completed-on")
     _required_int(complete, "--condition")
     complete.add_argument("--notes", default="")
-    listing = _leaf(group, "list", "inspection_list")
-    _optional_int(listing, "--bridge-id")
+    listing = _filtered_list_leaf(group, "inspection_list")
     _choice(listing, "--status", inspections.INSPECTION_STATUSES)
     overdue = _leaf(group, "overdue", "inspection_overdue")
     _required(overdue, "--as-of")
@@ -185,8 +185,7 @@ def add_work_commands(subparsers: Subparsers) -> None:
     complete = _leaf(group, "complete", "work_complete")
     _ids(complete, "order_id")
     _required(complete, "--actual-cost", "--completed-on")
-    listing = _leaf(group, "list", "work_list")
-    _optional_int(listing, "--bridge-id")
+    listing = _filtered_list_leaf(group, "work_list")
     _choice(listing, "--status", work_orders.WORK_STATUSES)
     _choice(listing, "--priority", work_orders.PRIORITIES)
 
@@ -246,8 +245,7 @@ def add_closure_commands(subparsers: Subparsers) -> None:
         leaf = _leaf(group, verb, f"closure_{verb}")
         _ids(leaf, "closure_id")
         leaf.set_defaults(target_status=target)
-    listing = _leaf(group, "list", "closure_list")
-    _optional_int(listing, "--bridge-id")
+    listing = _filtered_list_leaf(group, "closure_list")
     _choice(listing, "--status", closures.CLOSURE_STATUSES)
     _optional(listing, "--on-date")
 
@@ -313,8 +311,7 @@ def add_permit_commands(subparsers: Subparsers) -> None:
         leaf = _leaf(group, verb, f"permit_{verb}")
         _ids(leaf, "permit_id")
         leaf.set_defaults(target_status=target)
-    listing = _leaf(group, "list", "permit_list")
-    _optional_int(listing, "--bridge-id")
+    listing = _filtered_list_leaf(group, "permit_list")
     _choice(listing, "--status", permits.PERMIT_STATUSES)
 
 
