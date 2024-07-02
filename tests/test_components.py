@@ -1,6 +1,16 @@
 from __future__ import annotations
 
-from spanmark import barriers, bearings, cables, cathodic, coatings, components, drainage, joints
+from spanmark import (
+    barriers,
+    bearings,
+    cables,
+    cathodic,
+    coatings,
+    components,
+    drainage,
+    joints,
+    seismic,
+)
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
 
@@ -121,6 +131,28 @@ def _seed(store: Store) -> int:
         current_a=3.4,
         measured_by="sam",
     )
+    device = seismic.register_device(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="SD-1",
+        location="pier 2 bearing line",
+        device_type="viscous_damper",
+        design_displacement_mm=250.0,
+        force_capacity_kn=1800.0,
+        gap_mm=20.0,
+        installed_on="2019-05-01",
+        condition=8,
+    )
+    seismic.record_movement(
+        store,
+        actor=ACTOR,
+        device_id=int(device["id"]),
+        measured_on="2025-12-01",
+        displacement_mm=225.0,
+        force_kn=1200.0,
+        measured_by="sam",
+    )
     return bridge_id
 
 
@@ -135,6 +167,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["barriers_needing_attention"] == 1
     assert result["fatigue_needing_attention"] == 0
     assert result["cathodic_needing_attention"] == 1
+    assert result["seismic_needing_attention"] == 1
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
         {
@@ -147,7 +180,8 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "barriers": 1,
             "fatigue": 0,
             "cathodic": 1,
-            "total": 7,
+            "seismic": 1,
+            "total": 8,
         }
     ]
 

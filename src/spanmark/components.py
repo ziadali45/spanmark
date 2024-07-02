@@ -10,7 +10,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import barriers, bearings, cables, cathodic, coatings, drainage, fatigue, joints
+from spanmark import (
+    barriers,
+    bearings,
+    cables,
+    cathodic,
+    coatings,
+    drainage,
+    fatigue,
+    joints,
+    seismic,
+)
 from spanmark.store import Store
 
 # States that need action before the next routine cycle, per register.
@@ -40,6 +50,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     barrier_rows = list(barriers.barrier_attention(store)["items"])
     fatigue_rows = list(fatigue.fatigue_attention(store, as_of=as_of)["items"])
     cathodic_rows = list(cathodic.cathodic_attention(store, as_of=as_of)["items"])
+    seismic_rows = list(seismic.seismic_attention(store)["items"])
     grouped = (
         ("joints", joint_rows),
         ("bearings", bearing_rows),
@@ -49,6 +60,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         ("barriers", barrier_rows),
         ("fatigue", fatigue_rows),
         ("cathodic", cathodic_rows),
+        ("seismic", seismic_rows),
     )
     by_bridge: dict[int, dict[str, Any]] = {}
     for register, rows in grouped:
@@ -71,6 +83,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         "barriers_needing_attention": len(barrier_rows),
         "fatigue_needing_attention": len(fatigue_rows),
         "cathodic_needing_attention": len(cathodic_rows),
+        "seismic_needing_attention": len(seismic_rows),
         "bridges_affected": len(bridges),
         "bridges": bridges,
     }
