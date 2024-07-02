@@ -8,7 +8,7 @@ thin parse-and-delegate surface over its domain module.
 
 from __future__ import annotations
 
-from spanmark import barriers, cables, fatigue, registers
+from spanmark import barriers, cables, fatigue, registers, seismic
 from spanmark.cli import (
     Subparsers,
     _add_leaf,
@@ -148,3 +148,38 @@ forward("fatigue_list", fatigue.list_details, ".bridge_id")
 forward("fatigue_assess", fatigue.detail_assessment, ".detail_id", "as_of")
 forward("fatigue_attention", fatigue.fatigue_attention, "as_of")
 forward("fatigue_status", fatigue.transition_detail, "actor", "detail_id", "status")
+
+
+def add_seismic_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "seismic")
+    add = _add_leaf(group, "seismic_add")
+    _required(add, "--code", "--location", "--installed-on")
+    _choice(add, "--type", seismic.DEVICE_TYPES, required=True)
+    _required_float(add, "--design-displacement-mm", "--force-capacity-kn", "--gap-mm")
+    _required_int(add, "--condition")
+    reading = _reading_leaf(group, "seismic_reading", "device_id")
+    _required_float(reading, "--displacement-mm", "--force-kn")
+    _list_leaf(group, "seismic_list")
+    _assess_leaf(group, "seismic_assess", "device_id")
+    _attention_leaf(group, "seismic_attention")
+    _status_leaf(group, "seismic_status", "device_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "seismic_add",
+    seismic.register_device,
+    "code",
+    "location",
+    "design_displacement_mm",
+    "force_capacity_kn",
+    "gap_mm",
+    "installed_on",
+    device_type="type",
+)
+forward_register_reading(
+    "seismic_reading", seismic.record_movement, "device_id", "displacement_mm", "force_kn"
+)
+forward("seismic_list", seismic.list_devices, ".bridge_id")
+forward("seismic_assess", seismic.device_assessment, ".device_id")
+forward("seismic_attention", seismic.seismic_attention)
+forward("seismic_status", seismic.transition_device, "actor", "device_id", "status")
