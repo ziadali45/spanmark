@@ -24,6 +24,7 @@ from spanmark import (
     inspections,
     joints,
     ratings,
+    seismic,
     structure,
     traffic,
 )
@@ -311,6 +312,28 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             current_a=5.8,
             measured_by="demo-inspector",
         )
+        device = seismic.register_device(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="SD-DEMO-1",
+            location="pier 2 bearing line",
+            device_type="viscous_damper",
+            design_displacement_mm=250.0,
+            force_capacity_kn=1800.0,
+            gap_mm=20.0,
+            installed_on="2019-05-01",
+            condition=8,
+        )
+        seismic.record_movement(
+            store,
+            actor=actor,
+            device_id=int(device["id"]),
+            measured_on="2026-01-20",
+            displacement_mm=60.0,
+            force_kn=700.0,
+            measured_by="demo-inspector",
+        )
         created["components"] = [
             joint["code"],
             bearing["code"],
@@ -320,6 +343,7 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             cable["code"],
             detail["code"],
             system["code"],
+            device["code"],
         ]
     created["seeded"] = True
     return created
