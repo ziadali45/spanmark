@@ -99,6 +99,7 @@ _READING_REGISTERS = (
     ("cable", "stay_cables", "cable_readings", "cable_id"),
     ("fatigue", "fatigue_details", "crack_readings", "detail_id"),
     ("cathodic", "cathodic_systems", "cathodic_readings", "system_id"),
+    ("seismic", "seismic_devices", "seismic_readings", "device_id"),
 )
 
 
