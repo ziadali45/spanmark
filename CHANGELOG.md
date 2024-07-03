@@ -15,6 +15,9 @@ based on Keep a Changelog, and versions follow semantic versioning.
   against the -850 mV protection criterion, overprotection
   detection, current density, and anode renewal costed by due
   year; included in component attention and quality checks.
+- Seismic device register for dampers and restrainers with
+  displacement and force utilisation against design capacity,
+  remaining travel, and worst-first attention.
 
 ### Changed
 
