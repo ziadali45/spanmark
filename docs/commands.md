@@ -72,6 +72,9 @@ conflict, invalid state), 2 unusable input or environment.
 - `cathodic add|reading|list|assess|attention|programme|status` —
   cathodic protection potentials against the -850 mV criterion,
   overprotection below -1100 mV, and anode renewal by due year.
+- `seismic add|reading|list|assess|attention|status` — seismic
+  dampers and restrainers, displacement and force utilisation
+  against design capacity, and remaining travel.
 - `component attention|cashflow|trend` — urgent components across all
   registers, combined renewal cashflow, and reading-trend projection
   to each register's alert threshold.
