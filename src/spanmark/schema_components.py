@@ -71,4 +71,37 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON seismic_readings(device_id, measured_on);
         """,
     ),
+    (
+        17,
+        """
+        CREATE TABLE tendons (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            location TEXT NOT NULL,
+            duct_type TEXT NOT NULL,
+            strand_count INTEGER NOT NULL,
+            strand_area_mm2 REAL NOT NULL,
+            ultimate_strength_mpa REAL NOT NULL,
+            jacking_force_kn REAL NOT NULL,
+            length_m REAL NOT NULL,
+            grouted_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE tendon_readings (
+            id INTEGER PRIMARY KEY,
+            tendon_id INTEGER NOT NULL REFERENCES tendons(id),
+            measured_on TEXT NOT NULL,
+            lift_off_force_kn REAL NOT NULL,
+            broken_strands INTEGER NOT NULL,
+            grout_void_pct REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_tendons_bridge ON tendons(bridge_id, status);
+        CREATE INDEX idx_tendon_readings_tendon
+            ON tendon_readings(tendon_id, measured_on);
+        """,
+    ),
 )
