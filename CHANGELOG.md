@@ -5,6 +5,8 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
 ### Added
 
 - Fatigue detail register with S-N remaining life, Miner damage,
