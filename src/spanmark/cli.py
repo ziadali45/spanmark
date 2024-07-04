@@ -64,6 +64,25 @@ def forward(
     HANDLERS[name] = handler
 
 
+def forward_register_add(
+    name: str, function: Callable[..., Any], *fields: str, **renames: str
+) -> None:
+    """Forward a component-register add: actor, bridge, condition.
+
+    Every register creation carries those three plus its own fields,
+    so groups state only what differs. Keyword order is irrelevant
+    to the domain call, which is what makes one shape serve all.
+    """
+    forward(name, function, "actor", "bridge_id", *fields, "condition", **renames)
+
+
+def forward_register_reading(
+    name: str, function: Callable[..., Any], id_name: str, *fields: str
+) -> None:
+    """Forward a component reading: actor, component, date, measurer."""
+    forward(name, function, "actor", id_name, "measured_on", *fields, "measured_by")
+
+
 def render(result: Any, *, as_json: bool) -> str:
     if as_json:
         return json.dumps(result, indent=2, sort_keys=True, default=str)
@@ -145,6 +164,69 @@ def _choice(
         parser.add_argument(name, choices=choices, required=required)
     else:
         parser.add_argument(name, choices=choices)
+
+
+def _status_leaf(group: Subparsers, command: str, id_name: str, statuses: tuple[str, ...]) -> None:
+    """Lifecycle status leaf shared by every component register.
+
+    Every register moves through the same CLI shape — component id
+    plus a status word from its own status set — so the shape is
+    declared once and each group supplies only its names.
+    """
+    status = _leaf(group, "status", command)
+    _ids(status, id_name)
+    _choice(status, "status", statuses)
+
+
+# The remaining register leaves repeat one shape per verb across
+# every component group: a reading names its component and who
+# measured it, a list is scoped to one bridge, an assessment names
+# one component, and attention/programme views are dated. Declaring
+# each shape once keeps a flag change from landing in one register
+# and missing the others.
+def _add_leaf(group: Subparsers, command: str) -> argparse.ArgumentParser:
+    """Register-add leaf: every component is added to one bridge."""
+    add = _leaf(group, "add", command)
+    _ids(add, "bridge_id")
+    return add
+
+
+def _reading_leaf(group: Subparsers, command: str, id_name: str) -> argparse.ArgumentParser:
+    reading = _leaf(group, "reading", command)
+    _ids(reading, id_name)
+    _required(reading, "--measured-on", "--measured-by")
+    return reading
+
+
+def _list_leaf(group: Subparsers, command: str) -> None:
+    listing = _leaf(group, "list", command)
+    _ids(listing, "bridge_id")
+
+
+def _filtered_list_leaf(group: Subparsers, command: str) -> argparse.ArgumentParser:
+    """List leaf filtered optionally to one bridge, for network lists."""
+    listing = _leaf(group, "list", command)
+    _optional_int(listing, "--bridge-id")
+    return listing
+
+
+def _assess_leaf(group: Subparsers, command: str, id_name: str, *, as_of: bool = False) -> None:
+    assess = _leaf(group, "assess", command)
+    _ids(assess, id_name)
+    if as_of:
+        _required(assess, "--as-of")
+
+
+def _attention_leaf(group: Subparsers, command: str, *, as_of: bool = False) -> None:
+    attention = _leaf(group, "attention", command)
+    if as_of:
+        _required(attention, "--as-of")
+
+
+def _programme_leaf(group: Subparsers, command: str) -> None:
+    programme = _leaf(group, "programme", command)
+    _required(programme, "--as-of")
+    _int_default(programme, "--horizon-years", 10)
 
 
 def _add_bridge_commands(subparsers: Subparsers) -> None:
@@ -301,13 +383,13 @@ def build_parser() -> argparse.ArgumentParser:
     cli_ops.add_work_commands(subparsers)
     cli_ops.add_closure_commands(subparsers)
     cli_ops.add_budget_commands(subparsers)
-    cli_ops.add_report_commands(subparsers)
+    cli_reports.add_report_commands(subparsers)
     cli_ops.add_permit_commands(subparsers)
     cli_ops.add_finding_commands(subparsers)
     cli_ops.add_forecast_commands(subparsers)
     cli_ops.add_priority_commands(subparsers)
-    cli_ops.add_csv_commands(subparsers)
-    cli_ops.add_portfolio_commands(subparsers)
+    cli_reports.add_csv_commands(subparsers)
+    cli_reports.add_portfolio_commands(subparsers)
     cli_views.add_crew_commands(subparsers)
     cli_views.add_document_commands(subparsers)
     cli_views.add_traffic_commands(subparsers)
@@ -327,8 +409,11 @@ def build_parser() -> argparse.ArgumentParser:
     cli_registers.add_coating_commands(subparsers)
     cli_registers.add_component_commands(subparsers)
     cli_registers.add_drainage_commands(subparsers)
-    cli_registers.add_barrier_commands(subparsers)
-    cli_registers.add_cable_commands(subparsers)
+    cli_registers.add_cathodic_commands(subparsers)
+    cli_structural.add_barrier_commands(subparsers)
+    cli_structural.add_cable_commands(subparsers)
+    cli_structural.add_fatigue_commands(subparsers)
+    cli_structural.add_seismic_commands(subparsers)
     return parser
 
 
@@ -359,4 +444,4 @@ def main(argv: list[str] | None = None) -> int:
 
 # Imported last: command modules register their handlers against the
 # registry defined above, so they can only load once it exists.
-from spanmark import cli_ops, cli_registers, cli_views  # noqa: E402
+from spanmark import cli_ops, cli_registers, cli_reports, cli_structural, cli_views  # noqa: E402

@@ -87,6 +87,8 @@ spanmark --db bridges.db report health 1
 | `coating` / `component` | coating breakdown and recoats; component attention, cashflow, trends |
 | `drainage` / `barrier` | deck drainage vs design storm; barrier containment and impacts |
 | `cable` | stay-cable tension drift, broken wires, fan load by plane |
+| `fatigue` / `cathodic` | fatigue detail life and crack growth; cathodic potentials and anode renewal |
+| `seismic` | damper and restrainer utilisation, remaining travel |
 
 Run `spanmark <group> <command> --help` for exact flags.
 

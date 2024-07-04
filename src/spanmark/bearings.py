@@ -13,7 +13,12 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    assessed_identity,
+    component_values,
+    reading_values,
+    transition_component,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     life_due_on,
@@ -149,23 +154,21 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         state = "due_soon"
     else:
         state = "in_life"
-    return {
-        "bearing_id": int(row["id"]),
-        "bridge_id": int(row["bridge_id"]),
-        "bridge_code": row["bridge_code"],
-        "code": row["code"],
-        "bearing_type": row["bearing_type"],
-        "condition": int(row["condition"]),
-        "installed_on": row["installed_on"],
-        "replacement_due_on": due,
-        "remaining_days": remaining,
-        "state": state,
-        "latest_offset_mm": offset,
-        "latest_rotation_mrad": (
-            float(row["rotation_mrad"]) if row["rotation_mrad"] is not None else None
-        ),
-        "replacement_cents": REPLACEMENT_CENTS[str(row["bearing_type"])],
-    }
+    assessed = assessed_identity(row, "bearing_id", "bearing_type")
+    assessed.update(
+        {
+            "installed_on": row["installed_on"],
+            "replacement_due_on": due,
+            "remaining_days": remaining,
+            "state": state,
+            "latest_offset_mm": offset,
+            "latest_rotation_mrad": (
+                float(row["rotation_mrad"]) if row["rotation_mrad"] is not None else None
+            ),
+            "replacement_cents": REPLACEMENT_CENTS[str(row["bearing_type"])],
+        }
+    )
+    return assessed
 
 
 def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str, Any]:

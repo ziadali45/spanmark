@@ -10,12 +10,21 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import (
+    barriers,
+    bearings,
     bridges,
     budgets,
+    cables,
+    cathodic,
+    coatings,
     contractors,
     defects,
+    drainage,
+    fatigue,
     inspections,
+    joints,
     ratings,
+    seismic,
     structure,
     traffic,
 )
@@ -142,5 +151,199 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             category="rehabilitation",
             allocated_cents=50_000_000,
         )
+        river_id = int(river["id"])
+        joint = joints.register_joint(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="J-DEMO-1",
+            location="west abutment",
+            joint_type="strip_seal",
+            movement_capacity_mm=80.0,
+            installed_on="2015-06-01",
+            condition=7,
+        )
+        joints.record_reading(
+            store,
+            actor=actor,
+            joint_id=int(joint["id"]),
+            measured_on="2026-01-20",
+            gap_mm=42.0,
+            temperature_c=8.0,
+            measured_by="demo-inspector",
+        )
+        bearing = bearings.register_bearing(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="B-DEMO-1",
+            location="pier 1",
+            bearing_type="pot",
+            installed_on="2005-04-01",
+            design_life_years=30,
+            vertical_capacity_kn=6500.0,
+            condition=6,
+        )
+        bearings.record_offset(
+            store,
+            actor=actor,
+            bearing_id=int(bearing["id"]),
+            measured_on="2026-01-20",
+            offset_mm=9.0,
+            rotation_mrad=1.5,
+            measured_by="demo-inspector",
+        )
+        coating = coatings.register_coating(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="C-DEMO-1",
+            zone="girder webs",
+            system="zinc_rich_epoxy",
+            applied_on="2012-09-01",
+            expected_life_years=20,
+            area_m2=840.0,
+            dry_film_um=240,
+            condition=6,
+        )
+        coatings.record_breakdown(
+            store,
+            actor=actor,
+            coating_id=int(coating["id"]),
+            measured_on="2026-01-20",
+            breakdown_pct=2.5,
+            measured_by="demo-inspector",
+        )
+        gully = drainage.register_drainage(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="D-DEMO-1",
+            kind="gully",
+            location="deck chainage 30",
+            catchment_m2=420.0,
+            runoff_coefficient=0.9,
+            capacity_l_s=9.0,
+            installed_on="2015-06-01",
+            condition=7,
+        )
+        drainage.record_blockage(
+            store,
+            actor=actor,
+            drainage_id=int(gully["id"]),
+            measured_on="2026-01-20",
+            blockage_pct=15.0,
+            measured_by="demo-inspector",
+        )
+        barriers.register_barrier(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="P-DEMO-1",
+            side="north",
+            barrier_type="steel_beam",
+            containment="H1",
+            length_m=120.0,
+            height_m=0.75,
+            installed_on="2015-06-01",
+            condition=8,
+        )
+        cable = cables.register_cable(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="S-DEMO-1",
+            plane="double_edge",
+            anchor_location="deck chainage 42",
+            strand_count=37,
+            design_tension_kn=2100.0,
+            installed_on="2005-04-01",
+            condition=7,
+        )
+        cables.record_tension(
+            store,
+            actor=actor,
+            cable_id=int(cable["id"]),
+            measured_on="2026-01-20",
+            tension_kn=2180.0,
+            broken_wires=0,
+            measured_by="demo-inspector",
+        )
+        detail = fatigue.register_detail(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="F-DEMO-1",
+            location="girder flange splice",
+            detail_category="C",
+            stress_range_mpa=55.0,
+            cycles_per_year=180_000,
+            critical_crack_mm=60.0,
+            installed_on="2005-04-01",
+            condition=7,
+        )
+        fatigue.record_crack(
+            store,
+            actor=actor,
+            detail_id=int(detail["id"]),
+            measured_on="2026-01-20",
+            crack_length_mm=4.0,
+            measured_by="demo-inspector",
+        )
+        system = cathodic.register_system(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="CP-DEMO-1",
+            zone="pier 2 splash zone",
+            system_type="galvanic",
+            protected_area_m2=340.0,
+            design_current_a=6.5,
+            anode_life_years=20,
+            installed_on="2018-06-01",
+            condition=7,
+        )
+        cathodic.record_potential(
+            store,
+            actor=actor,
+            system_id=int(system["id"]),
+            measured_on="2026-01-20",
+            potential_mv=-920.0,
+            current_a=5.8,
+            measured_by="demo-inspector",
+        )
+        device = seismic.register_device(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="SD-DEMO-1",
+            location="pier 2 bearing line",
+            device_type="viscous_damper",
+            design_displacement_mm=250.0,
+            force_capacity_kn=1800.0,
+            gap_mm=20.0,
+            installed_on="2019-05-01",
+            condition=8,
+        )
+        seismic.record_movement(
+            store,
+            actor=actor,
+            device_id=int(device["id"]),
+            measured_on="2026-01-20",
+            displacement_mm=60.0,
+            force_kn=700.0,
+            measured_by="demo-inspector",
+        )
+        created["components"] = [
+            joint["code"],
+            bearing["code"],
+            coating["code"],
+            gully["code"],
+            "P-DEMO-1",
+            cable["code"],
+            detail["code"],
+            system["code"],
+            device["code"],
+        ]
     created["seeded"] = True
     return created
