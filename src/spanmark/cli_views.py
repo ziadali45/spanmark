@@ -34,6 +34,7 @@ from spanmark import (
 from spanmark.cli import (
     Subparsers,
     _choice,
+    _filtered_list_leaf,
     _group,
     _ids,
     _int_default,
@@ -105,8 +106,7 @@ def add_document_commands(subparsers: Subparsers) -> None:
     _choice(register, "--kind", documents.DOCUMENT_KINDS, required=True)
     _required(register, "--title", "--reference", "--issued-on")
     _optional(register, "--expires-on")
-    listing = _leaf(group, "list", "document_list")
-    _optional_int(listing, "--bridge-id")
+    listing = _filtered_list_leaf(group, "document_list")
     _choice(listing, "--kind", documents.DOCUMENT_KINDS)
     expiring = _leaf(group, "expiring", "document_expiring")
     _required(expiring, "--as-of")
@@ -150,8 +150,7 @@ def add_traffic_commands(subparsers: Subparsers) -> None:
     _choice(install, "--kind", signs.SIGN_KINDS, required=True)
     _required(install, "--legend", "--installed-on")
     _required_int(install, "--condition")
-    listing = _leaf(sign_group, "list", "sign_list")
-    _optional_int(listing, "--bridge-id")
+    listing = _filtered_list_leaf(sign_group, "sign_list")
     _choice(listing, "--kind", signs.SIGN_KINDS)
     mismatches = _leaf(sign_group, "mismatches", "sign_mismatches")
     _required(mismatches, "--as-of")

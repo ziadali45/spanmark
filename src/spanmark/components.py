@@ -10,7 +10,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import barriers, bearings, cables, coatings, drainage, joints
+from spanmark import (
+    barriers,
+    bearings,
+    cables,
+    cathodic,
+    coatings,
+    drainage,
+    fatigue,
+    joints,
+    seismic,
+)
 from spanmark.store import Store
 
 # States that need action before the next routine cycle, per register.
@@ -38,32 +48,30 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     ]
     drainage_rows = list(drainage.drainage_attention(store)["items"])
     barrier_rows = list(barriers.barrier_attention(store)["items"])
-    by_bridge: dict[int, dict[str, Any]] = {}
-    for register, rows in (
+    fatigue_rows = list(fatigue.fatigue_attention(store, as_of=as_of)["items"])
+    cathodic_rows = list(cathodic.cathodic_attention(store, as_of=as_of)["items"])
+    seismic_rows = list(seismic.seismic_attention(store)["items"])
+    grouped = (
         ("joints", joint_rows),
         ("bearings", bearing_rows),
         ("coatings", coating_rows),
         ("cables", cable_rows),
         ("drainage", drainage_rows),
         ("barriers", barrier_rows),
-    ):
+        ("fatigue", fatigue_rows),
+        ("cathodic", cathodic_rows),
+        ("seismic", seismic_rows),
+    )
+    by_bridge: dict[int, dict[str, Any]] = {}
+    for register, rows in grouped:
         for row in rows:
             bridge_id = int(row["bridge_id"])
-            entry = by_bridge.setdefault(
-                bridge_id,
-                {
-                    "bridge_id": bridge_id,
-                    "joints": 0,
-                    "bearings": 0,
-                    "coatings": 0,
-                    "cables": 0,
-                    "drainage": 0,
-                    "barriers": 0,
-                    "total": 0,
-                },
-            )
-            entry[register] += 1
-            entry["total"] += 1
+            if bridge_id not in by_bridge:
+                entry: dict[str, Any] = {"bridge_id": bridge_id, "total": 0}
+                entry.update({name: 0 for name, _rows in grouped})
+                by_bridge[bridge_id] = entry
+            by_bridge[bridge_id][register] += 1
+            by_bridge[bridge_id]["total"] += 1
     bridges = sorted(by_bridge.values(), key=lambda e: (-int(e["total"]), int(e["bridge_id"])))
     return {
         "as_of": as_of,
@@ -73,6 +81,9 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         "cables_urgent": len(cable_rows),
         "drainage_needing_attention": len(drainage_rows),
         "barriers_needing_attention": len(barrier_rows),
+        "fatigue_needing_attention": len(fatigue_rows),
+        "cathodic_needing_attention": len(cathodic_rows),
+        "seismic_needing_attention": len(seismic_rows),
         "bridges_affected": len(bridges),
         "bridges": bridges,
     }

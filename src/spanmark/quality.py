@@ -87,6 +87,67 @@ def stale_open_defects(store: Store, *, as_of: str, days: int = 365) -> list[dic
     )
 
 
+# Component registers whose state rests on readings: register name,
+# table, readings table, and the reading foreign key. Barriers are
+# absent because impact records are events, not measurements; a
+# barrier with no impacts is healthy, not unmeasured.
+_READING_REGISTERS = (
+    ("joint", "expansion_joints", "joint_readings", "joint_id"),
+    ("bearing", "bearings", "bearing_readings", "bearing_id"),
+    ("coating", "coatings", "coating_readings", "coating_id"),
+    ("drainage", "drainage_assets", "drainage_readings", "drainage_id"),
+    ("cable", "stay_cables", "cable_readings", "cable_id"),
+    ("fatigue", "fatigue_details", "crack_readings", "detail_id"),
+    ("cathodic", "cathodic_systems", "cathodic_readings", "system_id"),
+    ("seismic", "seismic_devices", "seismic_readings", "device_id"),
+)
+
+
+def components_without_readings(store: Store) -> list[dict[str, Any]]:
+    """In-service components that have never been measured.
+
+    Their assessments report no_reading, which is honest, but a
+    register full of unmeasured components is a data gap planning
+    should see in one list rather than register by register.
+    """
+    branches = []
+    for register, table, readings, foreign_key in _READING_REGISTERS:
+        branches.append(
+            f"SELECT '{register}' AS register, c.id AS component_id, c.code, "
+            f"b.code AS bridge_code FROM {table} c "
+            f"JOIN bridges b ON b.id = c.bridge_id "
+            f"WHERE c.status = 'in_service' AND NOT EXISTS "
+            f"(SELECT 1 FROM {readings} r WHERE r.{foreign_key} = c.id)"
+        )
+    return store.fetch_all(" UNION ALL ".join(branches) + " ORDER BY 4, 1, 3")
+
+
+def stale_component_readings(store: Store, *, as_of: str, days: int = 730) -> list[dict[str, Any]]:
+    """Components whose newest reading is older than the limit.
+
+    A trend or assessment built on a years-old measurement looks
+    current in every list; this check names the ones whose data
+    has quietly aged out. Two years is the default because most
+    component readings ride the routine inspection cycle.
+    """
+    day = parse_date(as_of, "as_of").isoformat()
+    branches = []
+    params: list[Any] = []
+    for register, table, readings, foreign_key in _READING_REGISTERS:
+        branches.append(
+            f"SELECT '{register}' AS register, c.id AS component_id, c.code, "
+            f"b.code AS bridge_code, MAX(r.measured_on) AS latest_on, "
+            f"CAST(julianday(?) - julianday(MAX(r.measured_on)) AS INTEGER) AS age_days "
+            f"FROM {table} c JOIN bridges b ON b.id = c.bridge_id "
+            f"JOIN {readings} r ON r.{foreign_key} = c.id "
+            f"WHERE c.status = 'in_service' GROUP BY c.id "
+            f"HAVING julianday(?) - julianday(MAX(r.measured_on)) > ?"
+        )
+        params.extend([day, day, days])
+    sql = " UNION ALL ".join(branches) + " ORDER BY 6 DESC, 1, 3"
+    return store.fetch_all(sql, params)
+
+
 def quality_report(store: Store, *, as_of: str) -> dict[str, Any]:
     checks = {
         "bridges_without_spans": bridges_without_spans(store),
@@ -94,6 +155,8 @@ def quality_report(store: Store, *, as_of: str) -> dict[str, Any]:
         "bridges_without_current_rating": bridges_without_current_rating(store, as_of=as_of),
         "elements_never_inspected": elements_never_inspected(store),
         "stale_open_defects": stale_open_defects(store, as_of=as_of),
+        "components_without_readings": components_without_readings(store),
+        "stale_component_readings": stale_component_readings(store, as_of=as_of),
     }
     return {
         "as_of": as_of,

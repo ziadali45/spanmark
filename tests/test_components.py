@@ -1,6 +1,16 @@
 from __future__ import annotations
 
-from spanmark import barriers, bearings, cables, coatings, components, drainage, joints
+from spanmark import (
+    barriers,
+    bearings,
+    cables,
+    cathodic,
+    coatings,
+    components,
+    drainage,
+    joints,
+    seismic,
+)
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
 
@@ -99,6 +109,50 @@ def _seed(store: Store) -> int:
         damaged_length_m=10.0,
         reported_by="sam",
     )
+    system = cathodic.register_system(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="CP-1",
+        zone="pier 2 splash zone",
+        system_type="galvanic",
+        protected_area_m2=340.0,
+        design_current_a=6.5,
+        anode_life_years=20,
+        installed_on="2020-06-01",
+        condition=7,
+    )
+    cathodic.record_potential(
+        store,
+        actor=ACTOR,
+        system_id=int(system["id"]),
+        measured_on="2025-12-01",
+        potential_mv=-700.0,
+        current_a=3.4,
+        measured_by="sam",
+    )
+    device = seismic.register_device(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="SD-1",
+        location="pier 2 bearing line",
+        device_type="viscous_damper",
+        design_displacement_mm=250.0,
+        force_capacity_kn=1800.0,
+        gap_mm=20.0,
+        installed_on="2019-05-01",
+        condition=8,
+    )
+    seismic.record_movement(
+        store,
+        actor=ACTOR,
+        device_id=int(device["id"]),
+        measured_on="2025-12-01",
+        displacement_mm=225.0,
+        force_kn=1200.0,
+        measured_by="sam",
+    )
     return bridge_id
 
 
@@ -111,6 +165,9 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["cables_urgent"] == 1
     assert result["drainage_needing_attention"] == 1
     assert result["barriers_needing_attention"] == 1
+    assert result["fatigue_needing_attention"] == 0
+    assert result["cathodic_needing_attention"] == 1
+    assert result["seismic_needing_attention"] == 1
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
         {
@@ -121,7 +178,10 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "cables": 1,
             "drainage": 1,
             "barriers": 1,
-            "total": 6,
+            "fatigue": 0,
+            "cathodic": 1,
+            "seismic": 1,
+            "total": 8,
         }
     ]
 

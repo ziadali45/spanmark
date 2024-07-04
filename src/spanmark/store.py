@@ -58,6 +58,12 @@ TABLES = frozenset(
         "barrier_impacts",
         "stay_cables",
         "cable_readings",
+        "fatigue_details",
+        "crack_readings",
+        "cathodic_systems",
+        "cathodic_readings",
+        "seismic_devices",
+        "seismic_readings",
         "audit_log",
     }
 )
