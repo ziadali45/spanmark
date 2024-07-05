@@ -13,10 +13,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     assessed_identity,
+    attention_summary,
     component_values,
+    in_service_row,
     reading_values,
     transition_component,
 )
@@ -179,10 +180,9 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def device_assessment(store: Store, device_id: int) -> dict[str, Any]:
-    store.require_row("seismic_devices", device_id)
-    row = store.fetch_one(_LATEST_MOVEMENT_SQL, (device_id, device_id))
-    if row is None:
-        raise ValidationError("seismic device is not in service")
+    row = in_service_row(
+        store, "seismic_devices", device_id, _LATEST_MOVEMENT_SQL, "seismic device"
+    )
     return _assess(row)
 
 
@@ -192,4 +192,4 @@ def seismic_attention(store: Store) -> dict[str, Any]:
     assessed = [_assess(row) for row in rows]
     urgent = [row for row in assessed if row["state"] in ("over_capacity", "high_utilisation")]
     urgent.sort(key=lambda row: (-float(row["utilisation"]), int(row["device_id"])))
-    return {"devices_checked": len(assessed), "needing_attention": len(urgent), "items": urgent}
+    return attention_summary("devices_checked", assessed, urgent)

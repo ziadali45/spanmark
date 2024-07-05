@@ -19,10 +19,11 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     assessed_identity,
+    attention_summary,
     component_values,
+    in_service_row,
     reading_values,
     transition_component,
 )
@@ -207,10 +208,9 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:
-    store.require_row("cathodic_systems", system_id)
-    row = store.fetch_one(_LATEST_POTENTIAL_SQL, (system_id, system_id))
-    if row is None:
-        raise ValidationError("cathodic system is not in service")
+    row = in_service_row(
+        store, "cathodic_systems", system_id, _LATEST_POTENTIAL_SQL, "cathodic system"
+    )
     return _assess(row, as_of)
 
 
@@ -227,7 +227,7 @@ def cathodic_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     rank = {"underprotected": 0, "overprotected": 1, "anode_overdue": 2}
     urgent = [row for row in assessed if row["state"] in rank]
     urgent.sort(key=lambda row: (rank[str(row["state"])], int(row["system_id"])))
-    return {"systems_checked": len(assessed), "needing_attention": len(urgent), "items": urgent}
+    return attention_summary("systems_checked", assessed, urgent)
 
 
 def anode_renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
