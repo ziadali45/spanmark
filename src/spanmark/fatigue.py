@@ -21,7 +21,12 @@ import json
 from typing import Any
 
 from spanmark import trends
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    attention_summary,
+    component_values,
+    reading_values,
+    transition_component,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -263,4 +268,4 @@ def fatigue_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         return min(clocks) if clocks else float("inf")
 
     urgent.sort(key=lambda row: (fuse(row), int(row["detail_id"])))
-    return {"details_checked": len(assessed), "needing_attention": len(urgent), "items": urgent}
+    return attention_summary("details_checked", assessed, urgent)

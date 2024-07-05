@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -101,6 +102,35 @@ def transition_component(
     require_choice(status, "status", statuses)
     label = entity.replace("_", " ")
     return store.transition_status(table, component_id, status, actor, entity, transitions, label)
+
+
+def in_service_row(
+    store: Store, table: str, component_id: int, latest_sql: str, label: str
+) -> dict[str, Any]:
+    """The joined latest-reading row for one in-service component.
+
+    Existence and service state are different refusals: a missing
+    id is a not-found error from the store, while a retired
+    component exists but must not be assessed as if it still
+    carried load, so it raises a validation error naming it.
+    """
+    store.require_row(table, component_id)
+    row = store.fetch_one(latest_sql, (component_id, component_id))
+    if row is None:
+        raise ValidationError(f"{label} is not in service")
+    return row
+
+
+def attention_summary(
+    checked_key: str, assessed: list[dict[str, Any]], urgent: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Attention answer shape shared by every component register.
+
+    The checked count uses the register's own noun so a reader
+    knows what was swept; the urgent items arrive already ranked
+    worst-first by the register that knows its own severity.
+    """
+    return {checked_key: len(assessed), "needing_attention": len(urgent), "items": urgent}
 
 
 def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[str, Any]:
