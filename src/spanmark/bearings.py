@@ -12,10 +12,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     assessed_identity,
     component_values,
+    in_service_row,
     reading_values,
     transition_component,
 )
@@ -172,10 +172,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str, Any]:
-    store.require_row("bearings", bearing_id)
-    row = store.fetch_one(_LATEST_OFFSET_SQL, (bearing_id, bearing_id))
-    if row is None:
-        raise ValidationError("bearing is not in service")
+    row = in_service_row(store, "bearings", bearing_id, _LATEST_OFFSET_SQL, "bearing")
     return _assess(row, as_of)
 
 
