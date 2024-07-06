@@ -13,7 +13,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    attention_summary,
+    component_values,
+    reading_values,
+    transition_component,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -217,7 +222,7 @@ def cable_attention(store: Store) -> dict[str, Any]:
     """In-service stays outside tolerance or shedding wires."""
     assessed = _assessed_cables(store, None)
     items = [row for row in assessed if row["state"] != "within_tolerance"]
-    return {"cables_checked": len(assessed), "needing_attention": len(items), "items": items}
+    return attention_summary("cables_checked", assessed, items)
 
 
 def fan_summary(store: Store, bridge_id: int) -> dict[str, Any]:

@@ -13,10 +13,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     assessed_identity,
     component_values,
+    in_service_row,
     reading_values,
     transition_component,
 )
@@ -196,10 +196,7 @@ ORDER BY b.code, j.code
 
 
 def joint_assessment(store: Store, joint_id: int, *, as_of: str) -> dict[str, Any]:
-    store.require_row("expansion_joints", joint_id)
-    row = store.fetch_one(_LATEST_READING_SQL, (joint_id, joint_id))
-    if row is None:  # joint exists but is not in service
-        raise ValidationError("joint is not in service")
+    row = in_service_row(store, "expansion_joints", joint_id, _LATEST_READING_SQL, "joint")
     return _assess(row, as_of)
 
 
