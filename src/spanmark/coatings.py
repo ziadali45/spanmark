@@ -178,11 +178,4 @@ def recoat_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
             items.append(assessed)
     items.sort(key=lambda item: (str(item["recoat_due_on"]), int(item["coating_id"])))
     total, by_year = planning.costed_by_year(items, "recoat_due_on", "recoat_cents")
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        "zones_due": len(items),
-        "total_cents": total,
-        "by_year_cents": by_year,
-        "items": items,
-    }
+    return planning.programme_summary(as_of, horizon_years, "zones_due", items, total, by_year)
