@@ -185,11 +185,4 @@ def replacement_programme(store: Store, *, as_of: str, horizon_years: int = 10) 
     due = [row for row in assessed if int(row["remaining_days"]) <= horizon_days]
     due.sort(key=lambda row: (str(row["replacement_due_on"]), str(row["bridge_code"])))
     total, by_year = planning.costed_by_year(due, "replacement_due_on", "replacement_cents")
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        "bearings_due": len(due),
-        "total_cents": total,
-        "by_year_cents": by_year,
-        "items": due,
-    }
+    return planning.programme_summary(as_of, horizon_years, "bearings_due", due, total, by_year)

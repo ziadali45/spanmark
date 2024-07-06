@@ -238,11 +238,4 @@ def anode_renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10
     due = [row for row in assessed if int(row["anode_remaining_days"]) <= horizon_years * 366]
     due.sort(key=lambda row: (str(row["anode_due_on"]), str(row["bridge_code"])))
     total, by_year = planning.costed_by_year(due, "anode_due_on", "renewal_cents")
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        "systems_due": len(due),
-        "total_cents": total,
-        "by_year_cents": by_year,
-        "items": due,
-    }
+    return planning.programme_summary(as_of, horizon_years, "systems_due", due, total, by_year)
