@@ -12,7 +12,9 @@ depth can be forecast instead of guessed.
 from __future__ import annotations
 
 import math
+from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.validation import require_finite_range, require_positive
 
 # Chloride content at the steel, by mass of cement, at which the
@@ -108,3 +110,56 @@ def corrosion_rate_class(resistivity_kohm_cm: float) -> str:
     if resistivity < 20.0:
         return "moderate"
     return "low"
+
+
+def remaining_initiation_life(
+    *,
+    cover_mm: float,
+    carbonation_depth_mm: float,
+    age_years: float,
+    surface_chloride_pct: float,
+    diffusion_mm2_year: float,
+) -> dict[str, Any]:
+    """Years until either front depassivates the reinforcement.
+
+    The governing route is whichever arrives first; a front that
+    has already passed the cover reports zero remaining life and
+    names itself, because propagation, not initiation, is then
+    the question planning has to answer.
+    """
+    cover = require_positive(cover_mm, "cover_mm", max_value=200.0)
+    age = require_positive(age_years, "age_years", max_value=200.0)
+    coefficient = carbonation_coefficient(carbonation_depth_mm, age)
+    carbonation_age = years_for_front_to_reach(cover, coefficient)
+    chloride_age = years_until_chloride_threshold(surface_chloride_pct, diffusion_mm2_year, cover)
+    candidates = {"carbonation": carbonation_age}
+    if chloride_age is not None:
+        candidates["chloride"] = chloride_age
+    governing = min(candidates, key=lambda route: candidates[route])
+    remaining = max(0.0, candidates[governing] - age)
+    if remaining == 0.0:
+        state = "depassivated"
+    elif remaining <= 5.0:
+        state = "initiation_imminent"
+    elif remaining <= 15.0:
+        state = "initiation_within_planning_horizon"
+    else:
+        state = "passive"
+    return {
+        "cover_mm": cover,
+        "age_years": age,
+        "carbonation_coefficient": round(coefficient, 3),
+        "carbonation_arrival_age_years": round(carbonation_age, 2),
+        "chloride_arrival_age_years": chloride_age,
+        "governing_route": governing,
+        "remaining_years": round(remaining, 2),
+        "state": state,
+    }
+
+
+def check_survey_age(cast_on_year: int, surveyed_on_year: int) -> int:
+    """Whole years between casting and survey, refused if negative."""
+    age = surveyed_on_year - cast_on_year
+    if age <= 0:
+        raise ValidationError("survey must fall after the element was cast")
+    return age
