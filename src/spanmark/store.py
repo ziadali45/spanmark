@@ -64,6 +64,8 @@ TABLES = frozenset(
         "cathodic_readings",
         "seismic_devices",
         "seismic_readings",
+        "tendons",
+        "tendon_readings",
         "audit_log",
     }
 )
