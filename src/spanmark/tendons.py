@@ -14,7 +14,14 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    assessed_identity,
+    attention_summary,
+    component_values,
+    in_service_row,
+    reading_values,
+    transition_component,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -137,3 +144,89 @@ def transition_tendon(store: Store, *, actor: str, tendon_id: int, status: str) 
     actually carried the load.
     """
     return transition_component(store, "tendons", tendon_id, actor, status, "tendon")
+
+
+_LATEST_LIFT_OFF_SQL = """
+SELECT t.*, b.code AS bridge_code,
+       r.measured_on AS reading_on, r.lift_off_force_kn AS lift_off_force_kn,
+       r.broken_strands AS broken_strands, r.grout_void_pct AS grout_void_pct
+FROM tendons t
+JOIN bridges b ON b.id = t.bridge_id
+LEFT JOIN tendon_readings r ON r.id = (
+    SELECT r2.id FROM tendon_readings r2
+    WHERE r2.tendon_id = t.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+WHERE t.status = 'in_service' AND (? IS NULL OR t.id = ?)
+ORDER BY b.code, t.code
+"""
+
+
+def _assess(row: dict[str, Any]) -> dict[str, Any]:
+    strands = int(row["strand_count"])
+    steel_area = strands * float(row["strand_area_mm2"])
+    ultimate = float(row["ultimate_strength_mpa"])
+    jacking = float(row["jacking_force_kn"])
+    breaking_kn = steel_area * ultimate / 1000.0
+    force = row["lift_off_force_kn"]
+    broken = int(row["broken_strands"]) if row["broken_strands"] is not None else None
+    void = float(row["grout_void_pct"]) if row["grout_void_pct"] is not None else None
+    if force is None or broken is None or void is None:
+        state = "no_reading"
+        stress_ratio = None
+        loss_pct = None
+        surviving_capacity_kn = None
+    else:
+        force = float(force)
+        # Stress is judged on the surviving steel: broken strands
+        # shed their share onto the rest, which is how one failure
+        # becomes a cascade if nobody is watching the ratio.
+        surviving_area = (strands - broken) * float(row["strand_area_mm2"])
+        stress_ratio = force * 1000.0 / surviving_area / ultimate if surviving_area else 1.0
+        loss_pct = 100.0 * (jacking - force) / jacking
+        surviving_capacity_kn = surviving_area * ultimate / 1000.0
+        if broken > 0 and stress_ratio > SERVICE_STRESS_LIMIT:
+            state = "strand_failure_overstressed"
+        elif broken > 0:
+            state = "broken_strands"
+        elif stress_ratio > SERVICE_STRESS_LIMIT:
+            state = "overstressed"
+        elif loss_pct > LOSS_ALERT_PCT:
+            state = "excessive_loss"
+        elif void > VOID_ALERT_PCT:
+            state = "grout_voids"
+        else:
+            state = "holding"
+    assessed = assessed_identity(row, "tendon_id", "duct_type")
+    assessed.update(
+        {
+            "location": row["location"],
+            "strand_count": strands,
+            "breaking_force_kn": round(breaking_kn, 1),
+            "jacking_force_kn": jacking,
+            "latest_lift_off_kn": float(force) if force is not None else None,
+            "broken_strands": broken,
+            "grout_void_pct": void,
+            "stress_ratio": round(stress_ratio, 3) if stress_ratio is not None else None,
+            "loss_pct": round(loss_pct, 2) if loss_pct is not None else None,
+            "surviving_capacity_kn": (
+                round(surviving_capacity_kn, 1) if surviving_capacity_kn is not None else None
+            ),
+            "state": state,
+        }
+    )
+    return assessed
+
+
+def tendon_assessment(store: Store, tendon_id: int) -> dict[str, Any]:
+    row = in_service_row(store, "tendons", tendon_id, _LATEST_LIFT_OFF_SQL, "tendon")
+    return _assess(row)
+
+
+def tendon_attention(store: Store) -> dict[str, Any]:
+    """Tendons not holding their design force, worst stress first."""
+    rows = store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None))
+    assessed = [_assess(row) for row in rows]
+    urgent = [row for row in assessed if row["state"] not in ("holding", "no_reading")]
+    urgent.sort(key=lambda row: (-float(row["stress_ratio"] or 0.0), int(row["tendon_id"])))
+    return attention_summary("tendons_checked", assessed, urgent)
