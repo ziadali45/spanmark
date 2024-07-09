@@ -10,6 +10,7 @@ from spanmark import (
     drainage,
     joints,
     seismic,
+    tendons,
 )
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
@@ -153,6 +154,31 @@ def _seed(store: Store) -> int:
         force_kn=1200.0,
         measured_by="sam",
     )
+    tendon = tendons.register_tendon(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="T-1",
+        location="girder 1 web",
+        duct_type="corrugated_steel",
+        strand_count=12,
+        strand_area_mm2=150.0,
+        ultimate_strength_mpa=1860.0,
+        jacking_force_kn=2400.0,
+        length_m=58.0,
+        grouted_on="2008-06-01",
+        condition=6,
+    )
+    tendons.record_lift_off(
+        store,
+        actor=ACTOR,
+        tendon_id=int(tendon["id"]),
+        measured_on="2025-12-01",
+        lift_off_force_kn=2100.0,
+        broken_strands=2,
+        grout_void_pct=3.0,
+        measured_by="sam",
+    )
     return bridge_id
 
 
@@ -168,6 +194,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["fatigue_needing_attention"] == 0
     assert result["cathodic_needing_attention"] == 1
     assert result["seismic_needing_attention"] == 1
+    assert result["tendons_needing_attention"] == 1
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
         {
@@ -181,7 +208,8 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "fatigue": 0,
             "cathodic": 1,
             "seismic": 1,
-            "total": 8,
+            "tendons": 1,
+            "total": 9,
         }
     ]
 
