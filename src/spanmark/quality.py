@@ -100,6 +100,7 @@ _READING_REGISTERS = (
     ("fatigue", "fatigue_details", "crack_readings", "detail_id"),
     ("cathodic", "cathodic_systems", "cathodic_readings", "system_id"),
     ("seismic", "seismic_devices", "seismic_readings", "device_id"),
+    ("tendon", "tendons", "tendon_readings", "tendon_id"),
 )
 
 
