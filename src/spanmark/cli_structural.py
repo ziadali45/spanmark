@@ -8,7 +8,7 @@ thin parse-and-delegate surface over its domain module.
 
 from __future__ import annotations
 
-from spanmark import barriers, cables, fatigue, registers, seismic
+from spanmark import barriers, cables, fatigue, registers, seismic, tendons
 from spanmark.cli import (
     Subparsers,
     _add_leaf,
@@ -183,3 +183,52 @@ forward("seismic_list", seismic.list_devices, ".bridge_id")
 forward("seismic_assess", seismic.device_assessment, ".device_id")
 forward("seismic_attention", seismic.seismic_attention)
 forward("seismic_status", seismic.transition_device, "actor", "device_id", "status")
+
+
+def add_tendon_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "tendon")
+    add = _add_leaf(group, "tendon_add")
+    _required(add, "--code", "--location", "--grouted-on")
+    _choice(add, "--duct-type", tendons.DUCT_TYPES, required=True)
+    _required_int(add, "--strand-count", "--condition")
+    _required_float(
+        add,
+        "--strand-area-mm2",
+        "--ultimate-strength-mpa",
+        "--jacking-force-kn",
+        "--length-m",
+    )
+    reading = _reading_leaf(group, "tendon_reading", "tendon_id")
+    _required_float(reading, "--lift-off-force-kn", "--grout-void-pct")
+    _required_int(reading, "--broken-strands")
+    _list_leaf(group, "tendon_list")
+    _assess_leaf(group, "tendon_assess", "tendon_id")
+    _attention_leaf(group, "tendon_attention")
+    _status_leaf(group, "tendon_status", "tendon_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "tendon_add",
+    tendons.register_tendon,
+    "code",
+    "location",
+    "duct_type",
+    "strand_count",
+    "strand_area_mm2",
+    "ultimate_strength_mpa",
+    "jacking_force_kn",
+    "length_m",
+    "grouted_on",
+)
+forward_register_reading(
+    "tendon_reading",
+    tendons.record_lift_off,
+    "tendon_id",
+    "lift_off_force_kn",
+    "broken_strands",
+    "grout_void_pct",
+)
+forward("tendon_list", tendons.list_tendons, ".bridge_id")
+forward("tendon_assess", tendons.tendon_assessment, ".tendon_id")
+forward("tendon_attention", tendons.tendon_attention)
+forward("tendon_status", tendons.transition_tendon, "actor", "tendon_id", "status")
