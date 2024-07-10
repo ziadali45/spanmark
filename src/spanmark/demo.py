@@ -26,6 +26,7 @@ from spanmark import (
     ratings,
     seismic,
     structure,
+    tendons,
     traffic,
 )
 from spanmark.errors import ValidationError
@@ -334,6 +335,31 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             force_kn=700.0,
             measured_by="demo-inspector",
         )
+        tendon = tendons.register_tendon(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="T-DEMO-1",
+            location="girder 1 web",
+            duct_type="corrugated_steel",
+            strand_count=12,
+            strand_area_mm2=150.0,
+            ultimate_strength_mpa=1860.0,
+            jacking_force_kn=2400.0,
+            length_m=58.0,
+            grouted_on="2008-06-01",
+            condition=7,
+        )
+        tendons.record_lift_off(
+            store,
+            actor=actor,
+            tendon_id=int(tendon["id"]),
+            measured_on="2026-01-20",
+            lift_off_force_kn=2100.0,
+            broken_strands=0,
+            grout_void_pct=2.0,
+            measured_by="demo-inspector",
+        )
         created["components"] = [
             joint["code"],
             bearing["code"],
@@ -344,6 +370,7 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             detail["code"],
             system["code"],
             device["code"],
+            tendon["code"],
         ]
     created["seeded"] = True
     return created

@@ -89,6 +89,7 @@ spanmark --db bridges.db report health 1
 | `cable` | stay-cable tension drift, broken wires, fan load by plane |
 | `fatigue` / `cathodic` | fatigue detail life and crack growth; cathodic potentials and anode renewal |
 | `seismic` | damper and restrainer utilisation, remaining travel |
+| `tendon` | post-tensioning lift-off force, prestress loss, broken strands, grout voids |
 
 Run `spanmark <group> <command> --help` for exact flags.
 

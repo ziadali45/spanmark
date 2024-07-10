@@ -75,6 +75,9 @@ conflict, invalid state), 2 unusable input or environment.
 - `seismic add|reading|list|assess|attention|status` — seismic
   dampers and restrainers, displacement and force utilisation
   against design capacity, and remaining travel.
+- `tendon add|reading|list|assess|attention|status` —
+  post-tensioning tendons, lift-off force against jacking force,
+  broken strands raising stress on the survivors, grout voids.
 - `component attention|cashflow|trend` — urgent components across all
   registers, combined renewal cashflow, and reading-trend projection
   to each register's alert threshold.
