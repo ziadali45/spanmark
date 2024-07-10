@@ -5,6 +5,21 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Post-tensioning tendon register with lift-off readings judged as
+  stress on the surviving strands, prestress loss against the
+  jacking force, and grout void share; included in component
+  attention and quality checks.
+- Concrete durability forecasts: carbonation and chloride fronts
+  calibrated from one survey, remaining initiation life, and
+  resistivity corrosion-rate classes.
+
+### Changed
+
+- In-service row lookup, attention summaries, and renewal
+  programme summaries are shared across component registers.
+
 ## [0.5.0] - 2024-12-27
 
 ### Added
