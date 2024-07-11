@@ -66,6 +66,8 @@ TABLES = frozenset(
         "seismic_readings",
         "tendons",
         "tendon_readings",
+        "settlement_points",
+        "settlement_readings",
         "audit_log",
     }
 )

@@ -104,4 +104,35 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON tendon_readings(tendon_id, measured_on);
         """,
     ),
+    (
+        18,
+        """
+        CREATE TABLE settlement_points (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            support TEXT NOT NULL,
+            support_type TEXT NOT NULL,
+            baseline_elevation_m REAL NOT NULL,
+            allowable_settlement_mm REAL NOT NULL,
+            span_to_adjacent_m REAL NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE settlement_readings (
+            id INTEGER PRIMARY KEY,
+            point_id INTEGER NOT NULL REFERENCES settlement_points(id),
+            measured_on TEXT NOT NULL,
+            elevation_m REAL NOT NULL,
+            tilt_mm_per_m REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_settlement_points_bridge
+            ON settlement_points(bridge_id, status);
+        CREATE INDEX idx_settlement_readings_point
+            ON settlement_readings(point_id, measured_on);
+        """,
+    ),
 )
