@@ -13,7 +13,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    assessed_identity,
+    attention_summary,
+    component_values,
+    in_service_row,
+    reading_values,
+    transition_component,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -118,3 +125,93 @@ def transition_point(store: Store, *, actor: str, point_id: int, status: str) ->
     return transition_component(
         store, "settlement_points", point_id, actor, status, "settlement_point"
     )
+
+
+_LATEST_LEVELLING_SQL = """
+SELECT p.*, b.code AS bridge_code,
+       r.measured_on AS reading_on, r.elevation_m AS elevation_m,
+       r.tilt_mm_per_m AS tilt_mm_per_m,
+       f.measured_on AS first_on, f.elevation_m AS first_elevation_m
+FROM settlement_points p
+JOIN bridges b ON b.id = p.bridge_id
+LEFT JOIN settlement_readings r ON r.id = (
+    SELECT r2.id FROM settlement_readings r2
+    WHERE r2.point_id = p.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+LEFT JOIN settlement_readings f ON f.id = (
+    SELECT f2.id FROM settlement_readings f2
+    WHERE f2.point_id = p.id
+    ORDER BY f2.measured_on ASC, f2.id ASC LIMIT 1
+)
+WHERE p.status = 'in_service' AND (? IS NULL OR p.id = ?)
+ORDER BY b.code, p.code
+"""
+
+
+def _assess(row: dict[str, Any]) -> dict[str, Any]:
+    baseline = float(row["baseline_elevation_m"])
+    allowable = float(row["allowable_settlement_mm"])
+    span_m = float(row["span_to_adjacent_m"])
+    elevation = row["elevation_m"]
+    if elevation is None:
+        state = "no_reading"
+        settlement_mm = None
+        rate_mm_year = None
+        distortion = None
+        tilt = None
+    else:
+        settlement_mm = (baseline - float(elevation)) * 1000.0
+        tilt = float(row["tilt_mm_per_m"])
+        distortion = abs(settlement_mm) / 1000.0 / span_m
+        first_on = parse_date(str(row["first_on"]), "measured_on")
+        latest_on = parse_date(str(row["reading_on"]), "measured_on")
+        years = (latest_on - first_on).days / 365.25
+        if years > 0:
+            moved_mm = (float(row["first_elevation_m"]) - float(elevation)) * 1000.0
+            rate_mm_year = moved_mm / years
+        else:
+            rate_mm_year = None
+        if settlement_mm > allowable:
+            state = "allowable_exceeded"
+        elif distortion > DISTORTION_LIMIT:
+            state = "distortion_alert"
+        elif rate_mm_year is not None and rate_mm_year > RAPID_RATE_MM_YEAR:
+            state = "rapid_settlement"
+        elif abs(tilt) > TILT_ALERT_MM_PER_M:
+            state = "tilting"
+        elif settlement_mm < -10.0:
+            state = "heaving"
+        else:
+            state = "stable"
+    assessed = assessed_identity(row, "point_id", "support_type")
+    assessed.update(
+        {
+            "support": row["support"],
+            "baseline_elevation_m": baseline,
+            "allowable_settlement_mm": allowable,
+            "latest_elevation_m": float(elevation) if elevation is not None else None,
+            "settlement_mm": round(settlement_mm, 1) if settlement_mm is not None else None,
+            "rate_mm_per_year": round(rate_mm_year, 2) if rate_mm_year is not None else None,
+            "angular_distortion": round(distortion, 5) if distortion is not None else None,
+            "tilt_mm_per_m": tilt,
+            "state": state,
+        }
+    )
+    return assessed
+
+
+def point_assessment(store: Store, point_id: int) -> dict[str, Any]:
+    row = in_service_row(
+        store, "settlement_points", point_id, _LATEST_LEVELLING_SQL, "settlement point"
+    )
+    return _assess(row)
+
+
+def settlement_attention(store: Store) -> dict[str, Any]:
+    """Points moving beyond their limits, largest settlement first."""
+    rows = store.fetch_all(_LATEST_LEVELLING_SQL, (None, None))
+    assessed = [_assess(row) for row in rows]
+    urgent = [row for row in assessed if row["state"] not in ("stable", "no_reading")]
+    urgent.sort(key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])))
+    return attention_summary("points_checked", assessed, urgent)
