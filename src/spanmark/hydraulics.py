@@ -10,6 +10,7 @@ not replace a hydraulic model of the reach.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.errors import ValidationError
@@ -137,3 +138,33 @@ def debris_clearance_gain_m(
         contracted_velocity_m_s(approach_velocity_m_s, waterway_area_m2, pier_area_m2),
     )
     return round(with_debris - piers_only, 3)
+
+
+def pier_drag_kn(
+    velocity_m_s: float, pier_width_m: float, submerged_depth_m: float, drag_coefficient: float
+) -> float:
+    """Steady drag on one pier from flood flow, in kilonewtons.
+
+    Debris caught on the pier widens the frontal area well beyond
+    the concrete width, so the caller passes the effective width
+    including any raft, not the drawing dimension alone.
+    """
+    velocity = require_finite_range(velocity_m_s, "velocity_m_s", 0.0, 30.0)
+    width = require_positive(pier_width_m, "pier_width_m", max_value=50.0)
+    depth = require_positive(submerged_depth_m, "submerged_depth_m", max_value=100.0)
+    coefficient = require_positive(drag_coefficient, "drag_coefficient", max_value=3.0)
+    frontal_area = width * depth
+    force_newtons = 0.5 * 1000.0 * coefficient * frontal_area * velocity**2
+    return round(force_newtons / 1000.0, 2)
+
+
+def froude_number(velocity_m_s: float, depth_m: float) -> float:
+    """Flow regime: below one is subcritical, above it supercritical.
+
+    Near-critical flow through a bridge opening is unstable and
+    erosive, so the number is reported beside velocity rather
+    than leaving the regime to be guessed from speed alone.
+    """
+    velocity = require_finite_range(velocity_m_s, "velocity_m_s", 0.0, 30.0)
+    depth = require_positive(depth_m, "depth_m", max_value=200.0)
+    return round(velocity / math.sqrt(GRAVITY_M_S2 * depth), 3)
