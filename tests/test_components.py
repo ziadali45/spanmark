@@ -10,6 +10,7 @@ from spanmark import (
     drainage,
     joints,
     seismic,
+    settlement,
     tendons,
 )
 from spanmark.store import Store
@@ -179,6 +180,28 @@ def _seed(store: Store) -> int:
         grout_void_pct=3.0,
         measured_by="sam",
     )
+    point = settlement.register_point(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="S-1",
+        support="pier 2",
+        support_type="pier",
+        baseline_elevation_m=50.0,
+        allowable_settlement_mm=50.0,
+        span_to_adjacent_m=40.0,
+        installed_on="2010-01-01",
+        condition=6,
+    )
+    settlement.record_levelling(
+        store,
+        actor=ACTOR,
+        point_id=int(point["id"]),
+        measured_on="2025-12-01",
+        elevation_m=49.940,
+        tilt_mm_per_m=0.5,
+        measured_by="sam",
+    )
     return bridge_id
 
 
@@ -195,6 +218,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["cathodic_needing_attention"] == 1
     assert result["seismic_needing_attention"] == 1
     assert result["tendons_needing_attention"] == 1
+    assert result["settlement_needing_attention"] == 1
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
         {
@@ -209,7 +233,8 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "cathodic": 1,
             "seismic": 1,
             "tendons": 1,
-            "total": 9,
+            "settlement": 1,
+            "total": 10,
         }
     ]
 
