@@ -8,7 +8,7 @@ thin parse-and-delegate surface over its domain module.
 
 from __future__ import annotations
 
-from spanmark import barriers, cables, fatigue, registers, seismic, tendons
+from spanmark import barriers, cables, fatigue, registers, seismic, settlement, tendons
 from spanmark.cli import (
     Subparsers,
     _add_leaf,
@@ -232,3 +232,43 @@ forward("tendon_list", tendons.list_tendons, ".bridge_id")
 forward("tendon_assess", tendons.tendon_assessment, ".tendon_id")
 forward("tendon_attention", tendons.tendon_attention)
 forward("tendon_status", tendons.transition_tendon, "actor", "tendon_id", "status")
+
+
+def add_settlement_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "settlement")
+    add = _add_leaf(group, "settlement_add")
+    _required(add, "--code", "--support", "--installed-on")
+    _choice(add, "--support-type", settlement.SUPPORT_TYPES, required=True)
+    _required_float(
+        add,
+        "--baseline-elevation-m",
+        "--allowable-settlement-mm",
+        "--span-to-adjacent-m",
+    )
+    _required_int(add, "--condition")
+    reading = _reading_leaf(group, "settlement_reading", "point_id")
+    _required_float(reading, "--elevation-m", "--tilt-mm-per-m")
+    _list_leaf(group, "settlement_list")
+    _assess_leaf(group, "settlement_assess", "point_id")
+    _attention_leaf(group, "settlement_attention")
+    _status_leaf(group, "settlement_status", "point_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "settlement_add",
+    settlement.register_point,
+    "code",
+    "support",
+    "support_type",
+    "baseline_elevation_m",
+    "allowable_settlement_mm",
+    "span_to_adjacent_m",
+    "installed_on",
+)
+forward_register_reading(
+    "settlement_reading", settlement.record_levelling, "point_id", "elevation_m", "tilt_mm_per_m"
+)
+forward("settlement_list", settlement.list_points, ".bridge_id")
+forward("settlement_assess", settlement.point_assessment, ".point_id")
+forward("settlement_attention", settlement.settlement_attention)
+forward("settlement_status", settlement.transition_point, "actor", "point_id", "status")
