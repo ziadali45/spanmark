@@ -20,6 +20,7 @@ from spanmark import (
     fatigue,
     joints,
     seismic,
+    settlement,
     tendons,
 )
 from spanmark.store import Store
@@ -53,6 +54,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     cathodic_rows = list(cathodic.cathodic_attention(store, as_of=as_of)["items"])
     seismic_rows = list(seismic.seismic_attention(store)["items"])
     tendon_rows = list(tendons.tendon_attention(store)["items"])
+    settlement_rows = list(settlement.settlement_attention(store)["items"])
     grouped = (
         ("joints", joint_rows),
         ("bearings", bearing_rows),
@@ -64,6 +66,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         ("cathodic", cathodic_rows),
         ("seismic", seismic_rows),
         ("tendons", tendon_rows),
+        ("settlement", settlement_rows),
     )
     by_bridge: dict[int, dict[str, Any]] = {}
     for register, rows in grouped:
@@ -88,6 +91,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         "cathodic_needing_attention": len(cathodic_rows),
         "seismic_needing_attention": len(seismic_rows),
         "tendons_needing_attention": len(tendon_rows),
+        "settlement_needing_attention": len(settlement_rows),
         "bridges_affected": len(bridges),
         "bridges": bridges,
     }

@@ -101,6 +101,7 @@ _READING_REGISTERS = (
     ("cathodic", "cathodic_systems", "cathodic_readings", "system_id"),
     ("seismic", "seismic_devices", "seismic_readings", "device_id"),
     ("tendon", "tendons", "tendon_readings", "tendon_id"),
+    ("settlement", "settlement_points", "settlement_readings", "point_id"),
 )
 
 
