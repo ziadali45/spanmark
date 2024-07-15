@@ -90,6 +90,7 @@ spanmark --db bridges.db report health 1
 | `fatigue` / `cathodic` | fatigue detail life and crack growth; cathodic potentials and anode renewal |
 | `seismic` | damper and restrainer utilisation, remaining travel |
 | `tendon` | post-tensioning lift-off force, prestress loss, broken strands, grout voids |
+| `settlement` | foundation levelling, settlement rate, angular distortion, tilt |
 
 Run `spanmark <group> <command> --help` for exact flags.
 

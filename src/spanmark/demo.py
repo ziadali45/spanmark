@@ -25,6 +25,7 @@ from spanmark import (
     joints,
     ratings,
     seismic,
+    settlement,
     structure,
     tendons,
     traffic,
@@ -360,6 +361,28 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             grout_void_pct=2.0,
             measured_by="demo-inspector",
         )
+        point = settlement.register_point(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="S-DEMO-1",
+            support="pier 2",
+            support_type="pier",
+            baseline_elevation_m=50.0,
+            allowable_settlement_mm=50.0,
+            span_to_adjacent_m=40.0,
+            installed_on="2010-01-01",
+            condition=8,
+        )
+        settlement.record_levelling(
+            store,
+            actor=actor,
+            point_id=int(point["id"]),
+            measured_on="2026-01-20",
+            elevation_m=49.985,
+            tilt_mm_per_m=0.4,
+            measured_by="demo-inspector",
+        )
         created["components"] = [
             joint["code"],
             bearing["code"],
@@ -371,6 +394,7 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             system["code"],
             device["code"],
             tendon["code"],
+            point["code"],
         ]
     created["seeded"] = True
     return created

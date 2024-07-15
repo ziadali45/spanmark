@@ -14,6 +14,13 @@ based on Keep a Changelog, and versions follow semantic versioning.
 - Concrete durability forecasts: carbonation and chloride fronts
   calibrated from one survey, remaining initiation life, and
   resistivity corrosion-rate classes.
+- Foundation settlement register with levelling readings judged as
+  total movement against the allowable, rate, angular distortion
+  across the adjacent span, and support tilt; included in
+  component attention and quality checks.
+- Waterway hydraulics: blockage share, contracted velocity,
+  afflux, effective freeboard, debris-clearance gain, pier drag,
+  and Froude flow regime.
 
 ### Changed
 
