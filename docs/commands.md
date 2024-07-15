@@ -78,6 +78,9 @@ conflict, invalid state), 2 unusable input or environment.
 - `tendon add|reading|list|assess|attention|status` —
   post-tensioning tendons, lift-off force against jacking force,
   broken strands raising stress on the survivors, grout voids.
+- `settlement add|reading|list|assess|attention|status` —
+  foundation levelling points, total and rate of settlement,
+  angular distortion across the adjacent span, support tilt.
 - `component attention|cashflow|trend` — urgent components across all
   registers, combined renewal cashflow, and reading-trend projection
   to each register's alert threshold.
