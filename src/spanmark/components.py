@@ -55,46 +55,37 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     seismic_rows = list(seismic.seismic_attention(store)["items"])
     tendon_rows = list(tendons.tendon_attention(store)["items"])
     settlement_rows = list(settlement.settlement_attention(store)["items"])
+    # Register name, its urgent rows, and the count key the answer
+    # has always used for it; bearings/coatings/cables keep their
+    # older "_urgent" naming so existing readers do not break.
     grouped = (
-        ("joints", joint_rows),
-        ("bearings", bearing_rows),
-        ("coatings", coating_rows),
-        ("cables", cable_rows),
-        ("drainage", drainage_rows),
-        ("barriers", barrier_rows),
-        ("fatigue", fatigue_rows),
-        ("cathodic", cathodic_rows),
-        ("seismic", seismic_rows),
-        ("tendons", tendon_rows),
-        ("settlement", settlement_rows),
+        ("joints", joint_rows, "joints_needing_attention"),
+        ("bearings", bearing_rows, "bearings_urgent"),
+        ("coatings", coating_rows, "coatings_urgent"),
+        ("cables", cable_rows, "cables_urgent"),
+        ("drainage", drainage_rows, "drainage_needing_attention"),
+        ("barriers", barrier_rows, "barriers_needing_attention"),
+        ("fatigue", fatigue_rows, "fatigue_needing_attention"),
+        ("cathodic", cathodic_rows, "cathodic_needing_attention"),
+        ("seismic", seismic_rows, "seismic_needing_attention"),
+        ("tendons", tendon_rows, "tendons_needing_attention"),
+        ("settlement", settlement_rows, "settlement_needing_attention"),
     )
     by_bridge: dict[int, dict[str, Any]] = {}
-    for register, rows in grouped:
+    for register, rows, _count_key in grouped:
         for row in rows:
             bridge_id = int(row["bridge_id"])
             if bridge_id not in by_bridge:
                 entry: dict[str, Any] = {"bridge_id": bridge_id, "total": 0}
-                entry.update({name: 0 for name, _rows in grouped})
+                entry.update({name: 0 for name, _rows, _key in grouped})
                 by_bridge[bridge_id] = entry
             by_bridge[bridge_id][register] += 1
             by_bridge[bridge_id]["total"] += 1
     bridges = sorted(by_bridge.values(), key=lambda e: (-int(e["total"]), int(e["bridge_id"])))
-    return {
-        "as_of": as_of,
-        "joints_needing_attention": len(joint_rows),
-        "bearings_urgent": len(bearing_rows),
-        "coatings_urgent": len(coating_rows),
-        "cables_urgent": len(cable_rows),
-        "drainage_needing_attention": len(drainage_rows),
-        "barriers_needing_attention": len(barrier_rows),
-        "fatigue_needing_attention": len(fatigue_rows),
-        "cathodic_needing_attention": len(cathodic_rows),
-        "seismic_needing_attention": len(seismic_rows),
-        "tendons_needing_attention": len(tendon_rows),
-        "settlement_needing_attention": len(settlement_rows),
-        "bridges_affected": len(bridges),
-        "bridges": bridges,
-    }
+    answer: dict[str, Any] = {"as_of": as_of}
+    answer.update({count_key: len(rows) for _name, rows, count_key in grouped})
+    answer.update({"bridges_affected": len(bridges), "bridges": bridges})
+    return answer
 
 
 def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
