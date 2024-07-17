@@ -27,6 +27,7 @@ from spanmark.cli import (
     forward,
     forward_register_add,
     forward_register_reading,
+    forward_register_tail,
 )
 
 
@@ -179,10 +180,14 @@ forward_register_add(
 forward_register_reading(
     "seismic_reading", seismic.record_movement, "device_id", "displacement_mm", "force_kn"
 )
-forward("seismic_list", seismic.list_devices, ".bridge_id")
-forward("seismic_assess", seismic.device_assessment, ".device_id")
-forward("seismic_attention", seismic.seismic_attention)
-forward("seismic_status", seismic.transition_device, "actor", "device_id", "status")
+forward_register_tail(
+    "seismic",
+    "device_id",
+    seismic.list_devices,
+    seismic.device_assessment,
+    seismic.seismic_attention,
+    seismic.transition_device,
+)
 
 
 def add_tendon_commands(subparsers: Subparsers) -> None:
@@ -228,10 +233,14 @@ forward_register_reading(
     "broken_strands",
     "grout_void_pct",
 )
-forward("tendon_list", tendons.list_tendons, ".bridge_id")
-forward("tendon_assess", tendons.tendon_assessment, ".tendon_id")
-forward("tendon_attention", tendons.tendon_attention)
-forward("tendon_status", tendons.transition_tendon, "actor", "tendon_id", "status")
+forward_register_tail(
+    "tendon",
+    "tendon_id",
+    tendons.list_tendons,
+    tendons.tendon_assessment,
+    tendons.tendon_attention,
+    tendons.transition_tendon,
+)
 
 
 def add_settlement_commands(subparsers: Subparsers) -> None:
@@ -268,7 +277,11 @@ forward_register_add(
 forward_register_reading(
     "settlement_reading", settlement.record_levelling, "point_id", "elevation_m", "tilt_mm_per_m"
 )
-forward("settlement_list", settlement.list_points, ".bridge_id")
-forward("settlement_assess", settlement.point_assessment, ".point_id")
-forward("settlement_attention", settlement.settlement_attention)
-forward("settlement_status", settlement.transition_point, "actor", "point_id", "status")
+forward_register_tail(
+    "settlement",
+    "point_id",
+    settlement.list_points,
+    settlement.point_assessment,
+    settlement.settlement_attention,
+    settlement.transition_point,
+)
