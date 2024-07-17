@@ -83,6 +83,26 @@ def forward_register_reading(
     forward(name, function, "actor", id_name, "measured_on", *fields, "measured_by")
 
 
+def forward_register_tail(
+    prefix: str,
+    id_name: str,
+    list_function: Callable[..., Any],
+    assess_function: Callable[..., Any],
+    attention_function: Callable[..., Any],
+    transition_function: Callable[..., Any],
+) -> None:
+    """Forward the list/assess/attention/status tail of a register.
+
+    Every component register ends with the same four commands over
+    its own functions; only the command prefix and the component
+    id name differ, so groups state those once.
+    """
+    forward(f"{prefix}_list", list_function, ".bridge_id")
+    forward(f"{prefix}_assess", assess_function, f".{id_name}")
+    forward(f"{prefix}_attention", attention_function)
+    forward(f"{prefix}_status", transition_function, "actor", id_name, "status")
+
+
 def render(result: Any, *, as_json: bool) -> str:
     if as_json:
         return json.dumps(result, indent=2, sort_keys=True, default=str)
