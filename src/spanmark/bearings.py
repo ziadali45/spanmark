@@ -13,10 +13,12 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.registers import (
+    RegisterSpec,
     assessed_identity,
     component_values,
     in_service_row,
     reading_values,
+    record_reading,
     transition_component,
 )
 from spanmark.store import Store
@@ -45,6 +47,7 @@ REPLACEMENT_CENTS: dict[str, int] = {
 # Offset from the plinth centre that raises attention, millimetres.
 OFFSET_ALERT_MM = 25.0
 DUE_SOON_DAYS = 730
+_SPEC = RegisterSpec("bearings", "bearing_readings", "bearing", "bearing_reading", "create")
 
 
 def register_bearing(
@@ -96,16 +99,7 @@ def record_offset(
         rotation_mrad=float(rotation_mrad),
     )
     detail = f"offset {offset_mm:g} mm"
-    return store.create_reading(
-        "bearings",
-        bearing_id,
-        "bearing",
-        "bearing_readings",
-        values,
-        actor,
-        "bearing_reading",
-        detail,
-    )
+    return record_reading(store, _SPEC, bearing_id, values, actor, detail)
 
 
 def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:

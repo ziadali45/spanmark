@@ -22,9 +22,11 @@ from typing import Any
 
 from spanmark import trends
 from spanmark.registers import (
+    RegisterSpec,
     attention_summary,
     component_values,
     reading_values,
+    record_reading,
     transition_component,
 )
 from spanmark.store import Store
@@ -50,6 +52,7 @@ DETAIL_CATEGORIES: dict[str, tuple[float, float]] = {
 # Remaining life below this many years needs retrofit planning now,
 # not at the next routine cycle.
 RETROFIT_HORIZON_YEARS = 10.0
+_SPEC = RegisterSpec("fatigue_details", "crack_readings", "fatigue detail", "fatigue_detail")
 
 
 def allowable_cycles(detail_category: str, stress_range_mpa: float) -> float | None:
@@ -114,17 +117,7 @@ def record_crack(
         crack_length_mm=require_finite_range(crack_length_mm, "crack_length_mm", 0.0, 10_000.0),
     )
     detail = f"detail {detail_id} crack {values['crack_length_mm']:g} mm"
-    return store.create_reading(
-        "fatigue_details",
-        detail_id,
-        "fatigue detail",
-        "crack_readings",
-        values,
-        actor,
-        "fatigue_detail",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, detail_id, values, actor, detail)
 
 
 def list_details(store: Store, bridge_id: int) -> list[dict[str, Any]]:
