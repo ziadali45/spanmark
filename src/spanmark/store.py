@@ -68,6 +68,8 @@ TABLES = frozenset(
         "tendon_readings",
         "settlement_points",
         "settlement_readings",
+        "surfacing_layers",
+        "surfacing_readings",
         "audit_log",
     }
 )
