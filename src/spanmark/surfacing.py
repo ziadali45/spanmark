@@ -14,7 +14,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    RegisterSpec,
+    component_values,
+    reading_values,
+    record_reading,
+    transition_component,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -42,6 +48,7 @@ DELAMINATION_ALERT_PCT = 10.0
 # Skid resistance within this margin of the required value is one
 # polishing season from deficient, so it is watched, not ignored.
 SKID_WATCH_MARGIN = 5.0
+_SPEC = RegisterSpec("surfacing_layers", "surfacing_readings", "surfacing layer", "surfacing_layer")
 
 
 def register_layer(
@@ -98,17 +105,7 @@ def record_survey(
         delamination_pct=require_finite_range(delamination_pct, "delamination_pct", 0.0, 100.0),
     )
     detail = f"surfacing layer {layer_id} surveyed at skid {skid:g}"
-    return store.create_reading(
-        "surfacing_layers",
-        layer_id,
-        "surfacing layer",
-        "surfacing_readings",
-        values,
-        actor,
-        "surfacing_layer",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, layer_id, values, actor, detail)
 
 
 def list_layers(store: Store, bridge_id: int) -> list[dict[str, Any]]:

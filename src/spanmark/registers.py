@@ -12,6 +12,7 @@ validated fields.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
@@ -78,6 +79,50 @@ def reading_values(
         }
     )
     return values
+
+
+@dataclass(frozen=True)
+class RegisterSpec:
+    """Where one register lives and what its readings are called.
+
+    The parent table, readings table, human label, and audit
+    entity travel together in every reading write, so a register
+    states them once as a spec instead of repeating four strings
+    at each call site where one could drift from the others.
+    """
+
+    table: str
+    readings_table: str
+    label: str
+    entity: str
+
+
+def record_reading(
+    store: Store,
+    spec: RegisterSpec,
+    parent_id: int,
+    values: dict[str, Any],
+    actor: str,
+    detail: str,
+) -> dict[str, Any]:
+    """Store one component reading under the shared audit action.
+
+    Every register reading is audited as a ``reading`` against its
+    parent entity; fixing that word here keeps one register from
+    inventing its own audit vocabulary for the same event. The
+    in-service guard itself stays in the store transaction.
+    """
+    return store.create_reading(
+        spec.table,
+        parent_id,
+        spec.label,
+        spec.readings_table,
+        values,
+        actor,
+        spec.entity,
+        detail,
+        "reading",
+    )
 
 
 def transition_component(

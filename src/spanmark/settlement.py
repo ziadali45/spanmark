@@ -14,11 +14,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.registers import (
+    RegisterSpec,
     assessed_identity,
     attention_summary,
     component_values,
     in_service_row,
     reading_values,
+    record_reading,
     transition_component,
 )
 from spanmark.store import Store
@@ -40,6 +42,9 @@ DISTORTION_LIMIT = 1.0 / 500.0
 # Tilt beyond this on a support face suggests rotation, not just
 # vertical settlement, and changes the remedy entirely.
 TILT_ALERT_MM_PER_M = 2.0
+_SPEC = RegisterSpec(
+    "settlement_points", "settlement_readings", "settlement point", "settlement_point"
+)
 
 
 def register_point(
@@ -99,17 +104,7 @@ def record_levelling(
         tilt_mm_per_m=tilt,
     )
     detail = f"settlement point {point_id} levelled at {elevation:g} m"
-    return store.create_reading(
-        "settlement_points",
-        point_id,
-        "settlement point",
-        "settlement_readings",
-        values,
-        actor,
-        "settlement_point",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, point_id, values, actor, detail)
 
 
 def list_points(store: Store, bridge_id: int) -> list[dict[str, Any]]:
