@@ -95,6 +95,10 @@ class RegisterSpec:
     readings_table: str
     label: str
     entity: str
+    # Most registers audit a reading as "reading"; the two oldest
+    # audit it as a plain create against a reading entity, and
+    # that history vocabulary is kept rather than rewritten.
+    action: str = "reading"
 
 
 def record_reading(
@@ -105,12 +109,12 @@ def record_reading(
     actor: str,
     detail: str,
 ) -> dict[str, Any]:
-    """Store one component reading under the shared audit action.
+    """Store one component reading under its register's audit words.
 
-    Every register reading is audited as a ``reading`` against its
-    parent entity; fixing that word here keeps one register from
-    inventing its own audit vocabulary for the same event. The
-    in-service guard itself stays in the store transaction.
+    The entity and action come from the spec, so a register's
+    audit vocabulary is stated once beside its tables instead of
+    being retyped at the write site. The in-service guard itself
+    stays in the store transaction.
     """
     return store.create_reading(
         spec.table,
@@ -121,7 +125,7 @@ def record_reading(
         actor,
         spec.entity,
         detail,
-        "reading",
+        spec.action,
     )
 
 

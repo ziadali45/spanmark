@@ -14,12 +14,14 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.registers import (
+    RegisterSpec,
     assessed_identity,
     component_values,
     in_service_row,
     reading_values,
     transition_component,
 )
+from spanmark.registers import record_reading as _store_reading
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -46,6 +48,7 @@ THERMAL_COEFFICIENT = 12e-6
 # Margin to either end of the movement range that raises attention.
 MARGIN_ALERT_MM = 5.0
 STALE_READING_DAYS = 366
+_SPEC = RegisterSpec("expansion_joints", "joint_readings", "joint", "joint_reading", "create")
 
 
 def register_joint(
@@ -97,16 +100,7 @@ def record_reading(
         temperature_c=float(temperature_c),
     )
     detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
-    return store.create_reading(
-        "expansion_joints",
-        joint_id,
-        "joint",
-        "joint_readings",
-        values,
-        actor,
-        "joint_reading",
-        detail,
-    )
+    return _store_reading(store, _SPEC, joint_id, values, actor, detail)
 
 
 def list_joints(store: Store, bridge_id: int) -> list[dict[str, Any]]:

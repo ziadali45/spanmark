@@ -14,9 +14,11 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.registers import (
+    RegisterSpec,
     attention_summary,
     component_values,
     reading_values,
+    record_reading,
     transition_component,
 )
 from spanmark.store import Store
@@ -37,6 +39,7 @@ TENSION_TOLERANCE_PCT = 10.0
 # of tension: wire breaks cluster, and each break sheds load onto
 # its neighbours in the same strand bundle.
 BROKEN_WIRE_ALERT = 3
+_SPEC = RegisterSpec("stay_cables", "cable_readings", "stay cable", "stay_cable")
 
 
 def register_cable(
@@ -86,17 +89,7 @@ def record_tension(
         broken_wires=require_int_range(broken_wires, "broken_wires", 0, 10_000),
     )
     detail = f"cable {cable_id} tension {values['tension_kn']:g} kN"
-    return store.create_reading(
-        "stay_cables",
-        cable_id,
-        "stay cable",
-        "cable_readings",
-        values,
-        actor,
-        "stay_cable",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, cable_id, values, actor, detail)
 
 
 def list_cables(store: Store, bridge_id: int) -> list[dict[str, Any]]:

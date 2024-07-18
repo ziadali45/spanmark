@@ -20,11 +20,13 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.registers import (
+    RegisterSpec,
     assessed_identity,
     attention_summary,
     component_values,
     in_service_row,
     reading_values,
+    record_reading,
     transition_component,
 )
 from spanmark.store import Store
@@ -44,6 +46,7 @@ SYSTEM_TYPES = ("impressed_current", "galvanic", "hybrid")
 PROTECTION_POTENTIAL_MV = -850.0
 # Potential below which overprotection damage becomes the concern.
 OVERPROTECTION_POTENTIAL_MV = -1100.0
+_SPEC = RegisterSpec("cathodic_systems", "cathodic_readings", "cathodic system", "cathodic_system")
 # Anode renewal planning cost per system type, cents, including
 # access and recommissioning readings.
 RENEWAL_CENTS: dict[str, int] = {
@@ -116,17 +119,7 @@ def record_potential(
         current_a=float(current_a),
     )
     detail = f"system {system_id} potential {potential_mv:g} mV at {current_a:g} A"
-    return store.create_reading(
-        "cathodic_systems",
-        system_id,
-        "cathodic system",
-        "cathodic_readings",
-        values,
-        actor,
-        "cathodic_system",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, system_id, values, actor, detail)
 
 
 def list_systems(store: Store, bridge_id: int) -> list[dict[str, Any]]:
