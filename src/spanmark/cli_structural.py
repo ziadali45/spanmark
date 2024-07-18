@@ -74,10 +74,14 @@ forward(
     "reported_by",
 )
 forward("barrier_repair", barriers.repair_impact, "actor", "impact_id", "repaired_on")
-forward("barrier_list", barriers.list_barriers, ".bridge_id")
-forward("barrier_assess", barriers.barrier_assessment, ".barrier_id")
-forward("barrier_attention", barriers.barrier_attention)
-forward("barrier_status", barriers.transition_barrier, "actor", "barrier_id", "status")
+forward_register_tail(
+    "barrier",
+    "barrier_id",
+    barriers.list_barriers,
+    barriers.barrier_assessment,
+    barriers.barrier_attention,
+    barriers.transition_barrier,
+)
 
 
 def add_cable_commands(subparsers: Subparsers) -> None:
@@ -111,11 +115,15 @@ forward_register_add(
 forward_register_reading(
     "cable_reading", cables.record_tension, "cable_id", "tension_kn", "broken_wires"
 )
-forward("cable_list", cables.list_cables, ".bridge_id")
-forward("cable_assess", cables.cable_assessment, ".cable_id")
-forward("cable_attention", cables.cable_attention)
 forward("cable_fan", cables.fan_summary, ".bridge_id")
-forward("cable_status", cables.transition_cable, "actor", "cable_id", "status")
+forward_register_tail(
+    "cable",
+    "cable_id",
+    cables.list_cables,
+    cables.cable_assessment,
+    cables.cable_attention,
+    cables.transition_cable,
+)
 
 
 def add_fatigue_commands(subparsers: Subparsers) -> None:
