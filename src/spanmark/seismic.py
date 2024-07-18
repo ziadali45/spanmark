@@ -14,11 +14,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.registers import (
+    RegisterSpec,
     assessed_identity,
     attention_summary,
     component_values,
     in_service_row,
     reading_values,
+    record_reading,
     transition_component,
 )
 from spanmark.store import Store
@@ -40,6 +42,7 @@ DEVICE_TYPES = (
 # Utilisation at or above which a device has used most of its
 # design travel or force and needs inspection before the next event.
 HIGH_UTILISATION = 0.8
+_SPEC = RegisterSpec("seismic_devices", "seismic_readings", "seismic device", "seismic_device")
 
 
 def register_device(
@@ -97,17 +100,7 @@ def record_movement(
         force_kn=float(force_kn),
     )
     detail = f"device {device_id} moved {displacement_mm:g} mm at {force_kn:g} kN"
-    return store.create_reading(
-        "seismic_devices",
-        device_id,
-        "seismic device",
-        "seismic_readings",
-        values,
-        actor,
-        "seismic_device",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, device_id, values, actor, detail)
 
 
 def list_devices(store: Store, bridge_id: int) -> list[dict[str, Any]]:

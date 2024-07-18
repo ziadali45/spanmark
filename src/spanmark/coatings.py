@@ -12,7 +12,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    RegisterSpec,
+    component_values,
+    reading_values,
+    record_reading,
+    transition_component,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     life_due_on,
@@ -45,6 +51,7 @@ RECOAT_CENTS_PER_M2 = {
 }
 BREAKDOWN_ALERT_PCT = 5.0
 RECOAT_SOON_DAYS = 730
+_SPEC = RegisterSpec("coatings", "coating_readings", "coating", "coating")
 
 
 def register_coating(
@@ -92,17 +99,7 @@ def record_breakdown(
         breakdown_pct=require_finite_range(breakdown_pct, "breakdown_pct", 0.0, 100.0),
     )
     detail = f"coating {coating_id} breakdown {values['breakdown_pct']}%"
-    return store.create_reading(
-        "coatings",
-        coating_id,
-        "coating",
-        "coating_readings",
-        values,
-        actor,
-        "coating",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, coating_id, values, actor, detail)
 
 
 def list_coatings(store: Store, bridge_id: int) -> list[dict[str, Any]]:

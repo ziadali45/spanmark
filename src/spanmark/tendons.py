@@ -15,11 +15,13 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.registers import (
+    RegisterSpec,
     assessed_identity,
     attention_summary,
     component_values,
     in_service_row,
     reading_values,
+    record_reading,
     transition_component,
 )
 from spanmark.store import Store
@@ -33,6 +35,7 @@ from spanmark.validation import (
 )
 
 DUCT_TYPES = ("corrugated_steel", "plastic", "external_hdpe", "unbonded_sheathed")
+_SPEC = RegisterSpec("tendons", "tendon_readings", "tendon", "tendon")
 # Service stress above this share of ultimate strength leaves too
 # little margin for the next load cycle; jacking itself is allowed
 # higher, but a lift-off reading is a service measurement.
@@ -119,17 +122,7 @@ def record_lift_off(
         grout_void_pct=void,
     )
     detail = f"tendon {tendon_id} lifted off at {force:g} kN, {broken} strands broken"
-    return store.create_reading(
-        "tendons",
-        tendon_id,
-        "tendon",
-        "tendon_readings",
-        values,
-        actor,
-        "tendon",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, tendon_id, values, actor, detail)
 
 
 def list_tendons(store: Store, bridge_id: int) -> list[dict[str, Any]]:
