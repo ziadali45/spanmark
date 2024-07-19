@@ -16,7 +16,10 @@ from typing import Any
 
 from spanmark.registers import (
     RegisterSpec,
+    assessed_identity,
+    attention_summary,
     component_values,
+    in_service_row,
     reading_values,
     record_reading,
     transition_component,
@@ -122,3 +125,84 @@ def transition_layer(store: Store, *, actor: str, layer_id: int, status: str) ->
     return transition_component(
         store, "surfacing_layers", layer_id, actor, status, "surfacing_layer"
     )
+
+
+_LATEST_SURVEY_SQL = """
+SELECT l.*, b.code AS bridge_code,
+       r.measured_on AS reading_on, r.skid_resistance AS skid_resistance,
+       r.rut_depth_mm AS rut_depth_mm, r.delamination_pct AS delamination_pct
+FROM surfacing_layers l
+JOIN bridges b ON b.id = l.bridge_id
+LEFT JOIN surfacing_readings r ON r.id = (
+    SELECT r2.id FROM surfacing_readings r2
+    WHERE r2.layer_id = l.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+WHERE l.status = 'in_service' AND (? IS NULL OR l.id = ?)
+ORDER BY b.code, l.code
+"""
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    laid = parse_date(str(row["laid_on"]), "laid_on")
+    day = parse_date(as_of, "as_of")
+    age_years = (day - laid).days / 365.25
+    design_life = int(row["design_life_years"])
+    required = float(row["required_skid"])
+    skid = row["skid_resistance"]
+    rut = float(row["rut_depth_mm"]) if row["rut_depth_mm"] is not None else None
+    delamination = float(row["delamination_pct"]) if row["delamination_pct"] is not None else None
+    if skid is not None and float(skid) < required:
+        state = "skid_deficient"
+    elif rut is not None and rut > RUT_ALERT_MM:
+        state = "rutting_alert"
+    elif delamination is not None and delamination > DELAMINATION_ALERT_PCT:
+        state = "delamination_alert"
+    elif age_years > design_life:
+        state = "life_expired"
+    elif skid is None:
+        state = "no_reading"
+    elif float(skid) < required + SKID_WATCH_MARGIN:
+        state = "polishing_watch"
+    else:
+        state = "sound"
+    assessed = assessed_identity(row, "layer_id", "surface_type")
+    assessed.update(
+        {
+            "location": row["location"],
+            "area_m2": float(row["area_m2"]),
+            "thickness_mm": float(row["thickness_mm"]),
+            "laid_on": row["laid_on"],
+            "age_years": round(age_years, 2),
+            "design_life_years": design_life,
+            "remaining_life_years": round(design_life - age_years, 2),
+            "required_skid": required,
+            "skid_resistance": float(skid) if skid is not None else None,
+            "skid_margin": round(float(skid) - required, 1) if skid is not None else None,
+            "rut_depth_mm": rut,
+            "delamination_pct": delamination,
+            "reading_on": row["reading_on"],
+            "state": state,
+        }
+    )
+    return assessed
+
+
+def layer_assessment(store: Store, layer_id: int, *, as_of: str) -> dict[str, Any]:
+    row = in_service_row(store, "surfacing_layers", layer_id, _LATEST_SURVEY_SQL, "surfacing layer")
+    return _assess(row, as_of)
+
+
+def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Layers failing skid, rut, bond, or life limits, worst skid first."""
+    rows = store.fetch_all(_LATEST_SURVEY_SQL, (None, None))
+    assessed = [_assess(row, as_of) for row in rows]
+    urgent = [row for row in assessed if row["state"] not in ("sound", "no_reading")]
+    urgent.sort(
+        key=lambda row: (
+            float(row["skid_margin"]) if row["skid_margin"] is not None else 0.0,
+            -float(row["rut_depth_mm"] or 0.0),
+            int(row["layer_id"]),
+        )
+    )
+    return attention_summary("layers_checked", assessed, urgent)

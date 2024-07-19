@@ -67,6 +67,8 @@ def test_duplicate_bad_type_and_retirement(store: Store) -> None:
             condition=8,
         )
     surfacing.transition_layer(store, actor=ACTOR, layer_id=layer_id, status="replaced")
+    with pytest.raises(ValidationError, match="surfacing layer is not in service"):
+        surfacing.layer_assessment(store, layer_id, as_of="2026-06-01")
     with pytest.raises(ValidationError, match="surfacing layer is replaced, not in service"):
         surfacing.record_survey(
             store,
@@ -78,3 +80,57 @@ def test_duplicate_bad_type_and_retirement(store: Store) -> None:
             delamination_pct=1.5,
             measured_by="sam",
         )
+
+
+def _survey(
+    store: Store, layer_id: int, skid: float, rut: float = 6.0, delamination: float = 1.0
+) -> None:
+    surfacing.record_survey(
+        store,
+        actor=ACTOR,
+        layer_id=layer_id,
+        measured_on="2026-05-01",
+        skid_resistance=skid,
+        rut_depth_mm=rut,
+        delamination_pct=delamination,
+        measured_by="sam",
+    )
+
+
+def test_assessment_states_and_attention(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    sound = _layer(store, bridge_id, code="SF1")
+    _survey(store, sound, 62.0)
+    assessed = surfacing.layer_assessment(store, sound, as_of="2026-06-01")
+    assert assessed["state"] == "sound"
+    assert assessed["skid_margin"] == 12.0
+    assert assessed["remaining_life_years"] == pytest.approx(7.0, abs=0.1)
+    polished = _layer(store, bridge_id, code="SF2")
+    _survey(store, polished, 44.0, rut=18.0)
+    rutted = _layer(store, bridge_id, code="SF3")
+    _survey(store, rutted, 60.0, rut=21.0)
+    debonded = _layer(store, bridge_id, code="SF4")
+    _survey(store, debonded, 60.0, delamination=14.0)
+    watch = _layer(store, bridge_id, code="SF5")
+    _survey(store, watch, 53.0)
+    assert surfacing.layer_assessment(store, polished, as_of="2026-06-01")["state"] == (
+        "skid_deficient"
+    )
+    assert surfacing.layer_assessment(store, rutted, as_of="2026-06-01")["state"] == "rutting_alert"
+    debonded_state = surfacing.layer_assessment(store, debonded, as_of="2026-06-01")["state"]
+    assert debonded_state == "delamination_alert"
+    assert surfacing.layer_assessment(store, watch, as_of="2026-06-01")["state"] == (
+        "polishing_watch"
+    )
+    attention = surfacing.surfacing_attention(store, as_of="2026-06-01")
+    assert attention["layers_checked"] == 5
+    assert [row["layer_id"] for row in attention["items"]] == [polished, watch, rutted, debonded]
+
+
+def test_unmeasured_and_life_expired_layers(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    layer_id = _layer(store, bridge_id)
+    assert surfacing.layer_assessment(store, layer_id, as_of="2026-06-01")["state"] == "no_reading"
+    expired = surfacing.layer_assessment(store, layer_id, as_of="2034-06-01")
+    assert expired["state"] == "life_expired"
+    assert expired["remaining_life_years"] < 0
