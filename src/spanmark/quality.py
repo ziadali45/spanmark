@@ -102,6 +102,7 @@ _READING_REGISTERS = (
     ("seismic", "seismic_devices", "seismic_readings", "device_id"),
     ("tendon", "tendons", "tendon_readings", "tendon_id"),
     ("settlement", "settlement_points", "settlement_readings", "point_id"),
+    ("surfacing", "surfacing_layers", "surfacing_readings", "layer_id"),
 )
 
 

@@ -245,6 +245,7 @@ def add_surfacing_commands(subparsers: Subparsers) -> None:
     _list_leaf(group, "surfacing_list")
     _assess_leaf(group, "surfacing_assess", "layer_id", as_of=True)
     _attention_leaf(group, "surfacing_attention", as_of=True)
+    _programme_leaf(group, "surfacing_programme")
     _status_leaf(group, "surfacing_status", "layer_id", registers.COMPONENT_STATUSES)
 
 
@@ -277,3 +278,4 @@ forward_register_tail(
     surfacing.transition_layer,
     as_of=True,
 )
+forward("surfacing_programme", surfacing.resurfacing_programme, "as_of", "horizon_years")

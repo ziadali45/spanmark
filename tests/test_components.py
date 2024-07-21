@@ -11,6 +11,7 @@ from spanmark import (
     joints,
     seismic,
     settlement,
+    surfacing,
     tendons,
 )
 from spanmark.store import Store
@@ -202,6 +203,30 @@ def _seed(store: Store) -> int:
         tilt_mm_per_m=0.5,
         measured_by="sam",
     )
+    layer = surfacing.register_layer(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="SF-1",
+        location="northbound carriageway",
+        surface_type="stone_mastic_asphalt",
+        area_m2=2400.0,
+        thickness_mm=40.0,
+        design_life_years=15,
+        required_skid=50.0,
+        laid_on="2018-06-01",
+        condition=6,
+    )
+    surfacing.record_survey(
+        store,
+        actor=ACTOR,
+        layer_id=int(layer["id"]),
+        measured_on="2025-12-01",
+        skid_resistance=44.0,
+        rut_depth_mm=9.0,
+        delamination_pct=2.0,
+        measured_by="sam",
+    )
     return bridge_id
 
 
@@ -219,6 +244,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["seismic_needing_attention"] == 1
     assert result["tendons_needing_attention"] == 1
     assert result["settlement_needing_attention"] == 1
+    assert result["surfacing_needing_attention"] == 1
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
         {
@@ -234,7 +260,8 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "seismic": 1,
             "tendons": 1,
             "settlement": 1,
-            "total": 10,
+            "surfacing": 1,
+            "total": 11,
         }
     ]
 
