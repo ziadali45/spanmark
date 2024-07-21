@@ -16,6 +16,7 @@ from spanmark import (
     drainage,
     joints,
     registers,
+    surfacing,
     trends,
 )
 from spanmark.cli import (
@@ -38,6 +39,7 @@ from spanmark.cli import (
     forward,
     forward_register_add,
     forward_register_reading,
+    forward_register_tail,
 )
 
 
@@ -229,3 +231,49 @@ forward("cathodic_assess", cathodic.system_assessment, ".system_id", "as_of")
 forward("cathodic_attention", cathodic.cathodic_attention, "as_of")
 forward("cathodic_programme", cathodic.anode_renewal_programme, "as_of", "horizon_years")
 forward("cathodic_status", cathodic.transition_system, "actor", "system_id", "status")
+
+
+def add_surfacing_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "surfacing")
+    add = _add_leaf(group, "surfacing_add")
+    _required(add, "--code", "--location", "--laid-on")
+    _choice(add, "--type", surfacing.SURFACE_TYPES, required=True)
+    _required_float(add, "--area-m2", "--thickness-mm", "--required-skid")
+    _required_int(add, "--design-life-years", "--condition")
+    reading = _reading_leaf(group, "surfacing_reading", "layer_id")
+    _required_float(reading, "--skid-resistance", "--rut-depth-mm", "--delamination-pct")
+    _list_leaf(group, "surfacing_list")
+    _assess_leaf(group, "surfacing_assess", "layer_id", as_of=True)
+    _attention_leaf(group, "surfacing_attention", as_of=True)
+    _status_leaf(group, "surfacing_status", "layer_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "surfacing_add",
+    surfacing.register_layer,
+    "code",
+    "location",
+    "area_m2",
+    "thickness_mm",
+    "design_life_years",
+    "required_skid",
+    "laid_on",
+    surface_type="type",
+)
+forward_register_reading(
+    "surfacing_reading",
+    surfacing.record_survey,
+    "layer_id",
+    "skid_resistance",
+    "rut_depth_mm",
+    "delamination_pct",
+)
+forward_register_tail(
+    "surfacing",
+    "layer_id",
+    surfacing.list_layers,
+    surfacing.layer_assessment,
+    surfacing.surfacing_attention,
+    surfacing.transition_layer,
+    as_of=True,
+)
