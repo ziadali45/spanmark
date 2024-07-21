@@ -153,10 +153,15 @@ forward_register_add(
     detail_category="category",
 )
 forward_register_reading("fatigue_reading", fatigue.record_crack, "detail_id", "crack_length_mm")
-forward("fatigue_list", fatigue.list_details, ".bridge_id")
-forward("fatigue_assess", fatigue.detail_assessment, ".detail_id", "as_of")
-forward("fatigue_attention", fatigue.fatigue_attention, "as_of")
-forward("fatigue_status", fatigue.transition_detail, "actor", "detail_id", "status")
+forward_register_tail(
+    "fatigue",
+    "detail_id",
+    fatigue.list_details,
+    fatigue.detail_assessment,
+    fatigue.fatigue_attention,
+    fatigue.transition_detail,
+    as_of=True,
+)
 
 
 def add_seismic_commands(subparsers: Subparsers) -> None:
