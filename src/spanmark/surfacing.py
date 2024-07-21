@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
@@ -26,9 +27,11 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    life_due_on,
     parse_date,
     require_choice,
     require_finite_range,
+    require_horizon_years,
     require_int_range,
     require_positive,
     require_text,
@@ -51,6 +54,17 @@ DELAMINATION_ALERT_PCT = 10.0
 # Skid resistance within this margin of the required value is one
 # polishing season from deficient, so it is watched, not ignored.
 SKID_WATCH_MARGIN = 5.0
+# Resurfacing planning rate per square metre, in cents, by surface
+# type. Thin epoxy overlays price like a coating; full-depth
+# concrete replacement carries breaking out and disposal as well.
+RESURFACE_CENTS_PER_M2 = {
+    "asphaltic_concrete": 6_400,
+    "stone_mastic_asphalt": 7_900,
+    "hot_rolled_asphalt": 7_200,
+    "concrete": 14_500,
+    "epoxy_overlay": 9_800,
+    "polymer_modified_asphalt": 8_600,
+}
 _SPEC = RegisterSpec("surfacing_layers", "surfacing_readings", "surfacing layer", "surfacing_layer")
 
 
@@ -206,3 +220,35 @@ def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         )
     )
     return attention_summary("layers_checked", assessed, urgent)
+
+
+def resurfacing_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Layers to resurface within the horizon, costed by year.
+
+    A layer enters the programme when its design life runs out
+    inside the horizon, or sooner when a survey already shows it
+    skid-deficient, rutted, or debonded: a failed surface does
+    not wait for its birthday, so those layers fall due at once
+    and their money lands in the current year.
+    """
+    horizon_years = require_horizon_years(horizon_years)
+    horizon_end = life_due_on(as_of, "as_of", horizon_years)
+    rows = store.fetch_all(_LATEST_SURVEY_SQL, (None, None))
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        assessed = _assess(row, as_of)
+        life_due = life_due_on(str(row["laid_on"]), "laid_on", int(row["design_life_years"]))
+        failed = assessed["state"] in (
+            "skid_deficient",
+            "rutting_alert",
+            "delamination_alert",
+        )
+        if not failed and life_due > horizon_end:
+            continue
+        rate = RESURFACE_CENTS_PER_M2[str(row["surface_type"])]
+        assessed["resurface_due_on"] = as_of if failed else life_due
+        assessed["resurface_cents"] = round(float(row["area_m2"]) * rate)
+        items.append(assessed)
+    items.sort(key=lambda item: (str(item["resurface_due_on"]), int(item["layer_id"])))
+    total, by_year = planning.costed_by_year(items, "resurface_due_on", "resurface_cents")
+    return planning.programme_summary(as_of, horizon_years, "layers_due", items, total, by_year)
