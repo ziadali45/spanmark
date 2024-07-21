@@ -134,3 +134,25 @@ def test_unmeasured_and_life_expired_layers(store: Store) -> None:
     expired = surfacing.layer_assessment(store, layer_id, as_of="2034-06-01")
     assert expired["state"] == "life_expired"
     assert expired["remaining_life_years"] < 0
+
+
+def test_resurfacing_programme_costs_failed_and_due_layers(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    failed = _layer(store, bridge_id, code="SF1")
+    _survey(store, failed, 44.0)
+    sound = _layer(store, bridge_id, code="SF2")
+    _survey(store, sound, 62.0)
+    programme = surfacing.resurfacing_programme(store, as_of="2026-06-01", horizon_years=10)
+    # Both layers were laid in 2018 for 15 years, so both fall due
+    # by 2033 inside the horizon; the skid-deficient one is due
+    # immediately instead of at its life expiry.
+    assert programme["layers_due"] == 2
+    by_code = {item["code"]: item for item in programme["items"]}
+    assert by_code["SF1"]["resurface_due_on"] == "2026-06-01"
+    assert by_code["SF2"]["resurface_due_on"] == "2033-06-01"
+    # 2400 m2 of stone mastic asphalt at 7900 cents per m2.
+    assert by_code["SF1"]["resurface_cents"] == 18_960_000
+    assert programme["total_cents"] == 37_920_000
+    assert programme["by_year_cents"] == {"2026": 18_960_000, "2033": 18_960_000}
+    near = surfacing.resurfacing_programme(store, as_of="2026-06-01", horizon_years=2)
+    assert [item["code"] for item in near["items"]] == ["SF1"]
