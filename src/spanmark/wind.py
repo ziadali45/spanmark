@@ -1,0 +1,117 @@
+"""Wind actions on the deck: pressure, vortex shedding, flutter.
+
+A long deck is a wing that never asked to fly. Steady wind loads
+it sideways, vortices shed from its edges can lock onto a natural
+frequency and shake it at modest speeds, and at high speed the
+motion itself extracts energy from the flow until flutter grows
+without bound. These planning calculations state their constants
+plainly; they screen a deck for a wind-tunnel study, they do not
+replace one.
+"""
+
+from __future__ import annotations
+
+from spanmark.validation import require_finite_range, require_positive
+
+AIR_DENSITY_KG_M3 = 1.225
+# Strouhal number for a bluff deck section: shedding frequency is
+# this share of wind speed over deck depth, near enough for the
+# lock-in screening a maintenance engineer actually runs.
+STROUHAL_NUMBER = 0.15
+# Flutter margin below this ratio of critical to design speed is
+# where section shape and damping stop being academic questions.
+FLUTTER_MARGIN_ALERT = 1.5
+# Scruton number below this marks a deck light and lightly damped
+# enough that vortex excitation deserves its own investigation.
+SCRUTON_ALERT = 10.0
+
+
+def dynamic_pressure_pa(wind_speed_m_s: float, air_density: float = AIR_DENSITY_KG_M3) -> float:
+    """Stagnation pressure of the wind, in pascals."""
+    speed = require_finite_range(wind_speed_m_s, "wind_speed_m_s", 0.0, 90.0)
+    density = require_positive(air_density, "air_density", max_value=2.0)
+    return round(0.5 * density * speed**2, 2)
+
+
+def gust_speed_m_s(mean_speed_m_s: float, gust_factor: float) -> float:
+    """Short-duration gust speed from the mean hourly speed.
+
+    Bearings, barriers, and vehicles feel the gust, not the mean,
+    so load checks that start from a mean speed must scale it
+    before any pressure is computed from it.
+    """
+    mean = require_finite_range(mean_speed_m_s, "mean_speed_m_s", 0.0, 90.0)
+    factor = require_finite_range(gust_factor, "gust_factor", 1.0, 2.5)
+    return round(mean * factor, 2)
+
+
+def deck_wind_load_kn_per_m(
+    wind_speed_m_s: float, deck_depth_m: float, drag_coefficient: float
+) -> float:
+    """Steady lateral wind load per metre of deck, in kilonewtons.
+
+    The exposed depth includes parapets and any vehicle screen,
+    because the wind cannot tell structure from furniture; the
+    caller passes the full silhouette the flow actually meets.
+    """
+    depth = require_positive(deck_depth_m, "deck_depth_m", max_value=30.0)
+    coefficient = require_positive(drag_coefficient, "drag_coefficient", max_value=3.0)
+    pressure = dynamic_pressure_pa(wind_speed_m_s)
+    return round(pressure * depth * coefficient / 1000.0, 3)
+
+
+def vortex_shedding_hz(wind_speed_m_s: float, deck_depth_m: float) -> float:
+    """Frequency at which vortices leave the deck edges, in hertz."""
+    speed = require_finite_range(wind_speed_m_s, "wind_speed_m_s", 0.0, 90.0)
+    depth = require_positive(deck_depth_m, "deck_depth_m", max_value=30.0)
+    return round(STROUHAL_NUMBER * speed / depth, 4)
+
+
+def lock_in_speed_m_s(natural_frequency_hz: float, deck_depth_m: float) -> float:
+    """Wind speed where shedding meets a natural frequency.
+
+    Near this speed the wake stops following the wind and starts
+    following the deck, amplitude grows, and fatigue details pay
+    for a resonance the steady-load check never mentions.
+    """
+    frequency = require_positive(natural_frequency_hz, "natural_frequency_hz", max_value=20.0)
+    depth = require_positive(deck_depth_m, "deck_depth_m", max_value=30.0)
+    return round(frequency * depth / STROUHAL_NUMBER, 2)
+
+
+def scruton_number(mass_per_m_kg: float, log_decrement: float, deck_width_m: float) -> float:
+    """Mass-damping parameter governing vortex response amplitude.
+
+    Defined here as mass times logarithmic decrement over air
+    density times deck width squared; heavier, better-damped
+    decks score higher and shake less for the same wake.
+    """
+    mass = require_positive(mass_per_m_kg, "mass_per_m_kg", max_value=1_000_000.0)
+    decrement = require_finite_range(log_decrement, "log_decrement", 0.0, 1.0)
+    width = require_positive(deck_width_m, "deck_width_m", max_value=80.0)
+    return round(mass * decrement / (AIR_DENSITY_KG_M3 * width**2), 2)
+
+
+def vehicle_overturning_ratio(
+    *,
+    wind_speed_m_s: float,
+    vehicle_height_m: float,
+    vehicle_length_m: float,
+    vehicle_mass_kg: float,
+    track_width_m: float,
+) -> float:
+    """Wind overturning moment over the restoring weight moment.
+
+    A ratio approaching one means the gust is close to lifting
+    the windward wheels of a high-sided vehicle; bridge wind
+    restrictions for such vehicles are set from exactly this
+    balance, with the side area taken as height times length.
+    """
+    height = require_positive(vehicle_height_m, "vehicle_height_m", max_value=6.0)
+    length = require_positive(vehicle_length_m, "vehicle_length_m", max_value=30.0)
+    mass = require_positive(vehicle_mass_kg, "vehicle_mass_kg", max_value=100_000.0)
+    track = require_positive(track_width_m, "track_width_m", max_value=4.0)
+    side_force_n = dynamic_pressure_pa(wind_speed_m_s) * height * length
+    overturning = side_force_n * height / 2.0
+    restoring = mass * 9.81 * track / 2.0
+    return round(overturning / restoring, 3)
