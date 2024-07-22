@@ -27,6 +27,7 @@ from spanmark import (
     seismic,
     settlement,
     structure,
+    surfacing,
     tendons,
     traffic,
 )
@@ -383,6 +384,30 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             tilt_mm_per_m=0.4,
             measured_by="demo-inspector",
         )
+        layer = surfacing.register_layer(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="SF-DEMO-1",
+            location="northbound carriageway",
+            surface_type="stone_mastic_asphalt",
+            area_m2=1320.0,
+            thickness_mm=40.0,
+            design_life_years=15,
+            required_skid=50.0,
+            laid_on="2018-06-01",
+            condition=7,
+        )
+        surfacing.record_survey(
+            store,
+            actor=actor,
+            layer_id=int(layer["id"]),
+            measured_on="2026-01-20",
+            skid_resistance=57.0,
+            rut_depth_mm=7.0,
+            delamination_pct=1.0,
+            measured_by="demo-inspector",
+        )
         created["components"] = [
             joint["code"],
             bearing["code"],
@@ -395,6 +420,7 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             device["code"],
             tendon["code"],
             point["code"],
+            layer["code"],
         ]
     created["seeded"] = True
     return created

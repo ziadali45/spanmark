@@ -91,6 +91,7 @@ spanmark --db bridges.db report health 1
 | `seismic` | damper and restrainer utilisation, remaining travel |
 | `tendon` | post-tensioning lift-off force, prestress loss, broken strands, grout voids |
 | `settlement` | foundation levelling, settlement rate, angular distortion, tilt |
+| `surfacing` | deck surfacing skid resistance, rutting, delamination, resurfacing programme |
 
 Run `spanmark <group> <command> --help` for exact flags.
 

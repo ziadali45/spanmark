@@ -81,6 +81,10 @@ conflict, invalid state), 2 unusable input or environment.
 - `settlement add|reading|list|assess|attention|status` —
   foundation levelling points, total and rate of settlement,
   angular distortion across the adjacent span, support tilt.
+- `surfacing add|reading|list|assess|attention|programme|status` —
+  deck surfacing layers, skid resistance against the required
+  value, wheel-path rutting, delamination, remaining design
+  life, and the costed resurfacing programme by due year.
 - `component attention|cashflow|trend` — urgent components across all
   registers, combined renewal cashflow, and reading-trend projection
   to each register's alert threshold.

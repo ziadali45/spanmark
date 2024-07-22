@@ -21,6 +21,11 @@ based on Keep a Changelog, and versions follow semantic versioning.
 - Waterway hydraulics: blockage share, contracted velocity,
   afflux, effective freeboard, debris-clearance gain, pier drag,
   and Froude flow regime.
+- Deck surfacing register with survey readings judged as skid
+  resistance against the required value, wheel-path rutting,
+  delamination share, and remaining design life, plus a costed
+  resurfacing programme; included in component attention and
+  quality checks.
 
 ### Changed
 
