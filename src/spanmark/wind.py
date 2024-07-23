@@ -11,6 +11,9 @@ replace one.
 
 from __future__ import annotations
 
+import math
+from typing import Any
+
 from spanmark.validation import require_finite_range, require_positive
 
 AIR_DENSITY_KG_M3 = 1.225
@@ -115,3 +118,47 @@ def vehicle_overturning_ratio(
     overturning = side_force_n * height / 2.0
     restoring = mass * 9.81 * track / 2.0
     return round(overturning / restoring, 3)
+
+
+def wind_assessment(
+    *,
+    design_wind_speed_m_s: float,
+    deck_depth_m: float,
+    deck_width_m: float,
+    drag_coefficient: float,
+    natural_frequency_hz: float,
+    mass_per_m_kg: float,
+    log_decrement: float,
+    critical_flutter_speed_m_s: float,
+) -> dict[str, Any]:
+    """Screen one deck section against the three wind failure modes.
+
+    Steady load, vortex lock-in inside the operating wind range,
+    and flutter margin are judged together because the remedy
+    differs for each: strength, damping or fairings, and section
+    shape respectively. The worst mode names the state.
+    """
+    design = require_finite_range(design_wind_speed_m_s, "design_wind_speed_m_s", 0.0, 90.0)
+    flutter = require_positive(
+        critical_flutter_speed_m_s, "critical_flutter_speed_m_s", max_value=200.0
+    )
+    margin = flutter / design if design > 0 else math.inf
+    lock_in = lock_in_speed_m_s(natural_frequency_hz, deck_depth_m)
+    scruton = scruton_number(mass_per_m_kg, log_decrement, deck_width_m)
+    if margin < FLUTTER_MARGIN_ALERT:
+        state = "flutter_margin_low"
+    elif lock_in <= design and scruton < SCRUTON_ALERT:
+        state = "vortex_lock_in_risk"
+    elif lock_in <= design:
+        state = "vortex_lock_in_damped"
+    else:
+        state = "acceptable"
+    return {
+        "dynamic_pressure_pa": dynamic_pressure_pa(design),
+        "deck_load_kn_per_m": deck_wind_load_kn_per_m(design, deck_depth_m, drag_coefficient),
+        "shedding_hz_at_design": vortex_shedding_hz(design, deck_depth_m),
+        "lock_in_speed_m_s": lock_in,
+        "scruton_number": scruton,
+        "flutter_margin": round(margin, 3) if math.isfinite(margin) else None,
+        "state": state,
+    }
