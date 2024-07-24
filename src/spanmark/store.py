@@ -70,6 +70,8 @@ TABLES = frozenset(
         "settlement_readings",
         "surfacing_layers",
         "surfacing_readings",
+        "fenders",
+        "fender_readings",
         "audit_log",
     }
 )
