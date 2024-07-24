@@ -27,7 +27,7 @@ from spanmark.registers import (
     component_values,
     reading_values,
     record_reading,
-    transition_component,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -131,9 +131,7 @@ def transition_detail(store: Store, *, actor: str, detail_id: int, status: str) 
     or stress range, because its remaining-life arithmetic starts
     from the retrofit, not from the cracked original.
     """
-    return transition_component(
-        store, "fatigue_details", detail_id, actor, status, "fatigue_detail"
-    )
+    return transition_register(store, _SPEC, detail_id, actor, status)
 
 
 def _crack_growth(

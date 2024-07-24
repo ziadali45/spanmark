@@ -21,7 +21,7 @@ from spanmark.registers import (
     in_service_row,
     reading_values,
     record_reading,
-    transition_component,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -114,9 +114,7 @@ def transition_device(store: Store, *, actor: str, device_id: int, status: str) 
     registered fresh, so its movement history stays with the unit
     that actually took the load.
     """
-    return transition_component(
-        store, "seismic_devices", device_id, actor, status, "seismic_device"
-    )
+    return transition_register(store, _SPEC, device_id, actor, status)
 
 
 _LATEST_MOVEMENT_SQL = """

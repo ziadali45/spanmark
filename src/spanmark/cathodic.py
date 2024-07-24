@@ -27,7 +27,7 @@ from spanmark.registers import (
     in_service_row,
     reading_values,
     record_reading,
-    transition_component,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -133,9 +133,7 @@ def transition_system(store: Store, *, actor: str, system_id: int, status: str) 
     and design current describe the new installation, while the old
     system's potential history stays attached to the old entry.
     """
-    return transition_component(
-        store, "cathodic_systems", system_id, actor, status, "cathodic_system"
-    )
+    return transition_register(store, _SPEC, system_id, actor, status)
 
 
 # Anodes inside two years of their design life join the renewal

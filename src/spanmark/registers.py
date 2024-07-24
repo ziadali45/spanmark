@@ -99,6 +99,9 @@ class RegisterSpec:
     # audit it as a plain create against a reading entity, and
     # that history vocabulary is kept rather than rewritten.
     action: str = "reading"
+    # Lifecycle moves audit against the parent entity, which for
+    # those same two registers differs from the reading entity.
+    transition_entity: str = ""
 
 
 def record_reading(
@@ -151,6 +154,27 @@ def transition_component(
     require_choice(status, "status", statuses)
     label = entity.replace("_", " ")
     return store.transition_status(table, component_id, status, actor, entity, transitions, label)
+
+
+def transition_register(
+    store: Store,
+    spec: RegisterSpec,
+    component_id: int,
+    actor: str,
+    status: str,
+    statuses: tuple[str, ...] = COMPONENT_STATUSES,
+    transitions: dict[str, tuple[str, ...]] = COMPONENT_TRANSITIONS,
+) -> dict[str, Any]:
+    """Move one register entry through its lifecycle via its spec.
+
+    The table and audit entity come from the same spec the
+    reading writes use, so a register cannot retire entries from
+    one table while recording readings against another.
+    """
+    entity = spec.transition_entity or spec.entity
+    return transition_component(
+        store, spec.table, component_id, actor, status, entity, statuses, transitions
+    )
 
 
 def in_service_row(
