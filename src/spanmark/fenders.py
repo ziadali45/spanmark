@@ -15,7 +15,10 @@ from typing import Any
 
 from spanmark.registers import (
     RegisterSpec,
+    assessed_identity,
+    attention_summary,
     component_values,
+    in_service_row,
     reading_values,
     record_reading,
     transition_register,
@@ -115,3 +118,108 @@ def transition_fender(store: Store, *, actor: str, fender_id: int, status: str) 
     as the new unit's condition.
     """
     return transition_register(store, _SPEC, fender_id, actor, status)
+
+
+def berthing_energy_kj(
+    *,
+    vessel_tonnes: float,
+    approach_velocity_m_s: float,
+    eccentricity_factor: float,
+    added_mass_factor: float,
+    softness_factor: float,
+) -> float:
+    """Kinetic energy a berthing vessel hands to the fender system.
+
+    Half mass times velocity squared, reduced by eccentric
+    contact and soft fendering, increased by the water the hull
+    drags with it. Velocity dominates: doubling the approach
+    speed quadruples what the rubber must absorb, which is why
+    berthing speed limits protect piers more than fender size.
+    """
+    tonnes = require_positive(vessel_tonnes, "vessel_tonnes", max_value=1_000_000.0)
+    velocity = require_finite_range(approach_velocity_m_s, "approach_velocity_m_s", 0.0, 5.0)
+    eccentricity = require_finite_range(eccentricity_factor, "eccentricity_factor", 0.0, 1.0)
+    added_mass = require_finite_range(added_mass_factor, "added_mass_factor", 1.0, 2.5)
+    softness = require_finite_range(softness_factor, "softness_factor", 0.0, 1.0)
+    return round(0.5 * tonnes * velocity**2 * eccentricity * added_mass * softness, 2)
+
+
+_LATEST_DEFLECTION_SQL = """
+SELECT f.*, b.code AS bridge_code,
+       r.measured_on AS reading_on, r.deflection_mm AS deflection_mm,
+       r.permanent_set_mm AS permanent_set_mm,
+       r.panel_damage_pct AS panel_damage_pct
+FROM fenders f
+JOIN bridges b ON b.id = f.bridge_id
+LEFT JOIN fender_readings r ON r.id = (
+    SELECT r2.id FROM fender_readings r2
+    WHERE r2.fender_id = f.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+WHERE f.status = 'in_service' AND (? IS NULL OR f.id = ?)
+ORDER BY b.code, f.code
+"""
+
+
+def _assess(row: dict[str, Any]) -> dict[str, Any]:
+    rated_deflection = float(row["rated_deflection_mm"])
+    deflection = row["deflection_mm"]
+    if deflection is None:
+        state = "no_reading"
+        utilisation = None
+        reaction = None
+        absorbed = None
+        permanent_set = None
+        panel_damage = None
+    else:
+        utilisation = float(deflection) / rated_deflection
+        # Rubber stiffens as it compresses, so a linear reaction
+        # and square-law energy share are screening estimates,
+        # stated as such rather than as the manufacturer's curve.
+        reaction = float(row["rated_reaction_kn"]) * utilisation
+        absorbed = float(row["rated_energy_kj"]) * utilisation**2
+        permanent_set = float(row["permanent_set_mm"])
+        panel_damage = float(row["panel_damage_pct"])
+        if utilisation > 1.0:
+            state = "over_deflected"
+        elif permanent_set > PERMANENT_SET_ALERT * rated_deflection:
+            state = "permanent_set_alert"
+        elif panel_damage > PANEL_DAMAGE_ALERT_PCT:
+            state = "panel_damage_alert"
+        elif utilisation > HIGH_UTILISATION:
+            state = "high_utilisation"
+        else:
+            state = "sound"
+    assessed = assessed_identity(row, "fender_id", "fender_type")
+    assessed.update(
+        {
+            "location": row["location"],
+            "rated_energy_kj": float(row["rated_energy_kj"]),
+            "rated_reaction_kn": float(row["rated_reaction_kn"]),
+            "rated_deflection_mm": rated_deflection,
+            "design_vessel_tonnes": float(row["design_vessel_tonnes"]),
+            "deflection_mm": float(deflection) if deflection is not None else None,
+            "utilisation": round(utilisation, 3) if utilisation is not None else None,
+            "estimated_reaction_kn": round(reaction, 1) if reaction is not None else None,
+            "absorbed_energy_kj": round(absorbed, 1) if absorbed is not None else None,
+            "permanent_set_mm": permanent_set,
+            "panel_damage_pct": panel_damage,
+            "reading_on": row["reading_on"],
+            "state": state,
+        }
+    )
+    return assessed
+
+
+def fender_assessment(store: Store, fender_id: int) -> dict[str, Any]:
+    row = in_service_row(store, "fenders", fender_id, _LATEST_DEFLECTION_SQL, "fender")
+    return _assess(row)
+
+
+def fender_attention(store: Store) -> dict[str, Any]:
+    """Fenders past their rating shares, most utilised first."""
+    rows = store.fetch_all(_LATEST_DEFLECTION_SQL, (None, None))
+    assessed = [_assess(row) for row in rows]
+    urgent = [row for row in assessed if row["state"] not in ("sound", "no_reading")]
+    urgent.sort(key=lambda row: (-float(row["utilisation"] or 0.0), int(row["fender_id"])))
+    return attention_summary("fenders_checked", assessed, urgent)
