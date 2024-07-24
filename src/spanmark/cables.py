@@ -19,7 +19,7 @@ from spanmark.registers import (
     component_values,
     reading_values,
     record_reading,
-    transition_component,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -103,7 +103,7 @@ def transition_cable(store: Store, *, actor: str, cable_id: int, status: str) ->
     tension, because re-tensioning targets belong to the new
     cable, not to the distressed one it succeeds.
     """
-    return transition_component(store, "stay_cables", cable_id, actor, status, "stay_cable")
+    return transition_register(store, _SPEC, cable_id, actor, status)
 
 
 def tension_deviation_pct(design_tension_kn: float, measured_tension_kn: float) -> float:

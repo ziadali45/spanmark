@@ -17,7 +17,7 @@ from spanmark.registers import (
     component_values,
     reading_values,
     record_reading,
-    transition_component,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -113,7 +113,7 @@ def transition_coating(store: Store, *, actor: str, coating_id: int, status: str
     date and expected life, so breakdown history never mixes two
     paint systems. A retired zone leaves the recoat programme.
     """
-    return transition_component(store, "coatings", coating_id, actor, status, "coating")
+    return transition_register(store, _SPEC, coating_id, actor, status)
 
 
 def recoat_due_on(applied_on: str, expected_life_years: int) -> str:

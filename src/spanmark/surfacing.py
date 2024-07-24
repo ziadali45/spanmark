@@ -23,7 +23,7 @@ from spanmark.registers import (
     in_service_row,
     reading_values,
     record_reading,
-    transition_component,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -136,9 +136,7 @@ def transition_layer(store: Store, *, actor: str, layer_id: int, status: str) ->
     skid history; splicing the old surveys onto it would credit
     the new aggregate with the old aggregate's polishing curve.
     """
-    return transition_component(
-        store, "surfacing_layers", layer_id, actor, status, "surfacing_layer"
-    )
+    return transition_register(store, _SPEC, layer_id, actor, status)
 
 
 _LATEST_SURVEY_SQL = """

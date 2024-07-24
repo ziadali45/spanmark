@@ -21,7 +21,7 @@ from spanmark.registers import (
     in_service_row,
     reading_values,
     record_reading,
-    transition_component,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -117,9 +117,7 @@ def transition_point(store: Store, *, actor: str, point_id: int, status: str) ->
     A replaced stud starts a new baseline, so its levelling history
     must not be spliced onto the point it replaced.
     """
-    return transition_component(
-        store, "settlement_points", point_id, actor, status, "settlement_point"
-    )
+    return transition_register(store, _SPEC, point_id, actor, status)
 
 
 _LATEST_LEVELLING_SQL = """

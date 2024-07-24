@@ -19,7 +19,7 @@ from spanmark.registers import (
     in_service_row,
     reading_values,
     record_reading,
-    transition_component,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -47,7 +47,9 @@ REPLACEMENT_CENTS: dict[str, int] = {
 # Offset from the plinth centre that raises attention, millimetres.
 OFFSET_ALERT_MM = 25.0
 DUE_SOON_DAYS = 730
-_SPEC = RegisterSpec("bearings", "bearing_readings", "bearing", "bearing_reading", "create")
+_SPEC = RegisterSpec(
+    "bearings", "bearing_readings", "bearing", "bearing_reading", "create", "bearing"
+)
 
 
 def register_bearing(
@@ -113,7 +115,7 @@ def transition_bearing(store: Store, *, actor: str, bearing_id: int, status: str
     accepting offset readings; its successor is a new register
     entry with its own design life.
     """
-    return transition_component(store, "bearings", bearing_id, actor, status, "bearing")
+    return transition_register(store, _SPEC, bearing_id, actor, status)
 
 
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:

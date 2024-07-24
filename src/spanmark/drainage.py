@@ -17,7 +17,7 @@ from spanmark.registers import (
     component_values,
     reading_values,
     record_reading,
-    transition_component,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -101,9 +101,7 @@ def transition_drainage(
     and stops accepting blockage readings; its replacement carries
     its own catchment and capacity figures.
     """
-    return transition_component(
-        store, "drainage_assets", drainage_id, actor, status, "drainage_asset"
-    )
+    return transition_register(store, _SPEC, drainage_id, actor, status)
 
 
 def design_flow_l_s(catchment_m2: float, runoff_coefficient: float) -> float:

@@ -22,7 +22,7 @@ from spanmark.registers import (
     in_service_row,
     reading_values,
     record_reading,
-    transition_component,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -136,7 +136,7 @@ def transition_tendon(store: Store, *, actor: str, tendon_id: int, status: str) 
     whole, so its lift-off history stays with the steel that
     actually carried the load.
     """
-    return transition_component(store, "tendons", tendon_id, actor, status, "tendon")
+    return transition_register(store, _SPEC, tendon_id, actor, status)
 
 
 _LATEST_LIFT_OFF_SQL = """
