@@ -168,4 +168,36 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON surfacing_readings(layer_id, measured_on);
         """,
     ),
+    (
+        20,
+        """
+        CREATE TABLE fenders (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            location TEXT NOT NULL,
+            fender_type TEXT NOT NULL,
+            rated_energy_kj REAL NOT NULL,
+            rated_reaction_kn REAL NOT NULL,
+            rated_deflection_mm REAL NOT NULL,
+            design_vessel_tonnes REAL NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE fender_readings (
+            id INTEGER PRIMARY KEY,
+            fender_id INTEGER NOT NULL REFERENCES fenders(id),
+            measured_on TEXT NOT NULL,
+            deflection_mm REAL NOT NULL,
+            permanent_set_mm REAL NOT NULL,
+            panel_damage_pct REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_fenders_bridge ON fenders(bridge_id, status);
+        CREATE INDEX idx_fender_readings_fender
+            ON fender_readings(fender_id, measured_on);
+        """,
+    ),
 )
