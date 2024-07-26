@@ -21,6 +21,7 @@ from spanmark import (
     defects,
     drainage,
     fatigue,
+    fenders,
     inspections,
     joints,
     ratings,
@@ -408,6 +409,30 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             delamination_pct=1.0,
             measured_by="demo-inspector",
         )
+        fender = fenders.register_fender(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="FD-DEMO-1",
+            location="pier 1 navigation face",
+            fender_type="cone",
+            rated_energy_kj=800.0,
+            rated_reaction_kn=1200.0,
+            rated_deflection_mm=1000.0,
+            design_vessel_tonnes=20_000.0,
+            installed_on="2016-04-01",
+            condition=8,
+        )
+        fenders.record_deflection(
+            store,
+            actor=actor,
+            fender_id=int(fender["id"]),
+            measured_on="2026-01-20",
+            deflection_mm=420.0,
+            permanent_set_mm=25.0,
+            panel_damage_pct=4.0,
+            measured_by="demo-inspector",
+        )
         created["components"] = [
             joint["code"],
             bearing["code"],
@@ -421,6 +446,7 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             tendon["code"],
             point["code"],
             layer["code"],
+            fender["code"],
         ]
     created["seeded"] = True
     return created

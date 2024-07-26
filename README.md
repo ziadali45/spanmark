@@ -92,6 +92,7 @@ spanmark --db bridges.db report health 1
 | `tendon` | post-tensioning lift-off force, prestress loss, broken strands, grout voids |
 | `settlement` | foundation levelling, settlement rate, angular distortion, tilt |
 | `surfacing` | deck surfacing skid resistance, rutting, delamination, resurfacing programme |
+| `fender` | marine fender deflection, reaction and energy utilisation, permanent set |
 
 Run `spanmark <group> <command> --help` for exact flags.
 

@@ -85,6 +85,10 @@ conflict, invalid state), 2 unusable input or environment.
   deck surfacing layers, skid resistance against the required
   value, wheel-path rutting, delamination, remaining design
   life, and the costed resurfacing programme by due year.
+- `fender add|reading|list|assess|attention|status` — marine
+  fenders on navigation piers, deflection as a share of the
+  rated travel, estimated reaction and absorbed energy,
+  permanent set, and frontal panel damage.
 - `component attention|cashflow|trend` — urgent components across all
   registers, combined renewal cashflow, and reading-trend projection
   to each register's alert threshold.

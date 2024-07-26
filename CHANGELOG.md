@@ -26,6 +26,15 @@ based on Keep a Changelog, and versions follow semantic versioning.
   delamination share, and remaining design life, plus a costed
   resurfacing programme; included in component attention and
   quality checks.
+- Wind action calculations: dynamic pressure, gust scaling,
+  deck wind load, vortex shedding and lock-in speed, Scruton
+  number, vehicle overturning ratio, and a flutter-margin
+  screening assessment.
+- Marine fender register with deflection readings judged as a
+  share of rated travel, estimated reaction and absorbed
+  energy, permanent set, and panel damage, plus berthing
+  energy from vessel mass and approach velocity; included in
+  component attention and quality checks.
 
 ### Changed
 
