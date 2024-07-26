@@ -442,6 +442,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_structural.add_seismic_commands(subparsers)
     cli_structural.add_tendon_commands(subparsers)
     cli_structural.add_settlement_commands(subparsers)
+    cli_structural.add_fender_commands(subparsers)
     return parser
 
 

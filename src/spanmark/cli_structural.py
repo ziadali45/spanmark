@@ -8,7 +8,7 @@ thin parse-and-delegate surface over its domain module.
 
 from __future__ import annotations
 
-from spanmark import barriers, cables, fatigue, registers, seismic, settlement, tendons
+from spanmark import barriers, cables, fatigue, fenders, registers, seismic, settlement, tendons
 from spanmark.cli import (
     Subparsers,
     _add_leaf,
@@ -297,4 +297,55 @@ forward_register_tail(
     settlement.point_assessment,
     settlement.settlement_attention,
     settlement.transition_point,
+)
+
+
+def add_fender_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "fender")
+    add = _add_leaf(group, "fender_add")
+    _required(add, "--code", "--location", "--installed-on")
+    _choice(add, "--type", fenders.FENDER_TYPES, required=True)
+    _required_float(
+        add,
+        "--rated-energy-kj",
+        "--rated-reaction-kn",
+        "--rated-deflection-mm",
+        "--design-vessel-tonnes",
+    )
+    _required_int(add, "--condition")
+    reading = _reading_leaf(group, "fender_reading", "fender_id")
+    _required_float(reading, "--deflection-mm", "--permanent-set-mm", "--panel-damage-pct")
+    _list_leaf(group, "fender_list")
+    _assess_leaf(group, "fender_assess", "fender_id")
+    _attention_leaf(group, "fender_attention")
+    _status_leaf(group, "fender_status", "fender_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "fender_add",
+    fenders.register_fender,
+    "code",
+    "location",
+    "rated_energy_kj",
+    "rated_reaction_kn",
+    "rated_deflection_mm",
+    "design_vessel_tonnes",
+    "installed_on",
+    fender_type="type",
+)
+forward_register_reading(
+    "fender_reading",
+    fenders.record_deflection,
+    "fender_id",
+    "deflection_mm",
+    "permanent_set_mm",
+    "panel_damage_pct",
+)
+forward_register_tail(
+    "fender",
+    "fender_id",
+    fenders.list_fenders,
+    fenders.fender_assessment,
+    fenders.fender_attention,
+    fenders.transition_fender,
 )
