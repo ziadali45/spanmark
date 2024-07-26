@@ -103,6 +103,7 @@ _READING_REGISTERS = (
     ("tendon", "tendons", "tendon_readings", "tendon_id"),
     ("settlement", "settlement_points", "settlement_readings", "point_id"),
     ("surfacing", "surfacing_layers", "surfacing_readings", "layer_id"),
+    ("fender", "fenders", "fender_readings", "fender_id"),
 )
 
 

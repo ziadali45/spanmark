@@ -18,6 +18,7 @@ from spanmark import (
     coatings,
     drainage,
     fatigue,
+    fenders,
     joints,
     seismic,
     settlement,
@@ -57,6 +58,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     tendon_rows = list(tendons.tendon_attention(store)["items"])
     settlement_rows = list(settlement.settlement_attention(store)["items"])
     surfacing_rows = list(surfacing.surfacing_attention(store, as_of=as_of)["items"])
+    fender_rows = list(fenders.fender_attention(store)["items"])
     # Register name, its urgent rows, and the count key the answer
     # has always used for it; bearings/coatings/cables keep their
     # older "_urgent" naming so existing readers do not break.
@@ -73,6 +75,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         ("tendons", tendon_rows, "tendons_needing_attention"),
         ("settlement", settlement_rows, "settlement_needing_attention"),
         ("surfacing", surfacing_rows, "surfacing_needing_attention"),
+        ("fenders", fender_rows, "fenders_needing_attention"),
     )
     by_bridge: dict[int, dict[str, Any]] = {}
     for register, rows, _count_key in grouped:
