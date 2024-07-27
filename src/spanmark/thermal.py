@@ -11,6 +11,8 @@ when they cannot.
 
 from __future__ import annotations
 
+from typing import Any
+
 from spanmark.errors import ValidationError
 from spanmark.validation import require_choice, require_finite_range, require_positive
 
@@ -115,3 +117,50 @@ def restraint_force_kn(
     coefficient = _coefficient(material)
     force = modulus * 1e6 * area * coefficient * abs(change) * restraint
     return round(force, 1)
+
+
+def thermal_assessment(
+    *,
+    material: str,
+    length_m: float,
+    min_temperature_c: float,
+    max_temperature_c: float,
+    installed_at_c: float,
+    joint_capacity_mm: float,
+    gradient_c: float,
+    elastic_modulus_gpa: float,
+) -> dict[str, Any]:
+    """Judge movement demand against the joint that must absorb it.
+
+    The deck's seasonal travel, the preset the bearings needed
+    on installation day, and the daily gradient stress are
+    reported together because a joint that is adequate on paper
+    still binds when it was set at the wrong temperature.
+    """
+    capacity = require_positive(joint_capacity_mm, "joint_capacity_mm", max_value=2_000.0)
+    travel = movement_range_mm(material, length_m, min_temperature_c, max_temperature_c)
+    mean = (min_temperature_c + max_temperature_c) / 2.0
+    offset = installation_offset_mm(material, length_m, installed_at_c, mean)
+    gradient = require_finite_range(gradient_c, "gradient_c", -40.0, 40.0)
+    stress = gradient_stress_mpa(
+        elastic_modulus_gpa=elastic_modulus_gpa,
+        material=material,
+        gradient_c=gradient,
+        restraint_factor=0.5,
+    )
+    if travel > capacity:
+        state = "joint_capacity_exceeded"
+    elif travel > 0.85 * capacity:
+        state = "joint_travel_high"
+    elif abs(gradient) > GRADIENT_ALERT_C:
+        state = "gradient_alert"
+    else:
+        state = "acceptable"
+    return {
+        "movement_range_mm": travel,
+        "joint_capacity_mm": capacity,
+        "capacity_utilisation": round(travel / capacity, 3),
+        "installation_offset_mm": offset,
+        "gradient_stress_mpa": stress,
+        "state": state,
+    }
