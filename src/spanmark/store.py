@@ -72,6 +72,8 @@ TABLES = frozenset(
         "surfacing_readings",
         "fenders",
         "fender_readings",
+        "ground_anchors",
+        "anchor_readings",
         "audit_log",
     }
 )
