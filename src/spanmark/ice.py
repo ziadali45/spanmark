@@ -11,6 +11,8 @@ sacrificial cover or cladding for abrasion.
 
 from __future__ import annotations
 
+from typing import Any
+
 from spanmark.validation import require_finite_range, require_positive
 
 ICE_DENSITY_KG_M3 = 917.0
@@ -98,3 +100,52 @@ def abrasion_rate_mm_year(
     band = require_positive(water_level_range_m, "water_level_range_m", max_value=50.0)
     strength = require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=120.0)
     return round(2.4 * thickness * band * 40.0 / strength, 3)
+
+
+def ice_assessment(
+    *,
+    pier_width_m: float,
+    ice_thickness_m: float,
+    nose_factor: float,
+    pier_capacity_kn: float,
+    abrasion_depth_mm: float,
+    concrete_strength_mpa: float,
+    water_level_range_m: float,
+) -> dict[str, Any]:
+    """Judge one pier against ice thrust and waterline abrasion.
+
+    Crushing thrust is compared with the pier's lateral capacity
+    while abrasion depth is compared with the cover it consumes,
+    because a pier can be strong enough for the sheet and still
+    be losing its reinforcement protection a millimetre a year.
+    """
+    capacity = require_positive(pier_capacity_kn, "pier_capacity_kn", max_value=1_000_000.0)
+    depth = require_finite_range(abrasion_depth_mm, "abrasion_depth_mm", 0.0, 500.0)
+    thrust = crushing_force_kn(pier_width_m, ice_thickness_m, nose_factor)
+    rate = abrasion_rate_mm_year(
+        ice_thickness_m=ice_thickness_m,
+        water_level_range_m=water_level_range_m,
+        concrete_strength_mpa=concrete_strength_mpa,
+    )
+    years_to_alert = (
+        (ABRASION_ALERT_MM - depth) / rate if rate > 0 and depth < ABRASION_ALERT_MM else 0.0
+    )
+    if thrust > capacity:
+        state = "thrust_exceeds_capacity"
+    elif depth >= ABRASION_ALERT_MM:
+        state = "abrasion_alert"
+    elif thrust > 0.8 * capacity:
+        state = "thrust_high"
+    elif years_to_alert < 10.0:
+        state = "abrasion_watch"
+    else:
+        state = "acceptable"
+    return {
+        "crushing_thrust_kn": thrust,
+        "pier_capacity_kn": capacity,
+        "capacity_utilisation": round(thrust / capacity, 3),
+        "abrasion_depth_mm": depth,
+        "abrasion_rate_mm_year": rate,
+        "years_to_abrasion_alert": round(years_to_alert, 1),
+        "state": state,
+    }
