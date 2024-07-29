@@ -104,6 +104,7 @@ _READING_REGISTERS = (
     ("settlement", "settlement_points", "settlement_readings", "point_id"),
     ("surfacing", "surfacing_layers", "surfacing_readings", "layer_id"),
     ("fender", "fenders", "fender_readings", "fender_id"),
+    ("anchor", "ground_anchors", "anchor_readings", "anchor_id"),
 )
 
 

@@ -8,7 +8,17 @@ thin parse-and-delegate surface over its domain module.
 
 from __future__ import annotations
 
-from spanmark import barriers, cables, fatigue, fenders, registers, seismic, settlement, tendons
+from spanmark import (
+    anchors,
+    barriers,
+    cables,
+    fatigue,
+    fenders,
+    registers,
+    seismic,
+    settlement,
+    tendons,
+)
 from spanmark.cli import (
     Subparsers,
     _add_leaf,
@@ -348,4 +358,55 @@ forward_register_tail(
     fenders.fender_assessment,
     fenders.fender_attention,
     fenders.transition_fender,
+)
+
+
+def add_anchor_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "anchor")
+    add = _add_leaf(group, "anchor_add")
+    _required(add, "--code", "--location", "--installed-on")
+    _choice(add, "--type", anchors.ANCHOR_TYPES, required=True)
+    _required_float(
+        add,
+        "--design-load-kn",
+        "--lock-off-load-kn",
+        "--free-length-m",
+        "--bonded-length-m",
+    )
+    _required_int(add, "--condition")
+    reading = _reading_leaf(group, "anchor_reading", "anchor_id")
+    _required_float(reading, "--lift-off-load-kn", "--head-displacement-mm", "--corrosion-pct")
+    _list_leaf(group, "anchor_list")
+    _assess_leaf(group, "anchor_assess", "anchor_id")
+    _attention_leaf(group, "anchor_attention")
+    _status_leaf(group, "anchor_status", "anchor_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "anchor_add",
+    anchors.register_anchor,
+    "code",
+    "location",
+    "design_load_kn",
+    "lock_off_load_kn",
+    "free_length_m",
+    "bonded_length_m",
+    "installed_on",
+    anchor_type="type",
+)
+forward_register_reading(
+    "anchor_reading",
+    anchors.record_lift_off,
+    "anchor_id",
+    "lift_off_load_kn",
+    "head_displacement_mm",
+    "corrosion_pct",
+)
+forward_register_tail(
+    "anchor",
+    "anchor_id",
+    anchors.list_anchors,
+    anchors.anchor_assessment,
+    anchors.anchor_attention,
+    anchors.transition_anchor,
 )
