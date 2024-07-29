@@ -15,7 +15,10 @@ from typing import Any
 
 from spanmark.registers import (
     RegisterSpec,
+    assessed_identity,
+    attention_summary,
     component_values,
+    in_service_row,
     reading_values,
     record_reading,
     transition_register,
@@ -113,3 +116,82 @@ def transition_anchor(store: Store, *, actor: str, anchor_id: int, status: str) 
     its own lock-off load and lift-off history.
     """
     return transition_register(store, _SPEC, anchor_id, actor, status)
+
+
+_LATEST_LIFT_OFF_SQL = """
+SELECT a.*, b.code AS bridge_code,
+       r.measured_on AS reading_on, r.lift_off_load_kn AS lift_off_load_kn,
+       r.head_displacement_mm AS head_displacement_mm,
+       r.corrosion_pct AS corrosion_pct
+FROM ground_anchors a
+JOIN bridges b ON b.id = a.bridge_id
+LEFT JOIN anchor_readings r ON r.id = (
+    SELECT r2.id FROM anchor_readings r2
+    WHERE r2.anchor_id = a.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+WHERE a.status = 'in_service' AND (? IS NULL OR a.id = ?)
+ORDER BY b.code, a.code
+"""
+
+
+def _assess(row: dict[str, Any]) -> dict[str, Any]:
+    design = float(row["design_load_kn"])
+    lock_off = float(row["lock_off_load_kn"])
+    lift_off = row["lift_off_load_kn"]
+    if lift_off is None:
+        state = "no_reading"
+        load_loss_pct = None
+        design_utilisation = None
+        displacement = None
+        corrosion = None
+    else:
+        load = float(lift_off)
+        load_loss_pct = 100.0 * (lock_off - load) / lock_off if lock_off > 0 else 0.0
+        design_utilisation = load / design if design > 0 else 0.0
+        displacement = float(row["head_displacement_mm"])
+        corrosion = float(row["corrosion_pct"])
+        if load > design:
+            state = "over_design_load"
+        elif load_loss_pct > LOAD_LOSS_ALERT_PCT:
+            state = "load_loss_alert"
+        elif corrosion > CORROSION_ALERT_PCT:
+            state = "corrosion_alert"
+        elif displacement > DISPLACEMENT_ALERT_MM:
+            state = "displacement_alert"
+        else:
+            state = "sound"
+    assessed = assessed_identity(row, "anchor_id", "anchor_type")
+    assessed.update(
+        {
+            "location": row["location"],
+            "design_load_kn": design,
+            "lock_off_load_kn": lock_off,
+            "free_length_m": float(row["free_length_m"]),
+            "bonded_length_m": float(row["bonded_length_m"]),
+            "lift_off_load_kn": float(lift_off) if lift_off is not None else None,
+            "load_loss_pct": round(load_loss_pct, 2) if load_loss_pct is not None else None,
+            "design_utilisation": (
+                round(design_utilisation, 3) if design_utilisation is not None else None
+            ),
+            "head_displacement_mm": displacement,
+            "corrosion_pct": corrosion,
+            "reading_on": row["reading_on"],
+            "state": state,
+        }
+    )
+    return assessed
+
+
+def anchor_assessment(store: Store, anchor_id: int) -> dict[str, Any]:
+    row = in_service_row(store, "ground_anchors", anchor_id, _LATEST_LIFT_OFF_SQL, "ground anchor")
+    return _assess(row)
+
+
+def anchor_attention(store: Store) -> dict[str, Any]:
+    """Anchors losing load or section, largest load loss first."""
+    rows = store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None))
+    assessed = [_assess(row) for row in rows]
+    urgent = [row for row in assessed if row["state"] not in ("sound", "no_reading")]
+    urgent.sort(key=lambda row: (-float(row["load_loss_pct"] or 0.0), int(row["anchor_id"])))
+    return attention_summary("anchors_checked", assessed, urgent)
