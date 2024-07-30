@@ -15,13 +15,17 @@ from typing import Any
 
 from spanmark.registers import (
     RegisterSpec,
+    assessed_identity,
+    attention_summary,
     component_values,
+    in_service_row,
     reading_values,
     record_reading,
     transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    add_months,
     parse_date,
     require_choice,
     require_finite_range,
@@ -118,3 +122,77 @@ def transition_sensor(store: Store, *, actor: str, sensor_id: int, status: str) 
     onto it would hide exactly the ageing being watched for.
     """
     return transition_register(store, _SPEC, sensor_id, actor, status)
+
+
+_LATEST_HEALTH_SQL = """
+SELECT s.*, b.code AS bridge_code,
+       r.measured_on AS reading_on, r.battery_pct AS battery_pct,
+       r.completeness_pct AS completeness_pct, r.drift_pct AS drift_pct
+FROM sensors s
+JOIN bridges b ON b.id = s.bridge_id
+LEFT JOIN sensor_readings r ON r.id = (
+    SELECT r2.id FROM sensor_readings r2
+    WHERE r2.sensor_id = s.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+WHERE s.status = 'in_service' AND (? IS NULL OR s.id = ?)
+ORDER BY b.code, s.code
+"""
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    calibrated = parse_date(str(row["last_calibrated_on"]), "last_calibrated_on")
+    due = add_months(calibrated, int(row["calibration_interval_months"]))
+    day = parse_date(as_of, "as_of")
+    calibration_overdue_days = (day - due).days
+    battery = row["battery_pct"]
+    if battery is None:
+        completeness = None
+        drift = None
+    else:
+        completeness = float(row["completeness_pct"])
+        drift = float(row["drift_pct"])
+    if calibration_overdue_days > 0:
+        state = "calibration_overdue"
+    elif battery is None:
+        state = "no_reading"
+    elif float(battery) < BATTERY_ALERT_PCT:
+        state = "battery_low"
+    elif completeness is not None and completeness < COMPLETENESS_ALERT_PCT:
+        state = "data_gaps"
+    elif drift is not None and abs(drift) > DRIFT_ALERT_PCT:
+        state = "drift_alert"
+    else:
+        state = "healthy"
+    assessed = assessed_identity(row, "sensor_id", "sensor_type")
+    assessed.update(
+        {
+            "location": row["location"],
+            "sampling_hz": float(row["sampling_hz"]),
+            "last_calibrated_on": row["last_calibrated_on"],
+            "calibration_due_on": due.isoformat(),
+            "calibration_overdue_days": calibration_overdue_days,
+            "battery_pct": float(battery) if battery is not None else None,
+            "completeness_pct": completeness,
+            "drift_pct": drift,
+            "reading_on": row["reading_on"],
+            "state": state,
+        }
+    )
+    return assessed
+
+
+def sensor_assessment(store: Store, sensor_id: int, *, as_of: str) -> dict[str, Any]:
+    row = in_service_row(store, "sensors", sensor_id, _LATEST_HEALTH_SQL, "sensor")
+    return _assess(row, as_of)
+
+
+def sensor_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Sensors whose data should not be trusted yet, most overdue first."""
+    rows = store.fetch_all(_LATEST_HEALTH_SQL, (None, None))
+    assessed = [_assess(row, as_of) for row in rows]
+    urgent = [row for row in assessed if row["state"] not in ("healthy", "no_reading")]
+    urgent.sort(
+        key=lambda row: (-int(row["calibration_overdue_days"]), int(row["sensor_id"]))
+    )
+    return attention_summary("sensors_checked", assessed, urgent)
