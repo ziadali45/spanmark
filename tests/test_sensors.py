@@ -1,0 +1,81 @@
+"""Sensors: calibration currency, battery, completeness, drift."""
+
+from __future__ import annotations
+
+import pytest
+
+from spanmark import sensors
+from spanmark.errors import ConflictError, ValidationError
+from spanmark.store import Store
+from tests.conftest import ACTOR, make_bridge
+
+
+def _sensor(store: Store, bridge_id: int, code: str = "SHM1", calibrated: str = "2025-06-01") -> int:
+    row = sensors.register_sensor(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code=code,
+        location="midspan deck soffit",
+        sensor_type="accelerometer",
+        sampling_hz=100.0,
+        calibration_interval_months=12,
+        last_calibrated_on=calibrated,
+        installed_on="2023-05-01",
+        condition=8,
+    )
+    return int(row["id"])
+
+
+def _health(
+    store: Store,
+    sensor_id: int,
+    battery: float = 82.0,
+    completeness: float = 98.0,
+    drift: float = 1.2,
+) -> None:
+    sensors.record_health(
+        store,
+        actor=ACTOR,
+        sensor_id=sensor_id,
+        measured_on="2026-01-15",
+        battery_pct=battery,
+        completeness_pct=completeness,
+        drift_pct=drift,
+        measured_by="sam",
+    )
+
+
+def test_assessment_states_and_attention(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    healthy = _sensor(store, bridge_id, "SHM1")
+    _health(store, healthy)
+    assessed = sensors.sensor_assessment(store, healthy, as_of="2026-02-01")
+    assert assessed["state"] == "healthy"
+    assert assessed["calibration_due_on"] == "2026-06-01"
+    overdue = _sensor(store, bridge_id, "SHM2", calibrated="2024-01-01")
+    _health(store, overdue)
+    starved = _sensor(store, bridge_id, "SHM3")
+    _health(store, starved, battery=12.0)
+    drifting = _sensor(store, bridge_id, "SHM4")
+    _health(store, drifting, drift=-7.5)
+    assert sensors.sensor_assessment(store, overdue, as_of="2026-02-01")["state"] == (
+        "calibration_overdue"
+    )
+    assert sensors.sensor_assessment(store, starved, as_of="2026-02-01")["state"] == "battery_low"
+    assert sensors.sensor_assessment(store, drifting, as_of="2026-02-01")["state"] == "drift_alert"
+    attention = sensors.sensor_attention(store, as_of="2026-02-01")
+    assert attention["sensors_checked"] == 4
+    assert [row["sensor_id"] for row in attention["items"]] == [overdue, starved, drifting]
+
+
+def test_registration_guards_and_retirement(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    sensor_id = _sensor(store, bridge_id)
+    with pytest.raises(ConflictError, match="sensor code SHM1 already exists"):
+        _sensor(store, bridge_id)
+    sensors.transition_sensor(store, actor=ACTOR, sensor_id=sensor_id, status="replaced")
+    with pytest.raises(ValidationError, match="sensor is not in service"):
+        sensors.sensor_assessment(store, sensor_id, as_of="2026-02-01")
+    assert [row["code"] for row in sensors.list_sensors(store, bridge_id)] == ["SHM1"]
+    assert sensors.sensor_attention(store, as_of="2026-02-01")["sensors_checked"] == 0

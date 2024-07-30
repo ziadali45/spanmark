@@ -192,7 +192,5 @@ def sensor_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     rows = store.fetch_all(_LATEST_HEALTH_SQL, (None, None))
     assessed = [_assess(row, as_of) for row in rows]
     urgent = [row for row in assessed if row["state"] not in ("healthy", "no_reading")]
-    urgent.sort(
-        key=lambda row: (-int(row["calibration_overdue_days"]), int(row["sensor_id"]))
-    )
+    urgent.sort(key=lambda row: (-int(row["calibration_overdue_days"]), int(row["sensor_id"])))
     return attention_summary("sensors_checked", assessed, urgent)
