@@ -35,6 +35,17 @@ based on Keep a Changelog, and versions follow semantic versioning.
   energy, permanent set, and panel damage, plus berthing
   energy from vessel mass and approach velocity; included in
   component attention and quality checks.
+- Thermal action calculations: free expansion and movement
+  range by material, bearing installation preset, gradient
+  stress, restraint force from seized movement details, and
+  joint capacity assessment.
+- Ice action calculations: floe mass and impact force,
+  crushing and thermal thrust on piers, waterline abrasion
+  rate, and a pier assessment against capacity and cover.
+- Ground anchor register with lift-off readings judged as
+  load lost against lock-off, design utilisation, head
+  displacement, and strand corrosion; included in component
+  attention and quality checks.
 
 ### Changed
 

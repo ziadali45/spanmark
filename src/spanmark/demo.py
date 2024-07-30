@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import (
+    anchors,
     barriers,
     bearings,
     bridges,
@@ -433,6 +434,30 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             panel_damage_pct=4.0,
             measured_by="demo-inspector",
         )
+        anchor = anchors.register_anchor(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="GA-DEMO-1",
+            location="west abutment wing wall",
+            anchor_type="strand",
+            design_load_kn=1000.0,
+            lock_off_load_kn=800.0,
+            free_length_m=12.0,
+            bonded_length_m=8.0,
+            installed_on="2014-09-01",
+            condition=8,
+        )
+        anchors.record_lift_off(
+            store,
+            actor=actor,
+            anchor_id=int(anchor["id"]),
+            measured_on="2026-01-20",
+            lift_off_load_kn=765.0,
+            head_displacement_mm=7.0,
+            corrosion_pct=2.0,
+            measured_by="demo-inspector",
+        )
         created["components"] = [
             joint["code"],
             bearing["code"],
@@ -447,6 +472,7 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             point["code"],
             layer["code"],
             fender["code"],
+            anchor["code"],
         ]
     created["seeded"] = True
     return created

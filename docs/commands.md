@@ -89,6 +89,10 @@ conflict, invalid state), 2 unusable input or environment.
   fenders on navigation piers, deflection as a share of the
   rated travel, estimated reaction and absorbed energy,
   permanent set, and frontal panel damage.
+- `anchor add|reading|list|assess|attention|status` — ground
+  anchors in abutments and retaining walls, lift-off load
+  retained against lock-off, head displacement, and strand
+  corrosion at the head.
 - `component attention|cashflow|trend` — urgent components across all
   registers, combined renewal cashflow, and reading-trend projection
   to each register's alert threshold.
