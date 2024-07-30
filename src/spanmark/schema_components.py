@@ -233,4 +233,35 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON anchor_readings(anchor_id, measured_on);
         """,
     ),
+    (
+        22,
+        """
+        CREATE TABLE sensors (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            code TEXT NOT NULL,
+            location TEXT NOT NULL,
+            sensor_type TEXT NOT NULL,
+            sampling_hz REAL NOT NULL,
+            calibration_interval_months INTEGER NOT NULL,
+            last_calibrated_on TEXT NOT NULL,
+            installed_on TEXT NOT NULL,
+            condition INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_service',
+            UNIQUE (bridge_id, code)
+        );
+        CREATE TABLE sensor_readings (
+            id INTEGER PRIMARY KEY,
+            sensor_id INTEGER NOT NULL REFERENCES sensors(id),
+            measured_on TEXT NOT NULL,
+            battery_pct REAL NOT NULL,
+            completeness_pct REAL NOT NULL,
+            drift_pct REAL NOT NULL,
+            measured_by TEXT NOT NULL
+        );
+        CREATE INDEX idx_sensors_bridge ON sensors(bridge_id, status);
+        CREATE INDEX idx_sensor_readings_sensor
+            ON sensor_readings(sensor_id, measured_on);
+        """,
+    ),
 )
