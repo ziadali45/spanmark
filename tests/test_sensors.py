@@ -10,7 +10,9 @@ from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
 
 
-def _sensor(store: Store, bridge_id: int, code: str = "SHM1", calibrated: str = "2025-06-01") -> int:
+def _sensor(
+    store: Store, bridge_id: int, code: str = "SHM1", calibrated: str = "2025-06-01"
+) -> int:
     row = sensors.register_sensor(
         store,
         actor=ACTOR,

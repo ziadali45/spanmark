@@ -105,6 +105,7 @@ _READING_REGISTERS = (
     ("surfacing", "surfacing_layers", "surfacing_readings", "layer_id"),
     ("fender", "fenders", "fender_readings", "fender_id"),
     ("anchor", "ground_anchors", "anchor_readings", "anchor_id"),
+    ("sensor", "sensors", "sensor_readings", "sensor_id"),
 )
 
 
