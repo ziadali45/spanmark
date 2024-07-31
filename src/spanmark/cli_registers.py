@@ -16,6 +16,7 @@ from spanmark import (
     drainage,
     joints,
     registers,
+    sensors,
     surfacing,
     trends,
 )
@@ -279,3 +280,48 @@ forward_register_tail(
     as_of=True,
 )
 forward("surfacing_programme", surfacing.resurfacing_programme, "as_of", "horizon_years")
+
+
+def add_sensor_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "sensor")
+    add = _add_leaf(group, "sensor_add")
+    _required(add, "--code", "--location", "--last-calibrated-on", "--installed-on")
+    _choice(add, "--type", sensors.SENSOR_TYPES, required=True)
+    _required_float(add, "--sampling-hz")
+    _required_int(add, "--calibration-interval-months", "--condition")
+    reading = _reading_leaf(group, "sensor_reading", "sensor_id")
+    _required_float(reading, "--battery-pct", "--completeness-pct", "--drift-pct")
+    _list_leaf(group, "sensor_list")
+    _assess_leaf(group, "sensor_assess", "sensor_id", as_of=True)
+    _attention_leaf(group, "sensor_attention", as_of=True)
+    _status_leaf(group, "sensor_status", "sensor_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "sensor_add",
+    sensors.register_sensor,
+    "code",
+    "location",
+    "sampling_hz",
+    "calibration_interval_months",
+    "last_calibrated_on",
+    "installed_on",
+    sensor_type="type",
+)
+forward_register_reading(
+    "sensor_reading",
+    sensors.record_health,
+    "sensor_id",
+    "battery_pct",
+    "completeness_pct",
+    "drift_pct",
+)
+forward_register_tail(
+    "sensor",
+    "sensor_id",
+    sensors.list_sensors,
+    sensors.sensor_assessment,
+    sensors.sensor_attention,
+    sensors.transition_sensor,
+    as_of=True,
+)
