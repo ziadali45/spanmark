@@ -46,6 +46,9 @@ based on Keep a Changelog, and versions follow semantic versioning.
   load lost against lock-off, design utilisation, head
   displacement, and strand corrosion; included in component
   attention and quality checks.
+- Monitoring sensor register with health readings judged as
+  calibration currency, battery, data completeness, and drift;
+  included in component attention and quality checks.
 
 ### Changed
 
