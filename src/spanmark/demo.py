@@ -27,6 +27,7 @@ from spanmark import (
     joints,
     ratings,
     seismic,
+    sensors,
     settlement,
     structure,
     surfacing,
@@ -458,6 +459,29 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             corrosion_pct=2.0,
             measured_by="demo-inspector",
         )
+        sensor = sensors.register_sensor(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="SHM-DEMO-1",
+            location="midspan deck soffit",
+            sensor_type="accelerometer",
+            sampling_hz=100.0,
+            calibration_interval_months=12,
+            last_calibrated_on="2025-06-01",
+            installed_on="2023-05-01",
+            condition=8,
+        )
+        sensors.record_health(
+            store,
+            actor=actor,
+            sensor_id=int(sensor["id"]),
+            measured_on="2026-01-20",
+            battery_pct=84.0,
+            completeness_pct=98.5,
+            drift_pct=1.1,
+            measured_by="demo-inspector",
+        )
         created["components"] = [
             joint["code"],
             bearing["code"],
@@ -473,6 +497,7 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             layer["code"],
             fender["code"],
             anchor["code"],
+            sensor["code"],
         ]
     created["seeded"] = True
     return created

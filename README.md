@@ -94,6 +94,7 @@ spanmark --db bridges.db report health 1
 | `surfacing` | deck surfacing skid resistance, rutting, delamination, resurfacing programme |
 | `fender` | marine fender deflection, reaction and energy utilisation, permanent set |
 | `anchor` | ground anchor lift-off load loss, head displacement, strand corrosion |
+| `sensor` | monitoring sensor calibration, battery, completeness, drift |
 
 Run `spanmark <group> <command> --help` for exact flags.
 

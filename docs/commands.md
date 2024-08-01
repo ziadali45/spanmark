@@ -93,6 +93,9 @@ conflict, invalid state), 2 unusable input or environment.
   anchors in abutments and retaining walls, lift-off load
   retained against lock-off, head displacement, and strand
   corrosion at the head.
+- `sensor add|reading|list|assess|attention|status` — structural
+  health monitoring instruments, calibration currency, battery,
+  data completeness, and drift against a reference.
 - `component attention|cashflow|trend` — urgent components across all
   registers, combined renewal cashflow, and reading-trend projection
   to each register's alert threshold.
