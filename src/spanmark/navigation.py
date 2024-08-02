@@ -96,3 +96,57 @@ def aberrancy_probability(
     rate = require_finite_range(aberrancy_rate, "aberrancy_rate", 0.0, 1.0)
     geometric = require_finite_range(geometric_probability, "geometric_probability", 0.0, 1.0)
     return round(transits * rate * geometric, 8)
+
+
+def navigation_assessment(
+    *,
+    soffit_elevation_m: float,
+    highest_water_level_m: float,
+    vessel_air_draft_m: float,
+    channel_width_m: float,
+    vessel_beam_m: float,
+    vessel_tonnes: float,
+    transit_speed_m_s: float,
+    pier_capacity_mn: float,
+    stopping_distance_m: float,
+) -> dict[str, Any]:
+    """Screen one crossing for clearance, channel fit, and impact.
+
+    The three questions fail differently: a clearance failure
+    stops traffic, a narrow channel raises aberrancy, and an
+    impact failure drops the span. The worst names the state so
+    the remedy is argued in the right order.
+    """
+    capacity = require_positive(pier_capacity_mn, "pier_capacity_mn", max_value=10_000.0)
+    clearance = air_draft_clearance_m(
+        soffit_elevation_m=soffit_elevation_m,
+        water_level_m=highest_water_level_m,
+        vessel_air_draft_m=vessel_air_draft_m,
+    )
+    ratio = channel_width_ratio(channel_width_m, vessel_beam_m)
+    energy = collision_energy_mj(
+        vessel_tonnes=vessel_tonnes,
+        speed_m_s=transit_speed_m_s,
+        added_mass_factor=1.4,
+        eccentricity_factor=0.7,
+    )
+    force = impact_force_mn(energy, stopping_distance_m)
+    if clearance < 0:
+        state = "clearance_negative"
+    elif force > capacity:
+        state = "impact_exceeds_capacity"
+    elif clearance < CLEARANCE_MARGIN_ALERT_M:
+        state = "clearance_margin_low"
+    elif ratio < CHANNEL_BEAM_RATIO_ALERT:
+        state = "channel_narrow"
+    else:
+        state = "acceptable"
+    return {
+        "air_draft_clearance_m": clearance,
+        "channel_beam_ratio": ratio,
+        "collision_energy_mj": energy,
+        "impact_force_mn": force,
+        "pier_capacity_mn": capacity,
+        "capacity_utilisation": round(force / capacity, 3),
+        "state": state,
+    }
