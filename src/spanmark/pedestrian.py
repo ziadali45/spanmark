@@ -1,0 +1,97 @@
+"""Pedestrian vibration: footfall resonance and comfort.
+
+People are metronomes. A walker paces near two steps a second,
+a runner near three, and a crowd that feels a deck move falls
+into step with it, feeding the motion that frightened it. Light
+footbridges live or die by this feedback, so the calculations
+here compare deck frequencies with pacing bands, estimate the
+acceleration a resonant crowd produces, and judge it against
+comfort limits rather than strength limits.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from spanmark.errors import ValidationError
+from spanmark.validation import require_finite_range, require_positive
+
+# Vertical pacing band where walking crowds can synchronise with
+# a deck mode; lateral sway synchronises near half this rate,
+# which is why lateral modes below one hertz draw attention.
+WALKING_BAND_HZ = (1.6, 2.4)
+LATERAL_BAND_HZ = (0.5, 1.2)
+# Peak vertical acceleration comfort limits in metres per second
+# squared: below the first, most users notice nothing; above
+# the second, a footbridge earns a reputation and then a closure.
+COMFORT_LIMIT_M_S2 = 0.7
+ALARM_LIMIT_M_S2 = 2.5
+
+
+def pacing_frequency_hz(speed_m_s: float, step_length_m: float) -> float:
+    """Step rate from walking speed and step length, in hertz."""
+    speed = require_finite_range(speed_m_s, "speed_m_s", 0.0, 8.0)
+    step = require_positive(step_length_m, "step_length_m", max_value=3.0)
+    return round(speed / step, 3)
+
+
+def modal_mass_kg(deck_mass_kg: float, mode_shape_factor: float) -> float:
+    """Mass participating in one mode, from the total deck mass.
+
+    Only part of the deck moves at full amplitude in any mode;
+    the shape factor states that share so crowd force is judged
+    against the mass actually resisting it at the antinode.
+    """
+    mass = require_positive(deck_mass_kg, "deck_mass_kg", max_value=10_000_000.0)
+    factor = require_finite_range(mode_shape_factor, "mode_shape_factor", 0.0, 1.0)
+    return round(mass * factor, 1)
+
+
+def resonant_acceleration_m_s2(
+    *,
+    crowd_count: int,
+    force_per_person_n: float,
+    synchronisation_factor: float,
+    modal_mass_kg_value: float,
+    damping_ratio: float,
+) -> float:
+    """Steady acceleration when crowd pacing matches the mode.
+
+    At resonance the response is the synchronised crowd force
+    divided by twice the damping ratio times modal mass, which
+    is why a few tenths of a percent of damping is the whole
+    difference between a lively deck and a closed one.
+    """
+    if crowd_count < 0:
+        raise ValidationError("crowd_count must not be negative")
+    force = require_positive(force_per_person_n, "force_per_person_n", max_value=2_000.0)
+    synchronised = require_finite_range(synchronisation_factor, "synchronisation_factor", 0.0, 1.0)
+    mass = require_positive(modal_mass_kg_value, "modal_mass_kg", max_value=10_000_000.0)
+    damping = require_finite_range(damping_ratio, "damping_ratio", 0.001, 0.2)
+    crowd_force = crowd_count * force * synchronised
+    return round(crowd_force / (2.0 * damping * mass), 4)
+
+
+def tuned_mass_damper_kg(modal_mass_kg_value: float, mass_ratio: float) -> float:
+    """Damper mass for a chosen share of the modal mass.
+
+    A tuned mass damper trades a small moving weight for the
+    damping the bare structure lacks; the ratio states how much
+    of the mode the owner is willing to hang under the deck.
+    """
+    mass = require_positive(modal_mass_kg_value, "modal_mass_kg", max_value=10_000_000.0)
+    ratio = require_finite_range(mass_ratio, "mass_ratio", 0.0, 0.1)
+    return round(mass * ratio, 1)
+
+
+def effective_damping_ratio(damping_ratio: float, mass_ratio: float) -> float:
+    """Damping a tuned mass damper adds, screening approximation.
+
+    The added damping grows with the square root of the mass
+    ratio, so doubling damper weight buys less than half again
+    as much calm; the bare structural damping adds beneath it.
+    """
+    damping = require_finite_range(damping_ratio, "damping_ratio", 0.0, 0.2)
+    ratio = require_finite_range(mass_ratio, "mass_ratio", 0.0, 0.1)
+    return round(damping + 0.5 * math.sqrt(ratio / 2.0), 5)
