@@ -1,0 +1,83 @@
+"""Seismic response screening: spectrum, base shear, ductility.
+
+An earthquake asks a bridge one question in several dialects:
+how hard the ground accelerates at the structure's period, how
+much force that becomes at the piers, how far the deck travels,
+and whether the columns can bend through that travel without
+losing the span. These screening calculations keep the dialects
+consistent with each other; a site-specific spectrum and a
+nonlinear model remain the design tools.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from spanmark.validation import require_finite_range, require_positive
+
+GRAVITY_M_S2 = 9.81
+# Ductility demand beyond this on ordinary reinforced concrete
+# columns consumes the confinement detailing faster than it can
+# be inspected back to health after the event.
+DUCTILITY_ALERT = 4.0
+
+
+def spectral_acceleration_g(
+    *, peak_ground_acceleration_g: float, period_s: float, soil_factor: float
+) -> float:
+    """Design spectral acceleration at one period, in units of g.
+
+    Short-period structures ride the amplified plateau; beyond
+    the corner period the spectrum falls with period, which is
+    the whole argument for isolation bearings that lengthen it.
+    """
+    pga = require_finite_range(peak_ground_acceleration_g, "peak_ground_acceleration_g", 0.0, 2.0)
+    period = require_positive(period_s, "period_s", max_value=20.0)
+    soil = require_finite_range(soil_factor, "soil_factor", 0.5, 2.5)
+    plateau = 2.5 * pga * soil
+    corner_s = 0.6
+    if period <= corner_s:
+        return round(plateau, 4)
+    return round(plateau * corner_s / period, 4)
+
+
+def base_shear_kn(*, seismic_weight_kn: float, spectral_acceleration: float) -> float:
+    """Lateral force the piers and foundations must resist, in kN."""
+    weight = require_positive(seismic_weight_kn, "seismic_weight_kn", max_value=10_000_000.0)
+    acceleration = require_finite_range(spectral_acceleration, "spectral_acceleration_g", 0.0, 5.0)
+    return round(weight * acceleration, 1)
+
+
+def displacement_demand_mm(*, spectral_acceleration: float, period_s: float) -> float:
+    """Deck displacement the spectrum implies at this period, in mm.
+
+    Acceleration and displacement trade through period squared,
+    so the isolation that cuts force by lengthening period pays
+    for it in travel the bearings and joints must accommodate.
+    """
+    acceleration = require_finite_range(spectral_acceleration, "spectral_acceleration_g", 0.0, 5.0)
+    period = require_positive(period_s, "period_s", max_value=20.0)
+    metres = acceleration * GRAVITY_M_S2 * (period / (2.0 * math.pi)) ** 2
+    return round(metres * 1000.0, 2)
+
+
+def ductility_demand(displacement_mm: float, yield_displacement_mm: float) -> float:
+    """Travel demanded as a multiple of the yield travel.
+
+    Below one the columns stay elastic and the earthquake is a
+    story; above it the concrete and confinement steel spend
+    themselves to keep the span seated.
+    """
+    displacement = require_finite_range(displacement_mm, "displacement_mm", 0.0, 10_000.0)
+    yield_mm = require_positive(yield_displacement_mm, "yield_displacement_mm", max_value=5_000.0)
+    return round(displacement / yield_mm, 3)
+
+
+def isolated_period_s(*, mass_tonnes: float, isolator_stiffness_kn_per_m: float) -> float:
+    """Period of a deck floating on isolation bearings, in seconds."""
+    mass = require_positive(mass_tonnes, "mass_tonnes", max_value=1_000_000.0)
+    stiffness = require_positive(
+        isolator_stiffness_kn_per_m, "isolator_stiffness_kn_per_m", max_value=10_000_000.0
+    )
+    return round(2.0 * math.pi * math.sqrt(mass * 1000.0 / (stiffness * 1000.0)), 3)
