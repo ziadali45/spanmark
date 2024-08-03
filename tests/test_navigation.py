@@ -28,7 +28,9 @@ def test_collision_energy_force_and_probability() -> None:
     probability = navigation.aberrancy_probability(
         transits_per_year=2000.0, aberrancy_rate=0.001, geometric_probability=0.05
     )
-    assert probability == pytest.approx(0.0001)
+    # 2000 transits, one aberrant in a thousand, one path in
+    # twenty reaching the pier: a strike every ten years.
+    assert probability == pytest.approx(0.1)
 
 
 def _assess(
