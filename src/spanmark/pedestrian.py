@@ -95,3 +95,51 @@ def effective_damping_ratio(damping_ratio: float, mass_ratio: float) -> float:
     damping = require_finite_range(damping_ratio, "damping_ratio", 0.0, 0.2)
     ratio = require_finite_range(mass_ratio, "mass_ratio", 0.0, 0.1)
     return round(damping + 0.5 * math.sqrt(ratio / 2.0), 5)
+
+
+def pedestrian_assessment(
+    *,
+    vertical_frequency_hz: float,
+    lateral_frequency_hz: float,
+    deck_mass_kg: float,
+    crowd_count: int,
+    damping_ratio: float,
+) -> dict[str, Any]:
+    """Judge one footbridge deck for crowd-induced vibration.
+
+    Frequency placement decides whether a crowd can synchronise
+    at all; where it can, resonant acceleration under a stated
+    synchronised share of the crowd decides whether users are
+    merely aware of the deck or holding the handrail.
+    """
+    vertical = require_positive(vertical_frequency_hz, "vertical_frequency_hz", max_value=20.0)
+    lateral = require_positive(lateral_frequency_hz, "lateral_frequency_hz", max_value=20.0)
+    mass = modal_mass_kg(deck_mass_kg, 0.5)
+    in_walking_band = WALKING_BAND_HZ[0] <= vertical <= WALKING_BAND_HZ[1]
+    in_lateral_band = LATERAL_BAND_HZ[0] <= lateral <= LATERAL_BAND_HZ[1]
+    acceleration = resonant_acceleration_m_s2(
+        crowd_count=crowd_count,
+        force_per_person_n=280.0,
+        synchronisation_factor=0.3,
+        modal_mass_kg_value=mass,
+        damping_ratio=damping_ratio,
+    )
+    if in_lateral_band and acceleration > COMFORT_LIMIT_M_S2:
+        state = "lateral_synchronisation_risk"
+    elif in_walking_band and acceleration > ALARM_LIMIT_M_S2:
+        state = "comfort_alarm"
+    elif in_walking_band and acceleration > COMFORT_LIMIT_M_S2:
+        state = "comfort_exceeded"
+    elif in_walking_band or in_lateral_band:
+        state = "resonance_possible_damped"
+    else:
+        state = "acceptable"
+    return {
+        "vertical_frequency_hz": vertical,
+        "lateral_frequency_hz": lateral,
+        "in_walking_band": in_walking_band,
+        "in_lateral_band": in_lateral_band,
+        "modal_mass_kg": mass,
+        "resonant_acceleration_m_s2": acceleration,
+        "state": state,
+    }
