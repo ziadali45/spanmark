@@ -81,3 +81,47 @@ def isolated_period_s(*, mass_tonnes: float, isolator_stiffness_kn_per_m: float)
         isolator_stiffness_kn_per_m, "isolator_stiffness_kn_per_m", max_value=10_000_000.0
     )
     return round(2.0 * math.pi * math.sqrt(mass * 1000.0 / (stiffness * 1000.0)), 3)
+
+
+def seismic_assessment(
+    *,
+    peak_ground_acceleration_g: float,
+    period_s: float,
+    soil_factor: float,
+    seismic_weight_kn: float,
+    yield_displacement_mm: float,
+    seat_width_mm: float,
+) -> dict[str, Any]:
+    """Screen one bridge against the design earthquake.
+
+    Force, travel, ductility, and seat width are judged in one
+    pass because they trade against each other: the stiff pier
+    that shrugs off force may demand ductility it does not
+    have, and the flexible deck that spares the columns must
+    still land on its seat when the shaking stops.
+    """
+    seat = require_positive(seat_width_mm, "seat_width_mm", max_value=10_000.0)
+    spectrum = spectral_acceleration_g(
+        peak_ground_acceleration_g=peak_ground_acceleration_g,
+        period_s=period_s,
+        soil_factor=soil_factor,
+    )
+    shear = base_shear_kn(seismic_weight_kn=seismic_weight_kn, spectral_acceleration=spectrum)
+    displacement = displacement_demand_mm(spectral_acceleration=spectrum, period_s=period_s)
+    ductility = ductility_demand(displacement, yield_displacement_mm)
+    if displacement > seat:
+        state = "unseating_risk"
+    elif ductility > DUCTILITY_ALERT:
+        state = "ductility_alert"
+    elif ductility > 1.0:
+        state = "yielding_expected"
+    else:
+        state = "elastic"
+    return {
+        "spectral_acceleration_g": spectrum,
+        "base_shear_kn": shear,
+        "displacement_demand_mm": displacement,
+        "seat_width_mm": seat,
+        "ductility_demand": ductility,
+        "state": state,
+    }
