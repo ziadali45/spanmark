@@ -1,0 +1,50 @@
+"""Seismic response: spectrum shape, shear, travel, ductility."""
+
+from __future__ import annotations
+
+import pytest
+
+from spanmark import response
+
+
+def test_spectrum_plateau_and_falloff() -> None:
+    plateau = response.spectral_acceleration_g(
+        peak_ground_acceleration_g=0.3, period_s=0.4, soil_factor=1.2
+    )
+    assert plateau == pytest.approx(0.9)
+    long_period = response.spectral_acceleration_g(
+        peak_ground_acceleration_g=0.3, period_s=2.4, soil_factor=1.2
+    )
+    assert long_period == pytest.approx(0.225)
+    assert response.base_shear_kn(seismic_weight_kn=50_000.0, spectral_acceleration=0.9) == (
+        pytest.approx(45_000.0)
+    )
+
+
+def test_displacement_ductility_and_isolation_period() -> None:
+    displacement = response.displacement_demand_mm(spectral_acceleration=0.5, period_s=1.0)
+    assert displacement == pytest.approx(124.3, abs=1.0)
+    assert response.ductility_demand(displacement, 40.0) == pytest.approx(3.11, abs=0.05)
+    period = response.isolated_period_s(mass_tonnes=5000.0, isolator_stiffness_kn_per_m=20_000.0)
+    assert period == pytest.approx(3.14, abs=0.05)
+
+
+def _assess(
+    *, period_s: float = 0.8, yield_displacement_mm: float = 40.0, seat_width_mm: float = 600.0
+) -> dict[str, object]:
+    return response.seismic_assessment(
+        peak_ground_acceleration_g=0.3,
+        period_s=period_s,
+        soil_factor=1.2,
+        seismic_weight_kn=50_000.0,
+        yield_displacement_mm=yield_displacement_mm,
+        seat_width_mm=seat_width_mm,
+    )
+
+
+def test_seismic_assessment_states() -> None:
+    assessed = _assess()
+    assert assessed["state"] == "yielding_expected"
+    assert _assess(seat_width_mm=80.0)["state"] == "unseating_risk"
+    assert _assess(yield_displacement_mm=20.0)["state"] == "ductility_alert"
+    assert _assess(period_s=0.3, yield_displacement_mm=80.0)["state"] == "elastic"
