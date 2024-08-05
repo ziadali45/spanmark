@@ -49,6 +49,15 @@ based on Keep a Changelog, and versions follow semantic versioning.
 - Monitoring sensor register with health readings judged as
   calibration currency, battery, data completeness, and drift;
   included in component attention and quality checks.
+- Navigation screening: air-draft clearance at highest water,
+  channel width against vessel beam, collision energy and pier
+  impact force, and aberrancy probability.
+- Pedestrian vibration screening: pacing bands, resonant crowd
+  acceleration, comfort limits, lateral synchronisation risk,
+  and tuned mass damper sizing.
+- Seismic response screening: spectral acceleration by period
+  and soil, base shear, displacement demand, ductility, seat
+  width against unseating, and isolation period.
 
 ### Changed
 
