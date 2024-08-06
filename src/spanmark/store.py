@@ -385,9 +385,7 @@ class Store:
         and returns the fresh row.
         """
         _identifier(table, TABLES, "table")
-        cursor = self.conn.execute(
-            f"UPDATE {table} SET status = ? WHERE id = ?", (status, row_id)
-        )
+        cursor = self.conn.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (status, row_id))
         if cursor.rowcount != 1:
             name = table.removesuffix("s").replace("_", " ")
             raise NotFoundError(f"{name} {row_id} not found")
