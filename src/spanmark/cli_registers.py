@@ -16,6 +16,8 @@ from spanmark import (
     drainage,
     joints,
     registers,
+    sensors,
+    surfacing,
     trends,
 )
 from spanmark.cli import (
@@ -38,6 +40,7 @@ from spanmark.cli import (
     forward,
     forward_register_add,
     forward_register_reading,
+    forward_register_tail,
 )
 
 
@@ -229,3 +232,96 @@ forward("cathodic_assess", cathodic.system_assessment, ".system_id", "as_of")
 forward("cathodic_attention", cathodic.cathodic_attention, "as_of")
 forward("cathodic_programme", cathodic.anode_renewal_programme, "as_of", "horizon_years")
 forward("cathodic_status", cathodic.transition_system, "actor", "system_id", "status")
+
+
+def add_surfacing_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "surfacing")
+    add = _add_leaf(group, "surfacing_add")
+    _required(add, "--code", "--location", "--laid-on")
+    _choice(add, "--type", surfacing.SURFACE_TYPES, required=True)
+    _required_float(add, "--area-m2", "--thickness-mm", "--required-skid")
+    _required_int(add, "--design-life-years", "--condition")
+    reading = _reading_leaf(group, "surfacing_reading", "layer_id")
+    _required_float(reading, "--skid-resistance", "--rut-depth-mm", "--delamination-pct")
+    _list_leaf(group, "surfacing_list")
+    _assess_leaf(group, "surfacing_assess", "layer_id", as_of=True)
+    _attention_leaf(group, "surfacing_attention", as_of=True)
+    _programme_leaf(group, "surfacing_programme")
+    _status_leaf(group, "surfacing_status", "layer_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "surfacing_add",
+    surfacing.register_layer,
+    "code",
+    "location",
+    "area_m2",
+    "thickness_mm",
+    "design_life_years",
+    "required_skid",
+    "laid_on",
+    surface_type="type",
+)
+forward_register_reading(
+    "surfacing_reading",
+    surfacing.record_survey,
+    "layer_id",
+    "skid_resistance",
+    "rut_depth_mm",
+    "delamination_pct",
+)
+forward_register_tail(
+    "surfacing",
+    "layer_id",
+    surfacing.list_layers,
+    surfacing.layer_assessment,
+    surfacing.surfacing_attention,
+    surfacing.transition_layer,
+    as_of=True,
+)
+forward("surfacing_programme", surfacing.resurfacing_programme, "as_of", "horizon_years")
+
+
+def add_sensor_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "sensor")
+    add = _add_leaf(group, "sensor_add")
+    _required(add, "--code", "--location", "--last-calibrated-on", "--installed-on")
+    _choice(add, "--type", sensors.SENSOR_TYPES, required=True)
+    _required_float(add, "--sampling-hz")
+    _required_int(add, "--calibration-interval-months", "--condition")
+    reading = _reading_leaf(group, "sensor_reading", "sensor_id")
+    _required_float(reading, "--battery-pct", "--completeness-pct", "--drift-pct")
+    _list_leaf(group, "sensor_list")
+    _assess_leaf(group, "sensor_assess", "sensor_id", as_of=True)
+    _attention_leaf(group, "sensor_attention", as_of=True)
+    _status_leaf(group, "sensor_status", "sensor_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "sensor_add",
+    sensors.register_sensor,
+    "code",
+    "location",
+    "sampling_hz",
+    "calibration_interval_months",
+    "last_calibrated_on",
+    "installed_on",
+    sensor_type="type",
+)
+forward_register_reading(
+    "sensor_reading",
+    sensors.record_health,
+    "sensor_id",
+    "battery_pct",
+    "completeness_pct",
+    "drift_pct",
+)
+forward_register_tail(
+    "sensor",
+    "sensor_id",
+    sensors.list_sensors,
+    sensors.sensor_assessment,
+    sensors.sensor_attention,
+    sensors.transition_sensor,
+    as_of=True,
+)

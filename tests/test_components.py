@@ -10,6 +10,9 @@ from spanmark import (
     drainage,
     joints,
     seismic,
+    settlement,
+    surfacing,
+    tendons,
 )
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
@@ -153,6 +156,77 @@ def _seed(store: Store) -> int:
         force_kn=1200.0,
         measured_by="sam",
     )
+    tendon = tendons.register_tendon(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="T-1",
+        location="girder 1 web",
+        duct_type="corrugated_steel",
+        strand_count=12,
+        strand_area_mm2=150.0,
+        ultimate_strength_mpa=1860.0,
+        jacking_force_kn=2400.0,
+        length_m=58.0,
+        grouted_on="2008-06-01",
+        condition=6,
+    )
+    tendons.record_lift_off(
+        store,
+        actor=ACTOR,
+        tendon_id=int(tendon["id"]),
+        measured_on="2025-12-01",
+        lift_off_force_kn=2100.0,
+        broken_strands=2,
+        grout_void_pct=3.0,
+        measured_by="sam",
+    )
+    point = settlement.register_point(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="S-1",
+        support="pier 2",
+        support_type="pier",
+        baseline_elevation_m=50.0,
+        allowable_settlement_mm=50.0,
+        span_to_adjacent_m=40.0,
+        installed_on="2010-01-01",
+        condition=6,
+    )
+    settlement.record_levelling(
+        store,
+        actor=ACTOR,
+        point_id=int(point["id"]),
+        measured_on="2025-12-01",
+        elevation_m=49.940,
+        tilt_mm_per_m=0.5,
+        measured_by="sam",
+    )
+    layer = surfacing.register_layer(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="SF-1",
+        location="northbound carriageway",
+        surface_type="stone_mastic_asphalt",
+        area_m2=2400.0,
+        thickness_mm=40.0,
+        design_life_years=15,
+        required_skid=50.0,
+        laid_on="2018-06-01",
+        condition=6,
+    )
+    surfacing.record_survey(
+        store,
+        actor=ACTOR,
+        layer_id=int(layer["id"]),
+        measured_on="2025-12-01",
+        skid_resistance=44.0,
+        rut_depth_mm=9.0,
+        delamination_pct=2.0,
+        measured_by="sam",
+    )
     return bridge_id
 
 
@@ -168,6 +242,12 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["fatigue_needing_attention"] == 0
     assert result["cathodic_needing_attention"] == 1
     assert result["seismic_needing_attention"] == 1
+    assert result["tendons_needing_attention"] == 1
+    assert result["settlement_needing_attention"] == 1
+    assert result["surfacing_needing_attention"] == 1
+    assert result["fenders_needing_attention"] == 0
+    assert result["anchors_needing_attention"] == 0
+    assert result["sensors_needing_attention"] == 0
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
         {
@@ -181,7 +261,13 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "fatigue": 0,
             "cathodic": 1,
             "seismic": 1,
-            "total": 8,
+            "tendons": 1,
+            "settlement": 1,
+            "surfacing": 1,
+            "fenders": 0,
+            "anchors": 0,
+            "sensors": 0,
+            "total": 11,
         }
     ]
 

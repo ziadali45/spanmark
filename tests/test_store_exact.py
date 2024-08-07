@@ -56,6 +56,14 @@ def test_require_row_missing_raises_not_found(store: Store) -> None:
         store.require_row("bridges", 999)
 
 
+def test_update_and_status_on_missing_row_write_no_audit(store: Store) -> None:
+    with pytest.raises(NotFoundError, match="bridge 999 not found"):
+        store.update_row("bridges", 999, {"name": "Ghost"}, ACTOR, "bridge", "rename", "update")
+    with pytest.raises(NotFoundError, match="bridge 999 not found"):
+        store.set_status("bridges", 999, "retired", ACTOR, "bridge", "open")
+    assert store.fetch_all("SELECT * FROM audit_log") == []
+
+
 def test_audit_written_with_mutation(store: Store) -> None:
     bridge = make_bridge(store)
     rows = store.fetch_all("SELECT actor, action, entity, entity_id FROM audit_log ORDER BY id")

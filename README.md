@@ -89,6 +89,12 @@ spanmark --db bridges.db report health 1
 | `cable` | stay-cable tension drift, broken wires, fan load by plane |
 | `fatigue` / `cathodic` | fatigue detail life and crack growth; cathodic potentials and anode renewal |
 | `seismic` | damper and restrainer utilisation, remaining travel |
+| `tendon` | post-tensioning lift-off force, prestress loss, broken strands, grout voids |
+| `settlement` | foundation levelling, settlement rate, angular distortion, tilt |
+| `surfacing` | deck surfacing skid resistance, rutting, delamination, resurfacing programme |
+| `fender` | marine fender deflection, reaction and energy utilisation, permanent set |
+| `anchor` | ground anchor lift-off load loss, head displacement, strand corrosion |
+| `sensor` | monitoring sensor calibration, battery, completeness, drift |
 
 Run `spanmark <group> <command> --help` for exact flags.
 

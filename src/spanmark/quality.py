@@ -100,7 +100,18 @@ _READING_REGISTERS = (
     ("fatigue", "fatigue_details", "crack_readings", "detail_id"),
     ("cathodic", "cathodic_systems", "cathodic_readings", "system_id"),
     ("seismic", "seismic_devices", "seismic_readings", "device_id"),
+    ("tendon", "tendons", "tendon_readings", "tendon_id"),
+    ("settlement", "settlement_points", "settlement_readings", "point_id"),
+    ("surfacing", "surfacing_layers", "surfacing_readings", "layer_id"),
+    ("fender", "fenders", "fender_readings", "fender_id"),
+    ("anchor", "ground_anchors", "anchor_readings", "anchor_id"),
+    ("sensor", "sensors", "sensor_readings", "sensor_id"),
 )
+
+
+def _identity_select(register: str) -> str:
+    """Identity columns every component quality branch starts with."""
+    return f"SELECT '{register}' AS register, c.id AS component_id, c.code, b.code AS bridge_code "
 
 
 def components_without_readings(store: Store) -> list[dict[str, Any]]:
@@ -110,15 +121,12 @@ def components_without_readings(store: Store) -> list[dict[str, Any]]:
     register full of unmeasured components is a data gap planning
     should see in one list rather than register by register.
     """
-    branches = []
-    for register, table, readings, foreign_key in _READING_REGISTERS:
-        branches.append(
-            f"SELECT '{register}' AS register, c.id AS component_id, c.code, "
-            f"b.code AS bridge_code FROM {table} c "
-            f"JOIN bridges b ON b.id = c.bridge_id "
-            f"WHERE c.status = 'in_service' AND NOT EXISTS "
-            f"(SELECT 1 FROM {readings} r WHERE r.{foreign_key} = c.id)"
-        )
+    branches = [
+        _identity_select(register) + f"FROM {table} c JOIN bridges b ON b.id = c.bridge_id "
+        "WHERE c.status = 'in_service' AND NOT EXISTS "
+        f"(SELECT 1 FROM {readings} r WHERE r.{foreign_key} = c.id)"
+        for register, table, readings, foreign_key in _READING_REGISTERS
+    ]
     return store.fetch_all(" UNION ALL ".join(branches) + " ORDER BY 4, 1, 3")
 
 
@@ -135,13 +143,12 @@ def stale_component_readings(store: Store, *, as_of: str, days: int = 730) -> li
     params: list[Any] = []
     for register, table, readings, foreign_key in _READING_REGISTERS:
         branches.append(
-            f"SELECT '{register}' AS register, c.id AS component_id, c.code, "
-            f"b.code AS bridge_code, MAX(r.measured_on) AS latest_on, "
-            f"CAST(julianday(?) - julianday(MAX(r.measured_on)) AS INTEGER) AS age_days "
+            _identity_select(register) + ", MAX(r.measured_on) AS latest_on, "
+            "CAST(julianday(?) - julianday(MAX(r.measured_on)) AS INTEGER) AS age_days "
             f"FROM {table} c JOIN bridges b ON b.id = c.bridge_id "
             f"JOIN {readings} r ON r.{foreign_key} = c.id "
-            f"WHERE c.status = 'in_service' GROUP BY c.id "
-            f"HAVING julianday(?) - julianday(MAX(r.measured_on)) > ?"
+            "WHERE c.status = 'in_service' GROUP BY c.id "
+            "HAVING julianday(?) - julianday(MAX(r.measured_on)) > ?"
         )
         params.extend([day, day, days])
     sql = " UNION ALL ".join(branches) + " ORDER BY 6 DESC, 1, 3"

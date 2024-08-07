@@ -12,7 +12,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    RegisterSpec,
+    component_values,
+    reading_values,
+    record_reading,
+    transition_register,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     life_due_on,
@@ -45,6 +51,7 @@ RECOAT_CENTS_PER_M2 = {
 }
 BREAKDOWN_ALERT_PCT = 5.0
 RECOAT_SOON_DAYS = 730
+_SPEC = RegisterSpec("coatings", "coating_readings", "coating", "coating")
 
 
 def register_coating(
@@ -92,17 +99,7 @@ def record_breakdown(
         breakdown_pct=require_finite_range(breakdown_pct, "breakdown_pct", 0.0, 100.0),
     )
     detail = f"coating {coating_id} breakdown {values['breakdown_pct']}%"
-    return store.create_reading(
-        "coatings",
-        coating_id,
-        "coating",
-        "coating_readings",
-        values,
-        actor,
-        "coating",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, coating_id, values, actor, detail)
 
 
 def list_coatings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -116,7 +113,7 @@ def transition_coating(store: Store, *, actor: str, coating_id: int, status: str
     date and expected life, so breakdown history never mixes two
     paint systems. A retired zone leaves the recoat programme.
     """
-    return transition_component(store, "coatings", coating_id, actor, status, "coating")
+    return transition_register(store, _SPEC, coating_id, actor, status)
 
 
 def recoat_due_on(applied_on: str, expected_life_years: int) -> str:
@@ -178,11 +175,4 @@ def recoat_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
             items.append(assessed)
     items.sort(key=lambda item: (str(item["recoat_due_on"]), int(item["coating_id"])))
     total, by_year = planning.costed_by_year(items, "recoat_due_on", "recoat_cents")
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        "zones_due": len(items),
-        "total_cents": total,
-        "by_year_cents": by_year,
-        "items": items,
-    }
+    return planning.programme_summary(as_of, horizon_years, "zones_due", items, total, by_year)

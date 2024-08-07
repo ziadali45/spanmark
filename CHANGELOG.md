@@ -5,6 +5,80 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
+### Added
+
+- Post-tensioning tendon register with lift-off readings judged as
+  stress on the surviving strands, prestress loss against the
+  jacking force, and grout void share; included in component
+  attention and quality checks.
+- Concrete durability forecasts: carbonation and chloride fronts
+  calibrated from one survey, remaining initiation life, and
+  resistivity corrosion-rate classes.
+- Foundation settlement register with levelling readings judged as
+  total movement against the allowable, rate, angular distortion
+  across the adjacent span, and support tilt; included in
+  component attention and quality checks.
+- Waterway hydraulics: blockage share, contracted velocity,
+  afflux, effective freeboard, debris-clearance gain, pier drag,
+  and Froude flow regime.
+- Deck surfacing register with survey readings judged as skid
+  resistance against the required value, wheel-path rutting,
+  delamination share, and remaining design life, plus a costed
+  resurfacing programme; included in component attention and
+  quality checks.
+- Wind action calculations: dynamic pressure, gust scaling,
+  deck wind load, vortex shedding and lock-in speed, Scruton
+  number, vehicle overturning ratio, and a flutter-margin
+  screening assessment.
+- Marine fender register with deflection readings judged as a
+  share of rated travel, estimated reaction and absorbed
+  energy, permanent set, and panel damage, plus berthing
+  energy from vessel mass and approach velocity; included in
+  component attention and quality checks.
+- Thermal action calculations: free expansion and movement
+  range by material, bearing installation preset, gradient
+  stress, restraint force from seized movement details, and
+  joint capacity assessment.
+- Ice action calculations: floe mass and impact force,
+  crushing and thermal thrust on piers, waterline abrasion
+  rate, and a pier assessment against capacity and cover.
+- Ground anchor register with lift-off readings judged as
+  load lost against lock-off, design utilisation, head
+  displacement, and strand corrosion; included in component
+  attention and quality checks.
+- Monitoring sensor register with health readings judged as
+  calibration currency, battery, data completeness, and drift;
+  included in component attention and quality checks.
+- Navigation screening: air-draft clearance at highest water,
+  channel width against vessel beam, collision energy and pier
+  impact force, and aberrancy probability.
+- Pedestrian vibration screening: pacing bands, resonant crowd
+  acceleration, comfort limits, lateral synchronisation risk,
+  and tuned mass damper sizing.
+- Seismic response screening: spectral acceleration by period
+  and soil, base shear, displacement demand, ductility, seat
+  width against unseating, and isolation period.
+
+### Changed
+
+- In-service row lookup, attention summaries, and renewal
+  programme summaries are shared across component registers.
+- Component reading writes and lifecycle moves route through a
+  shared register spec, so table and audit vocabulary are
+  stated once per register.
+
+### Fixed
+
+- Audited updates that match no row now refuse instead of
+  writing an audit entry for a change that never happened.
+- Budget allocation sizes its exact program by candidate cost
+  and refuses scopes too large for it, instead of allocating
+  a table proportional to the typed budget.
+- Import row failures re-label only domain refusals;
+  programming errors propagate unwrapped.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added

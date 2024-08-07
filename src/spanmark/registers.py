@@ -12,8 +12,10 @@ validated fields.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -79,6 +81,57 @@ def reading_values(
     return values
 
 
+@dataclass(frozen=True)
+class RegisterSpec:
+    """Where one register lives and what its readings are called.
+
+    The parent table, readings table, human label, and audit
+    entity travel together in every reading write, so a register
+    states them once as a spec instead of repeating four strings
+    at each call site where one could drift from the others.
+    """
+
+    table: str
+    readings_table: str
+    label: str
+    entity: str
+    # Most registers audit a reading as "reading"; the two oldest
+    # audit it as a plain create against a reading entity, and
+    # that history vocabulary is kept rather than rewritten.
+    action: str = "reading"
+    # Lifecycle moves audit against the parent entity, which for
+    # those same two registers differs from the reading entity.
+    transition_entity: str = ""
+
+
+def record_reading(
+    store: Store,
+    spec: RegisterSpec,
+    parent_id: int,
+    values: dict[str, Any],
+    actor: str,
+    detail: str,
+) -> dict[str, Any]:
+    """Store one component reading under its register's audit words.
+
+    The entity and action come from the spec, so a register's
+    audit vocabulary is stated once beside its tables instead of
+    being retyped at the write site. The in-service guard itself
+    stays in the store transaction.
+    """
+    return store.create_reading(
+        spec.table,
+        parent_id,
+        spec.label,
+        spec.readings_table,
+        values,
+        actor,
+        spec.entity,
+        detail,
+        spec.action,
+    )
+
+
 def transition_component(
     store: Store,
     table: str,
@@ -101,6 +154,56 @@ def transition_component(
     require_choice(status, "status", statuses)
     label = entity.replace("_", " ")
     return store.transition_status(table, component_id, status, actor, entity, transitions, label)
+
+
+def transition_register(
+    store: Store,
+    spec: RegisterSpec,
+    component_id: int,
+    actor: str,
+    status: str,
+    statuses: tuple[str, ...] = COMPONENT_STATUSES,
+    transitions: dict[str, tuple[str, ...]] = COMPONENT_TRANSITIONS,
+) -> dict[str, Any]:
+    """Move one register entry through its lifecycle via its spec.
+
+    The table and audit entity come from the same spec the
+    reading writes use, so a register cannot retire entries from
+    one table while recording readings against another.
+    """
+    entity = spec.transition_entity or spec.entity
+    return transition_component(
+        store, spec.table, component_id, actor, status, entity, statuses, transitions
+    )
+
+
+def in_service_row(
+    store: Store, table: str, component_id: int, latest_sql: str, label: str
+) -> dict[str, Any]:
+    """The joined latest-reading row for one in-service component.
+
+    Existence and service state are different refusals: a missing
+    id is a not-found error from the store, while a retired
+    component exists but must not be assessed as if it still
+    carried load, so it raises a validation error naming it.
+    """
+    store.require_row(table, component_id)
+    row = store.fetch_one(latest_sql, (component_id, component_id))
+    if row is None:
+        raise ValidationError(f"{label} is not in service")
+    return row
+
+
+def attention_summary(
+    checked_key: str, assessed: list[dict[str, Any]], urgent: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Attention answer shape shared by every component register.
+
+    The checked count uses the register's own noun so a reader
+    knows what was swept; the urgent items arrive already ranked
+    worst-first by the register that knows its own severity.
+    """
+    return {checked_key: len(assessed), "needing_attention": len(urgent), "items": urgent}
 
 
 def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[str, Any]:

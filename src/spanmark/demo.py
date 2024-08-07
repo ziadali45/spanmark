@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import (
+    anchors,
     barriers,
     bearings,
     bridges,
@@ -21,11 +22,16 @@ from spanmark import (
     defects,
     drainage,
     fatigue,
+    fenders,
     inspections,
     joints,
     ratings,
     seismic,
+    sensors,
+    settlement,
     structure,
+    surfacing,
+    tendons,
     traffic,
 )
 from spanmark.errors import ValidationError
@@ -334,6 +340,148 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             force_kn=700.0,
             measured_by="demo-inspector",
         )
+        tendon = tendons.register_tendon(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="T-DEMO-1",
+            location="girder 1 web",
+            duct_type="corrugated_steel",
+            strand_count=12,
+            strand_area_mm2=150.0,
+            ultimate_strength_mpa=1860.0,
+            jacking_force_kn=2400.0,
+            length_m=58.0,
+            grouted_on="2008-06-01",
+            condition=7,
+        )
+        tendons.record_lift_off(
+            store,
+            actor=actor,
+            tendon_id=int(tendon["id"]),
+            measured_on="2026-01-20",
+            lift_off_force_kn=2100.0,
+            broken_strands=0,
+            grout_void_pct=2.0,
+            measured_by="demo-inspector",
+        )
+        point = settlement.register_point(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="S-DEMO-1",
+            support="pier 2",
+            support_type="pier",
+            baseline_elevation_m=50.0,
+            allowable_settlement_mm=50.0,
+            span_to_adjacent_m=40.0,
+            installed_on="2010-01-01",
+            condition=8,
+        )
+        settlement.record_levelling(
+            store,
+            actor=actor,
+            point_id=int(point["id"]),
+            measured_on="2026-01-20",
+            elevation_m=49.985,
+            tilt_mm_per_m=0.4,
+            measured_by="demo-inspector",
+        )
+        layer = surfacing.register_layer(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="SF-DEMO-1",
+            location="northbound carriageway",
+            surface_type="stone_mastic_asphalt",
+            area_m2=1320.0,
+            thickness_mm=40.0,
+            design_life_years=15,
+            required_skid=50.0,
+            laid_on="2018-06-01",
+            condition=7,
+        )
+        surfacing.record_survey(
+            store,
+            actor=actor,
+            layer_id=int(layer["id"]),
+            measured_on="2026-01-20",
+            skid_resistance=57.0,
+            rut_depth_mm=7.0,
+            delamination_pct=1.0,
+            measured_by="demo-inspector",
+        )
+        fender = fenders.register_fender(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="FD-DEMO-1",
+            location="pier 1 navigation face",
+            fender_type="cone",
+            rated_energy_kj=800.0,
+            rated_reaction_kn=1200.0,
+            rated_deflection_mm=1000.0,
+            design_vessel_tonnes=20_000.0,
+            installed_on="2016-04-01",
+            condition=8,
+        )
+        fenders.record_deflection(
+            store,
+            actor=actor,
+            fender_id=int(fender["id"]),
+            measured_on="2026-01-20",
+            deflection_mm=420.0,
+            permanent_set_mm=25.0,
+            panel_damage_pct=4.0,
+            measured_by="demo-inspector",
+        )
+        anchor = anchors.register_anchor(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="GA-DEMO-1",
+            location="west abutment wing wall",
+            anchor_type="strand",
+            design_load_kn=1000.0,
+            lock_off_load_kn=800.0,
+            free_length_m=12.0,
+            bonded_length_m=8.0,
+            installed_on="2014-09-01",
+            condition=8,
+        )
+        anchors.record_lift_off(
+            store,
+            actor=actor,
+            anchor_id=int(anchor["id"]),
+            measured_on="2026-01-20",
+            lift_off_load_kn=765.0,
+            head_displacement_mm=7.0,
+            corrosion_pct=2.0,
+            measured_by="demo-inspector",
+        )
+        sensor = sensors.register_sensor(
+            store,
+            actor=actor,
+            bridge_id=river_id,
+            code="SHM-DEMO-1",
+            location="midspan deck soffit",
+            sensor_type="accelerometer",
+            sampling_hz=100.0,
+            calibration_interval_months=12,
+            last_calibrated_on="2025-06-01",
+            installed_on="2023-05-01",
+            condition=8,
+        )
+        sensors.record_health(
+            store,
+            actor=actor,
+            sensor_id=int(sensor["id"]),
+            measured_on="2026-01-20",
+            battery_pct=84.0,
+            completeness_pct=98.5,
+            drift_pct=1.1,
+            measured_by="demo-inspector",
+        )
         created["components"] = [
             joint["code"],
             bearing["code"],
@@ -344,6 +492,12 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
             detail["code"],
             system["code"],
             device["code"],
+            tendon["code"],
+            point["code"],
+            layer["code"],
+            fender["code"],
+            anchor["code"],
+            sensor["code"],
         ]
     created["seeded"] = True
     return created

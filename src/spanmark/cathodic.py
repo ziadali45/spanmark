@@ -19,12 +19,15 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.errors import ValidationError
 from spanmark.registers import (
+    RegisterSpec,
     assessed_identity,
+    attention_summary,
     component_values,
+    in_service_row,
     reading_values,
-    transition_component,
+    record_reading,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -43,6 +46,7 @@ SYSTEM_TYPES = ("impressed_current", "galvanic", "hybrid")
 PROTECTION_POTENTIAL_MV = -850.0
 # Potential below which overprotection damage becomes the concern.
 OVERPROTECTION_POTENTIAL_MV = -1100.0
+_SPEC = RegisterSpec("cathodic_systems", "cathodic_readings", "cathodic system", "cathodic_system")
 # Anode renewal planning cost per system type, cents, including
 # access and recommissioning readings.
 RENEWAL_CENTS: dict[str, int] = {
@@ -115,17 +119,7 @@ def record_potential(
         current_a=float(current_a),
     )
     detail = f"system {system_id} potential {potential_mv:g} mV at {current_a:g} A"
-    return store.create_reading(
-        "cathodic_systems",
-        system_id,
-        "cathodic system",
-        "cathodic_readings",
-        values,
-        actor,
-        "cathodic_system",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, system_id, values, actor, detail)
 
 
 def list_systems(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -139,9 +133,7 @@ def transition_system(store: Store, *, actor: str, system_id: int, status: str) 
     and design current describe the new installation, while the old
     system's potential history stays attached to the old entry.
     """
-    return transition_component(
-        store, "cathodic_systems", system_id, actor, status, "cathodic_system"
-    )
+    return transition_register(store, _SPEC, system_id, actor, status)
 
 
 # Anodes inside two years of their design life join the renewal
@@ -207,10 +199,9 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:
-    store.require_row("cathodic_systems", system_id)
-    row = store.fetch_one(_LATEST_POTENTIAL_SQL, (system_id, system_id))
-    if row is None:
-        raise ValidationError("cathodic system is not in service")
+    row = in_service_row(
+        store, "cathodic_systems", system_id, _LATEST_POTENTIAL_SQL, "cathodic system"
+    )
     return _assess(row, as_of)
 
 
@@ -227,7 +218,7 @@ def cathodic_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     rank = {"underprotected": 0, "overprotected": 1, "anode_overdue": 2}
     urgent = [row for row in assessed if row["state"] in rank]
     urgent.sort(key=lambda row: (rank[str(row["state"])], int(row["system_id"])))
-    return {"systems_checked": len(assessed), "needing_attention": len(urgent), "items": urgent}
+    return attention_summary("systems_checked", assessed, urgent)
 
 
 def anode_renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
@@ -238,11 +229,4 @@ def anode_renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10
     due = [row for row in assessed if int(row["anode_remaining_days"]) <= horizon_years * 366]
     due.sort(key=lambda row: (str(row["anode_due_on"]), str(row["bridge_code"])))
     total, by_year = planning.costed_by_year(due, "anode_due_on", "renewal_cents")
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        "systems_due": len(due),
-        "total_cents": total,
-        "by_year_cents": by_year,
-        "items": due,
-    }
+    return planning.programme_summary(as_of, horizon_years, "systems_due", due, total, by_year)

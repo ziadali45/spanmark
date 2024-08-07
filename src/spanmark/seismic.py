@@ -13,12 +13,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.registers import (
+    RegisterSpec,
     assessed_identity,
+    attention_summary,
     component_values,
+    in_service_row,
     reading_values,
-    transition_component,
+    record_reading,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -39,6 +42,7 @@ DEVICE_TYPES = (
 # Utilisation at or above which a device has used most of its
 # design travel or force and needs inspection before the next event.
 HIGH_UTILISATION = 0.8
+_SPEC = RegisterSpec("seismic_devices", "seismic_readings", "seismic device", "seismic_device")
 
 
 def register_device(
@@ -96,17 +100,7 @@ def record_movement(
         force_kn=float(force_kn),
     )
     detail = f"device {device_id} moved {displacement_mm:g} mm at {force_kn:g} kN"
-    return store.create_reading(
-        "seismic_devices",
-        device_id,
-        "seismic device",
-        "seismic_readings",
-        values,
-        actor,
-        "seismic_device",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, device_id, values, actor, detail)
 
 
 def list_devices(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -120,9 +114,7 @@ def transition_device(store: Store, *, actor: str, device_id: int, status: str) 
     registered fresh, so its movement history stays with the unit
     that actually took the load.
     """
-    return transition_component(
-        store, "seismic_devices", device_id, actor, status, "seismic_device"
-    )
+    return transition_register(store, _SPEC, device_id, actor, status)
 
 
 _LATEST_MOVEMENT_SQL = """
@@ -179,10 +171,9 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def device_assessment(store: Store, device_id: int) -> dict[str, Any]:
-    store.require_row("seismic_devices", device_id)
-    row = store.fetch_one(_LATEST_MOVEMENT_SQL, (device_id, device_id))
-    if row is None:
-        raise ValidationError("seismic device is not in service")
+    row = in_service_row(
+        store, "seismic_devices", device_id, _LATEST_MOVEMENT_SQL, "seismic device"
+    )
     return _assess(row)
 
 
@@ -192,4 +183,4 @@ def seismic_attention(store: Store) -> dict[str, Any]:
     assessed = [_assess(row) for row in rows]
     urgent = [row for row in assessed if row["state"] in ("over_capacity", "high_utilisation")]
     urgent.sort(key=lambda row: (-float(row["utilisation"]), int(row["device_id"])))
-    return {"devices_checked": len(assessed), "needing_attention": len(urgent), "items": urgent}
+    return attention_summary("devices_checked", assessed, urgent)
