@@ -5,6 +5,8 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 ### Added
 
 - Post-tensioning tendon register with lift-off readings judged as
@@ -63,6 +65,19 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 - In-service row lookup, attention summaries, and renewal
   programme summaries are shared across component registers.
+- Component reading writes and lifecycle moves route through a
+  shared register spec, so table and audit vocabulary are
+  stated once per register.
+
+### Fixed
+
+- Audited updates that match no row now refuse instead of
+  writing an audit entry for a change that never happened.
+- Budget allocation sizes its exact program by candidate cost
+  and refuses scopes too large for it, instead of allocating
+  a table proportional to the typed budget.
+- Import row failures re-label only domain refusals;
+  programming errors propagate unwrapped.
 
 ## [0.5.0] - 2026-12-27
 
