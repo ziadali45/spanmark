@@ -120,3 +120,27 @@ def costed_by_year(
         year = str(item[due_key])[:4]
         by_year[year] = by_year.get(year, 0) + int(item[cents_key])
     return sum(int(item[cents_key]) for item in items), dict(sorted(by_year.items()))
+
+
+def programme_summary(
+    as_of: str,
+    horizon_years: int,
+    due_key: str,
+    due: list[dict[str, Any]],
+    total_cents: int,
+    by_year_cents: dict[str, int],
+) -> dict[str, Any]:
+    """Renewal programme answer shape shared by component registers.
+
+    Each register names its own due count (bearings, zones,
+    systems) but the horizon, money, and item list mean the same
+    thing in every programme, so they are assembled once here.
+    """
+    return {
+        "as_of": as_of,
+        "horizon_years": horizon_years,
+        due_key: len(due),
+        "total_cents": total_cents,
+        "by_year_cents": by_year_cents,
+        "items": due,
+    }

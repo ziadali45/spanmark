@@ -19,6 +19,10 @@ from spanmark.store import Store
 # of comparable cost, but cost still breaks ties inside a class.
 PRIORITY_WEIGHT = {"emergency": 1000, "high": 400, "normal": 150, "low": 50}
 UNIT_CENTS = 100_000  # dynamic program granularity: 1,000 currency units
+# The exact program is quadratic in candidates times budget units;
+# beyond this many cells the caller is told to narrow the scope
+# instead of the process allocating an unbounded table.
+MAX_PROGRAM_CELLS = 20_000_000
 
 
 def _candidates(store: Store, bridge_id: int | None) -> list[dict[str, Any]]:
@@ -55,7 +59,15 @@ def allocate_budget(
     if bridge_id is not None:
         store.require_row("bridges", bridge_id)
     candidates = _candidates(store, bridge_id)
-    capacity = budget_cents // UNIT_CENTS
+    # Capacity beyond the total candidate cost buys nothing, so
+    # the table is sized by the work available, not by however
+    # large a budget number the caller typed.
+    total_units = sum(int(item["units"]) for item in candidates)
+    capacity = min(budget_cents // UNIT_CENTS, total_units)
+    if (len(candidates) + 1) * (capacity + 1) > MAX_PROGRAM_CELLS:
+        raise ValidationError(
+            "allocation scope too large for exact program; narrow by bridge or budget"
+        )
     # best[i][c] = best value using first i candidates within c units.
     best: list[list[int]] = [[0] * (capacity + 1) for _ in range(len(candidates) + 1)]
     for i, item in enumerate(candidates, start=1):

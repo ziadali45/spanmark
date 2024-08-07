@@ -41,3 +41,11 @@ def test_allocation_empty_and_bridge_filter(store: Store) -> None:
     filtered = allocation.allocate_budget(store, budget_cents=500_000, bridge_id=int(bridge["id"]))
     assert [item["code"] for item in filtered["items"]] == ["W-1"]
     assert filtered["unallocated_cents"] == 300_000
+
+
+def test_allocation_huge_budget_sizes_table_by_candidates(store: Store) -> None:
+    bridge = make_bridge(store)
+    _draft(store, int(bridge["id"]), "W-1", "normal", 200_000)
+    result = allocation.allocate_budget(store, budget_cents=10**15)
+    assert [item["code"] for item in result["items"]] == ["W-1"]
+    assert result["unallocated_cents"] == 10**15 - 200_000

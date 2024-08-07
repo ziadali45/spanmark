@@ -64,6 +64,18 @@ TABLES = frozenset(
         "cathodic_readings",
         "seismic_devices",
         "seismic_readings",
+        "tendons",
+        "tendon_readings",
+        "settlement_points",
+        "settlement_readings",
+        "surfacing_layers",
+        "surfacing_readings",
+        "fenders",
+        "fender_readings",
+        "ground_anchors",
+        "anchor_readings",
+        "sensors",
+        "sensor_readings",
         "audit_log",
     }
 )
@@ -373,7 +385,10 @@ class Store:
         and returns the fresh row.
         """
         _identifier(table, TABLES, "table")
-        self.conn.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (status, row_id))
+        cursor = self.conn.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (status, row_id))
+        if cursor.rowcount != 1:
+            name = table.removesuffix("s").replace("_", " ")
+            raise NotFoundError(f"{name} {row_id} not found")
         self.audit(actor, "status", entity, row_id, f"{current} -> {status}")
         return self.require_row(table, row_id)
 
@@ -423,10 +438,13 @@ class Store:
             if _COLUMN.fullmatch(column) is None:
                 raise ValidationError(f"unknown column: {column}")
         assignments = ", ".join(f"{column} = ?" for column in columns)
-        self.conn.execute(
+        cursor = self.conn.execute(
             f"UPDATE {table} SET {assignments} WHERE id = ?",
             [values[column] for column in columns] + [row_id],
         )
+        if cursor.rowcount != 1:
+            name = table.removesuffix("s").replace("_", " ")
+            raise NotFoundError(f"{name} {row_id} not found")
         self.audit(actor, action, entity, row_id, detail)
         return self.require_row(table, row_id)
 

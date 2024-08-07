@@ -12,12 +12,14 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.errors import ValidationError
 from spanmark.registers import (
+    RegisterSpec,
     assessed_identity,
     component_values,
+    in_service_row,
     reading_values,
-    transition_component,
+    record_reading,
+    transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -45,6 +47,9 @@ REPLACEMENT_CENTS: dict[str, int] = {
 # Offset from the plinth centre that raises attention, millimetres.
 OFFSET_ALERT_MM = 25.0
 DUE_SOON_DAYS = 730
+_SPEC = RegisterSpec(
+    "bearings", "bearing_readings", "bearing", "bearing_reading", "create", "bearing"
+)
 
 
 def register_bearing(
@@ -96,16 +101,7 @@ def record_offset(
         rotation_mrad=float(rotation_mrad),
     )
     detail = f"offset {offset_mm:g} mm"
-    return store.create_reading(
-        "bearings",
-        bearing_id,
-        "bearing",
-        "bearing_readings",
-        values,
-        actor,
-        "bearing_reading",
-        detail,
-    )
+    return record_reading(store, _SPEC, bearing_id, values, actor, detail)
 
 
 def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -119,7 +115,7 @@ def transition_bearing(store: Store, *, actor: str, bearing_id: int, status: str
     accepting offset readings; its successor is a new register
     entry with its own design life.
     """
-    return transition_component(store, "bearings", bearing_id, actor, status, "bearing")
+    return transition_register(store, _SPEC, bearing_id, actor, status)
 
 
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:
@@ -172,10 +168,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str, Any]:
-    store.require_row("bearings", bearing_id)
-    row = store.fetch_one(_LATEST_OFFSET_SQL, (bearing_id, bearing_id))
-    if row is None:
-        raise ValidationError("bearing is not in service")
+    row = in_service_row(store, "bearings", bearing_id, _LATEST_OFFSET_SQL, "bearing")
     return _assess(row, as_of)
 
 
@@ -188,11 +181,4 @@ def replacement_programme(store: Store, *, as_of: str, horizon_years: int = 10) 
     due = [row for row in assessed if int(row["remaining_days"]) <= horizon_days]
     due.sort(key=lambda row: (str(row["replacement_due_on"]), str(row["bridge_code"])))
     total, by_year = planning.costed_by_year(due, "replacement_due_on", "replacement_cents")
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        "bearings_due": len(due),
-        "total_cents": total,
-        "by_year_cents": by_year,
-        "items": due,
-    }
+    return planning.programme_summary(as_of, horizon_years, "bearings_due", due, total, by_year)

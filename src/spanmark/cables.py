@@ -13,7 +13,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    RegisterSpec,
+    attention_summary,
+    component_values,
+    reading_values,
+    record_reading,
+    transition_register,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -32,6 +39,7 @@ TENSION_TOLERANCE_PCT = 10.0
 # of tension: wire breaks cluster, and each break sheds load onto
 # its neighbours in the same strand bundle.
 BROKEN_WIRE_ALERT = 3
+_SPEC = RegisterSpec("stay_cables", "cable_readings", "stay cable", "stay_cable")
 
 
 def register_cable(
@@ -81,17 +89,7 @@ def record_tension(
         broken_wires=require_int_range(broken_wires, "broken_wires", 0, 10_000),
     )
     detail = f"cable {cable_id} tension {values['tension_kn']:g} kN"
-    return store.create_reading(
-        "stay_cables",
-        cable_id,
-        "stay cable",
-        "cable_readings",
-        values,
-        actor,
-        "stay_cable",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, cable_id, values, actor, detail)
 
 
 def list_cables(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -105,7 +103,7 @@ def transition_cable(store: Store, *, actor: str, cable_id: int, status: str) ->
     tension, because re-tensioning targets belong to the new
     cable, not to the distressed one it succeeds.
     """
-    return transition_component(store, "stay_cables", cable_id, actor, status, "stay_cable")
+    return transition_register(store, _SPEC, cable_id, actor, status)
 
 
 def tension_deviation_pct(design_tension_kn: float, measured_tension_kn: float) -> float:
@@ -217,7 +215,7 @@ def cable_attention(store: Store) -> dict[str, Any]:
     """In-service stays outside tolerance or shedding wires."""
     assessed = _assessed_cables(store, None)
     items = [row for row in assessed if row["state"] != "within_tolerance"]
-    return {"cables_checked": len(assessed), "needing_attention": len(items), "items": items}
+    return attention_summary("cables_checked", assessed, items)
 
 
 def fan_summary(store: Store, bridge_id: int) -> dict[str, Any]:

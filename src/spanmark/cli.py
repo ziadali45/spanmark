@@ -83,6 +83,31 @@ def forward_register_reading(
     forward(name, function, "actor", id_name, "measured_on", *fields, "measured_by")
 
 
+def forward_register_tail(
+    prefix: str,
+    id_name: str,
+    list_function: Callable[..., Any],
+    assess_function: Callable[..., Any],
+    attention_function: Callable[..., Any],
+    transition_function: Callable[..., Any],
+    *,
+    as_of: bool = False,
+) -> None:
+    """Forward the list/assess/attention/status tail of a register.
+
+    Every component register ends with the same four commands over
+    its own functions; only the command prefix and the component
+    id name differ, so groups state those once. Registers whose
+    assessment is dated pass ``as_of`` so both dated commands
+    receive the same day the parser collected.
+    """
+    dated = ("as_of",) if as_of else ()
+    forward(f"{prefix}_list", list_function, ".bridge_id")
+    forward(f"{prefix}_assess", assess_function, f".{id_name}", *dated)
+    forward(f"{prefix}_attention", attention_function, *dated)
+    forward(f"{prefix}_status", transition_function, "actor", id_name, "status")
+
+
 def render(result: Any, *, as_json: bool) -> str:
     if as_json:
         return json.dumps(result, indent=2, sort_keys=True, default=str)
@@ -410,10 +435,16 @@ def build_parser() -> argparse.ArgumentParser:
     cli_registers.add_component_commands(subparsers)
     cli_registers.add_drainage_commands(subparsers)
     cli_registers.add_cathodic_commands(subparsers)
+    cli_registers.add_surfacing_commands(subparsers)
+    cli_registers.add_sensor_commands(subparsers)
     cli_structural.add_barrier_commands(subparsers)
     cli_structural.add_cable_commands(subparsers)
     cli_structural.add_fatigue_commands(subparsers)
     cli_structural.add_seismic_commands(subparsers)
+    cli_structural.add_tendon_commands(subparsers)
+    cli_structural.add_settlement_commands(subparsers)
+    cli_structural.add_fender_commands(subparsers)
+    cli_structural.add_anchor_commands(subparsers)
     return parser
 
 

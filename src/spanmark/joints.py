@@ -13,13 +13,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.registers import (
+    RegisterSpec,
     assessed_identity,
     component_values,
+    in_service_row,
     reading_values,
-    transition_component,
+    transition_register,
 )
+from spanmark.registers import record_reading as _store_reading
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -46,6 +48,9 @@ THERMAL_COEFFICIENT = 12e-6
 # Margin to either end of the movement range that raises attention.
 MARGIN_ALERT_MM = 5.0
 STALE_READING_DAYS = 366
+_SPEC = RegisterSpec(
+    "expansion_joints", "joint_readings", "joint", "joint_reading", "create", "expansion_joint"
+)
 
 
 def register_joint(
@@ -97,16 +102,7 @@ def record_reading(
         temperature_c=float(temperature_c),
     )
     detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
-    return store.create_reading(
-        "expansion_joints",
-        joint_id,
-        "joint",
-        "joint_readings",
-        values,
-        actor,
-        "joint_reading",
-        detail,
-    )
+    return _store_reading(store, _SPEC, joint_id, values, actor, detail)
 
 
 def list_joints(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -119,15 +115,8 @@ def transition_joint(store: Store, *, actor: str, joint_id: int, status: str) ->
     A sealed joint stops accepting gap readings until it returns
     to service; replaced and removed joints are terminal.
     """
-    return transition_component(
-        store,
-        "expansion_joints",
-        joint_id,
-        actor,
-        status,
-        "expansion_joint",
-        JOINT_STATUSES,
-        JOINT_TRANSITIONS,
+    return transition_register(
+        store, _SPEC, joint_id, actor, status, JOINT_STATUSES, JOINT_TRANSITIONS
     )
 
 
@@ -196,10 +185,7 @@ ORDER BY b.code, j.code
 
 
 def joint_assessment(store: Store, joint_id: int, *, as_of: str) -> dict[str, Any]:
-    store.require_row("expansion_joints", joint_id)
-    row = store.fetch_one(_LATEST_READING_SQL, (joint_id, joint_id))
-    if row is None:  # joint exists but is not in service
-        raise ValidationError("joint is not in service")
+    row = in_service_row(store, "expansion_joints", joint_id, _LATEST_READING_SQL, "joint")
     return _assess(row, as_of)
 
 

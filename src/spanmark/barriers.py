@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark import traffic
 from spanmark.errors import ValidationError
-from spanmark.registers import component_values, transition_component
+from spanmark.registers import attention_summary, component_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import parse_date, require_choice, require_positive, require_text
 
@@ -207,4 +207,4 @@ def barrier_attention(store: Store) -> dict[str, Any]:
                     "open_impacts": int(row["open_impacts"]),
                 }
             )
-    return {"barriers_checked": len(rows), "needing_attention": len(items), "items": items}
+    return attention_summary("barriers_checked", rows, items)

@@ -12,7 +12,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    RegisterSpec,
+    component_values,
+    reading_values,
+    record_reading,
+    transition_register,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -27,6 +33,7 @@ DRAINAGE_KINDS = ("gully", "scupper", "carrier_pipe", "channel", "outfall")
 # 1-in-10-year short-duration storm for temperate lowland roads.
 DESIGN_STORM_MM_H = 50.0
 BLOCKAGE_ALERT_PCT = 40.0
+_SPEC = RegisterSpec("drainage_assets", "drainage_readings", "drainage asset", "drainage_asset")
 
 
 def register_drainage(
@@ -78,17 +85,7 @@ def record_blockage(
         blockage_pct=require_finite_range(blockage_pct, "blockage_pct", 0.0, 100.0),
     )
     detail = f"drainage {drainage_id} blockage {values['blockage_pct']}%"
-    return store.create_reading(
-        "drainage_assets",
-        drainage_id,
-        "drainage asset",
-        "drainage_readings",
-        values,
-        actor,
-        "drainage_asset",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, drainage_id, values, actor, detail)
 
 
 def list_drainage(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -104,9 +101,7 @@ def transition_drainage(
     and stops accepting blockage readings; its replacement carries
     its own catchment and capacity figures.
     """
-    return transition_component(
-        store, "drainage_assets", drainage_id, actor, status, "drainage_asset"
-    )
+    return transition_register(store, _SPEC, drainage_id, actor, status)
 
 
 def design_flow_l_s(catchment_m2: float, runoff_coefficient: float) -> float:

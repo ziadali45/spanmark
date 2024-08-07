@@ -21,7 +21,14 @@ import json
 from typing import Any
 
 from spanmark import trends
-from spanmark.registers import component_values, reading_values, transition_component
+from spanmark.registers import (
+    RegisterSpec,
+    attention_summary,
+    component_values,
+    reading_values,
+    record_reading,
+    transition_register,
+)
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -45,6 +52,7 @@ DETAIL_CATEGORIES: dict[str, tuple[float, float]] = {
 # Remaining life below this many years needs retrofit planning now,
 # not at the next routine cycle.
 RETROFIT_HORIZON_YEARS = 10.0
+_SPEC = RegisterSpec("fatigue_details", "crack_readings", "fatigue detail", "fatigue_detail")
 
 
 def allowable_cycles(detail_category: str, stress_range_mpa: float) -> float | None:
@@ -109,17 +117,7 @@ def record_crack(
         crack_length_mm=require_finite_range(crack_length_mm, "crack_length_mm", 0.0, 10_000.0),
     )
     detail = f"detail {detail_id} crack {values['crack_length_mm']:g} mm"
-    return store.create_reading(
-        "fatigue_details",
-        detail_id,
-        "fatigue detail",
-        "crack_readings",
-        values,
-        actor,
-        "fatigue_detail",
-        detail,
-        "reading",
-    )
+    return record_reading(store, _SPEC, detail_id, values, actor, detail)
 
 
 def list_details(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -133,9 +131,7 @@ def transition_detail(store: Store, *, actor: str, detail_id: int, status: str) 
     or stress range, because its remaining-life arithmetic starts
     from the retrofit, not from the cracked original.
     """
-    return transition_component(
-        store, "fatigue_details", detail_id, actor, status, "fatigue_detail"
-    )
+    return transition_register(store, _SPEC, detail_id, actor, status)
 
 
 def _crack_growth(
@@ -263,4 +259,4 @@ def fatigue_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         return min(clocks) if clocks else float("inf")
 
     urgent.sort(key=lambda row: (fuse(row), int(row["detail_id"])))
-    return {"details_checked": len(assessed), "needing_attention": len(urgent), "items": urgent}
+    return attention_summary("details_checked", assessed, urgent)
