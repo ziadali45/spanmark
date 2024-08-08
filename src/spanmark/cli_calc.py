@@ -8,8 +8,8 @@ so the same screening can be run from code or from the shell.
 
 from __future__ import annotations
 
-from spanmark import wind
-from spanmark.cli import Subparsers, _group, _leaf, _required_float, forward_calc
+from spanmark import thermal, wind
+from spanmark.cli import Subparsers, _choice, _group, _leaf, _required_float, forward_calc
 
 
 def add_calc_commands(subparsers: Subparsers) -> None:
@@ -26,6 +26,18 @@ def add_calc_commands(subparsers: Subparsers) -> None:
         "--log-decrement",
         "--critical-flutter-speed-m-s",
     )
+    thermal_leaf = _leaf(group, "thermal", "calc_thermal")
+    _choice(thermal_leaf, "--material", tuple(thermal.EXPANSION_PER_C), required=True)
+    _required_float(
+        thermal_leaf,
+        "--length-m",
+        "--min-temperature-c",
+        "--max-temperature-c",
+        "--installed-at-c",
+        "--joint-capacity-mm",
+        "--gradient-c",
+        "--elastic-modulus-gpa",
+    )
 
 
 forward_calc(
@@ -39,4 +51,17 @@ forward_calc(
     "mass_per_m_kg",
     "log_decrement",
     "critical_flutter_speed_m_s",
+)
+
+forward_calc(
+    "calc_thermal",
+    thermal.thermal_assessment,
+    "material",
+    "length_m",
+    "min_temperature_c",
+    "max_temperature_c",
+    "installed_at_c",
+    "joint_capacity_mm",
+    "gradient_c",
+    "elastic_modulus_gpa",
 )
