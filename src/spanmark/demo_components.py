@@ -14,7 +14,18 @@ from __future__ import annotations
 
 from functools import partial
 
-from spanmark import barriers, bearings, coatings, drainage, joints
+from spanmark import (
+    barriers,
+    bearings,
+    cables,
+    cathodic,
+    coatings,
+    drainage,
+    fatigue,
+    joints,
+    seismic,
+    tendons,
+)
 from spanmark.store import Store
 
 MEASURED_ON = "2026-01-20"
@@ -99,3 +110,99 @@ def seed_deck_components(store: Store, actor: str, bridge_id: int) -> list[str]:
         condition=8,
     )
     return [joint["code"], bearing["code"], coating["code"], gully["code"], barrier["code"]]
+
+
+def seed_structural_components(store: Store, actor: str, bridge_id: int) -> list[str]:
+    """Cable, fatigue detail, cathodic system, seismic device, tendon."""
+    cable = partial(cables.register_cable, store, actor=actor, bridge_id=bridge_id)(
+        code="S-DEMO-1",
+        plane="double_edge",
+        anchor_location="deck chainage 42",
+        strand_count=37,
+        design_tension_kn=2100.0,
+        installed_on="2005-04-01",
+        condition=7,
+    )
+    partial(
+        cables.record_tension,
+        store,
+        actor=actor,
+        measured_on=MEASURED_ON,
+        measured_by=MEASURED_BY,
+    )(cable_id=int(cable["id"]), tension_kn=2180.0, broken_wires=0)
+    detail = partial(fatigue.register_detail, store, actor=actor, bridge_id=bridge_id)(
+        code="F-DEMO-1",
+        location="girder flange splice",
+        detail_category="C",
+        stress_range_mpa=55.0,
+        cycles_per_year=180_000,
+        critical_crack_mm=60.0,
+        installed_on="2005-04-01",
+        condition=7,
+    )
+    partial(
+        fatigue.record_crack,
+        store,
+        actor=actor,
+        measured_on=MEASURED_ON,
+        measured_by=MEASURED_BY,
+    )(detail_id=int(detail["id"]), crack_length_mm=4.0)
+    system = partial(cathodic.register_system, store, actor=actor, bridge_id=bridge_id)(
+        code="CP-DEMO-1",
+        zone="pier 2 splash zone",
+        system_type="galvanic",
+        protected_area_m2=340.0,
+        design_current_a=6.5,
+        anode_life_years=20,
+        installed_on="2018-06-01",
+        condition=7,
+    )
+    partial(
+        cathodic.record_potential,
+        store,
+        actor=actor,
+        measured_on=MEASURED_ON,
+        measured_by=MEASURED_BY,
+    )(system_id=int(system["id"]), potential_mv=-920.0, current_a=5.8)
+    device = partial(seismic.register_device, store, actor=actor, bridge_id=bridge_id)(
+        code="SD-DEMO-1",
+        location="pier 2 bearing line",
+        device_type="viscous_damper",
+        design_displacement_mm=250.0,
+        force_capacity_kn=1800.0,
+        gap_mm=20.0,
+        installed_on="2019-05-01",
+        condition=8,
+    )
+    partial(
+        seismic.record_movement,
+        store,
+        actor=actor,
+        measured_on=MEASURED_ON,
+        measured_by=MEASURED_BY,
+    )(device_id=int(device["id"]), displacement_mm=60.0, force_kn=700.0)
+    tendon = partial(tendons.register_tendon, store, actor=actor, bridge_id=bridge_id)(
+        code="T-DEMO-1",
+        location="girder 1 web",
+        duct_type="corrugated_steel",
+        strand_count=12,
+        strand_area_mm2=150.0,
+        ultimate_strength_mpa=1860.0,
+        jacking_force_kn=2400.0,
+        length_m=58.0,
+        grouted_on="2008-06-01",
+        condition=7,
+    )
+    partial(
+        tendons.record_lift_off,
+        store,
+        actor=actor,
+        measured_on=MEASURED_ON,
+        measured_by=MEASURED_BY,
+    )(
+        tendon_id=int(tendon["id"]),
+        lift_off_force_kn=2100.0,
+        broken_strands=0,
+        grout_void_pct=2.0,
+    )
+    return [cable["code"], detail["code"], system["code"], device["code"], tendon["code"]]
