@@ -13,21 +13,16 @@ from spanmark import (
     anchors,
     bridges,
     budgets,
-    cables,
-    cathodic,
     contractors,
     defects,
     demo_components,
-    fatigue,
     fenders,
     inspections,
     ratings,
-    seismic,
     sensors,
     settlement,
     structure,
     surfacing,
-    tendons,
     traffic,
 )
 from spanmark.errors import ValidationError
@@ -155,117 +150,7 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
         )
         river_id = int(river["id"])
         deck_codes = demo_components.seed_deck_components(store, actor, river_id)
-        cable = cables.register_cable(
-            store,
-            actor=actor,
-            bridge_id=river_id,
-            code="S-DEMO-1",
-            plane="double_edge",
-            anchor_location="deck chainage 42",
-            strand_count=37,
-            design_tension_kn=2100.0,
-            installed_on="2005-04-01",
-            condition=7,
-        )
-        cables.record_tension(
-            store,
-            actor=actor,
-            cable_id=int(cable["id"]),
-            measured_on="2026-01-20",
-            tension_kn=2180.0,
-            broken_wires=0,
-            measured_by="demo-inspector",
-        )
-        detail = fatigue.register_detail(
-            store,
-            actor=actor,
-            bridge_id=river_id,
-            code="F-DEMO-1",
-            location="girder flange splice",
-            detail_category="C",
-            stress_range_mpa=55.0,
-            cycles_per_year=180_000,
-            critical_crack_mm=60.0,
-            installed_on="2005-04-01",
-            condition=7,
-        )
-        fatigue.record_crack(
-            store,
-            actor=actor,
-            detail_id=int(detail["id"]),
-            measured_on="2026-01-20",
-            crack_length_mm=4.0,
-            measured_by="demo-inspector",
-        )
-        system = cathodic.register_system(
-            store,
-            actor=actor,
-            bridge_id=river_id,
-            code="CP-DEMO-1",
-            zone="pier 2 splash zone",
-            system_type="galvanic",
-            protected_area_m2=340.0,
-            design_current_a=6.5,
-            anode_life_years=20,
-            installed_on="2018-06-01",
-            condition=7,
-        )
-        cathodic.record_potential(
-            store,
-            actor=actor,
-            system_id=int(system["id"]),
-            measured_on="2026-01-20",
-            potential_mv=-920.0,
-            current_a=5.8,
-            measured_by="demo-inspector",
-        )
-        device = seismic.register_device(
-            store,
-            actor=actor,
-            bridge_id=river_id,
-            code="SD-DEMO-1",
-            location="pier 2 bearing line",
-            device_type="viscous_damper",
-            design_displacement_mm=250.0,
-            force_capacity_kn=1800.0,
-            gap_mm=20.0,
-            installed_on="2019-05-01",
-            condition=8,
-        )
-        seismic.record_movement(
-            store,
-            actor=actor,
-            device_id=int(device["id"]),
-            measured_on="2026-01-20",
-            displacement_mm=60.0,
-            force_kn=700.0,
-            measured_by="demo-inspector",
-        )
-        tendon = tendons.register_tendon(
-            store,
-            actor=actor,
-            bridge_id=river_id,
-            code="T-DEMO-1",
-            location="girder 1 web",
-            duct_type="corrugated_steel",
-            strand_count=12,
-            strand_area_mm2=150.0,
-            ultimate_strength_mpa=1860.0,
-            jacking_force_kn=2400.0,
-            length_m=58.0,
-            grouted_on="2008-06-01",
-            condition=7,
-        )
-        tendons.record_lift_off(
-            store,
-            actor=actor,
-            tendon_id=int(tendon["id"]),
-            measured_on="2026-01-20",
-            lift_off_force_kn=2100.0,
-            broken_strands=0,
-            grout_void_pct=2.0,
-            measured_by="demo-inspector",
-        )
+        structural_codes = demo_components.seed_structural_components(store, actor, river_id)
         point = settlement.register_point(
             store,
             actor=actor,
@@ -385,11 +270,7 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
         )
         created["components"] = [
             *deck_codes,
-            cable["code"],
-            detail["code"],
-            system["code"],
-            device["code"],
-            tendon["code"],
+            *structural_codes,
             point["code"],
             layer["code"],
             fender["code"],
