@@ -108,6 +108,21 @@ def forward_register_tail(
     forward(f"{prefix}_status", transition_function, "actor", id_name, "status")
 
 
+def forward_calc(name: str, function: Callable[..., Any], *fields: str) -> None:
+    """Register a screening calculation that needs no database.
+
+    The analytical modules judge stated inputs, not stored rows, so
+    their commands forward parsed flags only; the store the
+    dispatcher opened is deliberately unused, and a calculation can
+    never mutate the register it is screening for.
+    """
+
+    def handler(store: Store, args: argparse.Namespace) -> Any:
+        return function(**{field: getattr(args, field) for field in fields})
+
+    HANDLERS[name] = handler
+
+
 def render(result: Any, *, as_json: bool) -> str:
     if as_json:
         return json.dumps(result, indent=2, sort_keys=True, default=str)
@@ -445,6 +460,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_structural.add_settlement_commands(subparsers)
     cli_structural.add_fender_commands(subparsers)
     cli_structural.add_anchor_commands(subparsers)
+    cli_calc.add_calc_commands(subparsers)
     return parser
 
 
@@ -475,4 +491,11 @@ def main(argv: list[str] | None = None) -> int:
 
 # Imported last: command modules register their handlers against the
 # registry defined above, so they can only load once it exists.
-from spanmark import cli_ops, cli_registers, cli_reports, cli_structural, cli_views  # noqa: E402
+from spanmark import (  # noqa: E402
+    cli_calc,
+    cli_ops,
+    cli_registers,
+    cli_reports,
+    cli_structural,
+    cli_views,
+)
