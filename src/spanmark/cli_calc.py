@@ -8,7 +8,7 @@ so the same screening can be run from code or from the shell.
 
 from __future__ import annotations
 
-from spanmark import thermal, wind
+from spanmark import ice, thermal, wind
 from spanmark.cli import Subparsers, _choice, _group, _leaf, _required_float, forward_calc
 
 
@@ -38,6 +38,17 @@ def add_calc_commands(subparsers: Subparsers) -> None:
         "--gradient-c",
         "--elastic-modulus-gpa",
     )
+    ice_leaf = _leaf(group, "ice", "calc_ice")
+    _required_float(
+        ice_leaf,
+        "--pier-width-m",
+        "--ice-thickness-m",
+        "--nose-factor",
+        "--pier-capacity-kn",
+        "--abrasion-depth-mm",
+        "--concrete-strength-mpa",
+        "--water-level-range-m",
+    )
 
 
 forward_calc(
@@ -64,4 +75,16 @@ forward_calc(
     "joint_capacity_mm",
     "gradient_c",
     "elastic_modulus_gpa",
+)
+
+forward_calc(
+    "calc_ice",
+    ice.ice_assessment,
+    "pier_width_m",
+    "ice_thickness_m",
+    "nose_factor",
+    "pier_capacity_kn",
+    "abrasion_depth_mm",
+    "concrete_strength_mpa",
+    "water_level_range_m",
 )
