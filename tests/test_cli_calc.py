@@ -98,3 +98,32 @@ def test_calc_thermal_joint_travel(tmp_path: Path, capsys: pytest.CaptureFixture
     # 12e-6 per degree over 120 m and a 45-degree swing is 64.8 mm.
     assert answer["movement_range_mm"] == pytest.approx(64.8)
     assert answer["state"] == "acceptable"
+
+
+def test_calc_ice_thrust_against_capacity(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "ice",
+        "--pier-width-m",
+        "3",
+        "--ice-thickness-m",
+        "0.6",
+        "--nose-factor",
+        "0.5",
+        "--pier-capacity-kn",
+        "2000",
+        "--abrasion-depth-mm",
+        "10",
+        "--concrete-strength-mpa",
+        "40",
+        "--water-level-range-m",
+        "1.5",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    # 1500 kPa over 3 m by 0.6 m at half pressure for the nose.
+    assert answer["crushing_thrust_kn"] == pytest.approx(1350.0)
+    assert answer["state"] == "acceptable"
