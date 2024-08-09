@@ -8,7 +8,7 @@ so the same screening can be run from code or from the shell.
 
 from __future__ import annotations
 
-from spanmark import ice, thermal, wind
+from spanmark import ice, navigation, thermal, wind
 from spanmark.cli import Subparsers, _choice, _group, _leaf, _required_float, forward_calc
 
 
@@ -49,6 +49,19 @@ def add_calc_commands(subparsers: Subparsers) -> None:
         "--concrete-strength-mpa",
         "--water-level-range-m",
     )
+    navigation_leaf = _leaf(group, "navigation", "calc_navigation")
+    _required_float(
+        navigation_leaf,
+        "--soffit-elevation-m",
+        "--highest-water-level-m",
+        "--vessel-air-draft-m",
+        "--channel-width-m",
+        "--vessel-beam-m",
+        "--vessel-tonnes",
+        "--transit-speed-m-s",
+        "--pier-capacity-mn",
+        "--stopping-distance-m",
+    )
 
 
 forward_calc(
@@ -87,4 +100,18 @@ forward_calc(
     "abrasion_depth_mm",
     "concrete_strength_mpa",
     "water_level_range_m",
+)
+
+forward_calc(
+    "calc_navigation",
+    navigation.navigation_assessment,
+    "soffit_elevation_m",
+    "highest_water_level_m",
+    "vessel_air_draft_m",
+    "channel_width_m",
+    "vessel_beam_m",
+    "vessel_tonnes",
+    "transit_speed_m_s",
+    "pier_capacity_mn",
+    "stopping_distance_m",
 )

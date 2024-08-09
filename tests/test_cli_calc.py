@@ -127,3 +127,34 @@ def test_calc_ice_thrust_against_capacity(
     # 1500 kPa over 3 m by 0.6 m at half pressure for the nose.
     assert answer["crushing_thrust_kn"] == pytest.approx(1350.0)
     assert answer["state"] == "acceptable"
+
+
+def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "navigation",
+        "--soffit-elevation-m",
+        "18",
+        "--highest-water-level-m",
+        "4",
+        "--vessel-air-draft-m",
+        "12",
+        "--channel-width-m",
+        "90",
+        "--vessel-beam-m",
+        "15",
+        "--vessel-tonnes",
+        "20000",
+        "--transit-speed-m-s",
+        "2",
+        "--pier-capacity-mn",
+        "80",
+        "--stopping-distance-m",
+        "2",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["air_draft_clearance_m"] == pytest.approx(2.0)
+    assert answer["channel_beam_ratio"] == pytest.approx(6.0)
+    assert answer["state"] == "acceptable"
