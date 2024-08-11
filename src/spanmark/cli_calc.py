@@ -8,7 +8,7 @@ so the same screening can be run from code or from the shell.
 
 from __future__ import annotations
 
-from spanmark import ice, navigation, pedestrian, response, thermal, wind
+from spanmark import hydraulics, ice, navigation, pedestrian, response, thermal, wind
 from spanmark.cli import (
     Subparsers,
     _choice,
@@ -89,6 +89,16 @@ def add_calc_commands(subparsers: Subparsers) -> None:
         "--yield-displacement-mm",
         "--seat-width-mm",
     )
+    freeboard_leaf = _leaf(group, "freeboard", "calc_freeboard")
+    _required_float(
+        freeboard_leaf,
+        "--soffit-elevation-m",
+        "--design-flood-elevation-m",
+        "--approach-velocity-m-s",
+        "--pier-area-m2",
+        "--debris-area-m2",
+        "--waterway-area-m2",
+    )
 
 
 forward_calc(
@@ -162,4 +172,15 @@ forward_calc(
     "seismic_weight_kn",
     "yield_displacement_mm",
     "seat_width_mm",
+)
+
+forward_calc(
+    "calc_freeboard",
+    hydraulics.freeboard_assessment,
+    "soffit_elevation_m",
+    "design_flood_elevation_m",
+    "approach_velocity_m_s",
+    "pier_area_m2",
+    "debris_area_m2",
+    "waterway_area_m2",
 )
