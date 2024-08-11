@@ -8,7 +8,7 @@ so the same screening can be run from code or from the shell.
 
 from __future__ import annotations
 
-from spanmark import ice, navigation, pedestrian, thermal, wind
+from spanmark import ice, navigation, pedestrian, response, thermal, wind
 from spanmark.cli import (
     Subparsers,
     _choice,
@@ -79,6 +79,16 @@ def add_calc_commands(subparsers: Subparsers) -> None:
         "--damping-ratio",
     )
     _required_int(pedestrian_leaf, "--crowd-count")
+    seismic_leaf = _leaf(group, "seismic", "calc_seismic")
+    _required_float(
+        seismic_leaf,
+        "--peak-ground-acceleration-g",
+        "--period-s",
+        "--soil-factor",
+        "--seismic-weight-kn",
+        "--yield-displacement-mm",
+        "--seat-width-mm",
+    )
 
 
 forward_calc(
@@ -141,4 +151,15 @@ forward_calc(
     "deck_mass_kg",
     "crowd_count",
     "damping_ratio",
+)
+
+forward_calc(
+    "calc_seismic",
+    response.seismic_assessment,
+    "peak_ground_acceleration_g",
+    "period_s",
+    "soil_factor",
+    "seismic_weight_kn",
+    "yield_displacement_mm",
+    "seat_width_mm",
 )
