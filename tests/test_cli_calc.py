@@ -197,7 +197,7 @@ def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFix
         "--seismic-weight-kn",
         "40000",
         "--yield-displacement-mm",
-        "40",
+        "25",
         "--seat-width-mm",
         "400",
     )
