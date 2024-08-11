@@ -8,8 +8,16 @@ so the same screening can be run from code or from the shell.
 
 from __future__ import annotations
 
-from spanmark import ice, navigation, thermal, wind
-from spanmark.cli import Subparsers, _choice, _group, _leaf, _required_float, forward_calc
+from spanmark import ice, navigation, pedestrian, thermal, wind
+from spanmark.cli import (
+    Subparsers,
+    _choice,
+    _group,
+    _leaf,
+    _required_float,
+    _required_int,
+    forward_calc,
+)
 
 
 def add_calc_commands(subparsers: Subparsers) -> None:
@@ -62,6 +70,15 @@ def add_calc_commands(subparsers: Subparsers) -> None:
         "--pier-capacity-mn",
         "--stopping-distance-m",
     )
+    pedestrian_leaf = _leaf(group, "pedestrian", "calc_pedestrian")
+    _required_float(
+        pedestrian_leaf,
+        "--vertical-frequency-hz",
+        "--lateral-frequency-hz",
+        "--deck-mass-kg",
+        "--damping-ratio",
+    )
+    _required_int(pedestrian_leaf, "--crowd-count")
 
 
 forward_calc(
@@ -114,4 +131,14 @@ forward_calc(
     "transit_speed_m_s",
     "pier_capacity_mn",
     "stopping_distance_m",
+)
+
+forward_calc(
+    "calc_pedestrian",
+    pedestrian.pedestrian_assessment,
+    "vertical_frequency_hz",
+    "lateral_frequency_hz",
+    "deck_mass_kg",
+    "crowd_count",
+    "damping_ratio",
 )
