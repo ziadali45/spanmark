@@ -207,3 +207,29 @@ def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFix
     assert answer["spectral_acceleration_g"] == pytest.approx(0.6)
     assert answer["base_shear_kn"] == pytest.approx(24_000.0)
     assert answer["state"] == "yielding_expected"
+
+
+def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "freeboard",
+        "--soffit-elevation-m",
+        "14",
+        "--design-flood-elevation-m",
+        "11",
+        "--approach-velocity-m-s",
+        "2",
+        "--pier-area-m2",
+        "18",
+        "--debris-area-m2",
+        "6",
+        "--waterway-area-m2",
+        "240",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["nominal_freeboard_m"] == pytest.approx(3.0)
+    assert answer["blockage_pct"] == pytest.approx(10.0)
+    assert answer["effective_freeboard_m"] < answer["nominal_freeboard_m"]
+    assert answer["state"] == "clear"
