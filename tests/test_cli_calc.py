@@ -158,3 +158,26 @@ def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture
     assert answer["air_draft_clearance_m"] == pytest.approx(2.0)
     assert answer["channel_beam_ratio"] == pytest.approx(6.0)
     assert answer["state"] == "acceptable"
+
+
+def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "pedestrian",
+        "--vertical-frequency-hz",
+        "5.5",
+        "--lateral-frequency-hz",
+        "2.5",
+        "--deck-mass-kg",
+        "180000",
+        "--crowd-count",
+        "120",
+        "--damping-ratio",
+        "0.01",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["in_walking_band"] is False
+    assert answer["modal_mass_kg"] == pytest.approx(90_000.0)
+    assert answer["state"] == "acceptable"
