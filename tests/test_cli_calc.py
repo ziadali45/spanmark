@@ -181,3 +181,29 @@ def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert answer["in_walking_band"] is False
     assert answer["modal_mass_kg"] == pytest.approx(90_000.0)
     assert answer["state"] == "acceptable"
+
+
+def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "seismic",
+        "--peak-ground-acceleration-g",
+        "0.2",
+        "--period-s",
+        "0.5",
+        "--soil-factor",
+        "1.2",
+        "--seismic-weight-kn",
+        "40000",
+        "--yield-displacement-mm",
+        "40",
+        "--seat-width-mm",
+        "400",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    # Plateau spectrum: 2.5 times 0.2 g times the 1.2 soil factor.
+    assert answer["spectral_acceleration_g"] == pytest.approx(0.6)
+    assert answer["base_shear_kn"] == pytest.approx(24_000.0)
+    assert answer["state"] == "yielding_expected"
