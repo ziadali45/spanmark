@@ -233,3 +233,28 @@ def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFix
     assert answer["blockage_pct"] == pytest.approx(10.0)
     assert answer["effective_freeboard_m"] < answer["nominal_freeboard_m"]
     assert answer["state"] == "clear"
+
+
+def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "durability",
+        "--cover-mm",
+        "45",
+        "--carbonation-depth-mm",
+        "12",
+        "--age-years",
+        "25",
+        "--surface-chloride-pct",
+        "0.8",
+        "--diffusion-mm2-year",
+        "30",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    # Carbonation front grows with root age: 12 mm at 25 years
+    # reaches 45 mm cover at (45/12)^2 * 25 = 351.6 years.
+    assert answer["carbonation_arrival_age_years"] == pytest.approx(351.56, abs=0.1)
+    assert answer["governing_route"] in ("carbonation", "chloride")
+    assert answer["remaining_years"] > 0

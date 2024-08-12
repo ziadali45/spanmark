@@ -8,7 +8,16 @@ so the same screening can be run from code or from the shell.
 
 from __future__ import annotations
 
-from spanmark import hydraulics, ice, navigation, pedestrian, response, thermal, wind
+from spanmark import (
+    durability,
+    hydraulics,
+    ice,
+    navigation,
+    pedestrian,
+    response,
+    thermal,
+    wind,
+)
 from spanmark.cli import (
     Subparsers,
     _choice,
@@ -99,6 +108,15 @@ def add_calc_commands(subparsers: Subparsers) -> None:
         "--debris-area-m2",
         "--waterway-area-m2",
     )
+    durability_leaf = _leaf(group, "durability", "calc_durability")
+    _required_float(
+        durability_leaf,
+        "--cover-mm",
+        "--carbonation-depth-mm",
+        "--age-years",
+        "--surface-chloride-pct",
+        "--diffusion-mm2-year",
+    )
 
 
 forward_calc(
@@ -183,4 +201,14 @@ forward_calc(
     "pier_area_m2",
     "debris_area_m2",
     "waterway_area_m2",
+)
+
+forward_calc(
+    "calc_durability",
+    durability.remaining_initiation_life,
+    "cover_mm",
+    "carbonation_depth_mm",
+    "age_years",
+    "surface_chloride_pct",
+    "diffusion_mm2_year",
 )
