@@ -52,6 +52,15 @@ conflict, invalid state), 2 unusable input or environment.
 - `performance contractors|inspectors|bridge-cost`.
 - `analytics recurrence|estimates|condition-trend|ageing|closure-impact`.
 - `report summary|condition|health|audit`.
+- `calc wind|thermal|ice|navigation|pedestrian|seismic|freeboard|durability`
+  — screening calculations over stated inputs, not stored rows:
+  wind pressure, vortex lock-in and flutter margin; thermal travel
+  against joint capacity; ice thrust and waterline abrasion;
+  navigation clearance, channel fit and vessel impact; pedestrian
+  crowd vibration; seismic spectrum, base shear, ductility and
+  seat width; flood freeboard after blockage afflux; and years
+  until carbonation or chlorides depassivate the reinforcement.
+  A calculation never mutates the register it screens for.
 
 ## Component registers
 
