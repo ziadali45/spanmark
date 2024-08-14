@@ -1,0 +1,116 @@
+"""Deck lighting units and the light they actually deliver.
+
+A bridge at night is read by its lighting: lane edges, joint
+steps, and debris all announce themselves in reflected light or
+not at all. Each unit therefore carries the illuminance its
+stretch of deck requires, and survey readings record the average
+and minimum lux measured on the surface plus how many lamps were
+dark, because a bright average over a black gap is exactly the
+pattern that hides a hazard until it is under the wheels.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from spanmark.errors import ValidationError
+from spanmark.registers import (
+    RegisterSpec,
+    component_values,
+    reading_values,
+    record_reading,
+    transition_register,
+)
+from spanmark.store import Store
+from spanmark.validation import (
+    parse_date,
+    require_cents,
+    require_choice,
+    require_finite_range,
+    require_int_range,
+    require_positive,
+    require_text,
+)
+
+LAMP_TYPES = ("led", "sodium", "metal_halide", "fluorescent")
+# Minimum-to-average uniformity below this leaves pools of dark
+# between columns; drivers adapt to the bright pool and lose the
+# dark one, so uniformity is judged beside the average itself.
+UNIFORMITY_ALERT = 0.4
+_SPEC = RegisterSpec("lighting_units", "lighting_readings", "lighting unit", "lighting_unit")
+
+
+def register_unit(
+    store: Store,
+    *,
+    actor: str,
+    bridge_id: int,
+    code: str,
+    location: str,
+    lamp_type: str,
+    column_height_m: float,
+    wattage_w: int,
+    required_lux: float,
+    design_life_years: int,
+    relamp_cost_cents: int,
+    installed_on: str,
+    condition: int,
+) -> dict[str, Any]:
+    values = component_values(
+        bridge_id,
+        code,
+        condition,
+        location=require_text(location, "location"),
+        lamp_type=require_choice(lamp_type, "lamp_type", LAMP_TYPES),
+        column_height_m=require_positive(column_height_m, "column_height_m", max_value=60.0),
+        wattage_w=require_int_range(wattage_w, "wattage_w", 1, 2_000),
+        required_lux=require_positive(required_lux, "required_lux", max_value=500.0),
+        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
+        relamp_cost_cents=require_cents(relamp_cost_cents, "relamp_cost_cents"),
+        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+    )
+    return store.create_on_bridge(
+        "lighting_units", values, actor, "lighting_unit", label="lighting unit"
+    )
+
+
+def record_survey(
+    store: Store,
+    *,
+    actor: str,
+    unit_id: int,
+    measured_on: str,
+    average_lux: float,
+    minimum_lux: float,
+    outages: int,
+    measured_by: str,
+) -> dict[str, Any]:
+    average = require_finite_range(average_lux, "average_lux", 0.0, 1_000.0)
+    minimum = require_finite_range(minimum_lux, "minimum_lux", 0.0, 1_000.0)
+    if minimum > average:
+        raise ValidationError("minimum_lux exceeds average_lux")
+    values = reading_values(
+        "unit_id",
+        unit_id,
+        measured_on,
+        measured_by,
+        average_lux=average,
+        minimum_lux=minimum,
+        outages=require_int_range(outages, "outages", 0, 1_000),
+    )
+    detail = f"lighting unit {unit_id} surveyed at {average:g} lux average"
+    return record_reading(store, _SPEC, unit_id, values, actor, detail)
+
+
+def list_units(store: Store, bridge_id: int) -> list[dict[str, Any]]:
+    return store.rows_on_bridge("lighting_units", bridge_id)
+
+
+def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> dict[str, Any]:
+    """Retire a lighting unit as replaced or removed; no return.
+
+    A replacement column starts its own lamp-life clock; carrying
+    the old unit's survey history across would credit new lamps
+    with light they have not yet been measured delivering.
+    """
+    return transition_register(store, _SPEC, unit_id, actor, status)
