@@ -239,38 +239,27 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "idx_sensors_bridge",
         "idx_sensor_readings_sensor",
     ),
-    (
+    _component_migration(
         23,
-        """
-        CREATE TABLE lighting_units (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            location TEXT NOT NULL,
-            lamp_type TEXT NOT NULL,
-            column_height_m REAL NOT NULL,
-            wattage_w INTEGER NOT NULL,
-            required_lux REAL NOT NULL,
-            design_life_years INTEGER NOT NULL,
-            relamp_cost_cents INTEGER NOT NULL,
-            installed_on TEXT NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE lighting_readings (
-            id INTEGER PRIMARY KEY,
-            unit_id INTEGER NOT NULL REFERENCES lighting_units(id),
-            measured_on TEXT NOT NULL,
-            average_lux REAL NOT NULL,
-            minimum_lux REAL NOT NULL,
-            outages INTEGER NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_lighting_units_bridge
-            ON lighting_units(bridge_id, status);
-        CREATE INDEX idx_lighting_readings_unit
-            ON lighting_readings(unit_id, measured_on);
-        """,
+        "lighting_units",
+        "lighting_readings",
+        "unit_id",
+        (
+            "location TEXT NOT NULL",
+            "lamp_type TEXT NOT NULL",
+            "column_height_m REAL NOT NULL",
+            "wattage_w INTEGER NOT NULL",
+            "required_lux REAL NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "relamp_cost_cents INTEGER NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "average_lux REAL NOT NULL",
+            "minimum_lux REAL NOT NULL",
+            "outages INTEGER NOT NULL",
+        ),
+        "idx_lighting_units_bridge",
+        "idx_lighting_readings_unit",
     ),
 )
