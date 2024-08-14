@@ -152,70 +152,49 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "idx_settlement_points_bridge",
         "idx_settlement_readings_point",
     ),
-    (
+    _component_migration(
         19,
-        """
-        CREATE TABLE surfacing_layers (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            location TEXT NOT NULL,
-            surface_type TEXT NOT NULL,
-            area_m2 REAL NOT NULL,
-            thickness_mm REAL NOT NULL,
-            design_life_years INTEGER NOT NULL,
-            required_skid REAL NOT NULL,
-            laid_on TEXT NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE surfacing_readings (
-            id INTEGER PRIMARY KEY,
-            layer_id INTEGER NOT NULL REFERENCES surfacing_layers(id),
-            measured_on TEXT NOT NULL,
-            skid_resistance REAL NOT NULL,
-            rut_depth_mm REAL NOT NULL,
-            delamination_pct REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_surfacing_layers_bridge
-            ON surfacing_layers(bridge_id, status);
-        CREATE INDEX idx_surfacing_readings_layer
-            ON surfacing_readings(layer_id, measured_on);
-        """,
+        "surfacing_layers",
+        "surfacing_readings",
+        "layer_id",
+        (
+            "location TEXT NOT NULL",
+            "surface_type TEXT NOT NULL",
+            "area_m2 REAL NOT NULL",
+            "thickness_mm REAL NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "required_skid REAL NOT NULL",
+            "laid_on TEXT NOT NULL",
+        ),
+        (
+            "skid_resistance REAL NOT NULL",
+            "rut_depth_mm REAL NOT NULL",
+            "delamination_pct REAL NOT NULL",
+        ),
+        "idx_surfacing_layers_bridge",
+        "idx_surfacing_readings_layer",
     ),
-    (
+    _component_migration(
         20,
-        """
-        CREATE TABLE fenders (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            location TEXT NOT NULL,
-            fender_type TEXT NOT NULL,
-            rated_energy_kj REAL NOT NULL,
-            rated_reaction_kn REAL NOT NULL,
-            rated_deflection_mm REAL NOT NULL,
-            design_vessel_tonnes REAL NOT NULL,
-            installed_on TEXT NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE fender_readings (
-            id INTEGER PRIMARY KEY,
-            fender_id INTEGER NOT NULL REFERENCES fenders(id),
-            measured_on TEXT NOT NULL,
-            deflection_mm REAL NOT NULL,
-            permanent_set_mm REAL NOT NULL,
-            panel_damage_pct REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_fenders_bridge ON fenders(bridge_id, status);
-        CREATE INDEX idx_fender_readings_fender
-            ON fender_readings(fender_id, measured_on);
-        """,
+        "fenders",
+        "fender_readings",
+        "fender_id",
+        (
+            "location TEXT NOT NULL",
+            "fender_type TEXT NOT NULL",
+            "rated_energy_kj REAL NOT NULL",
+            "rated_reaction_kn REAL NOT NULL",
+            "rated_deflection_mm REAL NOT NULL",
+            "design_vessel_tonnes REAL NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "deflection_mm REAL NOT NULL",
+            "permanent_set_mm REAL NOT NULL",
+            "panel_damage_pct REAL NOT NULL",
+        ),
+        "idx_fenders_bridge",
+        "idx_fender_readings_fender",
     ),
     (
         21,
