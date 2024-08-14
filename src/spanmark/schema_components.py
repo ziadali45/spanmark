@@ -196,69 +196,48 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "idx_fenders_bridge",
         "idx_fender_readings_fender",
     ),
-    (
+    _component_migration(
         21,
-        """
-        CREATE TABLE ground_anchors (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            location TEXT NOT NULL,
-            anchor_type TEXT NOT NULL,
-            design_load_kn REAL NOT NULL,
-            lock_off_load_kn REAL NOT NULL,
-            free_length_m REAL NOT NULL,
-            bonded_length_m REAL NOT NULL,
-            installed_on TEXT NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE anchor_readings (
-            id INTEGER PRIMARY KEY,
-            anchor_id INTEGER NOT NULL REFERENCES ground_anchors(id),
-            measured_on TEXT NOT NULL,
-            lift_off_load_kn REAL NOT NULL,
-            head_displacement_mm REAL NOT NULL,
-            corrosion_pct REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_ground_anchors_bridge
-            ON ground_anchors(bridge_id, status);
-        CREATE INDEX idx_anchor_readings_anchor
-            ON anchor_readings(anchor_id, measured_on);
-        """,
+        "ground_anchors",
+        "anchor_readings",
+        "anchor_id",
+        (
+            "location TEXT NOT NULL",
+            "anchor_type TEXT NOT NULL",
+            "design_load_kn REAL NOT NULL",
+            "lock_off_load_kn REAL NOT NULL",
+            "free_length_m REAL NOT NULL",
+            "bonded_length_m REAL NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "lift_off_load_kn REAL NOT NULL",
+            "head_displacement_mm REAL NOT NULL",
+            "corrosion_pct REAL NOT NULL",
+        ),
+        "idx_ground_anchors_bridge",
+        "idx_anchor_readings_anchor",
     ),
-    (
+    _component_migration(
         22,
-        """
-        CREATE TABLE sensors (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            location TEXT NOT NULL,
-            sensor_type TEXT NOT NULL,
-            sampling_hz REAL NOT NULL,
-            calibration_interval_months INTEGER NOT NULL,
-            last_calibrated_on TEXT NOT NULL,
-            installed_on TEXT NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE sensor_readings (
-            id INTEGER PRIMARY KEY,
-            sensor_id INTEGER NOT NULL REFERENCES sensors(id),
-            measured_on TEXT NOT NULL,
-            battery_pct REAL NOT NULL,
-            completeness_pct REAL NOT NULL,
-            drift_pct REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_sensors_bridge ON sensors(bridge_id, status);
-        CREATE INDEX idx_sensor_readings_sensor
-            ON sensor_readings(sensor_id, measured_on);
-        """,
+        "sensors",
+        "sensor_readings",
+        "sensor_id",
+        (
+            "location TEXT NOT NULL",
+            "sensor_type TEXT NOT NULL",
+            "sampling_hz REAL NOT NULL",
+            "calibration_interval_months INTEGER NOT NULL",
+            "last_calibrated_on TEXT NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "battery_pct REAL NOT NULL",
+            "completeness_pct REAL NOT NULL",
+            "drift_pct REAL NOT NULL",
+        ),
+        "idx_sensors_bridge",
+        "idx_sensor_readings_sensor",
     ),
     (
         23,
