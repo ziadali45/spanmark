@@ -13,20 +13,26 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark import planning
 from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
+    assessed_identity,
+    attention_summary,
     component_values,
+    in_service_row,
     reading_values,
     record_reading,
     transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    life_due_on,
     parse_date,
     require_cents,
     require_choice,
     require_finite_range,
+    require_horizon_years,
     require_int_range,
     require_positive,
     require_text,
@@ -114,3 +120,115 @@ def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> d
     with light they have not yet been measured delivering.
     """
     return transition_register(store, _SPEC, unit_id, actor, status)
+
+
+_LATEST_SURVEY_SQL = """
+SELECT u.*, b.code AS bridge_code,
+       r.measured_on AS reading_on, r.average_lux AS average_lux,
+       r.minimum_lux AS minimum_lux, r.outages AS outages
+FROM lighting_units u
+JOIN bridges b ON b.id = u.bridge_id
+LEFT JOIN lighting_readings r ON r.id = (
+    SELECT r2.id FROM lighting_readings r2
+    WHERE r2.unit_id = u.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+WHERE u.status = 'in_service' AND (? IS NULL OR u.id = ?)
+ORDER BY b.code, u.code
+"""
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    installed = parse_date(str(row["installed_on"]), "installed_on")
+    day = parse_date(as_of, "as_of")
+    age_years = (day - installed).days / 365.25
+    design_life = int(row["design_life_years"])
+    required = float(row["required_lux"])
+    average = row["average_lux"]
+    if average is None:
+        uniformity = None
+        outages = None
+        margin = None
+    else:
+        uniformity = (
+            round(float(row["minimum_lux"]) / float(average), 3) if float(average) > 0 else 0.0
+        )
+        outages = int(row["outages"])
+        margin = round(float(average) - required, 1)
+    if average is None:
+        state = "no_reading"
+    elif outages:
+        state = "lamp_outage"
+    elif float(average) < required:
+        state = "under_lit"
+    elif uniformity is not None and uniformity < UNIFORMITY_ALERT:
+        state = "uneven_lighting"
+    elif age_years > design_life:
+        state = "end_of_life"
+    else:
+        state = "acceptable"
+    assessed = assessed_identity(row, "unit_id", "lamp_type")
+    assessed.update(
+        {
+            "location": row["location"],
+            "required_lux": required,
+            "average_lux": float(average) if average is not None else None,
+            "minimum_lux": float(row["minimum_lux"]) if average is not None else None,
+            "uniformity": uniformity,
+            "lux_margin": margin,
+            "outages": outages,
+            "age_years": round(age_years, 2),
+            "remaining_life_years": round(design_life - age_years, 2),
+            "reading_on": row["reading_on"],
+            "state": state,
+        }
+    )
+    return assessed
+
+
+def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
+    row = in_service_row(store, "lighting_units", unit_id, _LATEST_SURVEY_SQL, "lighting unit")
+    return _assess(row, as_of)
+
+
+def lighting_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Units dark, dim, uneven, or past life, worst lux margin first."""
+    rows = store.fetch_all(_LATEST_SURVEY_SQL, (None, None))
+    assessed = [_assess(row, as_of) for row in rows]
+    urgent = [row for row in assessed if row["state"] not in ("acceptable", "no_reading")]
+    urgent.sort(
+        key=lambda row: (
+            float(row["lux_margin"]) if row["lux_margin"] is not None else 0.0,
+            -int(row["outages"] or 0),
+            int(row["unit_id"]),
+        )
+    )
+    return attention_summary("units_checked", assessed, urgent)
+
+
+def relamp_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Units to relamp within the horizon, costed by year.
+
+    A unit enters when its design life runs out inside the
+    horizon, or at once when a survey already shows it dark,
+    under-lit, or uneven: failed light does not wait for the
+    lamp's birthday, so that money lands in the current year.
+    """
+    horizon_years = require_horizon_years(horizon_years)
+    horizon_end = life_due_on(as_of, "as_of", horizon_years)
+    rows = store.fetch_all(_LATEST_SURVEY_SQL, (None, None))
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        assessed = _assess(row, as_of)
+        life_due = life_due_on(
+            str(row["installed_on"]), "installed_on", int(row["design_life_years"])
+        )
+        failed = assessed["state"] in ("lamp_outage", "under_lit", "uneven_lighting")
+        if not failed and life_due > horizon_end:
+            continue
+        assessed["relamp_due_on"] = as_of if failed else life_due
+        assessed["relamp_cents"] = int(row["relamp_cost_cents"])
+        items.append(assessed)
+    items.sort(key=lambda item: (str(item["relamp_due_on"]), int(item["unit_id"])))
+    total, by_year = planning.costed_by_year(items, "relamp_due_on", "relamp_cents")
+    return planning.programme_summary(as_of, horizon_years, "units_due", items, total, by_year)
