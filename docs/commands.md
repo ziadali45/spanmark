@@ -105,6 +105,10 @@ conflict, invalid state), 2 unusable input or environment.
 - `sensor add|reading|list|assess|attention|status` — structural
   health monitoring instruments, calibration currency, battery,
   data completeness, and drift against a reference.
+- `lighting add|reading|list|assess|attention|programme|status` —
+  deck lighting units, average and minimum lux against the required
+  illuminance, uniformity, lamp outages, and the relamp programme
+  costed by due year.
 - `component attention|cashflow|trend` — urgent components across all
   registers, combined renewal cashflow, and reading-trend projection
   to each register's alert threshold.

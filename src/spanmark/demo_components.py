@@ -25,6 +25,7 @@ from spanmark import (
     fatigue,
     fenders,
     joints,
+    lighting,
     seismic,
     sensors,
     settlement,
@@ -214,7 +215,7 @@ def seed_structural_components(store: Store, actor: str, bridge_id: int) -> list
 
 
 def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list[str]:
-    """Settlement point, surfacing, fender, ground anchor, sensor."""
+    """Settlement point, surfacing, fender, ground anchor, sensor, lighting."""
     point = partial(settlement.register_point, store, actor=actor, bridge_id=bridge_id)(
         code="S-DEMO-1",
         support="pier 2",
@@ -323,4 +324,35 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         completeness_pct=98.5,
         drift_pct=1.1,
     )
-    return [point["code"], layer["code"], fender["code"], anchor["code"], sensor["code"]]
+    unit = partial(lighting.register_unit, store, actor=actor, bridge_id=bridge_id)(
+        code="L-DEMO-1",
+        location="northbound carriageway",
+        lamp_type="led",
+        column_height_m=10.0,
+        wattage_w=120,
+        required_lux=20.0,
+        design_life_years=15,
+        relamp_cost_cents=45_000,
+        installed_on="2018-06-01",
+        condition=7,
+    )
+    partial(
+        lighting.record_survey,
+        store,
+        actor=actor,
+        measured_on=MEASURED_ON,
+        measured_by=MEASURED_BY,
+    )(
+        unit_id=int(unit["id"]),
+        average_lux=24.0,
+        minimum_lux=14.0,
+        outages=0,
+    )
+    return [
+        point["code"],
+        layer["code"],
+        fender["code"],
+        anchor["code"],
+        sensor["code"],
+        unit["code"],
+    ]
