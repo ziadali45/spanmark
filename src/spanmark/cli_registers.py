@@ -15,6 +15,7 @@ from spanmark import (
     components,
     drainage,
     joints,
+    lighting,
     registers,
     sensors,
     surfacing,
@@ -37,11 +38,13 @@ from spanmark.cli import (
     _required_float,
     _required_int,
     _status_leaf,
+    delegate,
     forward,
     forward_register_add,
     forward_register_reading,
     forward_register_tail,
 )
+from spanmark.validation import parse_cents
 
 
 def add_joint_commands(subparsers: Subparsers) -> None:
@@ -325,3 +328,58 @@ forward_register_tail(
     sensors.transition_sensor,
     as_of=True,
 )
+
+
+def add_lighting_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "lighting")
+    add = _add_leaf(group, "lighting_add")
+    _required(add, "--code", "--location", "--installed-on", "--relamp-cost")
+    _choice(add, "--type", lighting.LAMP_TYPES, required=True)
+    _required_float(add, "--column-height-m", "--required-lux")
+    _required_int(add, "--wattage-w", "--design-life-years", "--condition")
+    reading = _reading_leaf(group, "lighting_reading", "unit_id")
+    _required_float(reading, "--average-lux", "--minimum-lux")
+    _required_int(reading, "--outages")
+    _list_leaf(group, "lighting_list")
+    _assess_leaf(group, "lighting_assess", "unit_id", as_of=True)
+    _attention_leaf(group, "lighting_attention", as_of=True)
+    _programme_leaf(group, "lighting_programme")
+    _status_leaf(group, "lighting_status", "unit_id", registers.COMPONENT_STATUSES)
+
+
+delegate(
+    "lighting_add",
+    lambda store, args: lighting.register_unit(
+        store,
+        actor=args.actor,
+        bridge_id=args.bridge_id,
+        code=args.code,
+        location=args.location,
+        lamp_type=args.type,
+        column_height_m=args.column_height_m,
+        wattage_w=args.wattage_w,
+        required_lux=args.required_lux,
+        design_life_years=args.design_life_years,
+        relamp_cost_cents=parse_cents(args.relamp_cost, "relamp_cost"),
+        installed_on=args.installed_on,
+        condition=args.condition,
+    ),
+)
+forward_register_reading(
+    "lighting_reading",
+    lighting.record_survey,
+    "unit_id",
+    "average_lux",
+    "minimum_lux",
+    "outages",
+)
+forward_register_tail(
+    "lighting",
+    "unit_id",
+    lighting.list_units,
+    lighting.unit_assessment,
+    lighting.lighting_attention,
+    lighting.transition_unit,
+    as_of=True,
+)
+forward("lighting_programme", lighting.relamp_programme, "as_of", "horizon_years")
