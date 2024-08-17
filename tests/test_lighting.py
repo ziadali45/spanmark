@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from spanmark import lighting
+from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
@@ -113,3 +116,90 @@ def test_retired_unit_refuses_surveys(store: Store) -> None:
         _survey(store, int(unit["id"]))
     with pytest.raises(ValidationError, match="not in service"):
         lighting.unit_assessment(store, int(unit["id"]), as_of="2026-03-01")
+
+
+def test_lighting_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+
+    def run(*argv: str) -> int:
+        return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
+
+    assert (
+        run(
+            "bridge",
+            "add",
+            "--code",
+            "BR-001",
+            "--name",
+            "River",
+            "--route",
+            "R9",
+            "--crossing",
+            "River A",
+            "--year-built",
+            "1985",
+            "--length-m",
+            "120",
+            "--width-m",
+            "11",
+            "--lanes",
+            "2",
+            "--owner",
+            "County",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert (
+        run(
+            "lighting",
+            "add",
+            "1",
+            "--code",
+            "L-1",
+            "--location",
+            "deck",
+            "--type",
+            "led",
+            "--column-height-m",
+            "10",
+            "--wattage-w",
+            "120",
+            "--required-lux",
+            "20",
+            "--design-life-years",
+            "15",
+            "--relamp-cost",
+            "450.00",
+            "--installed-on",
+            "2018-06-01",
+            "--condition",
+            "7",
+        )
+        == 0
+    )
+    created = json.loads(capsys.readouterr().out)
+    assert created["relamp_cost_cents"] == 45_000
+    assert (
+        run(
+            "lighting",
+            "reading",
+            "1",
+            "--measured-on",
+            "2026-01-20",
+            "--measured-by",
+            "ivy",
+            "--average-lux",
+            "15",
+            "--minimum-lux",
+            "9",
+            "--outages",
+            "0",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert run("lighting", "assess", "1", "--as-of", "2026-03-01") == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "under_lit"
+    assert run("lighting", "programme", "--as-of", "2026-03-01") == 0
+    assert json.loads(capsys.readouterr().out)["units_due"] == 1
