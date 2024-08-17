@@ -106,6 +106,7 @@ _READING_REGISTERS = (
     ("fender", "fenders", "fender_readings", "fender_id"),
     ("anchor", "ground_anchors", "anchor_readings", "anchor_id"),
     ("sensor", "sensors", "sensor_readings", "sensor_id"),
+    ("lighting", "lighting_units", "lighting_readings", "unit_id"),
 )
 
 
