@@ -95,6 +95,7 @@ spanmark --db bridges.db report health 1
 | `fender` | marine fender deflection, reaction and energy utilisation, permanent set |
 | `anchor` | ground anchor lift-off load loss, head displacement, strand corrosion |
 | `sensor` | monitoring sensor calibration, battery, completeness, drift |
+| `lighting` | deck lighting lux surveys, uniformity, outages, relamp programme |
 | `calc` | screening calculations: wind, thermal, ice, navigation, pedestrian, seismic, freeboard, durability |
 
 Run `spanmark <group> <command> --help` for exact flags.
