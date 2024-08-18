@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from spanmark import lighting
+from spanmark import lighting, trends
 from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
@@ -203,3 +203,26 @@ def test_lighting_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert json.loads(capsys.readouterr().out)["state"] == "under_lit"
     assert run("lighting", "programme", "--as-of", "2026-03-01") == 0
     assert json.loads(capsys.readouterr().out)["units_due"] == 1
+
+
+def test_lighting_trend_projects_dimming_to_required_lux(store: Store) -> None:
+    bridge = make_bridge(store)
+    unit = _unit(store, int(bridge["id"]))
+    for measured_on, average in (
+        ("2024-01-20", 28.0),
+        ("2025-01-20", 26.0),
+        ("2026-01-20", 24.0),
+    ):
+        _survey(
+            store,
+            int(unit["id"]),
+            measured_on=measured_on,
+            average_lux=average,
+            minimum_lux=average / 2,
+        )
+    trend = trends.component_trend(store, "lighting", int(unit["id"]))
+    assert trend["threshold"] == pytest.approx(20.0)
+    assert trend["slope_per_year"] == pytest.approx(-2.0, abs=0.05)
+    assert trend["state"] == "approaching"
+    assert trend["crossing_on"] is not None
+    assert trend["crossing_on"] > "2027-01-01"
