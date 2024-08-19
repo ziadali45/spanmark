@@ -262,4 +262,26 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "idx_lighting_units_bridge",
         "idx_lighting_readings_unit",
     ),
+    _component_migration(
+        24,
+        "dehumidification_systems",
+        "dehumidification_readings",
+        "system_id",
+        (
+            "location TEXT NOT NULL",
+            "protected_space TEXT NOT NULL",
+            "capacity_kg_day REAL NOT NULL",
+            "target_rh_pct REAL NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "renewal_cost_cents INTEGER NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "relative_humidity_pct REAL NOT NULL",
+            "temperature_c REAL NOT NULL",
+            "downtime_hours REAL NOT NULL",
+        ),
+        "idx_dehumidification_systems_bridge",
+        "idx_dehumidification_readings_system",
+    ),
 )
