@@ -298,63 +298,39 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "idx_bearings_bridge",
         "idx_bearing_readings_bearing",
     ),
-    (
+    component_migration(
         10,
-        """
-        CREATE TABLE coatings (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            zone TEXT NOT NULL,
-            system TEXT NOT NULL,
-            applied_on TEXT NOT NULL,
-            expected_life_years INTEGER NOT NULL,
-            area_m2 REAL NOT NULL,
-            dry_film_um INTEGER NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE coating_readings (
-            id INTEGER PRIMARY KEY,
-            coating_id INTEGER NOT NULL REFERENCES coatings(id),
-            measured_on TEXT NOT NULL,
-            breakdown_pct REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_coatings_bridge ON coatings(bridge_id, status);
-        CREATE INDEX idx_coating_readings_coating
-            ON coating_readings(coating_id, measured_on);
-        """,
+        "coatings",
+        "coating_readings",
+        "coating_id",
+        (
+            "zone TEXT NOT NULL",
+            "system TEXT NOT NULL",
+            "applied_on TEXT NOT NULL",
+            "expected_life_years INTEGER NOT NULL",
+            "area_m2 REAL NOT NULL",
+            "dry_film_um INTEGER NOT NULL",
+        ),
+        ("breakdown_pct REAL NOT NULL",),
+        "idx_coatings_bridge",
+        "idx_coating_readings_coating",
     ),
-    (
+    component_migration(
         11,
-        """
-        CREATE TABLE drainage_assets (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            kind TEXT NOT NULL,
-            location TEXT NOT NULL,
-            catchment_m2 REAL NOT NULL,
-            runoff_coefficient REAL NOT NULL,
-            capacity_l_s REAL NOT NULL,
-            installed_on TEXT NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE drainage_readings (
-            id INTEGER PRIMARY KEY,
-            drainage_id INTEGER NOT NULL REFERENCES drainage_assets(id),
-            measured_on TEXT NOT NULL,
-            blockage_pct REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_drainage_bridge ON drainage_assets(bridge_id, status);
-        CREATE INDEX idx_drainage_readings_asset
-            ON drainage_readings(drainage_id, measured_on);
-        """,
+        "drainage_assets",
+        "drainage_readings",
+        "drainage_id",
+        (
+            "kind TEXT NOT NULL",
+            "location TEXT NOT NULL",
+            "catchment_m2 REAL NOT NULL",
+            "runoff_coefficient REAL NOT NULL",
+            "capacity_l_s REAL NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        ("blockage_pct REAL NOT NULL",),
+        "idx_drainage_bridge",
+        "idx_drainage_readings_asset",
     ),
     (
         12,
