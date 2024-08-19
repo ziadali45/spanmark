@@ -3,79 +3,15 @@
 The migration sequence is one append-only list; it is split across
 two modules only so neither file grows past a readable size.
 Numbering stays contiguous and schema.py assembles the full tuple
-in order. A migration is never edited after it ships: the builder
-below only states the shared register shape once, and every
-migration it produces creates exactly the tables, columns, and
-indexes its number has always created.
+in order. A migration is never edited after it ships: the shared
+shape in schema_shape only states the register core once, and
+every migration it produces creates exactly the tables, columns,
+and indexes its number has always created.
 """
 
 from __future__ import annotations
 
-import re
-
-from spanmark.errors import ValidationError
-
-_IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
-
-
-def _identifier(name: str) -> str:
-    """One schema identifier, refused unless plainly a name.
-
-    Table, column, and index names reach DDL text, where bound
-    parameters cannot go, so each is checked against the closed
-    shape every register name already follows.
-    """
-    if not _IDENTIFIER.match(name):
-        raise ValidationError(f"invalid schema identifier: {name!r}")
-    return name
-
-
-def _component_migration(
-    number: int,
-    table: str,
-    readings_table: str,
-    parent_key: str,
-    columns: tuple[str, ...],
-    reading_columns: tuple[str, ...],
-    bridge_index: str,
-    readings_index: str,
-) -> tuple[int, str]:
-    """One register migration: entry table, readings table, indexes.
-
-    Every component register shares the core columns (bridge, code
-    unique on that bridge, condition, starting status) and every
-    readings table shares its parent, day, and measurer; a register
-    states only its own columns between those fixed parts.
-    """
-    table = _identifier(table)
-    readings_table = _identifier(readings_table)
-    parent_key = _identifier(parent_key)
-    own = ",\n            ".join(columns)
-    measured = ",\n            ".join(reading_columns)
-    sql = f"""
-        CREATE TABLE {table} (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            {own},
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE {readings_table} (
-            id INTEGER PRIMARY KEY,
-            {parent_key} INTEGER NOT NULL REFERENCES {table}(id),
-            measured_on TEXT NOT NULL,
-            {measured},
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX {_identifier(bridge_index)}
-            ON {table}(bridge_id, status);
-        CREATE INDEX {_identifier(readings_index)}
-            ON {readings_table}({parent_key}, measured_on);
-        """
-    return (number, sql)
-
+from spanmark.schema_shape import component_migration as _component_migration
 
 COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
     _component_migration(
