@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import calendar
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
 from spanmark import budgets, inspections, ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_window
+from spanmark.validation import life_due_on, parse_date, require_horizon_years, require_window
 
 
 def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str, Any]]:
@@ -144,3 +145,44 @@ def programme_summary(
         "by_year_cents": by_year_cents,
         "items": due,
     }
+
+
+def register_programme(
+    rows: list[dict[str, Any]],
+    *,
+    as_of: str,
+    horizon_years: int,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    failed_states: tuple[str, ...],
+    start_field: str,
+    life_field: str,
+    due_key: str,
+    cents_key: str,
+    cost_cents: Callable[[dict[str, Any]], int],
+    id_key: str,
+    summary_key: str,
+) -> dict[str, Any]:
+    """Renewal programme for one component register, costed by year.
+
+    An entry enters when its design life runs out inside the
+    horizon, or at once when its latest assessment already shows
+    a failed state: failed components do not wait for their
+    birthday, so that money lands in the current year. The
+    register supplies its assessment, its failed states, and how
+    one renewal is priced; the horizon arithmetic is shared.
+    """
+    horizon_years = require_horizon_years(horizon_years)
+    horizon_end = life_due_on(as_of, "as_of", horizon_years)
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        assessed = assess(row, as_of)
+        life_due = life_due_on(str(row[start_field]), start_field, int(row[life_field]))
+        failed = assessed["state"] in failed_states
+        if not failed and life_due > horizon_end:
+            continue
+        assessed[due_key] = as_of if failed else life_due
+        assessed[cents_key] = cost_cents(row)
+        items.append(assessed)
+    items.sort(key=lambda item: (str(item[due_key]), int(item[id_key])))
+    total, by_year = costed_by_year(items, due_key, cents_key)
+    return programme_summary(as_of, horizon_years, summary_key, items, total, by_year)
