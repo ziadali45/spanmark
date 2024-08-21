@@ -27,12 +27,10 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    life_due_on,
     parse_date,
     require_cents,
     require_choice,
     require_finite_range,
-    require_horizon_years,
     require_int_range,
     require_positive,
     require_text,
@@ -214,21 +212,17 @@ def relamp_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     under-lit, or uneven: failed light does not wait for the
     lamp's birthday, so that money lands in the current year.
     """
-    horizon_years = require_horizon_years(horizon_years)
-    horizon_end = life_due_on(as_of, "as_of", horizon_years)
-    rows = store.fetch_all(_LATEST_SURVEY_SQL, (None, None))
-    items: list[dict[str, Any]] = []
-    for row in rows:
-        assessed = _assess(row, as_of)
-        life_due = life_due_on(
-            str(row["installed_on"]), "installed_on", int(row["design_life_years"])
-        )
-        failed = assessed["state"] in ("lamp_outage", "under_lit", "uneven_lighting")
-        if not failed and life_due > horizon_end:
-            continue
-        assessed["relamp_due_on"] = as_of if failed else life_due
-        assessed["relamp_cents"] = int(row["relamp_cost_cents"])
-        items.append(assessed)
-    items.sort(key=lambda item: (str(item["relamp_due_on"]), int(item["unit_id"])))
-    total, by_year = planning.costed_by_year(items, "relamp_due_on", "relamp_cents")
-    return planning.programme_summary(as_of, horizon_years, "units_due", items, total, by_year)
+    return planning.register_programme(
+        store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=_assess,
+        failed_states=("lamp_outage", "under_lit", "uneven_lighting"),
+        start_field="installed_on",
+        life_field="design_life_years",
+        due_key="relamp_due_on",
+        cents_key="relamp_cents",
+        cost_cents=lambda row: int(row["relamp_cost_cents"]),
+        id_key="unit_id",
+        summary_key="units_due",
+    )
