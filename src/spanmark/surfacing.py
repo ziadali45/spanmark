@@ -17,8 +17,8 @@ from typing import Any
 from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
+    assessed_attention,
     assessed_identity,
-    attention_summary,
     component_values,
     in_service_row,
     reading_values,
@@ -205,17 +205,18 @@ def layer_assessment(store: Store, layer_id: int, *, as_of: str) -> dict[str, An
 
 def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Layers failing skid, rut, bond, or life limits, worst skid first."""
-    rows = store.fetch_all(_LATEST_SURVEY_SQL, (None, None))
-    assessed = [_assess(row, as_of) for row in rows]
-    urgent = [row for row in assessed if row["state"] not in ("sound", "no_reading")]
-    urgent.sort(
-        key=lambda row: (
+    return assessed_attention(
+        store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
+        as_of=as_of,
+        assess=_assess,
+        checked_key="layers_checked",
+        healthy_states=("sound", "no_reading"),
+        sort_key=lambda row: (
             float(row["skid_margin"]) if row["skid_margin"] is not None else 0.0,
             -float(row["rut_depth_mm"] or 0.0),
             int(row["layer_id"]),
-        )
+        ),
     )
-    return attention_summary("layers_checked", assessed, urgent)
 
 
 def resurfacing_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
