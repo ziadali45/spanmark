@@ -12,6 +12,7 @@ validated fields.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -204,6 +205,28 @@ def attention_summary(
     worst-first by the register that knows its own severity.
     """
     return {checked_key: len(assessed), "needing_attention": len(urgent), "items": urgent}
+
+
+def assessed_attention(
+    rows: list[dict[str, Any]],
+    *,
+    as_of: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    checked_key: str,
+    healthy_states: tuple[str, ...],
+    sort_key: Callable[[dict[str, Any]], tuple[Any, ...]],
+) -> dict[str, Any]:
+    """Assess every row and rank the urgent ones worst-first.
+
+    Every register's attention sweep is the same three steps over
+    its own assessment: judge all in-service rows, drop the
+    states that need no action, and rank what remains by the
+    severity measure only that register knows.
+    """
+    assessed = [assess(row, as_of) for row in rows]
+    urgent = [row for row in assessed if row["state"] not in healthy_states]
+    urgent.sort(key=sort_key)
+    return attention_summary(checked_key, assessed, urgent)
 
 
 def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[str, Any]:
