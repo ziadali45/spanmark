@@ -17,8 +17,8 @@ from spanmark import planning
 from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
+    assessed_attention,
     assessed_identity,
-    attention_summary,
     component_values,
     in_service_row,
     reading_values,
@@ -191,17 +191,18 @@ def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]
 
 def lighting_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Units dark, dim, uneven, or past life, worst lux margin first."""
-    rows = store.fetch_all(_LATEST_SURVEY_SQL, (None, None))
-    assessed = [_assess(row, as_of) for row in rows]
-    urgent = [row for row in assessed if row["state"] not in ("acceptable", "no_reading")]
-    urgent.sort(
-        key=lambda row: (
+    return assessed_attention(
+        store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
+        as_of=as_of,
+        assess=_assess,
+        checked_key="units_checked",
+        healthy_states=("acceptable", "no_reading"),
+        sort_key=lambda row: (
             float(row["lux_margin"]) if row["lux_margin"] is not None else 0.0,
             -int(row["outages"] or 0),
             int(row["unit_id"]),
-        )
+        ),
     )
-    return attention_summary("units_checked", assessed, urgent)
 
 
 def relamp_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
