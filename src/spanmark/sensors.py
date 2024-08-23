@@ -15,8 +15,8 @@ from typing import Any
 
 from spanmark.registers import (
     RegisterSpec,
-    assessed_identity,
     assessed_attention,
+    assessed_identity,
     component_values,
     in_service_row,
     reading_values,
