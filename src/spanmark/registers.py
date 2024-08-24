@@ -245,3 +245,15 @@ def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[s
         type_key: row[type_key],
         "condition": int(row["condition"]),
     }
+
+
+def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
+    """Age of one register entry on a stated day, in years.
+
+    Assessments judge remaining life from the day the entry was
+    installed or laid, so the day count and its year length are
+    stated once rather than re-derived per register.
+    """
+    start = parse_date(str(row[start_field]), start_field)
+    day = parse_date(as_of, "as_of")
+    return (day - start).days / 365.25
