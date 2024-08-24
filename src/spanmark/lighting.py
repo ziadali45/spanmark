@@ -17,6 +17,7 @@ from spanmark import planning
 from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
+    age_years_on,
     assessed_attention,
     assessed_identity,
     component_values,
@@ -137,9 +138,7 @@ ORDER BY b.code, u.code
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
-    installed = parse_date(str(row["installed_on"]), "installed_on")
-    day = parse_date(as_of, "as_of")
-    age_years = (day - installed).days / 365.25
+    age_years = age_years_on(row, as_of, "installed_on")
     design_life = int(row["design_life_years"])
     required = float(row["required_lux"])
     average = row["average_lux"]
