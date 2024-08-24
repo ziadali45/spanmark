@@ -17,6 +17,7 @@ from typing import Any
 from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
+    age_years_on,
     assessed_attention,
     assessed_identity,
     component_values,
@@ -154,9 +155,7 @@ ORDER BY b.code, l.code
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
-    laid = parse_date(str(row["laid_on"]), "laid_on")
-    day = parse_date(as_of, "as_of")
-    age_years = (day - laid).days / 365.25
+    age_years = age_years_on(row, as_of, "laid_on")
     design_life = int(row["design_life_years"])
     required = float(row["required_skid"])
     skid = row["skid_resistance"]
