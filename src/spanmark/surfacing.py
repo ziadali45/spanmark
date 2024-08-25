@@ -206,8 +206,7 @@ def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Layers failing skid, rut, bond, or life limits, worst skid first."""
     return assessed_attention(
         store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
-        as_of=as_of,
-        assess=_assess,
+        assess=lambda row: _assess(row, as_of),
         checked_key="layers_checked",
         healthy_states=("sound", "no_reading"),
         sort_key=lambda row: (

@@ -210,8 +210,7 @@ def attention_summary(
 def assessed_attention(
     rows: list[dict[str, Any]],
     *,
-    as_of: str,
-    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    assess: Callable[[dict[str, Any]], dict[str, Any]],
     checked_key: str,
     healthy_states: tuple[str, ...],
     sort_key: Callable[[dict[str, Any]], tuple[Any, ...]],
@@ -221,9 +220,10 @@ def assessed_attention(
     Every register's attention sweep is the same three steps over
     its own assessment: judge all in-service rows, drop the
     states that need no action, and rank what remains by the
-    severity measure only that register knows.
+    severity measure only that register knows. Dated assessments
+    bind their day at the call site; undated ones pass directly.
     """
-    assessed = [assess(row, as_of) for row in rows]
+    assessed = [assess(row) for row in rows]
     urgent = [row for row in assessed if row["state"] not in healthy_states]
     urgent.sort(key=sort_key)
     return attention_summary(checked_key, assessed, urgent)

@@ -191,8 +191,7 @@ def sensor_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Sensors whose data should not be trusted yet, most overdue first."""
     return assessed_attention(
         store.fetch_all(_LATEST_HEALTH_SQL, (None, None)),
-        as_of=as_of,
-        assess=_assess,
+        assess=lambda row: _assess(row, as_of),
         checked_key="sensors_checked",
         healthy_states=("healthy", "no_reading"),
         sort_key=lambda row: (-int(row["calibration_overdue_days"]), int(row["sensor_id"])),
