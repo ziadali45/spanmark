@@ -192,8 +192,7 @@ def lighting_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Units dark, dim, uneven, or past life, worst lux margin first."""
     return assessed_attention(
         store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
-        as_of=as_of,
-        assess=_assess,
+        assess=lambda row: _assess(row, as_of),
         checked_key="units_checked",
         healthy_states=("acceptable", "no_reading"),
         sort_key=lambda row: (
