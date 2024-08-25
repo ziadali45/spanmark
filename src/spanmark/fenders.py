@@ -15,8 +15,8 @@ from typing import Any
 
 from spanmark.registers import (
     RegisterSpec,
+    assessed_attention,
     assessed_identity,
-    attention_summary,
     component_values,
     in_service_row,
     reading_values,
@@ -218,8 +218,10 @@ def fender_assessment(store: Store, fender_id: int) -> dict[str, Any]:
 
 def fender_attention(store: Store) -> dict[str, Any]:
     """Fenders past their rating shares, most utilised first."""
-    rows = store.fetch_all(_LATEST_DEFLECTION_SQL, (None, None))
-    assessed = [_assess(row) for row in rows]
-    urgent = [row for row in assessed if row["state"] not in ("sound", "no_reading")]
-    urgent.sort(key=lambda row: (-float(row["utilisation"] or 0.0), int(row["fender_id"])))
-    return attention_summary("fenders_checked", assessed, urgent)
+    return assessed_attention(
+        store.fetch_all(_LATEST_DEFLECTION_SQL, (None, None)),
+        assess=_assess,
+        checked_key="fenders_checked",
+        healthy_states=("sound", "no_reading"),
+        sort_key=lambda row: (-float(row["utilisation"] or 0.0), int(row["fender_id"])),
+    )
