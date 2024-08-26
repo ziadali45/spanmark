@@ -15,8 +15,8 @@ from typing import Any
 
 from spanmark.registers import (
     RegisterSpec,
+    assessed_attention,
     assessed_identity,
-    attention_summary,
     component_values,
     in_service_row,
     reading_values,
@@ -190,8 +190,10 @@ def anchor_assessment(store: Store, anchor_id: int) -> dict[str, Any]:
 
 def anchor_attention(store: Store) -> dict[str, Any]:
     """Anchors losing load or section, largest load loss first."""
-    rows = store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None))
-    assessed = [_assess(row) for row in rows]
-    urgent = [row for row in assessed if row["state"] not in ("sound", "no_reading")]
-    urgent.sort(key=lambda row: (-float(row["load_loss_pct"] or 0.0), int(row["anchor_id"])))
-    return attention_summary("anchors_checked", assessed, urgent)
+    return assessed_attention(
+        store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None)),
+        assess=_assess,
+        checked_key="anchors_checked",
+        healthy_states=("sound", "no_reading"),
+        sort_key=lambda row: (-float(row["load_loss_pct"] or 0.0), int(row["anchor_id"])),
+    )
