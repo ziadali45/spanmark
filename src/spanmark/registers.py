@@ -247,6 +247,30 @@ def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[s
     }
 
 
+def attention_on(
+    store: Store,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    as_of: str,
+    *,
+    checked_key: str,
+    healthy_states: tuple[str, ...],
+    sort_key: Callable[[dict[str, Any]], tuple[Any, ...]],
+) -> dict[str, Any]:
+    """Attention sweep over a register's latest-reading rows on a day.
+
+    Dated registers all fetch their latest rows and bind the
+    assessment day the same way; only the ranking is their own.
+    """
+    return assessed_attention(
+        store.fetch_all(latest_sql, (None, None)),
+        assess=lambda row: assess(row, as_of),
+        checked_key=checked_key,
+        healthy_states=healthy_states,
+        sort_key=sort_key,
+    )
+
+
 def margin_or_zero(row: dict[str, Any], margin_key: str) -> float:
     """Severity margin for attention ranking, zero when unmeasured.
 
@@ -256,6 +280,19 @@ def margin_or_zero(row: dict[str, Any], margin_key: str) -> float:
     """
     margin = row[margin_key]
     return float(margin) if margin is not None else 0.0
+
+
+def life_fields(age_years: float, design_life_years: int) -> dict[str, Any]:
+    """Age and remaining-life fields every dated assessment reports.
+
+    Registers state design life in whole years and age from the
+    installation day; the rounding and the subtraction are the
+    same judgement in each, so they are made once here.
+    """
+    return {
+        "age_years": round(age_years, 2),
+        "remaining_life_years": round(design_life_years - age_years, 2),
+    }
 
 
 def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:

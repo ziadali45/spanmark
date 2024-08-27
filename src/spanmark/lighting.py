@@ -18,10 +18,11 @@ from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
-    assessed_attention,
     assessed_identity,
+    attention_on,
     component_values,
     in_service_row,
+    life_fields,
     margin_or_zero,
     reading_values,
     record_reading,
@@ -175,8 +176,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
             "uniformity": uniformity,
             "lux_margin": margin,
             "outages": outages,
-            "age_years": round(age_years, 2),
-            "remaining_life_years": round(design_life - age_years, 2),
+            **life_fields(age_years, design_life),
             "reading_on": row["reading_on"],
             "state": state,
         }
@@ -191,9 +191,11 @@ def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]
 
 def lighting_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Units dark, dim, uneven, or past life, worst lux margin first."""
-    return assessed_attention(
-        store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
-        assess=lambda row: _assess(row, as_of),
+    return attention_on(
+        store,
+        _LATEST_SURVEY_SQL,
+        _assess,
+        as_of,
         checked_key="units_checked",
         healthy_states=("acceptable", "no_reading"),
         sort_key=lambda row: (
