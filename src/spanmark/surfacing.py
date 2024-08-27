@@ -18,10 +18,11 @@ from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
-    assessed_attention,
     assessed_identity,
+    attention_on,
     component_values,
     in_service_row,
+    life_fields,
     margin_or_zero,
     reading_values,
     record_reading,
@@ -183,9 +184,8 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
             "area_m2": float(row["area_m2"]),
             "thickness_mm": float(row["thickness_mm"]),
             "laid_on": row["laid_on"],
-            "age_years": round(age_years, 2),
+            **life_fields(age_years, design_life),
             "design_life_years": design_life,
-            "remaining_life_years": round(design_life - age_years, 2),
             "required_skid": required,
             "skid_resistance": float(skid) if skid is not None else None,
             "skid_margin": round(float(skid) - required, 1) if skid is not None else None,
@@ -205,9 +205,11 @@ def layer_assessment(store: Store, layer_id: int, *, as_of: str) -> dict[str, An
 
 def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Layers failing skid, rut, bond, or life limits, worst skid first."""
-    return assessed_attention(
-        store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
-        assess=lambda row: _assess(row, as_of),
+    return attention_on(
+        store,
+        _LATEST_SURVEY_SQL,
+        _assess,
+        as_of,
         checked_key="layers_checked",
         healthy_states=("sound", "no_reading"),
         sort_key=lambda row: (
