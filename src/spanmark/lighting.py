@@ -22,6 +22,7 @@ from spanmark.registers import (
     assessed_identity,
     component_values,
     in_service_row,
+    margin_or_zero,
     reading_values,
     record_reading,
     transition_register,
@@ -196,7 +197,7 @@ def lighting_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         checked_key="units_checked",
         healthy_states=("acceptable", "no_reading"),
         sort_key=lambda row: (
-            float(row["lux_margin"]) if row["lux_margin"] is not None else 0.0,
+            margin_or_zero(row, "lux_margin"),
             -int(row["outages"] or 0),
             int(row["unit_id"]),
         ),

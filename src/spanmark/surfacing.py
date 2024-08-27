@@ -22,6 +22,7 @@ from spanmark.registers import (
     assessed_identity,
     component_values,
     in_service_row,
+    margin_or_zero,
     reading_values,
     record_reading,
     transition_register,
@@ -210,7 +211,7 @@ def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         checked_key="layers_checked",
         healthy_states=("sound", "no_reading"),
         sort_key=lambda row: (
-            float(row["skid_margin"]) if row["skid_margin"] is not None else 0.0,
+            margin_or_zero(row, "skid_margin"),
             -float(row["rut_depth_mm"] or 0.0),
             int(row["layer_id"]),
         ),

@@ -247,6 +247,17 @@ def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[s
     }
 
 
+def margin_or_zero(row: dict[str, Any], margin_key: str) -> float:
+    """Severity margin for attention ranking, zero when unmeasured.
+
+    Attention sweeps rank worst margin first; a register with no
+    reading has no margin, and ranking it at zero keeps it behind
+    every measured failure without inventing a severity for it.
+    """
+    margin = row[margin_key]
+    return float(margin) if margin is not None else 0.0
+
+
 def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
     """Age of one register entry on a stated day, in years.
 
