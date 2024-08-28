@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from spanmark import dehumidification
+from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
@@ -125,3 +128,90 @@ def test_retired_system_refuses_readings_and_assessment(store: Store) -> None:
         _climate(store, int(system["id"]))
     with pytest.raises(ValidationError, match="not in service"):
         dehumidification.system_assessment(store, int(system["id"]), as_of="2026-01-01")
+
+
+def test_dehumidification_cli_round_trip(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+
+    def run(*argv: str) -> int:
+        return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
+
+    assert (
+        run(
+            "bridge",
+            "add",
+            "--code",
+            "BR-001",
+            "--name",
+            "River",
+            "--route",
+            "R9",
+            "--crossing",
+            "River A",
+            "--year-built",
+            "1985",
+            "--length-m",
+            "120",
+            "--width-m",
+            "11",
+            "--lanes",
+            "2",
+            "--owner",
+            "County",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert (
+        run(
+            "dehumidification",
+            "add",
+            "1",
+            "--code",
+            "DH-1",
+            "--location",
+            "box girder cell 3",
+            "--space",
+            "box_girder",
+            "--capacity-kg-day",
+            "120",
+            "--target-rh-pct",
+            "40",
+            "--design-life-years",
+            "15",
+            "--renewal-cost",
+            "8500.00",
+            "--installed-on",
+            "2020-01-01",
+            "--condition",
+            "8",
+        )
+        == 0
+    )
+    created = json.loads(capsys.readouterr().out)
+    assert created["renewal_cost_cents"] == 850_000
+    assert (
+        run(
+            "dehumidification",
+            "reading",
+            "1",
+            "--measured-on",
+            "2026-01-20",
+            "--measured-by",
+            "ivy",
+            "--relative-humidity-pct",
+            "65",
+            "--temperature-c",
+            "12",
+            "--downtime-hours",
+            "4",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert run("dehumidification", "assess", "1", "--as-of", "2026-01-01") == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "corrosion_risk"
+    assert run("dehumidification", "programme", "--as-of", "2026-01-01") == 0
+    assert json.loads(capsys.readouterr().out)["systems_due"] == 1
