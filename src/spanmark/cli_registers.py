@@ -13,6 +13,7 @@ from spanmark import (
     cathodic,
     coatings,
     components,
+    dehumidification,
     drainage,
     joints,
     lighting,
@@ -38,13 +39,11 @@ from spanmark.cli import (
     _required_float,
     _required_int,
     _status_leaf,
-    delegate,
     forward,
     forward_register_add,
     forward_register_reading,
     forward_register_tail,
 )
-from spanmark.validation import parse_cents
 
 
 def add_joint_commands(subparsers: Subparsers) -> None:
@@ -347,23 +346,18 @@ def add_lighting_commands(subparsers: Subparsers) -> None:
     _status_leaf(group, "lighting_status", "unit_id", registers.COMPONENT_STATUSES)
 
 
-delegate(
+forward_register_add(
     "lighting_add",
-    lambda store, args: lighting.register_unit(
-        store,
-        actor=args.actor,
-        bridge_id=args.bridge_id,
-        code=args.code,
-        location=args.location,
-        lamp_type=args.type,
-        column_height_m=args.column_height_m,
-        wattage_w=args.wattage_w,
-        required_lux=args.required_lux,
-        design_life_years=args.design_life_years,
-        relamp_cost_cents=parse_cents(args.relamp_cost, "relamp_cost"),
-        installed_on=args.installed_on,
-        condition=args.condition,
-    ),
+    lighting.register_unit,
+    "code",
+    "location",
+    "column_height_m",
+    "wattage_w",
+    "required_lux",
+    "design_life_years",
+    "installed_on",
+    cents={"relamp_cost_cents": "relamp_cost"},
+    lamp_type="type",
 )
 forward_register_reading(
     "lighting_reading",
@@ -383,3 +377,56 @@ forward_register_tail(
     as_of=True,
 )
 forward("lighting_programme", lighting.relamp_programme, "as_of", "horizon_years")
+
+
+def add_dehumidification_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "dehumidification")
+    add = _add_leaf(group, "dehumidification_add")
+    _required(add, "--code", "--location", "--installed-on", "--renewal-cost")
+    _choice(add, "--space", dehumidification.PROTECTED_SPACES, required=True)
+    _required_float(add, "--capacity-kg-day", "--target-rh-pct")
+    _required_int(add, "--design-life-years", "--condition")
+    reading = _reading_leaf(group, "dehumidification_reading", "system_id")
+    _required_float(reading, "--relative-humidity-pct", "--temperature-c", "--downtime-hours")
+    _list_leaf(group, "dehumidification_list")
+    _assess_leaf(group, "dehumidification_assess", "system_id", as_of=True)
+    _attention_leaf(group, "dehumidification_attention", as_of=True)
+    _programme_leaf(group, "dehumidification_programme")
+    _status_leaf(group, "dehumidification_status", "system_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "dehumidification_add",
+    dehumidification.register_system,
+    "code",
+    "location",
+    "capacity_kg_day",
+    "target_rh_pct",
+    "design_life_years",
+    "installed_on",
+    cents={"renewal_cost_cents": "renewal_cost"},
+    protected_space="space",
+)
+forward_register_reading(
+    "dehumidification_reading",
+    dehumidification.record_climate,
+    "system_id",
+    "relative_humidity_pct",
+    "temperature_c",
+    "downtime_hours",
+)
+forward_register_tail(
+    "dehumidification",
+    "system_id",
+    dehumidification.list_systems,
+    dehumidification.system_assessment,
+    dehumidification.dehumidification_attention,
+    dehumidification.transition_system,
+    as_of=True,
+)
+forward(
+    "dehumidification_programme",
+    dehumidification.renewal_programme,
+    "as_of",
+    "horizon_years",
+)

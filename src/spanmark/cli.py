@@ -16,6 +16,7 @@ from typing import Any, TypeAlias
 from spanmark import __version__, bridges, contractors, observability, structure
 from spanmark.errors import SpanError
 from spanmark.store import Store
+from spanmark.validation import parse_cents
 
 Handler = Callable[[Store, argparse.Namespace], Any]
 Subparsers: TypeAlias = "argparse._SubParsersAction[argparse.ArgumentParser]"
@@ -44,6 +45,7 @@ def forward(
     name: str,
     function: Callable[..., Any],
     *fields: str,
+    cents: dict[str, str] | None = None,
     **renames: str,
 ) -> None:
     """Register a command that forwards parsed arguments by name.
@@ -51,21 +53,29 @@ def forward(
     Each field is passed as a keyword argument of the same name; a
     leading dot passes it positionally (``".bridge_id"``), and a
     rename maps a domain parameter to a differently named flag
-    (``joint_type="type"``). Commands that transform a value before
-    the call keep an explicit delegate lambda.
+    (``joint_type="type"``). Money flags arrive as decimal text
+    and the domain speaks integer cents, so ``cents`` maps a
+    cents parameter to its flag and the conversion happens here
+    once instead of in a delegate lambda per command.
     """
 
     def handler(store: Store, args: argparse.Namespace) -> Any:
         positional = [getattr(args, field[1:]) for field in fields if field.startswith(".")]
         keywords = {field: getattr(args, field) for field in fields if not field.startswith(".")}
         keywords.update({dest: getattr(args, source) for dest, source in renames.items()})
+        for dest, source in (cents or {}).items():
+            keywords[dest] = parse_cents(getattr(args, source), source)
         return function(store, *positional, **keywords)
 
     HANDLERS[name] = handler
 
 
 def forward_register_add(
-    name: str, function: Callable[..., Any], *fields: str, **renames: str
+    name: str,
+    function: Callable[..., Any],
+    *fields: str,
+    cents: dict[str, str] | None = None,
+    **renames: str,
 ) -> None:
     """Forward a component-register add: actor, bridge, condition.
 
@@ -73,7 +83,7 @@ def forward_register_add(
     so groups state only what differs. Keyword order is irrelevant
     to the domain call, which is what makes one shape serve all.
     """
-    forward(name, function, "actor", "bridge_id", *fields, "condition", **renames)
+    forward(name, function, "actor", "bridge_id", *fields, "condition", cents=cents, **renames)
 
 
 def forward_register_reading(
@@ -453,6 +463,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_registers.add_surfacing_commands(subparsers)
     cli_registers.add_sensor_commands(subparsers)
     cli_registers.add_lighting_commands(subparsers)
+    cli_registers.add_dehumidification_commands(subparsers)
     cli_structural.add_barrier_commands(subparsers)
     cli_structural.add_cable_commands(subparsers)
     cli_structural.add_fatigue_commands(subparsers)
