@@ -109,6 +109,10 @@ conflict, invalid state), 2 unusable input or environment.
   deck lighting units, average and minimum lux against the required
   illuminance, uniformity, lamp outages, and the relamp programme
   costed by due year.
+- `dehumidification add|reading|list|assess|attention|programme|status`
+  — plant drying enclosed steel, relative humidity against the
+  target for the protected space, corrosion risk above sixty
+  percent, downtime reliability, and the renewal programme.
 - `component attention|cashflow|trend` — urgent components across all
   registers, combined renewal cashflow, and reading-trend projection
   to each register's alert threshold.

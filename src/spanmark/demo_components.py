@@ -21,6 +21,7 @@ from spanmark import (
     cables,
     cathodic,
     coatings,
+    dehumidification,
     drainage,
     fatigue,
     fenders,
@@ -348,6 +349,29 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         minimum_lux=14.0,
         outages=0,
     )
+    plant = partial(dehumidification.register_system, store, actor=actor, bridge_id=bridge_id)(
+        code="DH-DEMO-1",
+        location="box girder cell 3",
+        protected_space="box_girder",
+        capacity_kg_day=120.0,
+        target_rh_pct=40.0,
+        design_life_years=15,
+        renewal_cost_cents=850_000,
+        installed_on="2020-01-01",
+        condition=8,
+    )
+    partial(
+        dehumidification.record_climate,
+        store,
+        actor=actor,
+        measured_on=MEASURED_ON,
+        measured_by=MEASURED_BY,
+    )(
+        system_id=int(plant["id"]),
+        relative_humidity_pct=35.0,
+        temperature_c=12.0,
+        downtime_hours=4.0,
+    )
     return [
         point["code"],
         layer["code"],
@@ -355,4 +379,5 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         anchor["code"],
         sensor["code"],
         unit["code"],
+        plant["code"],
     ]
