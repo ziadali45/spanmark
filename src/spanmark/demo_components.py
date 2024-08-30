@@ -6,13 +6,14 @@ register order so the caller can report exactly what was seeded.
 The seed values are deliberately ordinary: one healthy-ish entry
 per register, measured on the demo inspection day. The shared seed
 context (store, actor, bridge, measurement day and inspector) is
-bound once per creator with ``functools.partial`` so each call
-site states only the values that make that entry itself.
+supplied by the ``_Seed`` context so each call site states only
+the values that make that entry itself.
 """
 
 from __future__ import annotations
 
-from functools import partial
+from collections.abc import Callable
+from typing import Any
 
 from spanmark import (
     anchors,
@@ -39,9 +40,34 @@ MEASURED_ON = "2026-01-20"
 MEASURED_BY = "demo-inspector"
 
 
+class _Seed:
+    """Shared demo context: one bridge, one actor, one inspection day."""
+
+    def __init__(self, store: Store, actor: str, bridge_id: int) -> None:
+        self.store = store
+        self.actor = actor
+        self.bridge_id = bridge_id
+
+    def register(self, creator: Callable[..., dict[str, Any]], **fields: Any) -> dict[str, Any]:
+        """Seed one register entry on the demo bridge."""
+        return creator(self.store, actor=self.actor, bridge_id=self.bridge_id, **fields)
+
+    def reading(self, recorder: Callable[..., dict[str, Any]], **fields: Any) -> dict[str, Any]:
+        """Seed one first reading on the demo inspection day."""
+        return recorder(
+            self.store,
+            actor=self.actor,
+            measured_on=MEASURED_ON,
+            measured_by=MEASURED_BY,
+            **fields,
+        )
+
+
 def seed_deck_components(store: Store, actor: str, bridge_id: int) -> list[str]:
     """Joint, bearing, coating, drainage, and barrier on the river bridge."""
-    joint = partial(joints.register_joint, store, actor=actor, bridge_id=bridge_id)(
+    seed = _Seed(store, actor, bridge_id)
+    joint = seed.register(
+        joints.register_joint,
         code="J-DEMO-1",
         location="west abutment",
         joint_type="strip_seal",
@@ -49,14 +75,14 @@ def seed_deck_components(store: Store, actor: str, bridge_id: int) -> list[str]:
         installed_on="2015-06-01",
         condition=7,
     )
-    partial(
+    seed.reading(
         joints.record_reading,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(joint_id=int(joint["id"]), gap_mm=42.0, temperature_c=8.0)
-    bearing = partial(bearings.register_bearing, store, actor=actor, bridge_id=bridge_id)(
+        joint_id=int(joint["id"]),
+        gap_mm=42.0,
+        temperature_c=8.0,
+    )
+    bearing = seed.register(
+        bearings.register_bearing,
         code="B-DEMO-1",
         location="pier 1",
         bearing_type="pot",
@@ -65,14 +91,14 @@ def seed_deck_components(store: Store, actor: str, bridge_id: int) -> list[str]:
         vertical_capacity_kn=6500.0,
         condition=6,
     )
-    partial(
+    seed.reading(
         bearings.record_offset,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(bearing_id=int(bearing["id"]), offset_mm=9.0, rotation_mrad=1.5)
-    coating = partial(coatings.register_coating, store, actor=actor, bridge_id=bridge_id)(
+        bearing_id=int(bearing["id"]),
+        offset_mm=9.0,
+        rotation_mrad=1.5,
+    )
+    coating = seed.register(
+        coatings.register_coating,
         code="C-DEMO-1",
         zone="girder webs",
         system="zinc_rich_epoxy",
@@ -82,14 +108,9 @@ def seed_deck_components(store: Store, actor: str, bridge_id: int) -> list[str]:
         dry_film_um=240,
         condition=6,
     )
-    partial(
-        coatings.record_breakdown,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(coating_id=int(coating["id"]), breakdown_pct=2.5)
-    gully = partial(drainage.register_drainage, store, actor=actor, bridge_id=bridge_id)(
+    seed.reading(coatings.record_breakdown, coating_id=int(coating["id"]), breakdown_pct=2.5)
+    gully = seed.register(
+        drainage.register_drainage,
         code="D-DEMO-1",
         kind="gully",
         location="deck chainage 30",
@@ -99,14 +120,9 @@ def seed_deck_components(store: Store, actor: str, bridge_id: int) -> list[str]:
         installed_on="2015-06-01",
         condition=7,
     )
-    partial(
-        drainage.record_blockage,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(drainage_id=int(gully["id"]), blockage_pct=15.0)
-    barrier = partial(barriers.register_barrier, store, actor=actor, bridge_id=bridge_id)(
+    seed.reading(drainage.record_blockage, drainage_id=int(gully["id"]), blockage_pct=15.0)
+    barrier = seed.register(
+        barriers.register_barrier,
         code="P-DEMO-1",
         side="north",
         barrier_type="steel_beam",
@@ -121,7 +137,9 @@ def seed_deck_components(store: Store, actor: str, bridge_id: int) -> list[str]:
 
 def seed_structural_components(store: Store, actor: str, bridge_id: int) -> list[str]:
     """Cable, fatigue detail, cathodic system, seismic device, tendon."""
-    cable = partial(cables.register_cable, store, actor=actor, bridge_id=bridge_id)(
+    seed = _Seed(store, actor, bridge_id)
+    cable = seed.register(
+        cables.register_cable,
         code="S-DEMO-1",
         plane="double_edge",
         anchor_location="deck chainage 42",
@@ -130,14 +148,14 @@ def seed_structural_components(store: Store, actor: str, bridge_id: int) -> list
         installed_on="2005-04-01",
         condition=7,
     )
-    partial(
+    seed.reading(
         cables.record_tension,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(cable_id=int(cable["id"]), tension_kn=2180.0, broken_wires=0)
-    detail = partial(fatigue.register_detail, store, actor=actor, bridge_id=bridge_id)(
+        cable_id=int(cable["id"]),
+        tension_kn=2180.0,
+        broken_wires=0,
+    )
+    detail = seed.register(
+        fatigue.register_detail,
         code="F-DEMO-1",
         location="girder flange splice",
         detail_category="C",
@@ -147,14 +165,9 @@ def seed_structural_components(store: Store, actor: str, bridge_id: int) -> list
         installed_on="2005-04-01",
         condition=7,
     )
-    partial(
-        fatigue.record_crack,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(detail_id=int(detail["id"]), crack_length_mm=4.0)
-    system = partial(cathodic.register_system, store, actor=actor, bridge_id=bridge_id)(
+    seed.reading(fatigue.record_crack, detail_id=int(detail["id"]), crack_length_mm=4.0)
+    system = seed.register(
+        cathodic.register_system,
         code="CP-DEMO-1",
         zone="pier 2 splash zone",
         system_type="galvanic",
@@ -164,14 +177,14 @@ def seed_structural_components(store: Store, actor: str, bridge_id: int) -> list
         installed_on="2018-06-01",
         condition=7,
     )
-    partial(
+    seed.reading(
         cathodic.record_potential,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(system_id=int(system["id"]), potential_mv=-920.0, current_a=5.8)
-    device = partial(seismic.register_device, store, actor=actor, bridge_id=bridge_id)(
+        system_id=int(system["id"]),
+        potential_mv=-920.0,
+        current_a=5.8,
+    )
+    device = seed.register(
+        seismic.register_device,
         code="SD-DEMO-1",
         location="pier 2 bearing line",
         device_type="viscous_damper",
@@ -181,14 +194,14 @@ def seed_structural_components(store: Store, actor: str, bridge_id: int) -> list
         installed_on="2019-05-01",
         condition=8,
     )
-    partial(
+    seed.reading(
         seismic.record_movement,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(device_id=int(device["id"]), displacement_mm=60.0, force_kn=700.0)
-    tendon = partial(tendons.register_tendon, store, actor=actor, bridge_id=bridge_id)(
+        device_id=int(device["id"]),
+        displacement_mm=60.0,
+        force_kn=700.0,
+    )
+    tendon = seed.register(
+        tendons.register_tendon,
         code="T-DEMO-1",
         location="girder 1 web",
         duct_type="corrugated_steel",
@@ -200,13 +213,8 @@ def seed_structural_components(store: Store, actor: str, bridge_id: int) -> list
         grouted_on="2008-06-01",
         condition=7,
     )
-    partial(
+    seed.reading(
         tendons.record_lift_off,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(
         tendon_id=int(tendon["id"]),
         lift_off_force_kn=2100.0,
         broken_strands=0,
@@ -217,7 +225,9 @@ def seed_structural_components(store: Store, actor: str, bridge_id: int) -> list
 
 def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list[str]:
     """Settlement point, surfacing, fender, ground anchor, sensor, lighting."""
-    point = partial(settlement.register_point, store, actor=actor, bridge_id=bridge_id)(
+    seed = _Seed(store, actor, bridge_id)
+    point = seed.register(
+        settlement.register_point,
         code="S-DEMO-1",
         support="pier 2",
         support_type="pier",
@@ -227,14 +237,14 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         installed_on="2010-01-01",
         condition=8,
     )
-    partial(
+    seed.reading(
         settlement.record_levelling,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(point_id=int(point["id"]), elevation_m=49.985, tilt_mm_per_m=0.4)
-    layer = partial(surfacing.register_layer, store, actor=actor, bridge_id=bridge_id)(
+        point_id=int(point["id"]),
+        elevation_m=49.985,
+        tilt_mm_per_m=0.4,
+    )
+    layer = seed.register(
+        surfacing.register_layer,
         code="SF-DEMO-1",
         location="northbound carriageway",
         surface_type="stone_mastic_asphalt",
@@ -245,19 +255,15 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         laid_on="2018-06-01",
         condition=7,
     )
-    partial(
+    seed.reading(
         surfacing.record_survey,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(
         layer_id=int(layer["id"]),
         skid_resistance=57.0,
         rut_depth_mm=7.0,
         delamination_pct=1.0,
     )
-    fender = partial(fenders.register_fender, store, actor=actor, bridge_id=bridge_id)(
+    fender = seed.register(
+        fenders.register_fender,
         code="FD-DEMO-1",
         location="pier 1 navigation face",
         fender_type="cone",
@@ -268,19 +274,15 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         installed_on="2016-04-01",
         condition=8,
     )
-    partial(
+    seed.reading(
         fenders.record_deflection,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(
         fender_id=int(fender["id"]),
         deflection_mm=420.0,
         permanent_set_mm=25.0,
         panel_damage_pct=4.0,
     )
-    anchor = partial(anchors.register_anchor, store, actor=actor, bridge_id=bridge_id)(
+    anchor = seed.register(
+        anchors.register_anchor,
         code="GA-DEMO-1",
         location="west abutment wing wall",
         anchor_type="strand",
@@ -291,19 +293,15 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         installed_on="2014-09-01",
         condition=8,
     )
-    partial(
+    seed.reading(
         anchors.record_lift_off,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(
         anchor_id=int(anchor["id"]),
         lift_off_load_kn=765.0,
         head_displacement_mm=7.0,
         corrosion_pct=2.0,
     )
-    sensor = partial(sensors.register_sensor, store, actor=actor, bridge_id=bridge_id)(
+    sensor = seed.register(
+        sensors.register_sensor,
         code="SHM-DEMO-1",
         location="midspan deck soffit",
         sensor_type="accelerometer",
@@ -313,19 +311,15 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         installed_on="2023-05-01",
         condition=8,
     )
-    partial(
+    seed.reading(
         sensors.record_health,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(
         sensor_id=int(sensor["id"]),
         battery_pct=84.0,
         completeness_pct=98.5,
         drift_pct=1.1,
     )
-    unit = partial(lighting.register_unit, store, actor=actor, bridge_id=bridge_id)(
+    unit = seed.register(
+        lighting.register_unit,
         code="L-DEMO-1",
         location="northbound carriageway",
         lamp_type="led",
@@ -337,19 +331,15 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         installed_on="2018-06-01",
         condition=7,
     )
-    partial(
+    seed.reading(
         lighting.record_survey,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(
         unit_id=int(unit["id"]),
         average_lux=24.0,
         minimum_lux=14.0,
         outages=0,
     )
-    plant = partial(dehumidification.register_system, store, actor=actor, bridge_id=bridge_id)(
+    plant = seed.register(
+        dehumidification.register_system,
         code="DH-DEMO-1",
         location="box girder cell 3",
         protected_space="box_girder",
@@ -360,13 +350,8 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         installed_on="2020-01-01",
         condition=8,
     )
-    partial(
+    seed.reading(
         dehumidification.record_climate,
-        store,
-        actor=actor,
-        measured_on=MEASURED_ON,
-        measured_by=MEASURED_BY,
-    )(
         system_id=int(plant["id"]),
         relative_humidity_pct=35.0,
         temperature_c=12.0,
