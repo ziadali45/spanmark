@@ -17,6 +17,7 @@ from spanmark import (
     cables,
     cathodic,
     coatings,
+    dehumidification,
     drainage,
     fatigue,
     fenders,
@@ -65,6 +66,9 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     anchor_rows = list(anchors.anchor_attention(store)["items"])
     sensor_rows = list(sensors.sensor_attention(store, as_of=as_of)["items"])
     lighting_rows = list(lighting.lighting_attention(store, as_of=as_of)["items"])
+    dehumidification_rows = list(
+        dehumidification.dehumidification_attention(store, as_of=as_of)["items"]
+    )
     # Register name, its urgent rows, and the count key the answer
     # has always used for it; bearings/coatings/cables keep their
     # older "_urgent" naming so existing readers do not break.
@@ -85,6 +89,7 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         ("anchors", anchor_rows, "anchors_needing_attention"),
         ("sensors", sensor_rows, "sensors_needing_attention"),
         ("lighting", lighting_rows, "lighting_needing_attention"),
+        ("dehumidification", dehumidification_rows, "dehumidification_needing_attention"),
     )
     by_bridge: dict[int, dict[str, Any]] = {}
     for register, rows, _count_key in grouped:

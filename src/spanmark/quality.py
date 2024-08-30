@@ -107,6 +107,7 @@ _READING_REGISTERS = (
     ("anchor", "ground_anchors", "anchor_readings", "anchor_id"),
     ("sensor", "sensors", "sensor_readings", "sensor_id"),
     ("lighting", "lighting_units", "lighting_readings", "unit_id"),
+    ("dehumidification", "dehumidification_systems", "dehumidification_readings", "system_id"),
 )
 
 
