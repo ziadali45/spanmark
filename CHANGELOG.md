@@ -5,6 +5,19 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+### Added
+
+- Dehumidification register for plant drying enclosed steel:
+  climate readings judged as relative humidity against the
+  protected space target, corrosion risk, downtime reliability,
+  and remaining design life, plus a costed renewal programme;
+  included in component attention and quality checks.
+- Deck lighting register with lux surveys, uniformity, outages,
+  and a costed relamp programme; included in component
+  attention and quality checks.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added

@@ -12,6 +12,7 @@ validated fields.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -206,6 +207,28 @@ def attention_summary(
     return {checked_key: len(assessed), "needing_attention": len(urgent), "items": urgent}
 
 
+def assessed_attention(
+    rows: list[dict[str, Any]],
+    *,
+    assess: Callable[[dict[str, Any]], dict[str, Any]],
+    checked_key: str,
+    healthy_states: tuple[str, ...],
+    sort_key: Callable[[dict[str, Any]], tuple[Any, ...]],
+) -> dict[str, Any]:
+    """Assess every row and rank the urgent ones worst-first.
+
+    Every register's attention sweep is the same three steps over
+    its own assessment: judge all in-service rows, drop the
+    states that need no action, and rank what remains by the
+    severity measure only that register knows. Dated assessments
+    bind their day at the call site; undated ones pass directly.
+    """
+    assessed = [assess(row) for row in rows]
+    urgent = [row for row in assessed if row["state"] not in healthy_states]
+    urgent.sort(key=sort_key)
+    return attention_summary(checked_key, assessed, urgent)
+
+
 def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[str, Any]:
     """Identity block every component assessment starts with.
 
@@ -222,3 +245,63 @@ def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[s
         type_key: row[type_key],
         "condition": int(row["condition"]),
     }
+
+
+def attention_on(
+    store: Store,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    as_of: str,
+    *,
+    checked_key: str,
+    healthy_states: tuple[str, ...],
+    sort_key: Callable[[dict[str, Any]], tuple[Any, ...]],
+) -> dict[str, Any]:
+    """Attention sweep over a register's latest-reading rows on a day.
+
+    Dated registers all fetch their latest rows and bind the
+    assessment day the same way; only the ranking is their own.
+    """
+    return assessed_attention(
+        store.fetch_all(latest_sql, (None, None)),
+        assess=lambda row: assess(row, as_of),
+        checked_key=checked_key,
+        healthy_states=healthy_states,
+        sort_key=sort_key,
+    )
+
+
+def margin_or_zero(row: dict[str, Any], margin_key: str) -> float:
+    """Severity margin for attention ranking, zero when unmeasured.
+
+    Attention sweeps rank worst margin first; a register with no
+    reading has no margin, and ranking it at zero keeps it behind
+    every measured failure without inventing a severity for it.
+    """
+    margin = row[margin_key]
+    return float(margin) if margin is not None else 0.0
+
+
+def life_fields(age_years: float, design_life_years: int) -> dict[str, Any]:
+    """Age and remaining-life fields every dated assessment reports.
+
+    Registers state design life in whole years and age from the
+    installation day; the rounding and the subtraction are the
+    same judgement in each, so they are made once here.
+    """
+    return {
+        "age_years": round(age_years, 2),
+        "remaining_life_years": round(design_life_years - age_years, 2),
+    }
+
+
+def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
+    """Age of one register entry on a stated day, in years.
+
+    Assessments judge remaining life from the day the entry was
+    installed or laid, so the day count and its year length are
+    stated once rather than re-derived per register.
+    """
+    start = parse_date(str(row[start_field]), start_field)
+    day = parse_date(as_of, "as_of")
+    return (day - start).days / 365.25

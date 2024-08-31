@@ -16,7 +16,7 @@ from typing import Any
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
-    attention_summary,
+    attention_on,
     component_values,
     in_service_row,
     reading_values,
@@ -189,8 +189,12 @@ def sensor_assessment(store: Store, sensor_id: int, *, as_of: str) -> dict[str, 
 
 def sensor_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Sensors whose data should not be trusted yet, most overdue first."""
-    rows = store.fetch_all(_LATEST_HEALTH_SQL, (None, None))
-    assessed = [_assess(row, as_of) for row in rows]
-    urgent = [row for row in assessed if row["state"] not in ("healthy", "no_reading")]
-    urgent.sort(key=lambda row: (-int(row["calibration_overdue_days"]), int(row["sensor_id"])))
-    return attention_summary("sensors_checked", assessed, urgent)
+    return attention_on(
+        store,
+        _LATEST_HEALTH_SQL,
+        _assess,
+        as_of,
+        checked_key="sensors_checked",
+        healthy_states=("healthy", "no_reading"),
+        sort_key=lambda row: (-int(row["calibration_overdue_days"]), int(row["sensor_id"])),
+    )

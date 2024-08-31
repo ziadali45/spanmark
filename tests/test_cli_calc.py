@@ -1,0 +1,260 @@
+"""Screening calculations through the CLI: flags in, verdict out."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from spanmark.cli import main
+
+
+def _calc(db: Path, *argv: str) -> int:
+    return main(["--db", str(db), "--json", "calc", *argv])
+
+
+def test_calc_wind_acceptable_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "wind",
+        "--design-wind-speed-m-s",
+        "25",
+        "--deck-depth-m",
+        "3",
+        "--deck-width-m",
+        "12",
+        "--drag-coefficient",
+        "1.3",
+        "--natural-frequency-hz",
+        "2",
+        "--mass-per-m-kg",
+        "20000",
+        "--log-decrement",
+        "0.05",
+        "--critical-flutter-speed-m-s",
+        "80",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["state"] == "acceptable"
+    assert answer["flutter_margin"] == pytest.approx(3.2)
+    assert answer["lock_in_speed_m_s"] == pytest.approx(40.0)
+
+
+def test_calc_wind_refuses_impossible_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "wind",
+        "--design-wind-speed-m-s",
+        "25",
+        "--deck-depth-m",
+        "-3",
+        "--deck-width-m",
+        "12",
+        "--drag-coefficient",
+        "1.3",
+        "--natural-frequency-hz",
+        "2",
+        "--mass-per-m-kg",
+        "20000",
+        "--log-decrement",
+        "0.05",
+        "--critical-flutter-speed-m-s",
+        "80",
+    )
+    assert code == 2
+    assert "deck_depth_m" in capsys.readouterr().err
+
+
+def test_calc_thermal_joint_travel(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "thermal",
+        "--material",
+        "steel",
+        "--length-m",
+        "120",
+        "--min-temperature-c",
+        "-10",
+        "--max-temperature-c",
+        "35",
+        "--installed-at-c",
+        "15",
+        "--joint-capacity-mm",
+        "80",
+        "--gradient-c",
+        "10",
+        "--elastic-modulus-gpa",
+        "200",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    # 12e-6 per degree over 120 m and a 45-degree swing is 64.8 mm.
+    assert answer["movement_range_mm"] == pytest.approx(64.8)
+    assert answer["state"] == "acceptable"
+
+
+def test_calc_ice_thrust_against_capacity(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "ice",
+        "--pier-width-m",
+        "3",
+        "--ice-thickness-m",
+        "0.6",
+        "--nose-factor",
+        "0.5",
+        "--pier-capacity-kn",
+        "2000",
+        "--abrasion-depth-mm",
+        "10",
+        "--concrete-strength-mpa",
+        "40",
+        "--water-level-range-m",
+        "1.5",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    # 1500 kPa over 3 m by 0.6 m at half pressure for the nose.
+    assert answer["crushing_thrust_kn"] == pytest.approx(1350.0)
+    assert answer["state"] == "acceptable"
+
+
+def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "navigation",
+        "--soffit-elevation-m",
+        "18",
+        "--highest-water-level-m",
+        "4",
+        "--vessel-air-draft-m",
+        "12",
+        "--channel-width-m",
+        "90",
+        "--vessel-beam-m",
+        "15",
+        "--vessel-tonnes",
+        "20000",
+        "--transit-speed-m-s",
+        "2",
+        "--pier-capacity-mn",
+        "80",
+        "--stopping-distance-m",
+        "2",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["air_draft_clearance_m"] == pytest.approx(2.0)
+    assert answer["channel_beam_ratio"] == pytest.approx(6.0)
+    assert answer["state"] == "acceptable"
+
+
+def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "pedestrian",
+        "--vertical-frequency-hz",
+        "5.5",
+        "--lateral-frequency-hz",
+        "2.5",
+        "--deck-mass-kg",
+        "180000",
+        "--crowd-count",
+        "120",
+        "--damping-ratio",
+        "0.01",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["in_walking_band"] is False
+    assert answer["modal_mass_kg"] == pytest.approx(90_000.0)
+    assert answer["state"] == "acceptable"
+
+
+def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "seismic",
+        "--peak-ground-acceleration-g",
+        "0.2",
+        "--period-s",
+        "0.5",
+        "--soil-factor",
+        "1.2",
+        "--seismic-weight-kn",
+        "40000",
+        "--yield-displacement-mm",
+        "25",
+        "--seat-width-mm",
+        "400",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    # Plateau spectrum: 2.5 times 0.2 g times the 1.2 soil factor.
+    assert answer["spectral_acceleration_g"] == pytest.approx(0.6)
+    assert answer["base_shear_kn"] == pytest.approx(24_000.0)
+    assert answer["state"] == "yielding_expected"
+
+
+def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "freeboard",
+        "--soffit-elevation-m",
+        "14",
+        "--design-flood-elevation-m",
+        "11",
+        "--approach-velocity-m-s",
+        "2",
+        "--pier-area-m2",
+        "18",
+        "--debris-area-m2",
+        "6",
+        "--waterway-area-m2",
+        "240",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["nominal_freeboard_m"] == pytest.approx(3.0)
+    assert answer["blockage_pct"] == pytest.approx(10.0)
+    assert answer["effective_freeboard_m"] < answer["nominal_freeboard_m"]
+    assert answer["state"] == "clear"
+
+
+def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "durability",
+        "--cover-mm",
+        "45",
+        "--carbonation-depth-mm",
+        "12",
+        "--age-years",
+        "25",
+        "--surface-chloride-pct",
+        "0.8",
+        "--diffusion-mm2-year",
+        "30",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    # Carbonation front grows with root age: 12 mm at 25 years
+    # reaches 45 mm cover at (45/12)^2 * 25 = 351.6 years.
+    assert answer["carbonation_arrival_age_years"] == pytest.approx(351.56, abs=0.1)
+    assert answer["governing_route"] in ("carbonation", "chloride")
+    assert answer["remaining_years"] > 0
