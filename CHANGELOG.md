@@ -5,6 +5,8 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.7.0] - 2024-12-27
+
 ### Added
 
 - Dehumidification register for plant drying enclosed steel:
