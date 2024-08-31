@@ -17,21 +17,22 @@ from typing import Any
 from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
+    age_years_on,
     assessed_identity,
-    attention_summary,
+    attention_on,
     component_values,
     in_service_row,
+    life_fields,
+    margin_or_zero,
     reading_values,
     record_reading,
     transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    life_due_on,
     parse_date,
     require_choice,
     require_finite_range,
-    require_horizon_years,
     require_int_range,
     require_positive,
     require_text,
@@ -156,9 +157,7 @@ ORDER BY b.code, l.code
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
-    laid = parse_date(str(row["laid_on"]), "laid_on")
-    day = parse_date(as_of, "as_of")
-    age_years = (day - laid).days / 365.25
+    age_years = age_years_on(row, as_of, "laid_on")
     design_life = int(row["design_life_years"])
     required = float(row["required_skid"])
     skid = row["skid_resistance"]
@@ -185,9 +184,8 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
             "area_m2": float(row["area_m2"]),
             "thickness_mm": float(row["thickness_mm"]),
             "laid_on": row["laid_on"],
-            "age_years": round(age_years, 2),
+            **life_fields(age_years, design_life),
             "design_life_years": design_life,
-            "remaining_life_years": round(design_life - age_years, 2),
             "required_skid": required,
             "skid_resistance": float(skid) if skid is not None else None,
             "skid_margin": round(float(skid) - required, 1) if skid is not None else None,
@@ -207,17 +205,19 @@ def layer_assessment(store: Store, layer_id: int, *, as_of: str) -> dict[str, An
 
 def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Layers failing skid, rut, bond, or life limits, worst skid first."""
-    rows = store.fetch_all(_LATEST_SURVEY_SQL, (None, None))
-    assessed = [_assess(row, as_of) for row in rows]
-    urgent = [row for row in assessed if row["state"] not in ("sound", "no_reading")]
-    urgent.sort(
-        key=lambda row: (
-            float(row["skid_margin"]) if row["skid_margin"] is not None else 0.0,
+    return attention_on(
+        store,
+        _LATEST_SURVEY_SQL,
+        _assess,
+        as_of,
+        checked_key="layers_checked",
+        healthy_states=("sound", "no_reading"),
+        sort_key=lambda row: (
+            margin_or_zero(row, "skid_margin"),
             -float(row["rut_depth_mm"] or 0.0),
             int(row["layer_id"]),
-        )
+        ),
     )
-    return attention_summary("layers_checked", assessed, urgent)
 
 
 def resurfacing_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
@@ -229,24 +229,19 @@ def resurfacing_programme(store: Store, *, as_of: str, horizon_years: int = 10) 
     not wait for its birthday, so those layers fall due at once
     and their money lands in the current year.
     """
-    horizon_years = require_horizon_years(horizon_years)
-    horizon_end = life_due_on(as_of, "as_of", horizon_years)
-    rows = store.fetch_all(_LATEST_SURVEY_SQL, (None, None))
-    items: list[dict[str, Any]] = []
-    for row in rows:
-        assessed = _assess(row, as_of)
-        life_due = life_due_on(str(row["laid_on"]), "laid_on", int(row["design_life_years"]))
-        failed = assessed["state"] in (
-            "skid_deficient",
-            "rutting_alert",
-            "delamination_alert",
-        )
-        if not failed and life_due > horizon_end:
-            continue
-        rate = RESURFACE_CENTS_PER_M2[str(row["surface_type"])]
-        assessed["resurface_due_on"] = as_of if failed else life_due
-        assessed["resurface_cents"] = round(float(row["area_m2"]) * rate)
-        items.append(assessed)
-    items.sort(key=lambda item: (str(item["resurface_due_on"]), int(item["layer_id"])))
-    total, by_year = planning.costed_by_year(items, "resurface_due_on", "resurface_cents")
-    return planning.programme_summary(as_of, horizon_years, "layers_due", items, total, by_year)
+    return planning.register_programme(
+        store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=_assess,
+        failed_states=("skid_deficient", "rutting_alert", "delamination_alert"),
+        start_field="laid_on",
+        life_field="design_life_years",
+        due_key="resurface_due_on",
+        cents_key="resurface_cents",
+        cost_cents=lambda row: round(
+            float(row["area_m2"]) * RESURFACE_CENTS_PER_M2[str(row["surface_type"])]
+        ),
+        id_key="layer_id",
+        summary_key="layers_due",
+    )

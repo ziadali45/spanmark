@@ -8,6 +8,7 @@ migration so an existing database and a fresh one converge.
 from __future__ import annotations
 
 from spanmark.schema_components import COMPONENT_MIGRATIONS
+from spanmark.schema_shape import component_migration
 
 MIGRATIONS: tuple[tuple[int, str], ...] = (
     (
@@ -266,119 +267,70 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX idx_scour_bridge ON scour_readings(bridge_id, measured_on);
         """,
     ),
-    (
+    component_migration(
         8,
-        """
-        CREATE TABLE expansion_joints (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            location TEXT NOT NULL,
-            joint_type TEXT NOT NULL,
-            movement_capacity_mm REAL NOT NULL,
-            installed_on TEXT NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE joint_readings (
-            id INTEGER PRIMARY KEY,
-            joint_id INTEGER NOT NULL REFERENCES expansion_joints(id),
-            measured_on TEXT NOT NULL,
-            gap_mm REAL NOT NULL,
-            temperature_c REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_joints_bridge ON expansion_joints(bridge_id, status);
-        CREATE INDEX idx_joint_readings_joint ON joint_readings(joint_id, measured_on);
-        """,
+        "expansion_joints",
+        "joint_readings",
+        "joint_id",
+        (
+            "location TEXT NOT NULL",
+            "joint_type TEXT NOT NULL",
+            "movement_capacity_mm REAL NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        ("gap_mm REAL NOT NULL", "temperature_c REAL NOT NULL"),
+        "idx_joints_bridge",
+        "idx_joint_readings_joint",
     ),
-    (
+    component_migration(
         9,
-        """
-        CREATE TABLE bearings (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            location TEXT NOT NULL,
-            bearing_type TEXT NOT NULL,
-            installed_on TEXT NOT NULL,
-            design_life_years INTEGER NOT NULL,
-            vertical_capacity_kn REAL NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE bearing_readings (
-            id INTEGER PRIMARY KEY,
-            bearing_id INTEGER NOT NULL REFERENCES bearings(id),
-            measured_on TEXT NOT NULL,
-            offset_mm REAL NOT NULL,
-            rotation_mrad REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_bearings_bridge ON bearings(bridge_id, status);
-        CREATE INDEX idx_bearing_readings_bearing
-            ON bearing_readings(bearing_id, measured_on);
-        """,
+        "bearings",
+        "bearing_readings",
+        "bearing_id",
+        (
+            "location TEXT NOT NULL",
+            "bearing_type TEXT NOT NULL",
+            "installed_on TEXT NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "vertical_capacity_kn REAL NOT NULL",
+        ),
+        ("offset_mm REAL NOT NULL", "rotation_mrad REAL NOT NULL"),
+        "idx_bearings_bridge",
+        "idx_bearing_readings_bearing",
     ),
-    (
+    component_migration(
         10,
-        """
-        CREATE TABLE coatings (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            zone TEXT NOT NULL,
-            system TEXT NOT NULL,
-            applied_on TEXT NOT NULL,
-            expected_life_years INTEGER NOT NULL,
-            area_m2 REAL NOT NULL,
-            dry_film_um INTEGER NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE coating_readings (
-            id INTEGER PRIMARY KEY,
-            coating_id INTEGER NOT NULL REFERENCES coatings(id),
-            measured_on TEXT NOT NULL,
-            breakdown_pct REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_coatings_bridge ON coatings(bridge_id, status);
-        CREATE INDEX idx_coating_readings_coating
-            ON coating_readings(coating_id, measured_on);
-        """,
+        "coatings",
+        "coating_readings",
+        "coating_id",
+        (
+            "zone TEXT NOT NULL",
+            "system TEXT NOT NULL",
+            "applied_on TEXT NOT NULL",
+            "expected_life_years INTEGER NOT NULL",
+            "area_m2 REAL NOT NULL",
+            "dry_film_um INTEGER NOT NULL",
+        ),
+        ("breakdown_pct REAL NOT NULL",),
+        "idx_coatings_bridge",
+        "idx_coating_readings_coating",
     ),
-    (
+    component_migration(
         11,
-        """
-        CREATE TABLE drainage_assets (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            kind TEXT NOT NULL,
-            location TEXT NOT NULL,
-            catchment_m2 REAL NOT NULL,
-            runoff_coefficient REAL NOT NULL,
-            capacity_l_s REAL NOT NULL,
-            installed_on TEXT NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE drainage_readings (
-            id INTEGER PRIMARY KEY,
-            drainage_id INTEGER NOT NULL REFERENCES drainage_assets(id),
-            measured_on TEXT NOT NULL,
-            blockage_pct REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_drainage_bridge ON drainage_assets(bridge_id, status);
-        CREATE INDEX idx_drainage_readings_asset
-            ON drainage_readings(drainage_id, measured_on);
-        """,
+        "drainage_assets",
+        "drainage_readings",
+        "drainage_id",
+        (
+            "kind TEXT NOT NULL",
+            "location TEXT NOT NULL",
+            "catchment_m2 REAL NOT NULL",
+            "runoff_coefficient REAL NOT NULL",
+            "capacity_l_s REAL NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        ("blockage_pct REAL NOT NULL",),
+        "idx_drainage_bridge",
+        "idx_drainage_readings_asset",
     ),
     (
         12,
@@ -410,64 +362,38 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             ON barrier_impacts(barrier_id, struck_on);
         """,
     ),
-    (
+    component_migration(
         13,
-        """
-        CREATE TABLE stay_cables (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            plane TEXT NOT NULL,
-            anchor_location TEXT NOT NULL,
-            strand_count INTEGER NOT NULL,
-            design_tension_kn REAL NOT NULL,
-            installed_on TEXT NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE cable_readings (
-            id INTEGER PRIMARY KEY,
-            cable_id INTEGER NOT NULL REFERENCES stay_cables(id),
-            measured_on TEXT NOT NULL,
-            tension_kn REAL NOT NULL,
-            broken_wires INTEGER NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_stay_cables_bridge ON stay_cables(bridge_id, status);
-        CREATE INDEX idx_cable_readings_cable
-            ON cable_readings(cable_id, measured_on);
-        """,
+        "stay_cables",
+        "cable_readings",
+        "cable_id",
+        (
+            "plane TEXT NOT NULL",
+            "anchor_location TEXT NOT NULL",
+            "strand_count INTEGER NOT NULL",
+            "design_tension_kn REAL NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        ("tension_kn REAL NOT NULL", "broken_wires INTEGER NOT NULL"),
+        "idx_stay_cables_bridge",
+        "idx_cable_readings_cable",
     ),
-    (
+    component_migration(
         14,
-        """
-        CREATE TABLE fatigue_details (
-            id INTEGER PRIMARY KEY,
-            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
-            code TEXT NOT NULL,
-            location TEXT NOT NULL,
-            detail_category TEXT NOT NULL,
-            stress_range_mpa REAL NOT NULL,
-            cycles_per_year INTEGER NOT NULL,
-            critical_crack_mm REAL NOT NULL,
-            installed_on TEXT NOT NULL,
-            condition INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'in_service',
-            UNIQUE (bridge_id, code)
-        );
-        CREATE TABLE crack_readings (
-            id INTEGER PRIMARY KEY,
-            detail_id INTEGER NOT NULL REFERENCES fatigue_details(id),
-            measured_on TEXT NOT NULL,
-            crack_length_mm REAL NOT NULL,
-            measured_by TEXT NOT NULL
-        );
-        CREATE INDEX idx_fatigue_details_bridge
-            ON fatigue_details(bridge_id, status);
-        CREATE INDEX idx_crack_readings_detail
-            ON crack_readings(detail_id, measured_on);
-        """,
+        "fatigue_details",
+        "crack_readings",
+        "detail_id",
+        (
+            "location TEXT NOT NULL",
+            "detail_category TEXT NOT NULL",
+            "stress_range_mpa REAL NOT NULL",
+            "cycles_per_year INTEGER NOT NULL",
+            "critical_crack_mm REAL NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        ("crack_length_mm REAL NOT NULL",),
+        "idx_fatigue_details_bridge",
+        "idx_crack_readings_detail",
     ),
     *COMPONENT_MIGRATIONS,
 )

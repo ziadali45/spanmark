@@ -29,6 +29,7 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
     "coating": ("coatings", "coating_readings", "coating_id", "breakdown_pct", 5.0),
     "drainage": ("drainage_assets", "drainage_readings", "drainage_id", "blockage_pct", 40.0),
     "cable": ("stay_cables", "cable_readings", "cable_id", "tension_kn", 0.0),
+    "lighting": ("lighting_units", "lighting_readings", "unit_id", "average_lux", 0.0),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
 # A fit needs at least three readings spread over a month before a
@@ -80,6 +81,12 @@ def _series_points(
     if register == "cable":
         cable = store.require_row("stay_cables", component_id)
         threshold = float(cable["design_tension_kn"]) * 1.10
+    if register == "lighting":
+        # Lamps dim toward the illuminance their stretch requires,
+        # which is stated per unit, so the falling average-lux
+        # series aims at that unit's own required value.
+        unit = store.require_row("lighting_units", component_id)
+        threshold = float(unit["required_lux"])
     return points, threshold
 
 

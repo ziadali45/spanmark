@@ -1,0 +1,368 @@
+"""Component-register rows for the demonstration network.
+
+Each group seeds one register entry plus its first reading through
+the same domain creators real data uses, and returns the codes in
+register order so the caller can report exactly what was seeded.
+The seed values are deliberately ordinary: one healthy-ish entry
+per register, measured on the demo inspection day. The shared seed
+context (store, actor, bridge, measurement day and inspector) is
+supplied by the ``_Seed`` context so each call site states only
+the values that make that entry itself.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from spanmark import (
+    anchors,
+    barriers,
+    bearings,
+    cables,
+    cathodic,
+    coatings,
+    dehumidification,
+    drainage,
+    fatigue,
+    fenders,
+    joints,
+    lighting,
+    seismic,
+    sensors,
+    settlement,
+    surfacing,
+    tendons,
+)
+from spanmark.store import Store
+
+MEASURED_ON = "2026-01-20"
+MEASURED_BY = "demo-inspector"
+
+
+class _Seed:
+    """Shared demo context: one bridge, one actor, one inspection day."""
+
+    def __init__(self, store: Store, actor: str, bridge_id: int) -> None:
+        self.store = store
+        self.actor = actor
+        self.bridge_id = bridge_id
+
+    def register(self, creator: Callable[..., dict[str, Any]], **fields: Any) -> dict[str, Any]:
+        """Seed one register entry on the demo bridge."""
+        return creator(self.store, actor=self.actor, bridge_id=self.bridge_id, **fields)
+
+    def reading(self, recorder: Callable[..., dict[str, Any]], **fields: Any) -> dict[str, Any]:
+        """Seed one first reading on the demo inspection day."""
+        return recorder(
+            self.store,
+            actor=self.actor,
+            measured_on=MEASURED_ON,
+            measured_by=MEASURED_BY,
+            **fields,
+        )
+
+
+def seed_deck_components(store: Store, actor: str, bridge_id: int) -> list[str]:
+    """Joint, bearing, coating, drainage, and barrier on the river bridge."""
+    seed = _Seed(store, actor, bridge_id)
+    joint = seed.register(
+        joints.register_joint,
+        code="J-DEMO-1",
+        location="west abutment",
+        joint_type="strip_seal",
+        movement_capacity_mm=80.0,
+        installed_on="2015-06-01",
+        condition=7,
+    )
+    seed.reading(
+        joints.record_reading,
+        joint_id=int(joint["id"]),
+        gap_mm=42.0,
+        temperature_c=8.0,
+    )
+    bearing = seed.register(
+        bearings.register_bearing,
+        code="B-DEMO-1",
+        location="pier 1",
+        bearing_type="pot",
+        installed_on="2005-04-01",
+        design_life_years=30,
+        vertical_capacity_kn=6500.0,
+        condition=6,
+    )
+    seed.reading(
+        bearings.record_offset,
+        bearing_id=int(bearing["id"]),
+        offset_mm=9.0,
+        rotation_mrad=1.5,
+    )
+    coating = seed.register(
+        coatings.register_coating,
+        code="C-DEMO-1",
+        zone="girder webs",
+        system="zinc_rich_epoxy",
+        applied_on="2012-09-01",
+        expected_life_years=20,
+        area_m2=840.0,
+        dry_film_um=240,
+        condition=6,
+    )
+    seed.reading(coatings.record_breakdown, coating_id=int(coating["id"]), breakdown_pct=2.5)
+    gully = seed.register(
+        drainage.register_drainage,
+        code="D-DEMO-1",
+        kind="gully",
+        location="deck chainage 30",
+        catchment_m2=420.0,
+        runoff_coefficient=0.9,
+        capacity_l_s=9.0,
+        installed_on="2015-06-01",
+        condition=7,
+    )
+    seed.reading(drainage.record_blockage, drainage_id=int(gully["id"]), blockage_pct=15.0)
+    barrier = seed.register(
+        barriers.register_barrier,
+        code="P-DEMO-1",
+        side="north",
+        barrier_type="steel_beam",
+        containment="H1",
+        length_m=120.0,
+        height_m=0.75,
+        installed_on="2015-06-01",
+        condition=8,
+    )
+    return [joint["code"], bearing["code"], coating["code"], gully["code"], barrier["code"]]
+
+
+def seed_structural_components(store: Store, actor: str, bridge_id: int) -> list[str]:
+    """Cable, fatigue detail, cathodic system, seismic device, tendon."""
+    seed = _Seed(store, actor, bridge_id)
+    cable = seed.register(
+        cables.register_cable,
+        code="S-DEMO-1",
+        plane="double_edge",
+        anchor_location="deck chainage 42",
+        strand_count=37,
+        design_tension_kn=2100.0,
+        installed_on="2005-04-01",
+        condition=7,
+    )
+    seed.reading(
+        cables.record_tension,
+        cable_id=int(cable["id"]),
+        tension_kn=2180.0,
+        broken_wires=0,
+    )
+    detail = seed.register(
+        fatigue.register_detail,
+        code="F-DEMO-1",
+        location="girder flange splice",
+        detail_category="C",
+        stress_range_mpa=55.0,
+        cycles_per_year=180_000,
+        critical_crack_mm=60.0,
+        installed_on="2005-04-01",
+        condition=7,
+    )
+    seed.reading(fatigue.record_crack, detail_id=int(detail["id"]), crack_length_mm=4.0)
+    system = seed.register(
+        cathodic.register_system,
+        code="CP-DEMO-1",
+        zone="pier 2 splash zone",
+        system_type="galvanic",
+        protected_area_m2=340.0,
+        design_current_a=6.5,
+        anode_life_years=20,
+        installed_on="2018-06-01",
+        condition=7,
+    )
+    seed.reading(
+        cathodic.record_potential,
+        system_id=int(system["id"]),
+        potential_mv=-920.0,
+        current_a=5.8,
+    )
+    device = seed.register(
+        seismic.register_device,
+        code="SD-DEMO-1",
+        location="pier 2 bearing line",
+        device_type="viscous_damper",
+        design_displacement_mm=250.0,
+        force_capacity_kn=1800.0,
+        gap_mm=20.0,
+        installed_on="2019-05-01",
+        condition=8,
+    )
+    seed.reading(
+        seismic.record_movement,
+        device_id=int(device["id"]),
+        displacement_mm=60.0,
+        force_kn=700.0,
+    )
+    tendon = seed.register(
+        tendons.register_tendon,
+        code="T-DEMO-1",
+        location="girder 1 web",
+        duct_type="corrugated_steel",
+        strand_count=12,
+        strand_area_mm2=150.0,
+        ultimate_strength_mpa=1860.0,
+        jacking_force_kn=2400.0,
+        length_m=58.0,
+        grouted_on="2008-06-01",
+        condition=7,
+    )
+    seed.reading(
+        tendons.record_lift_off,
+        tendon_id=int(tendon["id"]),
+        lift_off_force_kn=2100.0,
+        broken_strands=0,
+        grout_void_pct=2.0,
+    )
+    return [cable["code"], detail["code"], system["code"], device["code"], tendon["code"]]
+
+
+def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list[str]:
+    """Settlement point, surfacing, fender, ground anchor, sensor, lighting."""
+    seed = _Seed(store, actor, bridge_id)
+    point = seed.register(
+        settlement.register_point,
+        code="S-DEMO-1",
+        support="pier 2",
+        support_type="pier",
+        baseline_elevation_m=50.0,
+        allowable_settlement_mm=50.0,
+        span_to_adjacent_m=40.0,
+        installed_on="2010-01-01",
+        condition=8,
+    )
+    seed.reading(
+        settlement.record_levelling,
+        point_id=int(point["id"]),
+        elevation_m=49.985,
+        tilt_mm_per_m=0.4,
+    )
+    layer = seed.register(
+        surfacing.register_layer,
+        code="SF-DEMO-1",
+        location="northbound carriageway",
+        surface_type="stone_mastic_asphalt",
+        area_m2=1320.0,
+        thickness_mm=40.0,
+        design_life_years=15,
+        required_skid=50.0,
+        laid_on="2018-06-01",
+        condition=7,
+    )
+    seed.reading(
+        surfacing.record_survey,
+        layer_id=int(layer["id"]),
+        skid_resistance=57.0,
+        rut_depth_mm=7.0,
+        delamination_pct=1.0,
+    )
+    fender = seed.register(
+        fenders.register_fender,
+        code="FD-DEMO-1",
+        location="pier 1 navigation face",
+        fender_type="cone",
+        rated_energy_kj=800.0,
+        rated_reaction_kn=1200.0,
+        rated_deflection_mm=1000.0,
+        design_vessel_tonnes=20_000.0,
+        installed_on="2016-04-01",
+        condition=8,
+    )
+    seed.reading(
+        fenders.record_deflection,
+        fender_id=int(fender["id"]),
+        deflection_mm=420.0,
+        permanent_set_mm=25.0,
+        panel_damage_pct=4.0,
+    )
+    anchor = seed.register(
+        anchors.register_anchor,
+        code="GA-DEMO-1",
+        location="west abutment wing wall",
+        anchor_type="strand",
+        design_load_kn=1000.0,
+        lock_off_load_kn=800.0,
+        free_length_m=12.0,
+        bonded_length_m=8.0,
+        installed_on="2014-09-01",
+        condition=8,
+    )
+    seed.reading(
+        anchors.record_lift_off,
+        anchor_id=int(anchor["id"]),
+        lift_off_load_kn=765.0,
+        head_displacement_mm=7.0,
+        corrosion_pct=2.0,
+    )
+    sensor = seed.register(
+        sensors.register_sensor,
+        code="SHM-DEMO-1",
+        location="midspan deck soffit",
+        sensor_type="accelerometer",
+        sampling_hz=100.0,
+        calibration_interval_months=12,
+        last_calibrated_on="2025-06-01",
+        installed_on="2023-05-01",
+        condition=8,
+    )
+    seed.reading(
+        sensors.record_health,
+        sensor_id=int(sensor["id"]),
+        battery_pct=84.0,
+        completeness_pct=98.5,
+        drift_pct=1.1,
+    )
+    unit = seed.register(
+        lighting.register_unit,
+        code="L-DEMO-1",
+        location="northbound carriageway",
+        lamp_type="led",
+        column_height_m=10.0,
+        wattage_w=120,
+        required_lux=20.0,
+        design_life_years=15,
+        relamp_cost_cents=45_000,
+        installed_on="2018-06-01",
+        condition=7,
+    )
+    seed.reading(
+        lighting.record_survey,
+        unit_id=int(unit["id"]),
+        average_lux=24.0,
+        minimum_lux=14.0,
+        outages=0,
+    )
+    plant = seed.register(
+        dehumidification.register_system,
+        code="DH-DEMO-1",
+        location="box girder cell 3",
+        protected_space="box_girder",
+        capacity_kg_day=120.0,
+        target_rh_pct=40.0,
+        design_life_years=15,
+        renewal_cost_cents=850_000,
+        installed_on="2020-01-01",
+        condition=8,
+    )
+    seed.reading(
+        dehumidification.record_climate,
+        system_id=int(plant["id"]),
+        relative_humidity_pct=35.0,
+        temperature_c=12.0,
+        downtime_hours=4.0,
+    )
+    return [
+        point["code"],
+        layer["code"],
+        fender["code"],
+        anchor["code"],
+        sensor["code"],
+        unit["code"],
+        plant["code"],
+    ]
