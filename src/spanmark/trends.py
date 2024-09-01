@@ -30,6 +30,13 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
     "drainage": ("drainage_assets", "drainage_readings", "drainage_id", "blockage_pct", 40.0),
     "cable": ("stay_cables", "cable_readings", "cable_id", "tension_kn", 0.0),
     "lighting": ("lighting_units", "lighting_readings", "unit_id", "average_lux", 0.0),
+    "dehumidification": (
+        "dehumidification_systems",
+        "dehumidification_readings",
+        "system_id",
+        "relative_humidity_pct",
+        0.0,
+    ),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
 # A fit needs at least three readings spread over a month before a
@@ -87,6 +94,12 @@ def _series_points(
         # series aims at that unit's own required value.
         unit = store.require_row("lighting_units", component_id)
         threshold = float(unit["required_lux"])
+    if register == "dehumidification":
+        # Humidity creeps up as plant capacity fades; the series
+        # aims at the target stated for that protected space, so a
+        # crossing date is when the space stops being held dry.
+        system = store.require_row("dehumidification_systems", component_id)
+        threshold = float(system["target_rh_pct"])
     return points, threshold
 
 

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from spanmark import dehumidification
+from spanmark import dehumidification, trends
 from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
@@ -215,3 +215,25 @@ def test_dehumidification_cli_round_trip(
     assert json.loads(capsys.readouterr().out)["state"] == "corrosion_risk"
     assert run("dehumidification", "programme", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["systems_due"] == 1
+
+
+def test_humidity_trend_projects_crossing_the_target(store: Store) -> None:
+    bridge = make_bridge(store)
+    system = _system(store, int(bridge["id"]))
+    for measured_on, humidity in (
+        ("2024-01-20", 30.0),
+        ("2025-01-20", 33.0),
+        ("2026-01-20", 36.0),
+    ):
+        _climate(
+            store,
+            int(system["id"]),
+            measured_on=measured_on,
+            relative_humidity_pct=humidity,
+        )
+    trend = trends.component_trend(store, "dehumidification", int(system["id"]))
+    assert trend["threshold"] == pytest.approx(40.0)
+    assert trend["slope_per_year"] == pytest.approx(3.0, abs=0.05)
+    assert trend["state"] == "approaching"
+    assert trend["crossing_on"] is not None
+    assert trend["crossing_on"] > "2027-01-01"
