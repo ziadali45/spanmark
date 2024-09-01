@@ -281,11 +281,11 @@ def test_renewal_cashflow_combines_registers(store: Store) -> None:
     result = components.renewal_cashflow(store, as_of="2026-01-01", horizon_years=10)
     assert result["bearings_due"] == 1
     assert result["zones_due"] == 1
-    assert result["total_cents"] == 3_400_000 + 250 * 9_800
-    assert result["by_year"] == {
-        "2025": {
-            "bearings_cents": 3_400_000,
-            "coatings_cents": 250 * 9_800,
-            "total_cents": 3_400_000 + 250 * 9_800,
-        }
-    }
+    assert result["surfacing_due"] == 1
+    assert result["lighting_due"] == 0
+    assert result["dehumidification_due"] == 0
+    assert result["cathodic_due"] == 0
+    assert result["total_cents"] == 24_810_000
+    assert result["by_year"]["2025"]["bearings_cents"] == 3_400_000
+    assert result["by_year"]["2025"]["coatings_cents"] == 250 * 9_800
+    assert sum(entry["total_cents"] for entry in result["by_year"].values()) == 24_810_000
