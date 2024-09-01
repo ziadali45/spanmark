@@ -109,24 +109,60 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
 
 
 def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Combined bearing and recoat spend by year over the horizon."""
-    bearing = bearings.replacement_programme(store, as_of=as_of, horizon_years=horizon_years)
-    coating = coatings.recoat_programme(store, as_of=as_of, horizon_years=horizon_years)
-    years = sorted(set(bearing["by_year_cents"]) | set(coating["by_year_cents"]))
-    by_year = {
-        year: {
-            "bearings_cents": int(bearing["by_year_cents"].get(year, 0)),
-            "coatings_cents": int(coating["by_year_cents"].get(year, 0)),
-            "total_cents": int(bearing["by_year_cents"].get(year, 0))
-            + int(coating["by_year_cents"].get(year, 0)),
+    """Combined component renewal spend by year over the horizon.
+
+    Every register programme already costs its due items by year;
+    planning needs the combined cashflow, so each programme is
+    folded into one table keyed by register, keeping the older
+    bearings/coatings count names existing readers use.
+    """
+    programmes = (
+        (
+            "bearings",
+            "bearings_due",
+            bearings.replacement_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+        (
+            "coatings",
+            "zones_due",
+            coatings.recoat_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+        (
+            "surfacing",
+            "layers_due",
+            surfacing.resurfacing_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+        (
+            "lighting",
+            "units_due",
+            lighting.relamp_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+        (
+            "dehumidification",
+            "systems_due",
+            dehumidification.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+        (
+            "cathodic",
+            "systems_due",
+            cathodic.anode_renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+    )
+    years = sorted(
+        {year for _name, _due, programme in programmes for year in programme["by_year_cents"]}
+    )
+    by_year: dict[str, dict[str, int]] = {}
+    for year in years:
+        entry = {
+            f"{name}_cents": int(programme["by_year_cents"].get(year, 0))
+            for name, _due, programme in programmes
         }
-        for year in years
-    }
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        "bearings_due": bearing["bearings_due"],
-        "zones_due": coating["zones_due"],
-        "total_cents": int(bearing["total_cents"]) + int(coating["total_cents"]),
-        "by_year": by_year,
-    }
+        entry["total_cents"] = sum(entry.values())
+        by_year[year] = entry
+    answer: dict[str, Any] = {"as_of": as_of, "horizon_years": horizon_years}
+    for name, due_key, programme in programmes:
+        answer[f"{name}_due"] = programme[due_key]
+    answer["zones_due"] = answer.pop("coatings_due")
+    answer["total_cents"] = sum(int(programme["total_cents"]) for _n, _d, programme in programmes)
+    answer["by_year"] = by_year
+    return answer
