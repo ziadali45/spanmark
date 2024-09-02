@@ -19,6 +19,7 @@ from spanmark.registers import (
     attention_on,
     component_values,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
@@ -124,20 +125,9 @@ def transition_sensor(store: Store, *, actor: str, sensor_id: int, status: str) 
     return transition_register(store, _SPEC, sensor_id, actor, status)
 
 
-_LATEST_HEALTH_SQL = """
-SELECT s.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.battery_pct AS battery_pct,
-       r.completeness_pct AS completeness_pct, r.drift_pct AS drift_pct
-FROM sensors s
-JOIN bridges b ON b.id = s.bridge_id
-LEFT JOIN sensor_readings r ON r.id = (
-    SELECT r2.id FROM sensor_readings r2
-    WHERE r2.sensor_id = s.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_HEALTH_SQL = latest_reading_sql(
+    _SPEC, "sensor_id", ("battery_pct", "completeness_pct", "drift_pct")
 )
-WHERE s.status = 'in_service' AND (? IS NULL OR s.id = ?)
-ORDER BY b.code, s.code
-"""
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:

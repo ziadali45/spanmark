@@ -19,6 +19,7 @@ from spanmark.registers import (
     assessed_identity,
     component_values,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
@@ -118,21 +119,9 @@ def transition_anchor(store: Store, *, actor: str, anchor_id: int, status: str) 
     return transition_register(store, _SPEC, anchor_id, actor, status)
 
 
-_LATEST_LIFT_OFF_SQL = """
-SELECT a.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.lift_off_load_kn AS lift_off_load_kn,
-       r.head_displacement_mm AS head_displacement_mm,
-       r.corrosion_pct AS corrosion_pct
-FROM ground_anchors a
-JOIN bridges b ON b.id = a.bridge_id
-LEFT JOIN anchor_readings r ON r.id = (
-    SELECT r2.id FROM anchor_readings r2
-    WHERE r2.anchor_id = a.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_LIFT_OFF_SQL = latest_reading_sql(
+    _SPEC, "anchor_id", ("lift_off_load_kn", "head_displacement_mm", "corrosion_pct")
 )
-WHERE a.status = 'in_service' AND (? IS NULL OR a.id = ?)
-ORDER BY b.code, a.code
-"""
 
 
 def _assess(row: dict[str, Any]) -> dict[str, Any]:

@@ -20,6 +20,7 @@ from spanmark.registers import (
     attention_summary,
     component_values,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
@@ -139,20 +140,9 @@ def transition_tendon(store: Store, *, actor: str, tendon_id: int, status: str) 
     return transition_register(store, _SPEC, tendon_id, actor, status)
 
 
-_LATEST_LIFT_OFF_SQL = """
-SELECT t.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.lift_off_force_kn AS lift_off_force_kn,
-       r.broken_strands AS broken_strands, r.grout_void_pct AS grout_void_pct
-FROM tendons t
-JOIN bridges b ON b.id = t.bridge_id
-LEFT JOIN tendon_readings r ON r.id = (
-    SELECT r2.id FROM tendon_readings r2
-    WHERE r2.tendon_id = t.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_LIFT_OFF_SQL = latest_reading_sql(
+    _SPEC, "tendon_id", ("lift_off_force_kn", "broken_strands", "grout_void_pct")
 )
-WHERE t.status = 'in_service' AND (? IS NULL OR t.id = ?)
-ORDER BY b.code, t.code
-"""
 
 
 def _assess(row: dict[str, Any]) -> dict[str, Any]:
