@@ -22,6 +22,7 @@ from spanmark.registers import (
     attention_on,
     component_values,
     in_service_row,
+    latest_reading_sql,
     life_fields,
     margin_or_zero,
     reading_values,
@@ -129,21 +130,9 @@ def transition_system(store: Store, *, actor: str, system_id: int, status: str) 
     return transition_register(store, _SPEC, system_id, actor, status)
 
 
-_LATEST_CLIMATE_SQL = """
-SELECT d.*, b.code AS bridge_code,
-       r.measured_on AS reading_on,
-       r.relative_humidity_pct AS relative_humidity_pct,
-       r.temperature_c AS temperature_c, r.downtime_hours AS downtime_hours
-FROM dehumidification_systems d
-JOIN bridges b ON b.id = d.bridge_id
-LEFT JOIN dehumidification_readings r ON r.id = (
-    SELECT r2.id FROM dehumidification_readings r2
-    WHERE r2.system_id = d.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_CLIMATE_SQL = latest_reading_sql(
+    _SPEC, "system_id", ("relative_humidity_pct", "temperature_c", "downtime_hours")
 )
-WHERE d.status = 'in_service' AND (? IS NULL OR d.id = ?)
-ORDER BY b.code, d.code
-"""
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:

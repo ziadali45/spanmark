@@ -178,6 +178,31 @@ def transition_register(
     )
 
 
+def latest_reading_sql(spec: RegisterSpec, foreign_key: str, columns: tuple[str, ...]) -> str:
+    """Joined latest-reading query for one component register.
+
+    Every register assessment reads the component row, its bridge
+    code, and the newest reading's measured columns; only the
+    tables, foreign key, and column names differ, so the join is
+    stated once here. Table and column names come from the
+    register's own spec and code, never from caller input.
+    """
+    selected = ", ".join(f"r.{column} AS {column}" for column in columns)
+    return f"""
+SELECT c.*, b.code AS bridge_code,
+       r.measured_on AS reading_on, {selected}
+FROM {spec.table} c
+JOIN bridges b ON b.id = c.bridge_id
+LEFT JOIN {spec.readings_table} r ON r.id = (
+    SELECT r2.id FROM {spec.readings_table} r2
+    WHERE r2.{foreign_key} = c.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+WHERE c.status = 'in_service' AND (? IS NULL OR c.id = ?)
+ORDER BY b.code, c.code
+"""
+
+
 def in_service_row(
     store: Store, table: str, component_id: int, latest_sql: str, label: str
 ) -> dict[str, Any]:

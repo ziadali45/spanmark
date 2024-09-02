@@ -22,6 +22,7 @@ from spanmark.registers import (
     attention_on,
     component_values,
     in_service_row,
+    latest_reading_sql,
     life_fields,
     margin_or_zero,
     reading_values,
@@ -140,20 +141,9 @@ def transition_layer(store: Store, *, actor: str, layer_id: int, status: str) ->
     return transition_register(store, _SPEC, layer_id, actor, status)
 
 
-_LATEST_SURVEY_SQL = """
-SELECT l.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.skid_resistance AS skid_resistance,
-       r.rut_depth_mm AS rut_depth_mm, r.delamination_pct AS delamination_pct
-FROM surfacing_layers l
-JOIN bridges b ON b.id = l.bridge_id
-LEFT JOIN surfacing_readings r ON r.id = (
-    SELECT r2.id FROM surfacing_readings r2
-    WHERE r2.layer_id = l.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_SURVEY_SQL = latest_reading_sql(
+    _SPEC, "layer_id", ("skid_resistance", "rut_depth_mm", "delamination_pct")
 )
-WHERE l.status = 'in_service' AND (? IS NULL OR l.id = ?)
-ORDER BY b.code, l.code
-"""
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
