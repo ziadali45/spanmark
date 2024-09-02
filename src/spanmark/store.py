@@ -80,6 +80,8 @@ TABLES = frozenset(
         "lighting_readings",
         "dehumidification_systems",
         "dehumidification_readings",
+        "access_units",
+        "access_readings",
         "audit_log",
     }
 )
