@@ -25,6 +25,7 @@ from spanmark.registers import (
     attention_summary,
     component_values,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
@@ -140,20 +141,7 @@ def transition_system(store: Store, *, actor: str, system_id: int, status: str) 
 # programme conversation before they stop delivering current.
 ANODE_DUE_SOON_DAYS = 730
 
-_LATEST_POTENTIAL_SQL = """
-SELECT cs.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.potential_mv AS potential_mv,
-       r.current_a AS current_a
-FROM cathodic_systems cs
-JOIN bridges b ON b.id = cs.bridge_id
-LEFT JOIN cathodic_readings r ON r.id = (
-    SELECT r2.id FROM cathodic_readings r2
-    WHERE r2.system_id = cs.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
-)
-WHERE cs.status = 'in_service' AND (? IS NULL OR cs.id = ?)
-ORDER BY b.code, cs.code
-"""
+_LATEST_POTENTIAL_SQL = latest_reading_sql(_SPEC, "system_id", ("potential_mv", "current_a"))
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:

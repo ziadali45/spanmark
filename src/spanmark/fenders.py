@@ -19,6 +19,7 @@ from spanmark.registers import (
     assessed_identity,
     component_values,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
@@ -144,21 +145,9 @@ def berthing_energy_kj(
     return round(0.5 * tonnes * velocity**2 * eccentricity * added_mass * softness, 2)
 
 
-_LATEST_DEFLECTION_SQL = """
-SELECT f.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.deflection_mm AS deflection_mm,
-       r.permanent_set_mm AS permanent_set_mm,
-       r.panel_damage_pct AS panel_damage_pct
-FROM fenders f
-JOIN bridges b ON b.id = f.bridge_id
-LEFT JOIN fender_readings r ON r.id = (
-    SELECT r2.id FROM fender_readings r2
-    WHERE r2.fender_id = f.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_DEFLECTION_SQL = latest_reading_sql(
+    _SPEC, "fender_id", ("deflection_mm", "permanent_set_mm", "panel_damage_pct")
 )
-WHERE f.status = 'in_service' AND (? IS NULL OR f.id = ?)
-ORDER BY b.code, f.code
-"""
 
 
 def _assess(row: dict[str, Any]) -> dict[str, Any]:
