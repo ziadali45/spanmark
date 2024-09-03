@@ -133,6 +133,25 @@ def record_reading(
     )
 
 
+def create_component(
+    store: Store,
+    spec: RegisterSpec,
+    values: dict[str, Any],
+    actor: str,
+    *,
+    label: str | None = None,
+) -> dict[str, Any]:
+    """Register one component under its spec's table and audit words.
+
+    Creation audits against the parent entity — the transition
+    entity where a register's reading entity differs — and the
+    duplicate-code refusal names the spec label unless the
+    register's established wording is shorter, as with joints.
+    """
+    entity = spec.transition_entity or spec.entity
+    return store.create_on_bridge(spec.table, values, actor, entity, label=label or spec.label)
+
+
 def transition_component(
     store: Store,
     table: str,

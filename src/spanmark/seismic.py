@@ -18,6 +18,7 @@ from spanmark.registers import (
     assessed_identity,
     attention_summary,
     component_values,
+    create_component,
     in_service_row,
     latest_reading_sql,
     reading_values,
@@ -75,9 +76,7 @@ def register_device(
         gap_mm=require_finite_range(gap_mm, "gap_mm", 0.0, 1000.0),
         installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
-    return store.create_on_bridge(
-        "seismic_devices", values, actor, "seismic_device", label="seismic device"
-    )
+    return create_component(store, _SPEC, values, actor)
 
 
 def record_movement(

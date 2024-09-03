@@ -21,6 +21,7 @@ from spanmark.registers import (
     assessed_identity,
     attention_on,
     component_values,
+    create_component,
     in_service_row,
     latest_reading_sql,
     life_fields,
@@ -77,9 +78,7 @@ def register_unit(
         relamp_cost_cents=require_cents(relamp_cost_cents, "relamp_cost_cents"),
         installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
-    return store.create_on_bridge(
-        "lighting_units", values, actor, "lighting_unit", label="lighting unit"
-    )
+    return create_component(store, _SPEC, values, actor)
 
 
 def record_survey(

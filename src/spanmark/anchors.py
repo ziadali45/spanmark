@@ -18,6 +18,7 @@ from spanmark.registers import (
     assessed_attention,
     assessed_identity,
     component_values,
+    create_component,
     in_service_row,
     latest_reading_sql,
     reading_values,
@@ -73,9 +74,7 @@ def register_anchor(
         bonded_length_m=require_positive(bonded_length_m, "bonded_length_m", max_value=100.0),
         installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
-    return store.create_on_bridge(
-        "ground_anchors", values, actor, "ground_anchor", label="ground anchor"
-    )
+    return create_component(store, _SPEC, values, actor)
 
 
 def record_lift_off(
