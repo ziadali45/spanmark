@@ -25,6 +25,7 @@ from spanmark.registers import (
     RegisterSpec,
     attention_summary,
     component_values,
+    create_component,
     reading_values,
     record_reading,
     transition_register,
@@ -95,9 +96,7 @@ def register_detail(
         critical_crack_mm=require_positive(critical_crack_mm, "critical_crack_mm"),
         installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
-    return store.create_on_bridge(
-        "fatigue_details", values, actor, "fatigue_detail", label="fatigue detail"
-    )
+    return create_component(store, _SPEC, values, actor)
 
 
 def record_crack(

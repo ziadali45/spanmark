@@ -24,6 +24,7 @@ from spanmark.registers import (
     assessed_identity,
     attention_summary,
     component_values,
+    create_component,
     in_service_row,
     latest_reading_sql,
     reading_values,
@@ -94,9 +95,7 @@ def register_system(
         anode_life_years=require_int_range(anode_life_years, "anode_life_years", 1, 60),
         installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
-    return store.create_on_bridge(
-        "cathodic_systems", values, actor, "cathodic_system", label="cathodic system"
-    )
+    return create_component(store, _SPEC, values, actor)
 
 
 def record_potential(
