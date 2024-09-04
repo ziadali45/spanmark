@@ -46,51 +46,91 @@ def _coating_states(store: Store, as_of: str) -> list[dict[str, Any]]:
     return list(programme["items"])
 
 
+def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, Any]], str], ...]:
+    """Urgent rows per register with the answer's count key.
+
+    Bearings, coatings, and cables keep their older "_urgent"
+    count naming so existing readers do not break; every other
+    register counts what needs attention. Bearings and coatings
+    are filtered from their renewal programmes because their
+    urgent states are programme states, not attention states.
+    """
+    dated = (
+        ("fatigue", fatigue.fatigue_attention),
+        ("cathodic", cathodic.cathodic_attention),
+        ("surfacing", surfacing.surfacing_attention),
+        ("sensors", sensors.sensor_attention),
+        ("lighting", lighting.lighting_attention),
+        ("dehumidification", dehumidification.dehumidification_attention),
+    )
+    undated = (
+        ("drainage", drainage.drainage_attention),
+        ("barriers", barriers.barrier_attention),
+        ("seismic", seismic.seismic_attention),
+        ("tendons", tendons.tendon_attention),
+        ("settlement", settlement.settlement_attention),
+        ("fenders", fenders.fender_attention),
+        ("anchors", anchors.anchor_attention),
+    )
+    grouped: list[tuple[str, list[dict[str, Any]], str]] = [
+        (
+            "joints",
+            joints.joints_needing_attention(store, as_of=as_of),
+            "joints_needing_attention",
+        ),
+        (
+            "bearings",
+            [row for row in _bearing_states(store, as_of) if row["state"] in _URGENT],
+            "bearings_urgent",
+        ),
+        (
+            "coatings",
+            [row for row in _coating_states(store, as_of) if row["state"] in _URGENT],
+            "coatings_urgent",
+        ),
+        (
+            "cables",
+            [
+                row
+                for row in cables.cable_attention(store)["items"]
+                if row["state"] in _CABLE_URGENT
+            ],
+            "cables_urgent",
+        ),
+    ]
+    grouped.extend(
+        (name, list(sweep(store, as_of=as_of)["items"]), f"{name}_needing_attention")
+        for name, sweep in dated
+    )
+    grouped.extend(
+        (name, list(sweep(store)["items"]), f"{name}_needing_attention") for name, sweep in undated
+    )
+    order = (
+        "joints",
+        "bearings",
+        "coatings",
+        "cables",
+        "drainage",
+        "barriers",
+        "fatigue",
+        "cathodic",
+        "seismic",
+        "tendons",
+        "settlement",
+        "surfacing",
+        "fenders",
+        "anchors",
+        "sensors",
+        "lighting",
+        "dehumidification",
+    )
+    grouped.sort(key=lambda entry: order.index(entry[0]))
+    return tuple(grouped)
+
+
 def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Urgent component states across registers, grouped by bridge."""
-    joint_rows = joints.joints_needing_attention(store, as_of=as_of)
-    bearing_rows = [row for row in _bearing_states(store, as_of) if row["state"] in _URGENT]
-    coating_rows = [row for row in _coating_states(store, as_of) if row["state"] in _URGENT]
-    cable_rows = [
-        row for row in cables.cable_attention(store)["items"] if row["state"] in _CABLE_URGENT
-    ]
-    drainage_rows = list(drainage.drainage_attention(store)["items"])
-    barrier_rows = list(barriers.barrier_attention(store)["items"])
-    fatigue_rows = list(fatigue.fatigue_attention(store, as_of=as_of)["items"])
-    cathodic_rows = list(cathodic.cathodic_attention(store, as_of=as_of)["items"])
-    seismic_rows = list(seismic.seismic_attention(store)["items"])
-    tendon_rows = list(tendons.tendon_attention(store)["items"])
-    settlement_rows = list(settlement.settlement_attention(store)["items"])
-    surfacing_rows = list(surfacing.surfacing_attention(store, as_of=as_of)["items"])
-    fender_rows = list(fenders.fender_attention(store)["items"])
-    anchor_rows = list(anchors.anchor_attention(store)["items"])
-    sensor_rows = list(sensors.sensor_attention(store, as_of=as_of)["items"])
-    lighting_rows = list(lighting.lighting_attention(store, as_of=as_of)["items"])
-    dehumidification_rows = list(
-        dehumidification.dehumidification_attention(store, as_of=as_of)["items"]
-    )
-    # Register name, its urgent rows, and the count key the answer
-    # has always used for it; bearings/coatings/cables keep their
-    # older "_urgent" naming so existing readers do not break.
-    grouped = (
-        ("joints", joint_rows, "joints_needing_attention"),
-        ("bearings", bearing_rows, "bearings_urgent"),
-        ("coatings", coating_rows, "coatings_urgent"),
-        ("cables", cable_rows, "cables_urgent"),
-        ("drainage", drainage_rows, "drainage_needing_attention"),
-        ("barriers", barrier_rows, "barriers_needing_attention"),
-        ("fatigue", fatigue_rows, "fatigue_needing_attention"),
-        ("cathodic", cathodic_rows, "cathodic_needing_attention"),
-        ("seismic", seismic_rows, "seismic_needing_attention"),
-        ("tendons", tendon_rows, "tendons_needing_attention"),
-        ("settlement", settlement_rows, "settlement_needing_attention"),
-        ("surfacing", surfacing_rows, "surfacing_needing_attention"),
-        ("fenders", fender_rows, "fenders_needing_attention"),
-        ("anchors", anchor_rows, "anchors_needing_attention"),
-        ("sensors", sensor_rows, "sensors_needing_attention"),
-        ("lighting", lighting_rows, "lighting_needing_attention"),
-        ("dehumidification", dehumidification_rows, "dehumidification_needing_attention"),
-    )
+    grouped = _urgent_rows(store, as_of)
     by_bridge: dict[int, dict[str, Any]] = {}
     for register, rows, _count_key in grouped:
         for row in rows:
