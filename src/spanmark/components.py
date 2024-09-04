@@ -148,6 +148,74 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     return answer
 
 
+# How heavily one urgent component state weighs in a bridge's
+# risk ranking. States that threaten closure or load capacity
+# outweigh states that threaten durability, which outweigh
+# states that only say the evidence is stale.
+_STATE_WEIGHTS = {
+    "closure_risk": 50,
+    "over_open": 40,
+    "wire_breaks": 40,
+    "over_tensioned": 35,
+    "offset_alert": 30,
+    "under_tensioned": 25,
+    "breakdown_alert": 20,
+    "corrosion_risk": 20,
+    "overdue": 15,
+    "above_target": 10,
+    "plant_unreliable": 10,
+}
+_DEFAULT_STATE_WEIGHT = 10
+
+
+def bridge_component_risk(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Bridges ranked by weighted urgent component states.
+
+    A bridge with one closure-risk joint outranks a bridge with
+    several stale readings: the weights make severity, not raw
+    count, decide where the next inspection crew goes. Each
+    bridge entry names its heaviest state so the ranking can be
+    challenged state by state, not just trusted as a number.
+    """
+    grouped = _urgent_rows(store, as_of)
+    bridges: dict[int, dict[str, Any]] = {}
+    for register, rows, _count_key in grouped:
+        for row in rows:
+            bridge_id = int(row["bridge_id"])
+            entry = bridges.setdefault(
+                bridge_id,
+                {
+                    "bridge_id": bridge_id,
+                    "bridge_code": row.get("bridge_code"),
+                    "risk_score": 0,
+                    "urgent_components": 0,
+                    "registers_affected": [],
+                    "heaviest_state": None,
+                    "heaviest_weight": 0,
+                },
+            )
+            weight = _STATE_WEIGHTS.get(str(row["state"]), _DEFAULT_STATE_WEIGHT)
+            entry["risk_score"] = int(entry["risk_score"]) + weight
+            entry["urgent_components"] = int(entry["urgent_components"]) + 1
+            if register not in entry["registers_affected"]:
+                entry["registers_affected"].append(register)
+            if weight > int(entry["heaviest_weight"]):
+                entry["heaviest_weight"] = weight
+                entry["heaviest_state"] = row["state"]
+    ranked = sorted(
+        bridges.values(),
+        key=lambda entry: (-int(entry["risk_score"]), int(entry["bridge_id"])),
+    )
+    for entry in ranked:
+        entry["registers_affected"] = sorted(entry["registers_affected"])
+    return {
+        "as_of": as_of,
+        "bridges_at_risk": len(ranked),
+        "total_risk_score": sum(int(entry["risk_score"]) for entry in ranked),
+        "bridges": ranked,
+    }
+
+
 def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
     """Combined component renewal spend by year over the horizon.
 
