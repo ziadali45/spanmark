@@ -289,3 +289,15 @@ def test_renewal_cashflow_combines_registers(store: Store) -> None:
     assert result["by_year"]["2025"]["bearings_cents"] == 3_400_000
     assert result["by_year"]["2025"]["coatings_cents"] == 250 * 9_800
     assert sum(entry["total_cents"] for entry in result["by_year"].values()) == 24_810_000
+
+
+def test_bridge_component_risk_weights_severity(store: Store) -> None:
+    bridge_id = _seed(store)
+    result = components.bridge_component_risk(store, as_of="2026-01-01")
+    assert result["bridges_at_risk"] == 1
+    entry = result["bridges"][0]
+    assert entry["bridge_id"] == bridge_id
+    assert entry["urgent_components"] >= 5
+    assert entry["heaviest_weight"] >= 20
+    assert result["total_risk_score"] == entry["risk_score"]
+    assert entry["registers_affected"] == sorted(entry["registers_affected"])
