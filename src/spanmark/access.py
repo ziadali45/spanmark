@@ -12,10 +12,18 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
+    age_years_on,
+    assessed_identity,
+    attention_on,
     component_values,
     create_component,
+    in_service_row,
+    latest_reading_sql,
+    life_fields,
+    margin_or_zero,
     reading_values,
     record_reading,
     transition_register,
@@ -110,3 +118,95 @@ def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> d
     tests of the old boom say nothing about the new steel.
     """
     return transition_register(store, _SPEC, unit_id, actor, status)
+
+
+_LATEST_PROOF_SQL = latest_reading_sql(
+    _SPEC, "unit_id", ("load_test_kg", "deflection_mm", "corrosion_pct")
+)
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    age_years = age_years_on(row, as_of, "installed_on")
+    design_life = int(row["design_life_years"])
+    rated = float(row["rated_load_kg"])
+    reach_mm = float(row["reach_m"]) * 1000.0
+    load = row["load_test_kg"]
+    proof_ratio = float(load) / rated if load is not None else None
+    deflection_ratio = float(row["deflection_mm"]) / reach_mm if load is not None else None
+    corrosion = float(row["corrosion_pct"]) if load is not None else None
+    if load is None:
+        state = "no_proof"
+    elif corrosion is not None and corrosion > CORROSION_GROUND_PCT:
+        state = "grounded_corrosion"
+    elif proof_ratio is not None and proof_ratio < PROOF_RATIO_MIN:
+        state = "under_proved"
+    elif deflection_ratio is not None and deflection_ratio > DEFLECTION_REACH_RATIO_MAX:
+        state = "excess_deflection"
+    elif age_years > design_life:
+        state = "end_of_life"
+    else:
+        state = "proved"
+    assessed = assessed_identity(row, "unit_id", "unit_type")
+    assessed.update(
+        {
+            "location": row["location"],
+            "rated_load_kg": rated,
+            "reach_m": float(row["reach_m"]),
+            "load_test_kg": float(load) if load is not None else None,
+            "proof_ratio": round(proof_ratio, 3) if proof_ratio is not None else None,
+            "proof_margin": (
+                round(proof_ratio - PROOF_RATIO_MIN, 3) if proof_ratio is not None else None
+            ),
+            "deflection_mm": float(row["deflection_mm"]) if load is not None else None,
+            "deflection_reach_ratio": (
+                round(deflection_ratio, 5) if deflection_ratio is not None else None
+            ),
+            "corrosion_pct": corrosion,
+            **life_fields(age_years, design_life),
+            "reading_on": row["reading_on"],
+            "state": state,
+        }
+    )
+    return assessed
+
+
+def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
+    row = in_service_row(store, "access_units", unit_id, _LATEST_PROOF_SQL, "access unit")
+    return _assess(row, as_of)
+
+
+def access_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Units grounded, under-proved, or too flexible, weakest proof first."""
+    return attention_on(
+        store,
+        _LATEST_PROOF_SQL,
+        _assess,
+        as_of,
+        checked_key="units_checked",
+        healthy_states=("proved", "no_proof"),
+        sort_key=lambda row: (margin_or_zero(row, "proof_margin"), int(row["unit_id"])),
+    )
+
+
+def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Units to renew within the horizon, costed by year.
+
+    A unit enters when its design life runs out inside the
+    horizon, or at once when corrosion grounds it or its proof
+    falls short: crews do not wait for a birthday to stop
+    trusting a boom.
+    """
+    return planning.register_programme(
+        store.fetch_all(_LATEST_PROOF_SQL, (None, None)),
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=_assess,
+        failed_states=("grounded_corrosion", "under_proved", "excess_deflection"),
+        start_field="installed_on",
+        life_field="design_life_years",
+        due_key="renewal_due_on",
+        cents_key="renewal_cents",
+        cost_cents=lambda row: int(row["renewal_cost_cents"]),
+        id_key="unit_id",
+        summary_key="units_due",
+    )
