@@ -151,6 +151,8 @@ forward("coating_status", coatings.transition_coating, "actor", "coating_id", "s
 def add_component_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "component")
     _attention_leaf(group, "component_attention", as_of=True)
+    risk = _leaf(group, "risk", "component_risk")
+    _required(risk, "--as-of")
     cashflow = _leaf(group, "cashflow", "component_cashflow")
     _required(cashflow, "--as-of")
     _int_default(cashflow, "--horizon-years", 10)
@@ -160,6 +162,7 @@ def add_component_commands(subparsers: Subparsers) -> None:
 
 
 forward("component_attention", components.component_attention, "as_of")
+forward("component_risk", components.bridge_component_risk, "as_of")
 forward("component_cashflow", components.renewal_cashflow, "as_of", "horizon_years")
 forward("component_trend", trends.component_trend, ".register", ".component_id")
 
