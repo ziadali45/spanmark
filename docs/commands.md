@@ -113,9 +113,10 @@ conflict, invalid state), 2 unusable input or environment.
   — plant drying enclosed steel, relative humidity against the
   target for the protected space, corrosion risk above sixty
   percent, downtime reliability, and the renewal programme.
-- `component attention|cashflow|trend` — urgent components across all
-  registers, combined renewal cashflow, and reading-trend projection
-  to each register's alert threshold.
+- `component attention|risk|cashflow|trend` — urgent components across
+  all registers, bridges ranked by weighted component risk, combined
+  renewal cashflow across every register programme, and reading-trend
+  projection to each register's alert threshold.
 - `planning allocate --budget <amount>` — exact budget allocation over
   draft work orders.
 
