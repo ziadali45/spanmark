@@ -207,17 +207,16 @@ def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> d
     humid or the plant itself unreliable: corrosion does not
     wait for the machine's birthday.
     """
-    return planning.register_programme(
-        store.fetch_all(_LATEST_CLIMATE_SQL, (None, None)),
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_CLIMATE_SQL,
         as_of=as_of,
         horizon_years=horizon_years,
         assess=_assess,
         failed_states=("corrosion_risk", "above_target", "plant_unreliable"),
-        start_field="installed_on",
-        life_field="design_life_years",
         due_key="renewal_due_on",
         cents_key="renewal_cents",
-        cost_cents=lambda row: int(row["renewal_cost_cents"]),
+        cost_field="renewal_cost_cents",
         id_key="system_id",
         summary_key="systems_due",
     )

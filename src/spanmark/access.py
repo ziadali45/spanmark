@@ -196,17 +196,16 @@ def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> d
     falls short: crews do not wait for a birthday to stop
     trusting a boom.
     """
-    return planning.register_programme(
-        store.fetch_all(_LATEST_PROOF_SQL, (None, None)),
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_PROOF_SQL,
         as_of=as_of,
         horizon_years=horizon_years,
         assess=_assess,
         failed_states=("grounded_corrosion", "under_proved", "excess_deflection"),
-        start_field="installed_on",
-        life_field="design_life_years",
         due_key="renewal_due_on",
         cents_key="renewal_cents",
-        cost_cents=lambda row: int(row["renewal_cost_cents"]),
+        cost_field="renewal_cost_cents",
         id_key="unit_id",
         summary_key="units_due",
     )
