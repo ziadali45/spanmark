@@ -201,17 +201,16 @@ def relamp_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     under-lit, or uneven: failed light does not wait for the
     lamp's birthday, so that money lands in the current year.
     """
-    return planning.register_programme(
-        store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_SURVEY_SQL,
         as_of=as_of,
         horizon_years=horizon_years,
         assess=_assess,
         failed_states=("lamp_outage", "under_lit", "uneven_lighting"),
-        start_field="installed_on",
-        life_field="design_life_years",
         due_key="relamp_due_on",
         cents_key="relamp_cents",
-        cost_cents=lambda row: int(row["relamp_cost_cents"]),
+        cost_field="relamp_cost_cents",
         id_key="unit_id",
         summary_key="units_due",
     )
