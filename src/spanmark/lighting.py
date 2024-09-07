@@ -18,13 +18,13 @@ from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
+    assessed_fields,
     assessed_identity,
     attention_on,
     component_values,
     create_component,
     in_service_row,
     latest_reading_sql,
-    life_fields,
     margin_or_zero,
     reading_values,
     record_reading,
@@ -155,18 +155,20 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         state = "acceptable"
     assessed = assessed_identity(row, "unit_id", "lamp_type")
     assessed.update(
-        {
-            "location": row["location"],
-            "required_lux": required,
-            "average_lux": float(average) if average is not None else None,
-            "minimum_lux": float(row["minimum_lux"]) if average is not None else None,
-            "uniformity": uniformity,
-            "lux_margin": margin,
-            "outages": outages,
-            **life_fields(age_years, design_life),
-            "reading_on": row["reading_on"],
-            "state": state,
-        }
+        assessed_fields(
+            row,
+            age_years,
+            design_life,
+            state,
+            {
+                "required_lux": required,
+                "average_lux": float(average) if average is not None else None,
+                "minimum_lux": float(row["minimum_lux"]) if average is not None else None,
+                "uniformity": uniformity,
+                "lux_margin": margin,
+                "outages": outages,
+            },
+        )
     )
     return assessed
 

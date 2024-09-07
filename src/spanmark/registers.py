@@ -339,6 +339,26 @@ def life_fields(age_years: float, design_life_years: int) -> dict[str, Any]:
     }
 
 
+def assessed_fields(
+    row: dict[str, Any],
+    age_years: float,
+    design_life_years: int,
+    state: str,
+    measured: dict[str, Any],
+) -> dict[str, Any]:
+    """Measured fields plus the frame every dated assessment shares.
+
+    Location, remaining life, reading day, and state mean the
+    same thing in each register; the measured values between
+    them are the register's own judgement and arrive as a dict.
+    """
+    fields: dict[str, Any] = {"location": row["location"]}
+    fields.update(measured)
+    fields.update(life_fields(age_years, design_life_years))
+    fields.update({"reading_on": row["reading_on"], "state": state})
+    return fields
+
+
 def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
     """Age of one register entry on a stated day, in years.
 
