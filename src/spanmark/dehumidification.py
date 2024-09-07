@@ -18,12 +18,12 @@ from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
+    assessed_fields,
     assessed_identity,
     attention_on,
     component_values,
     in_service_row,
     latest_reading_sql,
-    life_fields,
     margin_or_zero,
     reading_values,
     record_reading,
@@ -155,19 +155,21 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         state = "dry"
     assessed = assessed_identity(row, "system_id", "protected_space")
     assessed.update(
-        {
-            "location": row["location"],
-            "target_rh_pct": target,
-            "relative_humidity_pct": float(humidity) if humidity is not None else None,
-            "humidity_margin_pct": (
-                round(target - float(humidity), 1) if humidity is not None else None
-            ),
-            "temperature_c": float(row["temperature_c"]) if humidity is not None else None,
-            "downtime_hours": downtime,
-            **life_fields(age_years, design_life),
-            "reading_on": row["reading_on"],
-            "state": state,
-        }
+        assessed_fields(
+            row,
+            age_years,
+            design_life,
+            state,
+            {
+                "target_rh_pct": target,
+                "relative_humidity_pct": float(humidity) if humidity is not None else None,
+                "humidity_margin_pct": (
+                    round(target - float(humidity), 1) if humidity is not None else None
+                ),
+                "temperature_c": float(row["temperature_c"]) if humidity is not None else None,
+                "downtime_hours": downtime,
+            },
+        )
     )
     return assessed
 

@@ -16,13 +16,13 @@ from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
+    assessed_fields,
     assessed_identity,
     attention_on,
     component_values,
     create_component,
     in_service_row,
     latest_reading_sql,
-    life_fields,
     margin_or_zero,
     reading_values,
     record_reading,
@@ -148,24 +148,26 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         state = "proved"
     assessed = assessed_identity(row, "unit_id", "unit_type")
     assessed.update(
-        {
-            "location": row["location"],
-            "rated_load_kg": rated,
-            "reach_m": float(row["reach_m"]),
-            "load_test_kg": float(load) if load is not None else None,
-            "proof_ratio": round(proof_ratio, 3) if proof_ratio is not None else None,
-            "proof_margin": (
-                round(proof_ratio - PROOF_RATIO_MIN, 3) if proof_ratio is not None else None
-            ),
-            "deflection_mm": float(row["deflection_mm"]) if load is not None else None,
-            "deflection_reach_ratio": (
-                round(deflection_ratio, 5) if deflection_ratio is not None else None
-            ),
-            "corrosion_pct": corrosion,
-            **life_fields(age_years, design_life),
-            "reading_on": row["reading_on"],
-            "state": state,
-        }
+        assessed_fields(
+            row,
+            age_years,
+            design_life,
+            state,
+            {
+                "rated_load_kg": rated,
+                "reach_m": float(row["reach_m"]),
+                "load_test_kg": float(load) if load is not None else None,
+                "proof_ratio": round(proof_ratio, 3) if proof_ratio is not None else None,
+                "proof_margin": (
+                    round(proof_ratio - PROOF_RATIO_MIN, 3) if proof_ratio is not None else None
+                ),
+                "deflection_mm": float(row["deflection_mm"]) if load is not None else None,
+                "deflection_reach_ratio": (
+                    round(deflection_ratio, 5) if deflection_ratio is not None else None
+                ),
+                "corrosion_pct": corrosion,
+            },
+        )
     )
     return assessed
 
