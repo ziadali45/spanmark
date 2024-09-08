@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from spanmark import access
+from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
@@ -108,3 +111,37 @@ def test_register_validation_and_retirement(store: Store) -> None:
     with pytest.raises(ValidationError):
         _proof(store, int(unit["id"]))
     assert access.list_units(store, int(bridge["id"]))[0]["code"] == "AU-1"
+
+
+def test_access_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+
+    def run(*argv: str) -> int:
+        return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
+
+    bridge_argv = (
+        "bridge", "add", "--code", "BR-001", "--name", "River", "--route", "R9",
+        "--crossing", "River A", "--year-built", "1985", "--length-m", "120",
+        "--width-m", "11", "--lanes", "2", "--owner", "County",
+    )
+    assert run(*bridge_argv) == 0
+    capsys.readouterr()
+    add_argv = (
+        "access", "add", "1", "--code", "AU-1", "--location", "north fascia rail",
+        "--unit-type", "underbridge_unit", "--rated-load-kg", "500", "--reach-m", "20",
+        "--design-life-years", "25", "--renewal-cost", "450000",
+        "--installed-on", "2020-01-01", "--condition", "7",
+    )
+    assert run(*add_argv) == 0
+    capsys.readouterr()
+    reading_argv = (
+        "access", "reading", "1", "--measured-on", "2025-12-01",
+        "--load-test-kg", "400", "--deflection-mm", "120", "--corrosion-pct", "3",
+        "--measured-by", "sam",
+    )
+    assert run(*reading_argv) == 0
+    capsys.readouterr()
+    assert run("access", "assess", "1", "--as-of", "2026-01-01") == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "under_proved"
+    assert run("access", "programme", "--as-of", "2026-01-01") == 0
+    assert json.loads(capsys.readouterr().out)["units_due"] == 1
