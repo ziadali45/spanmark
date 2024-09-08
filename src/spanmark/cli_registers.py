@@ -9,6 +9,7 @@ derivations stay in the domain layer.
 from __future__ import annotations
 
 from spanmark import (
+    access,
     bearings,
     cathodic,
     coatings,
@@ -433,3 +434,51 @@ forward(
     "as_of",
     "horizon_years",
 )
+
+
+def add_access_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "access")
+    add = _add_leaf(group, "access_add")
+    _required(add, "--code", "--location", "--installed-on", "--renewal-cost")
+    _choice(add, "--unit-type", access.UNIT_TYPES, required=True)
+    _required_float(add, "--rated-load-kg", "--reach-m")
+    _required_int(add, "--design-life-years", "--condition")
+    reading = _reading_leaf(group, "access_reading", "unit_id")
+    _required_float(reading, "--load-test-kg", "--deflection-mm", "--corrosion-pct")
+    _list_leaf(group, "access_list")
+    _assess_leaf(group, "access_assess", "unit_id", as_of=True)
+    _attention_leaf(group, "access_attention", as_of=True)
+    _programme_leaf(group, "access_programme")
+    _status_leaf(group, "access_status", "unit_id", registers.COMPONENT_STATUSES)
+
+
+forward_register_add(
+    "access_add",
+    access.register_unit,
+    "code",
+    "location",
+    "unit_type",
+    "rated_load_kg",
+    "reach_m",
+    "design_life_years",
+    "installed_on",
+    cents={"renewal_cost_cents": "renewal_cost"},
+)
+forward_register_reading(
+    "access_reading",
+    access.record_proof,
+    "unit_id",
+    "load_test_kg",
+    "deflection_mm",
+    "corrosion_pct",
+)
+forward_register_tail(
+    "access",
+    "unit_id",
+    access.list_units,
+    access.unit_assessment,
+    access.access_attention,
+    access.transition_unit,
+    as_of=True,
+)
+forward("access_programme", access.renewal_programme, "as_of", "horizon_years")
