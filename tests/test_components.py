@@ -250,6 +250,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["sensors_needing_attention"] == 0
     assert result["lighting_needing_attention"] == 0
     assert result["dehumidification_needing_attention"] == 0
+    assert result["access_needing_attention"] == 0
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
         {
@@ -271,6 +272,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "sensors": 0,
             "lighting": 0,
             "dehumidification": 0,
+            "access": 0,
             "total": 11,
         }
     ]
@@ -285,6 +287,7 @@ def test_renewal_cashflow_combines_registers(store: Store) -> None:
     assert result["lighting_due"] == 0
     assert result["dehumidification_due"] == 0
     assert result["cathodic_due"] == 0
+    assert result["access_due"] == 0
     assert result["total_cents"] == 24_810_000
     assert result["by_year"]["2025"]["bearings_cents"] == 3_400_000
     assert result["by_year"]["2025"]["coatings_cents"] == 250 * 9_800

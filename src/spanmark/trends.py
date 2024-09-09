@@ -37,6 +37,9 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
         "relative_humidity_pct",
         0.0,
     ),
+    # Access corrosion creeps toward the share that grounds the
+    # unit, so its series aims at that fixed threshold.
+    "access": ("access_units", "access_readings", "unit_id", "corrosion_pct", 10.0),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
 # A fit needs at least three readings spread over a month before a
