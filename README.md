@@ -97,6 +97,7 @@ spanmark --db bridges.db report health 1
 | `sensor` | monitoring sensor calibration, battery, completeness, drift |
 | `lighting` | deck lighting lux surveys, uniformity, outages, relamp programme |
 | `dehumidification` | enclosed-space humidity against target, corrosion risk, plant renewal |
+| `access` | underbridge unit proof load, deflection, corrosion grounding, renewal |
 | `calc` | screening calculations: wind, thermal, ice, navigation, pedestrian, seismic, freeboard, durability |
 
 Run `spanmark <group> <command> --help` for exact flags.

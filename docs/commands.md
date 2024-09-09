@@ -113,6 +113,9 @@ conflict, invalid state), 2 unusable input or environment.
   — plant drying enclosed steel, relative humidity against the
   target for the protected space, corrosion risk above sixty
   percent, downtime reliability, and the renewal programme.
+- `access add|reading|list|assess|attention|programme|status` —
+  underbridge units and gantries, proof load against rated load,
+  deflection against reach, corrosion grounding, and renewal.
 - `component attention|risk|cashflow|trend` — urgent components across
   all registers, bridges ranked by weighted component risk, combined
   renewal cashflow across every register programme, and reading-trend

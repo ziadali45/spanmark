@@ -16,6 +16,7 @@ from collections.abc import Callable
 from typing import Any
 
 from spanmark import (
+    access,
     anchors,
     barriers,
     bearings,
@@ -357,6 +358,25 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         temperature_c=12.0,
         downtime_hours=4.0,
     )
+    gantry = seed.register(
+        access.register_unit,
+        code="AU-DEMO-1",
+        location="north fascia rail",
+        unit_type="underbridge_unit",
+        rated_load_kg=500.0,
+        reach_m=20.0,
+        design_life_years=25,
+        renewal_cost_cents=45_000_000,
+        installed_on="2020-01-01",
+        condition=7,
+    )
+    seed.reading(
+        access.record_proof,
+        unit_id=int(gantry["id"]),
+        load_test_kg=550.0,
+        deflection_mm=120.0,
+        corrosion_pct=3.0,
+    )
     return [
         point["code"],
         layer["code"],
@@ -365,4 +385,5 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         sensor["code"],
         unit["code"],
         plant["code"],
+        gantry["code"],
     ]

@@ -5,6 +5,18 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Access equipment register for underbridge units and gantries:
+  proof readings judged as load against rated capacity,
+  deflection against reach, and corrosion grounding, plus a
+  costed renewal programme; included in component attention,
+  risk ranking, cashflow, quality checks, and corrosion trends.
+- Bridge component risk ranking (`component risk`) weighting
+  urgent states by severity, and combined renewal cashflow now
+  folds in surfacing, lighting, dehumidification, cathodic, and
+  access programmes beside bearings and coatings.
+
 ## [0.7.0] - 2026-12-27
 
 ### Added
