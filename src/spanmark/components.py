@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import (
+    access,
     anchors,
     barriers,
     bearings,
@@ -62,6 +63,7 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
         ("sensors", sensors.sensor_attention),
         ("lighting", lighting.lighting_attention),
         ("dehumidification", dehumidification.dehumidification_attention),
+        ("access", access.access_attention),
     )
     undated = (
         ("drainage", drainage.drainage_attention),
@@ -123,6 +125,7 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
         "sensors",
         "lighting",
         "dehumidification",
+        "access",
     )
     grouped.sort(key=lambda entry: order.index(entry[0]))
     return tuple(grouped)
@@ -161,6 +164,9 @@ _STATE_WEIGHTS = {
     "under_tensioned": 25,
     "breakdown_alert": 20,
     "corrosion_risk": 20,
+    "grounded_corrosion": 30,
+    "under_proved": 25,
+    "excess_deflection": 20,
     "overdue": 15,
     "above_target": 10,
     "plant_unreliable": 10,
@@ -254,6 +260,11 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
             "cathodic",
             "systems_due",
             cathodic.anode_renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+        (
+            "access",
+            "units_due",
+            access.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
     )
     years = sorted(
