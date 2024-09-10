@@ -19,9 +19,9 @@ from spanmark.registers import (
     RegisterSpec,
     age_years_on,
     assessed_identity,
+    assessment_on,
     attention_on,
     component_values,
-    in_service_row,
     latest_reading_sql,
     life_fields,
     margin_or_zero,
@@ -189,8 +189,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def layer_assessment(store: Store, layer_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(store, "surfacing_layers", layer_id, _LATEST_SURVEY_SQL, "surfacing layer")
-    return _assess(row, as_of)
+    return assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, layer_id, as_of)
 
 
 def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:

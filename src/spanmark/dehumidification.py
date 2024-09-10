@@ -20,11 +20,10 @@ from spanmark.registers import (
     age_years_on,
     assessed_fields,
     assessed_identity,
-    attention_on,
+    assessment_on,
     component_values,
-    in_service_row,
+    dated_attention,
     latest_reading_sql,
-    margin_or_zero,
     reading_values,
     record_reading,
     transition_register,
@@ -175,29 +174,20 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(
-        store,
-        "dehumidification_systems",
-        system_id,
-        _LATEST_CLIMATE_SQL,
-        "dehumidification system",
-    )
-    return _assess(row, as_of)
+    return assessment_on(store, _SPEC, _LATEST_CLIMATE_SQL, _assess, system_id, as_of)
 
 
 def dehumidification_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Spaces too humid or plants unreliable, wettest first."""
-    return attention_on(
+    return dated_attention(
         store,
         _LATEST_CLIMATE_SQL,
         _assess,
         as_of,
         checked_key="systems_checked",
         healthy_states=("dry", "no_reading"),
-        sort_key=lambda row: (
-            margin_or_zero(row, "humidity_margin_pct"),
-            int(row["system_id"]),
-        ),
+        margin_key="humidity_margin_pct",
+        id_key="system_id",
     )
 
 
