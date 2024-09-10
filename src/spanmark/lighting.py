@@ -20,10 +20,10 @@ from spanmark.registers import (
     age_years_on,
     assessed_fields,
     assessed_identity,
+    assessment_on,
     attention_on,
     component_values,
     create_component,
-    in_service_row,
     latest_reading_sql,
     margin_or_zero,
     reading_values,
@@ -174,8 +174,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(store, "lighting_units", unit_id, _LATEST_SURVEY_SQL, "lighting unit")
-    return _assess(row, as_of)
+    return assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, unit_id, as_of)
 
 
 def lighting_attention(store: Store, *, as_of: str) -> dict[str, Any]:
