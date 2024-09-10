@@ -315,6 +315,47 @@ def attention_on(
     )
 
 
+def assessment_on(
+    store: Store,
+    spec: RegisterSpec,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    component_id: int,
+    as_of: str,
+) -> dict[str, Any]:
+    """One dated assessment, refusing retired components by label."""
+    row = in_service_row(store, spec.table, component_id, latest_sql, spec.label)
+    return assess(row, as_of)
+
+
+def dated_attention(
+    store: Store,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    as_of: str,
+    *,
+    checked_key: str,
+    healthy_states: tuple[str, ...],
+    margin_key: str,
+    id_key: str,
+) -> dict[str, Any]:
+    """Attention sweep ranked worst margin first, id as tiebreak.
+
+    Every dated register ranks its urgent rows by the margin
+    only it can compute; the sweep, the healthy-state filter,
+    and the tiebreak are the same judgement in each.
+    """
+    return attention_on(
+        store,
+        latest_sql,
+        assess,
+        as_of,
+        checked_key=checked_key,
+        healthy_states=healthy_states,
+        sort_key=lambda row: (margin_or_zero(row, margin_key), int(row[id_key])),
+    )
+
+
 def margin_or_zero(row: dict[str, Any], margin_key: str) -> float:
     """Severity margin for attention ranking, zero when unmeasured.
 

@@ -18,12 +18,11 @@ from spanmark.registers import (
     age_years_on,
     assessed_fields,
     assessed_identity,
-    attention_on,
+    assessment_on,
     component_values,
     create_component,
-    in_service_row,
+    dated_attention,
     latest_reading_sql,
-    margin_or_zero,
     reading_values,
     record_reading,
     transition_register,
@@ -173,20 +172,20 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(store, "access_units", unit_id, _LATEST_PROOF_SQL, "access unit")
-    return _assess(row, as_of)
+    return assessment_on(store, _SPEC, _LATEST_PROOF_SQL, _assess, unit_id, as_of)
 
 
 def access_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Units grounded, under-proved, or too flexible, weakest proof first."""
-    return attention_on(
+    return dated_attention(
         store,
         _LATEST_PROOF_SQL,
         _assess,
         as_of,
         checked_key="units_checked",
         healthy_states=("proved", "no_proof"),
-        sort_key=lambda row: (margin_or_zero(row, "proof_margin"), int(row["unit_id"])),
+        margin_key="proof_margin",
+        id_key="unit_id",
     )
 
 
