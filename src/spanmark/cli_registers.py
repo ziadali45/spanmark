@@ -160,12 +160,16 @@ def add_component_commands(subparsers: Subparsers) -> None:
     trend = _leaf(group, "trend", "component_trend")
     _choice(trend, "register", trends.REGISTERS)
     _ids(trend, "component_id")
+    crossings = _leaf(group, "crossings", "component_crossings")
+    _required(crossings, "--as-of")
+    _int_default(crossings, "--horizon-years", 10)
 
 
 forward("component_attention", components.component_attention, "as_of")
 forward("component_risk", components.bridge_component_risk, "as_of")
 forward("component_cashflow", components.renewal_cashflow, "as_of", "horizon_years")
 forward("component_trend", trends.component_trend, ".register", ".component_id")
+forward("component_crossings", trends.fleet_crossings, "as_of", "horizon_years")
 
 
 def add_drainage_commands(subparsers: Subparsers) -> None:
