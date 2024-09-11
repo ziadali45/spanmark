@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from spanmark import bearings, coatings, joints, trends
+from spanmark import access, bearings, coatings, joints, trends
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
@@ -137,3 +137,48 @@ def test_joint_trend_uses_reference_gap(store: Store) -> None:
 def test_unknown_register_refused(store: Store) -> None:
     with pytest.raises(ValidationError, match="register must be one of"):
         trends.component_trend(store, "sign", 1)
+
+
+def test_fleet_crossings_rank_soonest_first(store: Store) -> None:
+    bridge = make_bridge(store)
+    unit = access.register_unit(
+        store,
+        actor=ACTOR,
+        bridge_id=int(bridge["id"]),
+        code="AU-1",
+        location="north fascia rail",
+        unit_type="underbridge_unit",
+        rated_load_kg=500.0,
+        reach_m=20.0,
+        design_life_years=25,
+        renewal_cost_cents=45_000_000,
+        installed_on="2020-01-01",
+        condition=7,
+    )
+    for measured_on, corrosion in (
+        ("2024-01-20", 4.0),
+        ("2025-01-20", 6.0),
+        ("2026-01-20", 8.0),
+    ):
+        access.record_proof(
+            store,
+            actor=ACTOR,
+            unit_id=int(unit["id"]),
+            measured_on=measured_on,
+            load_test_kg=550.0,
+            deflection_mm=120.0,
+            corrosion_pct=corrosion,
+            measured_by="sam",
+        )
+    result = trends.fleet_crossings(store, as_of="2026-01-20", horizon_years=10)
+    assert result["components_checked"] == 1
+    assert result["insufficient_data"] == 0
+    assert result["crossings_due"] == 1
+    assert result["already_crossed"] == 0
+    assert result["by_register"] == {"access": 1}
+    item = result["items"][0]
+    assert item["code"] == "AU-1"
+    assert item["threshold"] == pytest.approx(10.0)
+    assert "2027-01-01" < item["crossing_on"] < "2028-01-01"
+    with pytest.raises(ValidationError, match="horizon_years"):
+        trends.fleet_crossings(store, as_of="2026-01-20", horizon_years=0)
