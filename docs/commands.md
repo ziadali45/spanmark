@@ -116,10 +116,11 @@ conflict, invalid state), 2 unusable input or environment.
 - `access add|reading|list|assess|attention|programme|status` —
   underbridge units and gantries, proof load against rated load,
   deflection against reach, corrosion grounding, and renewal.
-- `component attention|risk|cashflow|trend` — urgent components across
-  all registers, bridges ranked by weighted component risk, combined
-  renewal cashflow across every register programme, and reading-trend
-  projection to each register's alert threshold.
+- `component attention|risk|cashflow|trend|crossings` — urgent
+  components across all registers, bridges ranked by weighted
+  component risk, combined renewal cashflow across every register
+  programme, reading-trend projection to each register's alert
+  threshold, and fleet threshold crossings inside a horizon.
 - `planning allocate --budget <amount>` — exact budget allocation over
   draft work orders.
 
