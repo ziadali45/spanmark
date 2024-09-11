@@ -188,3 +188,70 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
     else:
         result.update({"state": "stable_or_improving", "crossing_on": None})
     return result
+
+
+def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Components projected to cross their alert threshold in time.
+
+    One trend answers for one component; planning needs the
+    fleet view: every in-service component whose fitted series
+    reaches its register threshold inside the horizon, soonest
+    first, with the already-crossed separated from the merely
+    approaching so overdue work is not hidden inside forecasts.
+    Components with too little history are counted, not fitted,
+    because a crossing date invented from two readings would
+    schedule real money on noise.
+    """
+    if horizon_years < 1 or horizon_years > 50:
+        raise ValidationError("horizon_years must be between 1 and 50")
+    start = parse_date(as_of, "as_of")
+    horizon_end = start.replace(year=start.year + horizon_years)
+    parents = {name: spec[0] for name, spec in _SERIES.items()}
+    parents["joint"] = "expansion_joints"
+    crossings: list[dict[str, Any]] = []
+    checked = 0
+    insufficient = 0
+    for register in REGISTERS:
+        rows = store.fetch_all(
+            f"SELECT id, code, bridge_id FROM {parents[register]} "
+            "WHERE status = 'in_service' ORDER BY id"
+        )
+        for row in rows:
+            checked += 1
+            trend = component_trend(store, register, int(row["id"]))
+            if trend["state"] == "insufficient_data":
+                insufficient += 1
+                continue
+            crossing_on = trend["crossing_on"]
+            if crossing_on is None or str(crossing_on) > horizon_end.isoformat():
+                continue
+            crossings.append(
+                {
+                    "register": register,
+                    "component_id": int(row["id"]),
+                    "code": row["code"],
+                    "bridge_id": int(row["bridge_id"]),
+                    "state": trend["state"],
+                    "crossing_on": crossing_on,
+                    "threshold": trend["threshold"],
+                    "latest_value": trend["latest_value"],
+                    "slope_per_year": trend["slope_per_year"],
+                }
+            )
+    crossings.sort(
+        key=lambda item: (str(item["crossing_on"]), item["register"], item["component_id"])
+    )
+    by_register: dict[str, int] = {}
+    for item in crossings:
+        by_register[item["register"]] = by_register.get(item["register"], 0) + 1
+    return {
+        "as_of": as_of,
+        "horizon_years": horizon_years,
+        "horizon_end": horizon_end.isoformat(),
+        "components_checked": checked,
+        "insufficient_data": insufficient,
+        "crossings_due": len(crossings),
+        "already_crossed": sum(1 for item in crossings if item["state"] == "threshold_reached"),
+        "by_register": by_register,
+        "items": crossings,
+    }
