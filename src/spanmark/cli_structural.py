@@ -43,13 +43,11 @@ from spanmark.cli import (
 
 def add_barrier_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "barrier")
-    add = _add_leaf(group, "barrier_add")
-    _required(add, "--code", "--installed-on")
+    add = _add_leaf(group, "barrier_add", place=None)
     _choice(add, "--side", barriers.SIDES, required=True)
     _choice(add, "--type", barriers.BARRIER_TYPES, required=True)
     _choice(add, "--containment", barriers.CONTAINMENT, required=True)
     _required_float(add, "--length-m", "--height-m")
-    _required_int(add, "--condition")
     impact = _leaf(group, "impact", "barrier_impact")
     _ids(impact, "barrier_id")
     _required(impact, "--struck-on", "--reported-by")
@@ -94,10 +92,9 @@ forward_register_tail(
 
 def add_cable_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "cable")
-    add = _add_leaf(group, "cable_add")
-    _required(add, "--code", "--anchor-location", "--installed-on")
+    add = _add_leaf(group, "cable_add", place="--anchor-location")
     _choice(add, "--plane", cables.CABLE_PLANES, required=True)
-    _required_int(add, "--strand-count", "--condition")
+    _required_int(add, "--strand-count")
     _required_float(add, "--design-tension-kn")
     reading = _reading_leaf(group, "cable_reading", "cable_id")
     _required_float(reading, "--tension-kn")
@@ -135,10 +132,9 @@ forward_register_tail(
 def add_fatigue_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "fatigue")
     add = _add_leaf(group, "fatigue_add")
-    _required(add, "--code", "--location", "--installed-on")
     _choice(add, "--category", tuple(fatigue.DETAIL_CATEGORIES), required=True)
     _required_float(add, "--stress-range-mpa", "--critical-crack-mm")
-    _required_int(add, "--cycles-per-year", "--condition")
+    _required_int(add, "--cycles-per-year")
     reading = _reading_leaf(group, "fatigue_reading", "detail_id")
     _required_float(reading, "--crack-length-mm")
     _list_leaf(group, "fatigue_list")
@@ -170,10 +166,8 @@ forward_register_tail(
 def add_seismic_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "seismic")
     add = _add_leaf(group, "seismic_add")
-    _required(add, "--code", "--location", "--installed-on")
     _choice(add, "--type", seismic.DEVICE_TYPES, required=True)
     _required_float(add, "--design-displacement-mm", "--force-capacity-kn", "--gap-mm")
-    _required_int(add, "--condition")
     reading = _reading_leaf(group, "seismic_reading", "device_id")
     _required_float(reading, "--displacement-mm", "--force-kn")
     _list_leaf(group, "seismic_list")
@@ -205,10 +199,9 @@ forward_register_tail(
 
 def add_tendon_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "tendon")
-    add = _add_leaf(group, "tendon_add")
-    _required(add, "--code", "--location", "--grouted-on")
+    add = _add_leaf(group, "tendon_add", dated="--grouted-on")
     _choice(add, "--duct-type", tendons.DUCT_TYPES, required=True)
-    _required_int(add, "--strand-count", "--condition")
+    _required_int(add, "--strand-count")
     _required_float(
         add,
         "--strand-area-mm2",
@@ -256,8 +249,7 @@ forward_register_tail(
 
 def add_settlement_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "settlement")
-    add = _add_leaf(group, "settlement_add")
-    _required(add, "--code", "--support", "--installed-on")
+    add = _add_leaf(group, "settlement_add", place="--support")
     _choice(add, "--support-type", settlement.SUPPORT_TYPES, required=True)
     _required_float(
         add,
@@ -265,7 +257,6 @@ def add_settlement_commands(subparsers: Subparsers) -> None:
         "--allowable-settlement-mm",
         "--span-to-adjacent-m",
     )
-    _required_int(add, "--condition")
     reading = _reading_leaf(group, "settlement_reading", "point_id")
     _required_float(reading, "--elevation-m", "--tilt-mm-per-m")
     _list_leaf(group, "settlement_list")
@@ -299,7 +290,6 @@ forward_register_tail(
 def add_fender_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "fender")
     add = _add_leaf(group, "fender_add")
-    _required(add, "--code", "--location", "--installed-on")
     _choice(add, "--type", fenders.FENDER_TYPES, required=True)
     _required_float(
         add,
@@ -308,7 +298,6 @@ def add_fender_commands(subparsers: Subparsers) -> None:
         "--rated-deflection-mm",
         "--design-vessel-tonnes",
     )
-    _required_int(add, "--condition")
     reading = _reading_leaf(group, "fender_reading", "fender_id")
     _required_float(reading, "--deflection-mm", "--permanent-set-mm", "--panel-damage-pct")
     _list_leaf(group, "fender_list")
@@ -347,7 +336,6 @@ forward_register_tail(
 def add_anchor_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "anchor")
     add = _add_leaf(group, "anchor_add")
-    _required(add, "--code", "--location", "--installed-on")
     _choice(add, "--type", anchors.ANCHOR_TYPES, required=True)
     _required_float(
         add,
@@ -356,7 +344,6 @@ def add_anchor_commands(subparsers: Subparsers) -> None:
         "--free-length-m",
         "--bonded-length-m",
     )
-    _required_int(add, "--condition")
     reading = _reading_leaf(group, "anchor_reading", "anchor_id")
     _required_float(reading, "--lift-off-load-kn", "--head-displacement-mm", "--corrosion-pct")
     _list_leaf(group, "anchor_list")

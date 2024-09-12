@@ -240,10 +240,27 @@ def _status_leaf(group: Subparsers, command: str, id_name: str, statuses: tuple[
 # one component, and attention/programme views are dated. Declaring
 # each shape once keeps a flag change from landing in one register
 # and missing the others.
-def _add_leaf(group: Subparsers, command: str) -> argparse.ArgumentParser:
-    """Register-add leaf: every component is added to one bridge."""
+def _add_leaf(
+    group: Subparsers,
+    command: str,
+    *,
+    place: str | None = "--location",
+    dated: str = "--installed-on",
+    extra: tuple[str, ...] = (),
+) -> argparse.ArgumentParser:
+    """Register-add leaf with the flags every component carries.
+
+    A component is added to one bridge under a code, at a place,
+    from an installation day, with a condition grade; registers
+    that name their place or day differently pass those flags,
+    a barrier's place is a side choice declared by its group,
+    and extra required text (a renewal cost) rides along here
+    so the shared shape is stated once.
+    """
     add = _leaf(group, "add", command)
     _ids(add, "bridge_id")
+    _required(add, "--code", *([place] if place else []), dated, *extra)
+    _required_int(add, "--condition")
     return add
 
 
