@@ -66,12 +66,10 @@ def add_barrier_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "barrier_add",
     barriers.register_barrier,
-    "code",
-    "side",
     "containment",
     "length_m",
     "height_m",
-    "installed_on",
+    place="side",
     barrier_type="type",
 )
 forward(
@@ -115,12 +113,10 @@ def add_cable_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "cable_add",
     cables.register_cable,
-    "code",
     "plane",
-    "anchor_location",
     "strand_count",
     "design_tension_kn",
-    "installed_on",
+    place="anchor_location",
 )
 forward_register_reading(
     "cable_reading", cables.record_tension, "cable_id", "tension_kn", "broken_wires"
@@ -154,12 +150,9 @@ def add_fatigue_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "fatigue_add",
     fatigue.register_detail,
-    "code",
-    "location",
     "stress_range_mpa",
     "cycles_per_year",
     "critical_crack_mm",
-    "installed_on",
     detail_category="category",
 )
 forward_register_reading("fatigue_reading", fatigue.record_crack, "detail_id", "crack_length_mm")
@@ -192,12 +185,9 @@ def add_seismic_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "seismic_add",
     seismic.register_device,
-    "code",
-    "location",
     "design_displacement_mm",
     "force_capacity_kn",
     "gap_mm",
-    "installed_on",
     device_type="type",
 )
 forward_register_reading(
@@ -238,15 +228,13 @@ def add_tendon_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "tendon_add",
     tendons.register_tendon,
-    "code",
-    "location",
     "duct_type",
     "strand_count",
     "strand_area_mm2",
     "ultimate_strength_mpa",
     "jacking_force_kn",
     "length_m",
-    "grouted_on",
+    dated="grouted_on",
 )
 forward_register_reading(
     "tendon_reading",
@@ -289,13 +277,11 @@ def add_settlement_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "settlement_add",
     settlement.register_point,
-    "code",
-    "support",
     "support_type",
     "baseline_elevation_m",
     "allowable_settlement_mm",
     "span_to_adjacent_m",
-    "installed_on",
+    place="support",
 )
 forward_register_reading(
     "settlement_reading", settlement.record_levelling, "point_id", "elevation_m", "tilt_mm_per_m"
@@ -334,13 +320,10 @@ def add_fender_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "fender_add",
     fenders.register_fender,
-    "code",
-    "location",
     "rated_energy_kj",
     "rated_reaction_kn",
     "rated_deflection_mm",
     "design_vessel_tonnes",
-    "installed_on",
     fender_type="type",
 )
 forward_register_reading(
@@ -385,13 +368,10 @@ def add_anchor_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "anchor_add",
     anchors.register_anchor,
-    "code",
-    "location",
     "design_load_kn",
     "lock_off_load_kn",
     "free_length_m",
     "bonded_length_m",
-    "installed_on",
     anchor_type="type",
 )
 forward_register_reading(

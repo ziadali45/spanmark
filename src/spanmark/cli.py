@@ -74,16 +74,22 @@ def forward_register_add(
     name: str,
     function: Callable[..., Any],
     *fields: str,
+    place: str = "location",
+    dated: str = "installed_on",
     cents: dict[str, str] | None = None,
     **renames: str,
 ) -> None:
-    """Forward a component-register add: actor, bridge, condition.
+    """Forward a component-register add with its shared fields.
 
-    Every register creation carries those three plus its own fields,
-    so groups state only what differs. Keyword order is irrelevant
-    to the domain call, which is what makes one shape serve all.
+    Every register creation carries actor, bridge, code, a place,
+    an installation day, and condition plus its own fields, so
+    groups state only what differs; registers that name their
+    place or day differently (a coating zone, a grouted tendon)
+    pass those names instead. Keyword order is irrelevant to
+    the domain call, which is what makes one shape serve all.
     """
-    forward(name, function, "actor", "bridge_id", *fields, "condition", cents=cents, **renames)
+    shared = ("actor", "bridge_id", "code", place, dated, "condition")
+    forward(name, function, *shared, *fields, cents=cents, **renames)
 
 
 def forward_register_reading(
