@@ -65,9 +65,6 @@ def add_joint_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "joint_add",
     joints.register_joint,
-    "code",
-    "location",
-    "installed_on",
     joint_type="type",
     movement_capacity_mm="capacity_mm",
 )
@@ -98,9 +95,6 @@ def add_bearing_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "bearing_add",
     bearings.register_bearing,
-    "code",
-    "location",
-    "installed_on",
     "design_life_years",
     "vertical_capacity_kn",
     bearing_type="type",
@@ -132,13 +126,12 @@ def add_coating_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "coating_add",
     coatings.register_coating,
-    "code",
-    "zone",
     "system",
-    "applied_on",
     "expected_life_years",
     "area_m2",
     "dry_film_um",
+    place="zone",
+    dated="applied_on",
 )
 forward_register_reading(
     "coating_reading", coatings.record_breakdown, "coating_id", "breakdown_pct"
@@ -190,13 +183,10 @@ def add_drainage_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "drainage_add",
     drainage.register_drainage,
-    "code",
     "kind",
-    "location",
     "catchment_m2",
     "runoff_coefficient",
     "capacity_l_s",
-    "installed_on",
 )
 forward_register_reading(
     "drainage_reading", drainage.record_blockage, "drainage_id", "blockage_pct"
@@ -226,12 +216,10 @@ def add_cathodic_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "cathodic_add",
     cathodic.register_system,
-    "code",
-    "zone",
     "protected_area_m2",
     "design_current_a",
     "anode_life_years",
-    "installed_on",
+    place="zone",
     system_type="type",
 )
 forward_register_reading(
@@ -263,13 +251,11 @@ def add_surfacing_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "surfacing_add",
     surfacing.register_layer,
-    "code",
-    "location",
     "area_m2",
     "thickness_mm",
     "design_life_years",
     "required_skid",
-    "laid_on",
+    dated="laid_on",
     surface_type="type",
 )
 forward_register_reading(
@@ -310,12 +296,9 @@ def add_sensor_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "sensor_add",
     sensors.register_sensor,
-    "code",
-    "location",
     "sampling_hz",
     "calibration_interval_months",
     "last_calibrated_on",
-    "installed_on",
     sensor_type="type",
 )
 forward_register_reading(
@@ -357,13 +340,10 @@ def add_lighting_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "lighting_add",
     lighting.register_unit,
-    "code",
-    "location",
     "column_height_m",
     "wattage_w",
     "required_lux",
     "design_life_years",
-    "installed_on",
     cents={"relamp_cost_cents": "relamp_cost"},
     lamp_type="type",
 )
@@ -406,12 +386,9 @@ def add_dehumidification_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "dehumidification_add",
     dehumidification.register_system,
-    "code",
-    "location",
     "capacity_kg_day",
     "target_rh_pct",
     "design_life_years",
-    "installed_on",
     cents={"renewal_cost_cents": "renewal_cost"},
     protected_space="space",
 )
@@ -459,13 +436,10 @@ def add_access_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "access_add",
     access.register_unit,
-    "code",
-    "location",
     "unit_type",
     "rated_load_kg",
     "reach_m",
     "design_life_years",
-    "installed_on",
     cents={"renewal_cost_cents": "renewal_cost"},
 )
 forward_register_reading(
