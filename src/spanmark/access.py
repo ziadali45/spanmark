@@ -29,13 +29,11 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
     require_cents,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 UNIT_TYPES = ("underbridge_unit", "gantry_platform", "travelling_cradle", "inspection_walkway")
@@ -70,13 +68,13 @@ def register_unit(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         unit_type=require_choice(unit_type, "unit_type", UNIT_TYPES),
         rated_load_kg=require_positive(rated_load_kg, "rated_load_kg", max_value=50_000.0),
         reach_m=require_positive(reach_m, "reach_m", max_value=200.0),
         design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
         renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return create_component(store, _SPEC, values, actor)
 
