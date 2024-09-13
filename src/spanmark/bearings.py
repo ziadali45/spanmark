@@ -30,7 +30,6 @@ from spanmark.validation import (
     require_horizon_years,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 BEARING_TYPES = ("elastomeric", "pot", "spherical", "roller", "rocker", "sliding", "fixed")
@@ -69,9 +68,9 @@ def register_bearing(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         bearing_type=require_choice(bearing_type, "bearing_type", BEARING_TYPES),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
         design_life_years=require_int_range(design_life_years, "design_life_years", 5, 100),
         vertical_capacity_kn=require_positive(
             vertical_capacity_kn, "vertical_capacity_kn", max_value=200_000.0

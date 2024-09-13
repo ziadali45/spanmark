@@ -26,13 +26,7 @@ from spanmark.registers import (
     transition_register,
 )
 from spanmark.store import Store
-from spanmark.validation import (
-    parse_date,
-    require_choice,
-    require_finite_range,
-    require_positive,
-    require_text,
-)
+from spanmark.validation import require_choice, require_finite_range, require_positive
 
 ANCHOR_TYPES = ("strand", "bar", "removable_strand", "double_corrosion_protected")
 # Load loss beyond this share of lock-off means the bonded length
@@ -66,13 +60,13 @@ def register_anchor(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         anchor_type=require_choice(anchor_type, "anchor_type", ANCHOR_TYPES),
         design_load_kn=require_positive(design_load_kn, "design_load_kn", max_value=20_000.0),
         lock_off_load_kn=require_positive(lock_off_load_kn, "lock_off_load_kn", max_value=20_000.0),
         free_length_m=require_positive(free_length_m, "free_length_m", max_value=200.0),
         bonded_length_m=require_positive(bonded_length_m, "bonded_length_m", max_value=100.0),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return create_component(store, _SPEC, values, actor)
 

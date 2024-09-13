@@ -42,12 +42,13 @@ def register_barrier(
         bridge_id,
         code,
         condition,
+        None,
+        installed_on,
         side=require_choice(side, "side", SIDES),
         barrier_type=require_choice(barrier_type, "barrier_type", BARRIER_TYPES),
         containment=require_choice(containment, "containment", CONTAINMENT),
         length_m=require_positive(length_m, "length_m"),
         height_m=require_positive(height_m, "height_m", max_value=3.0),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return store.create_on_bridge("barriers", values, actor, "barrier", label="barrier")
 

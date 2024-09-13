@@ -22,13 +22,7 @@ from spanmark.registers import (
     transition_register,
 )
 from spanmark.store import Store
-from spanmark.validation import (
-    parse_date,
-    require_choice,
-    require_int_range,
-    require_positive,
-    require_text,
-)
+from spanmark.validation import require_choice, require_int_range, require_positive
 
 CABLE_PLANES = ("single_central", "double_edge", "double_inclined", "hanger")
 # Measured tension may drift this far from design before the cable
@@ -59,13 +53,14 @@ def register_cable(
         bridge_id,
         code,
         condition,
+        anchor_location,
+        installed_on,
         plane=require_choice(plane, "plane", CABLE_PLANES),
-        anchor_location=require_text(anchor_location, "anchor_location"),
         strand_count=require_int_range(strand_count, "strand_count", 1, 500),
         design_tension_kn=require_positive(
             design_tension_kn, "design_tension_kn", max_value=100_000.0
         ),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+        place_key="anchor_location",
     )
     return store.create_on_bridge("stay_cables", values, actor, "stay_cable", label="cable")
 
