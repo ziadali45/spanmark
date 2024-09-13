@@ -38,14 +38,33 @@ COMPONENT_TRANSITIONS: dict[str, tuple[str, ...]] = {
 }
 
 
-def component_values(bridge_id: int, code: str, condition: int, **fields: Any) -> dict[str, Any]:
+def component_values(
+    bridge_id: int,
+    code: str,
+    condition: int,
+    place: str | None = None,
+    dated: str | None = None,
+    *,
+    place_key: str = "location",
+    dated_key: str = "installed_on",
+    **fields: Any,
+) -> dict[str, Any]:
     """Validated core values for one component register entry.
 
-    ``fields`` are the register's own already-validated columns.
-    The core keys are written after them so a register field can
-    never shadow the bridge, code, condition, or starting status.
+    Every entry sits somewhere from some day: the place is
+    required text and the day a real date, under whatever names
+    the register gives them (a coating zone, a grouted tendon).
+    A barrier's place is a side choice its own module validates,
+    so it passes no place here. ``fields`` are the register's
+    own already-validated columns; the core keys are written
+    after them so a register field can never shadow the bridge,
+    code, condition, or starting status.
     """
     values = dict(fields)
+    if place is not None:
+        values[place_key] = require_text(place, place_key)
+    if dated is not None:
+        values[dated_key] = parse_date(dated, dated_key).isoformat()
     values.update(
         {
             "bridge_id": bridge_id,
