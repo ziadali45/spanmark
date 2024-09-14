@@ -37,7 +37,6 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 # category -> (A constant in MPa^3, fatigue limit in MPa)
@@ -87,14 +86,14 @@ def register_detail(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         detail_category=require_choice(
             detail_category, "detail_category", tuple(DETAIL_CATEGORIES)
         ),
         stress_range_mpa=require_positive(stress_range_mpa, "stress_range_mpa", max_value=500.0),
         cycles_per_year=require_int_range(cycles_per_year, "cycles_per_year", 1, 10_000_000),
         critical_crack_mm=require_positive(critical_crack_mm, "critical_crack_mm"),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return create_component(store, _SPEC, values, actor)
 

@@ -40,7 +40,6 @@ from spanmark.validation import (
     require_horizon_years,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 SYSTEM_TYPES = ("impressed_current", "galvanic", "hybrid")
@@ -88,12 +87,13 @@ def register_system(
         bridge_id,
         code,
         condition,
-        zone=require_text(zone, "zone"),
+        zone,
+        installed_on,
         system_type=require_choice(system_type, "system_type", SYSTEM_TYPES),
         protected_area_m2=require_positive(protected_area_m2, "protected_area_m2"),
         design_current_a=require_positive(design_current_a, "design_current_a", max_value=500.0),
         anode_life_years=require_int_range(anode_life_years, "anode_life_years", 1, 60),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+        place_key="zone",
     )
     return create_component(store, _SPEC, values, actor)
 

@@ -30,13 +30,11 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
     require_cents,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 PROTECTED_SPACES = ("box_girder", "cable_anchorage", "tower_interior", "saddle_chamber")
@@ -73,13 +71,13 @@ def register_system(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         protected_space=require_choice(protected_space, "protected_space", PROTECTED_SPACES),
         capacity_kg_day=require_positive(capacity_kg_day, "capacity_kg_day", max_value=10_000.0),
         target_rh_pct=require_finite_range(target_rh_pct, "target_rh_pct", 10.0, 80.0),
         design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
         renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return store.create_on_bridge(
         "dehumidification_systems",

@@ -28,7 +28,6 @@ from spanmark.validation import (
     require_horizon_years,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 COATING_SYSTEMS = (
@@ -72,12 +71,14 @@ def register_coating(
         bridge_id,
         code,
         condition,
-        zone=require_text(zone, "zone"),
+        zone,
+        applied_on,
         system=require_choice(system, "system", COATING_SYSTEMS),
-        applied_on=parse_date(applied_on, "applied_on").isoformat(),
         expected_life_years=require_int_range(expected_life_years, "expected_life_years", 1, 60),
         area_m2=require_positive(area_m2, "area_m2"),
         dry_film_um=require_int_range(dry_film_um, "dry_film_um", 20, 2000),
+        place_key="zone",
+        dated_key="applied_on",
     )
     return store.create_on_bridge("coatings", values, actor, "coating", label="coating")
 
