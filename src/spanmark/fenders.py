@@ -25,13 +25,7 @@ from spanmark.registers import (
     transition_register,
 )
 from spanmark.store import Store
-from spanmark.validation import (
-    parse_date,
-    require_choice,
-    require_finite_range,
-    require_positive,
-    require_text,
-)
+from spanmark.validation import require_choice, require_finite_range, require_positive
 
 FENDER_TYPES = ("cone", "cell", "arch", "cylindrical", "pneumatic", "foam_filled")
 # Deflection beyond this share of the rating leaves too little
@@ -65,7 +59,8 @@ def register_fender(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         fender_type=require_choice(fender_type, "fender_type", FENDER_TYPES),
         rated_energy_kj=require_positive(rated_energy_kj, "rated_energy_kj", max_value=100_000.0),
         rated_reaction_kn=require_positive(
@@ -77,7 +72,6 @@ def register_fender(
         design_vessel_tonnes=require_positive(
             design_vessel_tonnes, "design_vessel_tonnes", max_value=1_000_000.0
         ),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return store.create_on_bridge("fenders", values, actor, "fender", label="fender")
 

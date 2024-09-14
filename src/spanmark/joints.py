@@ -28,7 +28,6 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_positive,
-    require_text,
 )
 
 JOINT_TYPES = ("strip_seal", "modular", "finger", "sliding_plate", "asphaltic_plug", "open")
@@ -69,12 +68,12 @@ def register_joint(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         joint_type=require_choice(joint_type, "joint_type", JOINT_TYPES),
         movement_capacity_mm=require_positive(
             movement_capacity_mm, "movement_capacity_mm", max_value=2_000.0
         ),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return store.create_on_bridge(
         "expansion_joints", values, actor, "expansion_joint", label="joint"
