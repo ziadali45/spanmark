@@ -26,13 +26,7 @@ from spanmark.registers import (
     transition_register,
 )
 from spanmark.store import Store
-from spanmark.validation import (
-    parse_date,
-    require_choice,
-    require_finite_range,
-    require_positive,
-    require_text,
-)
+from spanmark.validation import require_choice, require_finite_range, require_positive
 
 DEVICE_TYPES = (
     "viscous_damper",
@@ -65,7 +59,8 @@ def register_device(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         device_type=require_choice(device_type, "device_type", DEVICE_TYPES),
         design_displacement_mm=require_positive(
             design_displacement_mm, "design_displacement_mm", max_value=5000.0
@@ -74,7 +69,6 @@ def register_device(
             force_capacity_kn, "force_capacity_kn", max_value=100_000.0
         ),
         gap_mm=require_finite_range(gap_mm, "gap_mm", 0.0, 1000.0),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return create_component(store, _SPEC, values, actor)
 

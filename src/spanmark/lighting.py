@@ -32,13 +32,11 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
     require_cents,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 LAMP_TYPES = ("led", "sodium", "metal_halide", "fluorescent")
@@ -69,14 +67,14 @@ def register_unit(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         lamp_type=require_choice(lamp_type, "lamp_type", LAMP_TYPES),
         column_height_m=require_positive(column_height_m, "column_height_m", max_value=60.0),
         wattage_w=require_int_range(wattage_w, "wattage_w", 1, 2_000),
         required_lux=require_positive(required_lux, "required_lux", max_value=500.0),
         design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
         relamp_cost_cents=require_cents(relamp_cost_cents, "relamp_cost_cents"),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return create_component(store, _SPEC, values, actor)
 

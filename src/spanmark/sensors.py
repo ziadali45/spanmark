@@ -32,7 +32,6 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 SENSOR_TYPES = (
@@ -74,14 +73,14 @@ def register_sensor(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         sensor_type=require_choice(sensor_type, "sensor_type", SENSOR_TYPES),
         sampling_hz=require_positive(sampling_hz, "sampling_hz", max_value=10_000.0),
         calibration_interval_months=require_int_range(
             calibration_interval_months, "calibration_interval_months", 1, 120
         ),
         last_calibrated_on=parse_date(last_calibrated_on, "last_calibrated_on").isoformat(),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return store.create_on_bridge("sensors", values, actor, "sensor", label="sensor")
 
