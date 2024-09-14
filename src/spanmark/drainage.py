@@ -20,13 +20,7 @@ from spanmark.registers import (
     transition_register,
 )
 from spanmark.store import Store
-from spanmark.validation import (
-    parse_date,
-    require_choice,
-    require_finite_range,
-    require_positive,
-    require_text,
-)
+from spanmark.validation import require_choice, require_finite_range, require_positive
 
 DRAINAGE_KINDS = ("gully", "scupper", "carrier_pipe", "channel", "outfall")
 # Design storm intensity for the capacity check, mm per hour. A
@@ -54,14 +48,14 @@ def register_drainage(
         bridge_id,
         code,
         condition,
+        location,
+        installed_on,
         kind=require_choice(kind, "kind", DRAINAGE_KINDS),
-        location=require_text(location, "location"),
         catchment_m2=require_positive(catchment_m2, "catchment_m2"),
         runoff_coefficient=require_finite_range(
             runoff_coefficient, "runoff_coefficient", 0.05, 1.0
         ),
         capacity_l_s=require_positive(capacity_l_s, "capacity_l_s"),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return store.create_on_bridge(
         "drainage_assets", values, actor, "drainage_asset", label="drainage"
