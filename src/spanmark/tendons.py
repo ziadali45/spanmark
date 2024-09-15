@@ -27,12 +27,10 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 DUCT_TYPES = ("corrugated_steel", "plastic", "external_hdpe", "unbonded_sheathed")
@@ -81,14 +79,15 @@ def register_tendon(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        grouted_on,
         duct_type=require_choice(duct_type, "duct_type", DUCT_TYPES),
         strand_count=strands,
         strand_area_mm2=area,
         ultimate_strength_mpa=ultimate,
         jacking_force_kn=jacking,
         length_m=require_positive(length_m, "length_m", max_value=2000.0),
-        grouted_on=parse_date(grouted_on, "grouted_on").isoformat(),
+        dated_key="grouted_on",
     )
     return store.create_on_bridge("tendons", values, actor, "tendon", label="tendon")
 

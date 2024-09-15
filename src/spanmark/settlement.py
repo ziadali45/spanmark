@@ -29,7 +29,6 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_positive,
-    require_text,
 )
 
 SUPPORT_TYPES = ("pier", "abutment", "pile_cap", "spread_footing", "retaining_wall")
@@ -65,7 +64,8 @@ def register_point(
         bridge_id,
         code,
         condition,
-        support=require_text(support, "support"),
+        support,
+        installed_on,
         support_type=require_choice(support_type, "support_type", SUPPORT_TYPES),
         baseline_elevation_m=require_finite_range(
             baseline_elevation_m, "baseline_elevation_m", -100.0, 5000.0
@@ -76,7 +76,7 @@ def register_point(
         span_to_adjacent_m=require_positive(
             span_to_adjacent_m, "span_to_adjacent_m", max_value=2000.0
         ),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+        place_key="support",
     )
     return store.create_on_bridge(
         "settlement_points", values, actor, "settlement_point", label="settlement point"
