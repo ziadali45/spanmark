@@ -31,12 +31,10 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 SURFACE_TYPES = (
@@ -89,13 +87,14 @@ def register_layer(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        laid_on,
         surface_type=require_choice(surface_type, "surface_type", SURFACE_TYPES),
         area_m2=require_positive(area_m2, "area_m2", max_value=1_000_000.0),
         thickness_mm=require_positive(thickness_mm, "thickness_mm", max_value=500.0),
         design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
         required_skid=require_finite_range(required_skid, "required_skid", 20.0, 80.0),
-        laid_on=parse_date(laid_on, "laid_on").isoformat(),
+        dated_key="laid_on",
     )
     return store.create_on_bridge(
         "surfacing_layers", values, actor, "surfacing_layer", label="surfacing layer"
