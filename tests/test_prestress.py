@@ -24,6 +24,21 @@ def test_straight_short_tendon_keeps_its_force() -> None:
     assert prestress.friction_loss_pct(distance_m=0.0, angle_change_rad=0.0) == 0.0
 
 
+def test_anchorage_slip_costs_short_tendons_most() -> None:
+    # 195 GPa over 6 mm in 30 m: 195000 * 6 / 30000 = 39 MPa.
+    assert prestress.anchorage_slip_loss_mpa(slip_mm=6.0, tendon_length_m=30.0) == 39.0
+    assert prestress.anchorage_slip_loss_mpa(slip_mm=6.0, tendon_length_m=10.0) == 117.0
+    assert prestress.anchorage_slip_loss_mpa(slip_mm=0.0, tendon_length_m=30.0) == 0.0
+
+
+def test_elastic_shortening_scales_with_modular_ratio() -> None:
+    # 10 MPa concrete stress, ratio 195/39 = 5, loss 50 MPa.
+    loss = prestress.elastic_shortening_loss_mpa(
+        concrete_stress_mpa=10.0, concrete_modulus_gpa=39.0
+    )
+    assert loss == 50.0
+
+
 def test_friction_inputs_validated() -> None:
     with pytest.raises(ValidationError):
         prestress.friction_force_kn(-1.0, distance_m=10.0, angle_change_rad=0.1)

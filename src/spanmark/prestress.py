@@ -71,3 +71,42 @@ def friction_loss_pct(
         wobble_per_m=wobble_per_m,
     )
     return round(100.0 - remaining, 2)
+
+
+def anchorage_slip_loss_mpa(
+    *,
+    slip_mm: float,
+    tendon_length_m: float,
+    strand_modulus_gpa: float = STRAND_MODULUS_GPA,
+) -> float:
+    """Stress lost when wedges seat and the tendon draws in.
+
+    The draw-in is a fixed few millimetres, so its cost is a
+    strain: the same seating that barely registers on a long
+    external tendon strips a short one of a serious share of
+    its stress. Short tendons are seated carefully or not at
+    all, and this is the arithmetic that says why.
+    """
+    slip = require_finite_range(slip_mm, "slip_mm", 0.0, 25.0)
+    length = require_positive(tendon_length_m, "tendon_length_m", max_value=1_000.0)
+    modulus = require_positive(strand_modulus_gpa, "strand_modulus_gpa", max_value=300.0)
+    return round(modulus * 1000.0 * slip / (length * 1000.0), 2)
+
+
+def elastic_shortening_loss_mpa(
+    *,
+    concrete_stress_mpa: float,
+    concrete_modulus_gpa: float,
+    strand_modulus_gpa: float = STRAND_MODULUS_GPA,
+) -> float:
+    """Stress lost as the concrete shortens under the prestress.
+
+    The tendon and the concrete strain together, so the loss is
+    the concrete stress scaled by the modular ratio. Stiff
+    concrete and modest prestress keep it small; early transfer
+    onto young concrete is where it bites.
+    """
+    stress = require_finite_range(concrete_stress_mpa, "concrete_stress_mpa", 0.0, 40.0)
+    concrete = require_positive(concrete_modulus_gpa, "concrete_modulus_gpa", max_value=80.0)
+    strand = require_positive(strand_modulus_gpa, "strand_modulus_gpa", max_value=300.0)
+    return round(stress * strand / concrete, 2)
