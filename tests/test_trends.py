@@ -134,6 +134,28 @@ def test_joint_trend_uses_reference_gap(store: Store) -> None:
     assert result["slope_per_year"] == pytest.approx(-10.0, abs=0.05)
 
 
+def test_fit_r_squared_exact_and_flat() -> None:
+    assert trends.fit_r_squared([(0.0, 1.0), (1.0, 3.0), (2.0, 5.0)], 2.0, 1.0) == 1.0
+    assert trends.fit_r_squared([(0.0, 4.0), (1.0, 4.0)], 0.0, 4.0) == 1.0
+    # y = 0, 2, 2 against x = 0, 1, 2 fits slope 1, intercept 1/3;
+    # residuals leave one quarter of the variance unexplained.
+    points = [(0.0, 0.0), (1.0, 2.0), (2.0, 2.0)]
+    slope, intercept, _ = trends.least_squares(points)
+    assert trends.fit_r_squared(points, slope, intercept) == pytest.approx(0.75)
+
+
+def test_trend_reports_fit_quality_and_crossing_window(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    coating_id = _coating(store, bridge_id)
+    _breakdown(store, coating_id, "2024-01-01", 1.0)
+    _breakdown(store, coating_id, "2025-01-01", 2.0)
+    _breakdown(store, coating_id, "2026-01-01", 3.0)
+    result = trends.component_trend(store, "coating", coating_id)
+    assert result["r_squared"] > 0.99
+    assert result["crossing_earliest_on"] <= result["crossing_on"]
+    assert result["crossing_latest_on"] >= result["crossing_on"]
+
+
 def test_unknown_register_refused(store: Store) -> None:
     with pytest.raises(ValidationError, match="register must be one of"):
         trends.component_trend(store, "sign", 1)
