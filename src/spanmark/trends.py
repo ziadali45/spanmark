@@ -67,6 +67,22 @@ def least_squares(points: list[tuple[float, float]]) -> tuple[float, float, floa
     return slope, intercept, rmse
 
 
+def fit_r_squared(points: list[tuple[float, float]], slope: float, intercept: float) -> float:
+    """Share of variance the fitted line explains, 0 to 1.
+
+    A flat series has no variance to explain; a line through it
+    is a perfect description, so it reports 1 rather than
+    dividing by zero. A noisy series reports low, warning the
+    reader that the crossing date rests on a weak fit.
+    """
+    mean_y = sum(y for _, y in points) / len(points)
+    total = sum((y - mean_y) ** 2 for _, y in points)
+    if total == 0:
+        return 1.0
+    residual = sum((y - (intercept + slope * x)) ** 2 for x, y in points)
+    return max(0.0, 1.0 - residual / total)
+
+
 def _series_points(
     store: Store, register: str, component_id: int
 ) -> tuple[list[tuple[date, float]], float]:
@@ -160,6 +176,7 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
                 "state": "insufficient_data",
                 "slope_per_year": None,
                 "rmse": None,
+                "r_squared": None,
                 "crossing_on": None,
             }
         )
@@ -172,6 +189,7 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
         {
             "slope_per_year": round(slope * 365.25, 4),
             "rmse": round(rmse, 4),
+            "r_squared": round(fit_r_squared(xy, slope, intercept), 4),
             "fitted_latest": round(latest_fit, 4),
         }
     )
@@ -184,7 +202,18 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
     elif moving_toward:
         days_to_cross = (threshold - intercept) / slope
         crossing = origin + timedelta(days=math.ceil(days_to_cross))
-        result.update({"state": "approaching", "crossing_on": crossing.isoformat()})
+        # The residual spread shifts the crossing by rmse/|slope|
+        # days either way; reporting that window keeps a noisy
+        # fit from reading as a precise date.
+        window_days = math.ceil(rmse / abs(slope)) if slope else 0
+        result.update(
+            {
+                "state": "approaching",
+                "crossing_on": crossing.isoformat(),
+                "crossing_earliest_on": (crossing - timedelta(days=window_days)).isoformat(),
+                "crossing_latest_on": (crossing + timedelta(days=window_days)).isoformat(),
+            }
+        )
     else:
         result.update({"state": "stable_or_improving", "crossing_on": None})
     return result
