@@ -39,6 +39,18 @@ def test_elastic_shortening_scales_with_modular_ratio() -> None:
     assert loss == 50.0
 
 
+def test_time_losses_exact() -> None:
+    # Creep coefficient 2 on the 50 MPa elastic loss above.
+    creep = prestress.creep_loss_mpa(
+        creep_coefficient=2.0, concrete_stress_mpa=10.0, concrete_modulus_gpa=39.0
+    )
+    assert creep == 100.0
+    # 300 microstrain at 195 GPa is 58.5 MPa.
+    assert prestress.shrinkage_loss_mpa(shrinkage_microstrain=300.0) == 58.5
+    # 2.5 percent of 1400 MPa.
+    assert prestress.relaxation_loss_mpa(initial_stress_mpa=1400.0, relaxation_pct=2.5) == 35.0
+
+
 def test_friction_inputs_validated() -> None:
     with pytest.raises(ValidationError):
         prestress.friction_force_kn(-1.0, distance_m=10.0, angle_change_rad=0.1)
