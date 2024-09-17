@@ -110,3 +110,61 @@ def elastic_shortening_loss_mpa(
     concrete = require_positive(concrete_modulus_gpa, "concrete_modulus_gpa", max_value=80.0)
     strand = require_positive(strand_modulus_gpa, "strand_modulus_gpa", max_value=300.0)
     return round(stress * strand / concrete, 2)
+
+
+def creep_loss_mpa(
+    *,
+    creep_coefficient: float,
+    concrete_stress_mpa: float,
+    concrete_modulus_gpa: float,
+    strand_modulus_gpa: float = STRAND_MODULUS_GPA,
+) -> float:
+    """Stress lost as loaded concrete creeps over the years.
+
+    Creep strain is the creep coefficient times the elastic
+    strain, so the loss is the elastic-shortening loss scaled
+    by that coefficient. It is the largest single long-term
+    loss on most tendons, and it is why the force a decade on
+    is a different number from the force at transfer.
+    """
+    coefficient = require_finite_range(creep_coefficient, "creep_coefficient", 0.0, 4.0)
+    elastic = elastic_shortening_loss_mpa(
+        concrete_stress_mpa=concrete_stress_mpa,
+        concrete_modulus_gpa=concrete_modulus_gpa,
+        strand_modulus_gpa=strand_modulus_gpa,
+    )
+    return round(coefficient * elastic, 2)
+
+
+def shrinkage_loss_mpa(
+    *,
+    shrinkage_microstrain: float,
+    strand_modulus_gpa: float = STRAND_MODULUS_GPA,
+) -> float:
+    """Stress lost as the concrete shrinks around the tendon.
+
+    Shrinkage needs no load; drying alone shortens the member
+    and the bonded tendon with it. The loss is the shrinkage
+    strain times the strand modulus, independent of how hard
+    the tendon was jacked.
+    """
+    microstrain = require_finite_range(shrinkage_microstrain, "shrinkage_microstrain", 0.0, 1_000.0)
+    modulus = require_positive(strand_modulus_gpa, "strand_modulus_gpa", max_value=300.0)
+    return round(microstrain * 1e-6 * modulus * 1000.0, 2)
+
+
+def relaxation_loss_mpa(
+    *,
+    initial_stress_mpa: float,
+    relaxation_pct: float,
+) -> float:
+    """Stress the strand itself gives up at constant strain.
+
+    Low-relaxation strand surrenders a few percent of its stress
+    over the design life, more when jacked close to its proof
+    strength. The percentage is stated by the caller from the
+    strand class and stress ratio; this applies it.
+    """
+    stress = require_positive(initial_stress_mpa, "initial_stress_mpa", max_value=2_000.0)
+    pct = require_finite_range(relaxation_pct, "relaxation_pct", 0.0, 20.0)
+    return round(stress * pct / 100.0, 2)
