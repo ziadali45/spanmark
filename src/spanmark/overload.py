@@ -112,3 +112,35 @@ def crossing_assessment(
         "utilisation": round(utilisation, 4),
         "state": state,
     }
+
+
+def permit_conditions(
+    *,
+    speed_kmh: float,
+    eccentricity_m: float,
+    utilisation: float,
+) -> list[str]:
+    """Conditions a permit should carry, from the screening factors.
+
+    Each condition answers a factor that pushed utilisation up:
+    speed earns a crawl limit, eccentricity earns a marked
+    wheel path, and high utilisation earns an empty bridge.
+    A clean crossing earns no conditions, which is itself the
+    answer the haulier wants in writing.
+    """
+    speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 130.0)
+    offset = require_finite_range(eccentricity_m, "eccentricity_m", 0.0, 20.0)
+    ratio = require_finite_range(utilisation, "utilisation", 0.0, 10.0)
+    conditions: list[str] = []
+    if ratio > 1.0:
+        return ["refuse_crossing"]
+    if speed > 10.0:
+        conditions.append("crawl_speed_10_kmh")
+    if offset > 0.25:
+        conditions.append("marked_centreline_wheel_path")
+    if ratio > UTILISATION_ALERT:
+        conditions.append("no_other_traffic_on_span")
+        conditions.append("escort_vehicle_required")
+    elif ratio > 0.75:
+        conditions.append("escort_vehicle_required")
+    return conditions
