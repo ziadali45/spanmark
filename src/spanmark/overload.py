@@ -11,6 +11,8 @@ rating model.
 
 from __future__ import annotations
 
+from typing import Any
+
 from spanmark.errors import ValidationError
 from spanmark.validation import require_finite_range, require_positive
 
@@ -57,3 +59,56 @@ def axle_group_load_kn(axle_loads_kn: list[float], spacing_m: float, span_m: flo
     fit = int(span // spacing) + 1
     worst = max(sum(loads[start : start + fit]) for start in range(len(loads) - fit + 1))
     return round(worst, 2)
+
+
+def girder_share(eccentricity_m: float, girder_spacing_m: float) -> float:
+    """Share of a vehicle load the nearest girder line carries.
+
+    Lever rule between two girder lines: centred traffic splits
+    evenly, a vehicle straddling one line puts nearly all of
+    itself on that line, which is why permits dictate the lane
+    and sometimes the exact wheel path.
+    """
+    offset = require_finite_range(eccentricity_m, "eccentricity_m", 0.0, 20.0)
+    spacing = require_positive(girder_spacing_m, "girder_spacing_m", max_value=20.0)
+    return round(min(0.5 + offset / spacing, 1.0), 4)
+
+
+def crossing_assessment(
+    *,
+    axle_loads_kn: list[float],
+    axle_spacing_m: float,
+    span_m: float,
+    speed_kmh: float,
+    eccentricity_m: float,
+    girder_spacing_m: float,
+    girder_capacity_kn: float,
+) -> dict[str, Any]:
+    """Screen one permit crossing against one girder line.
+
+    Group load, dynamic allowance, and lane position combine
+    multiplicatively, so the assessment reports each factor:
+    a refusal should say whether slowing down, centring the
+    vehicle, or spreading the axles would change the answer.
+    """
+    capacity = require_positive(girder_capacity_kn, "girder_capacity_kn", max_value=100_000.0)
+    group = axle_group_load_kn(axle_loads_kn, spacing_m=axle_spacing_m, span_m=span_m)
+    dynamic = dynamic_allowance(speed_kmh)
+    share = girder_share(eccentricity_m, girder_spacing_m)
+    demand = group * dynamic * share
+    utilisation = demand / capacity
+    if utilisation > 1.0:
+        state = "refuse"
+    elif utilisation > UTILISATION_ALERT:
+        state = "permit_with_conditions"
+    else:
+        state = "permit"
+    return {
+        "axle_group_load_kn": group,
+        "dynamic_allowance": dynamic,
+        "girder_share": share,
+        "girder_demand_kn": round(demand, 2),
+        "girder_capacity_kn": capacity,
+        "utilisation": round(utilisation, 4),
+        "state": state,
+    }

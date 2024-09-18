@@ -26,6 +26,38 @@ def test_axle_group_wider_than_span_counts_worst_window() -> None:
     assert overload.axle_group_load_kn(loads, spacing_m=4.0, span_m=9.0) == 380.0
 
 
+def test_girder_share_lever_rule() -> None:
+    assert overload.girder_share(0.0, 3.0) == 0.5
+    assert overload.girder_share(0.75, 3.0) == 0.75
+    assert overload.girder_share(3.0, 3.0) == 1.0
+
+
+def test_crossing_assessment_combines_factors() -> None:
+    result = overload.crossing_assessment(
+        axle_loads_kn=[100.0, 120.0, 120.0],
+        axle_spacing_m=1.4,
+        span_m=20.0,
+        speed_kmh=0.0,
+        eccentricity_m=0.0,
+        girder_spacing_m=3.0,
+        girder_capacity_kn=200.0,
+    )
+    # 340 kN group, 1.05 dynamic, half to one girder: 178.5 kN.
+    assert result["girder_demand_kn"] == 178.5
+    assert result["utilisation"] == pytest.approx(0.8925)
+    assert result["state"] == "permit"
+    refused = overload.crossing_assessment(
+        axle_loads_kn=[100.0, 120.0, 120.0],
+        axle_spacing_m=1.4,
+        span_m=20.0,
+        speed_kmh=80.0,
+        eccentricity_m=1.5,
+        girder_spacing_m=3.0,
+        girder_capacity_kn=200.0,
+    )
+    assert refused["state"] == "refuse"
+
+
 def test_axle_group_needs_axles() -> None:
     with pytest.raises(ValidationError, match="at least one axle"):
         overload.axle_group_load_kn([], spacing_m=1.4, span_m=20.0)
