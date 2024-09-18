@@ -1,0 +1,31 @@
+"""Abnormal-load crossings: dynamics and axle groups."""
+
+from __future__ import annotations
+
+import pytest
+
+from spanmark import overload
+from spanmark.errors import ValidationError
+
+
+def test_dynamic_allowance_grows_with_speed() -> None:
+    assert overload.dynamic_allowance(0.0) == 1.05
+    assert overload.dynamic_allowance(40.0) == pytest.approx(1.19)
+    assert overload.dynamic_allowance(80.0) == 1.33
+    assert overload.dynamic_allowance(120.0) == 1.33
+
+
+def test_axle_group_that_fits_counts_every_axle() -> None:
+    assert overload.axle_group_load_kn([100.0, 120.0, 120.0], spacing_m=1.4, span_m=20.0) == 340.0
+
+
+def test_axle_group_wider_than_span_counts_worst_window() -> None:
+    # Five axles 4 m apart on a 9 m span: three fit at once,
+    # and the heaviest three are the middle trio.
+    loads = [80.0, 120.0, 140.0, 120.0, 80.0]
+    assert overload.axle_group_load_kn(loads, spacing_m=4.0, span_m=9.0) == 380.0
+
+
+def test_axle_group_needs_axles() -> None:
+    with pytest.raises(ValidationError, match="at least one axle"):
+        overload.axle_group_load_kn([], spacing_m=1.4, span_m=20.0)
