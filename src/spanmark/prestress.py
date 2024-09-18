@@ -12,6 +12,7 @@ layout; they do not replace the design model.
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from spanmark.validation import require_finite_range, require_positive
 
@@ -168,3 +169,68 @@ def relaxation_loss_mpa(
     stress = require_positive(initial_stress_mpa, "initial_stress_mpa", max_value=2_000.0)
     pct = require_finite_range(relaxation_pct, "relaxation_pct", 0.0, 20.0)
     return round(stress * pct / 100.0, 2)
+
+
+# Total loss above this share of jacking stress means the layout,
+# not the strand count, is the problem: shorten, straighten, or
+# stress from both ends before adding steel.
+TOTAL_LOSS_ALERT_PCT = 30.0
+
+
+def prestress_assessment(
+    *,
+    jacking_stress_mpa: float,
+    distance_m: float,
+    angle_change_rad: float,
+    slip_mm: float,
+    concrete_stress_mpa: float,
+    concrete_modulus_gpa: float,
+    creep_coefficient: float,
+    shrinkage_microstrain: float,
+    relaxation_pct: float,
+) -> dict[str, Any]:
+    """The full loss ledger for one tendon, jacking to service.
+
+    Immediate losses (friction, seating, elastic shortening)
+    are separated from time losses (creep, shrinkage,
+    relaxation) because they are verified differently: the
+    first group at the jack, the second only by the years.
+    The effective stress that remains is what crack control and
+    decompression checks should be run on.
+    """
+    jacking = require_positive(jacking_stress_mpa, "jacking_stress_mpa", max_value=2_000.0)
+    friction = (
+        jacking
+        * friction_loss_pct(distance_m=distance_m, angle_change_rad=angle_change_rad)
+        / 100.0
+    )
+    slip = anchorage_slip_loss_mpa(slip_mm=slip_mm, tendon_length_m=distance_m)
+    elastic = elastic_shortening_loss_mpa(
+        concrete_stress_mpa=concrete_stress_mpa, concrete_modulus_gpa=concrete_modulus_gpa
+    )
+    creep = creep_loss_mpa(
+        creep_coefficient=creep_coefficient,
+        concrete_stress_mpa=concrete_stress_mpa,
+        concrete_modulus_gpa=concrete_modulus_gpa,
+    )
+    shrinkage = shrinkage_loss_mpa(shrinkage_microstrain=shrinkage_microstrain)
+    relaxation = relaxation_loss_mpa(initial_stress_mpa=jacking, relaxation_pct=relaxation_pct)
+    immediate = friction + slip + elastic
+    time_loss = creep + shrinkage + relaxation
+    total = immediate + time_loss
+    total_pct = total / jacking * 100.0
+    return {
+        "jacking_stress_mpa": jacking,
+        "friction_loss_mpa": round(friction, 2),
+        "anchorage_slip_loss_mpa": slip,
+        "elastic_shortening_loss_mpa": elastic,
+        "immediate_loss_mpa": round(immediate, 2),
+        "creep_loss_mpa": creep,
+        "shrinkage_loss_mpa": shrinkage,
+        "relaxation_loss_mpa": relaxation,
+        "time_loss_mpa": round(time_loss, 2),
+        "total_loss_mpa": round(total, 2),
+        "total_loss_pct": round(total_pct, 2),
+        "effective_stress_mpa": round(jacking - total, 2),
+        "state": "losses_excessive" if total_pct > TOTAL_LOSS_ALERT_PCT else "acceptable",
+    }
