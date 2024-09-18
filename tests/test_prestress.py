@@ -51,6 +51,34 @@ def test_time_losses_exact() -> None:
     assert prestress.relaxation_loss_mpa(initial_stress_mpa=1400.0, relaxation_pct=2.5) == 35.0
 
 
+def test_assessment_ledger_adds_up() -> None:
+    result = prestress.prestress_assessment(
+        jacking_stress_mpa=1400.0,
+        distance_m=30.0,
+        angle_change_rad=0.0,
+        slip_mm=6.0,
+        concrete_stress_mpa=10.0,
+        concrete_modulus_gpa=39.0,
+        creep_coefficient=2.0,
+        shrinkage_microstrain=300.0,
+        relaxation_pct=2.5,
+    )
+    # Friction is wobble only: 1 - exp(-0.15) of 1400.
+    assert result["friction_loss_mpa"] == pytest.approx(1400.0 * (1 - math.exp(-0.15)), abs=0.5)
+    assert result["anchorage_slip_loss_mpa"] == 39.0
+    assert result["elastic_shortening_loss_mpa"] == 50.0
+    assert result["creep_loss_mpa"] == 100.0
+    assert result["shrinkage_loss_mpa"] == 58.5
+    assert result["relaxation_loss_mpa"] == 35.0
+    assert result["effective_stress_mpa"] == pytest.approx(
+        1400.0 - result["total_loss_mpa"], abs=0.01
+    )
+    # Wobble alone takes 14 percent here; the ledger totals
+    # about 34 percent, past the alert share.
+    assert result["total_loss_pct"] > 30.0
+    assert result["state"] == "losses_excessive"
+
+
 def test_friction_inputs_validated() -> None:
     with pytest.raises(ValidationError):
         prestress.friction_force_kn(-1.0, distance_m=10.0, angle_change_rad=0.1)
