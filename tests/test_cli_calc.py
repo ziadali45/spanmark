@@ -258,3 +258,34 @@ def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFi
     assert answer["carbonation_arrival_age_years"] == pytest.approx(351.56, abs=0.1)
     assert answer["governing_route"] in ("carbonation", "chloride")
     assert answer["remaining_years"] > 0
+
+
+def test_calc_prestress_loss_ledger(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "prestress",
+        "--jacking-stress-mpa",
+        "1400",
+        "--distance-m",
+        "30",
+        "--angle-change-rad",
+        "0",
+        "--slip-mm",
+        "6",
+        "--concrete-stress-mpa",
+        "10",
+        "--concrete-modulus-gpa",
+        "39",
+        "--creep-coefficient",
+        "2",
+        "--shrinkage-microstrain",
+        "300",
+        "--relaxation-pct",
+        "2.5",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["anchorage_slip_loss_mpa"] == 39.0
+    assert answer["effective_stress_mpa"] < 1400.0
+    assert answer["state"] == "losses_excessive"

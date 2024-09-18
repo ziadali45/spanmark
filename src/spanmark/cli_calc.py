@@ -14,6 +14,7 @@ from spanmark import (
     ice,
     navigation,
     pedestrian,
+    prestress,
     response,
     thermal,
     wind,
@@ -117,6 +118,19 @@ def add_calc_commands(subparsers: Subparsers) -> None:
         "--surface-chloride-pct",
         "--diffusion-mm2-year",
     )
+    prestress_leaf = _leaf(group, "prestress", "calc_prestress")
+    _required_float(
+        prestress_leaf,
+        "--jacking-stress-mpa",
+        "--distance-m",
+        "--angle-change-rad",
+        "--slip-mm",
+        "--concrete-stress-mpa",
+        "--concrete-modulus-gpa",
+        "--creep-coefficient",
+        "--shrinkage-microstrain",
+        "--relaxation-pct",
+    )
 
 
 forward_calc(
@@ -211,4 +225,18 @@ forward_calc(
     "age_years",
     "surface_chloride_pct",
     "diffusion_mm2_year",
+)
+
+forward_calc(
+    "calc_prestress",
+    prestress.prestress_assessment,
+    "jacking_stress_mpa",
+    "distance_m",
+    "angle_change_rad",
+    "slip_mm",
+    "concrete_stress_mpa",
+    "concrete_modulus_gpa",
+    "creep_coefficient",
+    "shrinkage_microstrain",
+    "relaxation_pct",
 )
