@@ -289,3 +289,29 @@ def test_calc_prestress_loss_ledger(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert answer["anchorage_slip_loss_mpa"] == 39.0
     assert answer["effective_stress_mpa"] < 1400.0
     assert answer["state"] == "losses_excessive"
+
+
+def test_calc_geometry_sight_and_curve(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "geometry",
+        "--speed-kmh",
+        "72",
+        "--grade-pct",
+        "0",
+        "--crest-length-m",
+        "200",
+        "--grade-change-pct",
+        "4",
+        "--curve-radius-available-m",
+        "500",
+        "--superelevation-pct",
+        "6",
+        "--friction",
+        "0.15",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["required_sight_m"] == pytest.approx(108.82, abs=0.05)
+    assert answer["state"] == "acceptable"

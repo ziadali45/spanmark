@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from spanmark import (
     durability,
+    geometry,
     hydraulics,
     ice,
     navigation,
@@ -131,6 +132,17 @@ def add_calc_commands(subparsers: Subparsers) -> None:
         "--shrinkage-microstrain",
         "--relaxation-pct",
     )
+    geometry_leaf = _leaf(group, "geometry", "calc_geometry")
+    _required_float(
+        geometry_leaf,
+        "--speed-kmh",
+        "--grade-pct",
+        "--crest-length-m",
+        "--grade-change-pct",
+        "--curve-radius-available-m",
+        "--superelevation-pct",
+        "--friction",
+    )
 
 
 forward_calc(
@@ -239,4 +251,16 @@ forward_calc(
     "creep_coefficient",
     "shrinkage_microstrain",
     "relaxation_pct",
+)
+
+forward_calc(
+    "calc_geometry",
+    geometry.geometry_assessment,
+    "speed_kmh",
+    "grade_pct",
+    "crest_length_m",
+    "grade_change_pct",
+    "curve_radius_available_m",
+    "superelevation_pct",
+    "friction",
 )
