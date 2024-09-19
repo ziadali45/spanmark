@@ -9,7 +9,10 @@ the highway design standard.
 
 from __future__ import annotations
 
-from spanmark.validation import require_finite_range
+import math
+from typing import Any
+
+from spanmark.validation import require_finite_range, require_positive
 
 # Driver reaction time and comfortable braking deceleration used
 # for stopping sight distance screening, in seconds and m/s^2.
@@ -48,3 +51,66 @@ def curve_radius_m(speed_kmh: float, superelevation_pct: float, friction: float)
     metres_per_second = speed / 3.6
     demand = banking / 100.0 + grip
     return round(metres_per_second**2 / (GRAVITY_M_S2 * demand), 2)
+
+
+# Eye height and object height for crest sight screening: a car
+# driver's eye over a hazard lying on the deck.
+EYE_HEIGHT_M = 1.08
+OBJECT_HEIGHT_M = 0.6
+
+
+def crest_sight_distance_m(curve_length_m: float, grade_change_pct: float) -> float:
+    """Sight distance a crest vertical curve actually provides.
+
+    When the curve is longer than the sight distance, the
+    standard parabolic relation applies; the grade change is
+    what hides the road beyond the crest, so a gentle crest
+    over a long curve hides almost nothing.
+    """
+    length = require_positive(curve_length_m, "curve_length_m", max_value=5_000.0)
+    change = require_positive(grade_change_pct, "grade_change_pct", max_value=24.0)
+    heights = (math.sqrt(EYE_HEIGHT_M) + math.sqrt(OBJECT_HEIGHT_M)) ** 2
+    return round(math.sqrt(200.0 * length * heights / change), 2)
+
+
+def geometry_assessment(
+    *,
+    speed_kmh: float,
+    grade_pct: float,
+    crest_length_m: float,
+    grade_change_pct: float,
+    curve_radius_available_m: float,
+    superelevation_pct: float,
+    friction: float,
+) -> dict[str, Any]:
+    """Screen sight and curve together at the stated speed.
+
+    The two failures have different remedies (regrade the crest
+    or slow the traffic; ease the curve or bank it), so the
+    assessment names which one binds instead of merging them
+    into a single pass or fail.
+    """
+    required_sight = stopping_sight_distance_m(speed_kmh, grade_pct)
+    available_sight = crest_sight_distance_m(crest_length_m, grade_change_pct)
+    required_radius = curve_radius_m(speed_kmh, superelevation_pct, friction)
+    radius = require_positive(
+        curve_radius_available_m, "curve_radius_available_m", max_value=20_000.0
+    )
+    sight_ok = available_sight >= required_sight
+    curve_ok = radius >= required_radius
+    if sight_ok and curve_ok:
+        state = "acceptable"
+    elif not sight_ok and not curve_ok:
+        state = "sight_and_curve_deficient"
+    elif not sight_ok:
+        state = "sight_deficient"
+    else:
+        state = "curve_deficient"
+    return {
+        "required_sight_m": required_sight,
+        "available_sight_m": available_sight,
+        "sight_margin_m": round(available_sight - required_sight, 2),
+        "required_radius_m": required_radius,
+        "available_radius_m": radius,
+        "state": state,
+    }
