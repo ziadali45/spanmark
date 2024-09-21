@@ -16,6 +16,7 @@ from spanmark import (
     geometry,
     hydraulics,
     ice,
+    lightning,
     navigation,
     pedestrian,
     prestress,
@@ -166,6 +167,20 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "friction",
         ),
     ),
+    (
+        "lightning",
+        lightning.lightning_assessment,
+        (
+            "length_m",
+            "width_m",
+            "height_m",
+            "ground_flash_density_per_km2",
+            "soil_resistivity_ohm_m",
+            "rod_length_m",
+            "rod_diameter_m",
+            "rod_count",
+        ),
+    ),
 )
 
 
@@ -177,7 +192,7 @@ def add_calc_commands(subparsers: Subparsers) -> None:
             flag = "--" + field.replace("_", "-")
             if field == "material":
                 _choice(leaf, flag, tuple(thermal.EXPANSION_PER_C), required=True)
-            elif field == "crowd_count":
+            elif field in ("crowd_count", "rod_count"):
                 _required_int(leaf, flag)
             else:
                 _required_float(leaf, flag)
