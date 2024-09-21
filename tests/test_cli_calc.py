@@ -315,3 +315,31 @@ def test_calc_geometry_sight_and_curve(tmp_path: Path, capsys: pytest.CaptureFix
     answer = json.loads(capsys.readouterr().out)
     assert answer["required_sight_m"] == pytest.approx(108.82, abs=0.05)
     assert answer["state"] == "acceptable"
+
+
+def test_calc_lightning_earthing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "lightning",
+        "--length-m",
+        "500",
+        "--width-m",
+        "20",
+        "--height-m",
+        "80",
+        "--ground-flash-density-per-km2",
+        "4",
+        "--soil-resistivity-ohm-m",
+        "100",
+        "--rod-length-m",
+        "3",
+        "--rod-diameter-m",
+        "0.02",
+        "--rod-count",
+        "1",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["earth_resistance_ohm"] == pytest.approx(32.31, abs=0.05)
+    assert answer["state"] == "earthing_inadequate"
