@@ -24,3 +24,26 @@ def test_expected_strikes_scale_with_density() -> None:
     )
     assert high == pytest.approx(4.0 * low, abs=0.001)
     assert low > 0
+
+
+def test_earth_rods_and_assessment() -> None:
+    single = lightning.earth_rod_resistance_ohm(
+        soil_resistivity_ohm_m=100.0, rod_length_m=3.0, rod_diameter_m=0.02
+    )
+    # 100 / (2*pi*3) * (ln(1200) - 1) = 32.3 ohm.
+    assert single == pytest.approx(32.3, abs=0.2)
+    many = lightning.earth_rod_resistance_ohm(
+        soil_resistivity_ohm_m=100.0, rod_length_m=3.0, rod_diameter_m=0.02, rod_count=8
+    )
+    assert many == pytest.approx(8.28, abs=0.05)
+    result = lightning.lightning_assessment(
+        length_m=500.0,
+        width_m=20.0,
+        height_m=80.0,
+        ground_flash_density_per_km2=4.0,
+        soil_resistivity_ohm_m=100.0,
+        rod_length_m=3.0,
+        rod_diameter_m=0.02,
+        rod_count=1,
+    )
+    assert result["state"] == "earthing_inadequate"
