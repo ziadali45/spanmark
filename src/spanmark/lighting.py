@@ -213,3 +213,45 @@ def relamp_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
         id_key="unit_id",
         summary_key="units_due",
     )
+
+
+# Uniformity below this ratio of minimum to average is where
+# the eye stops adapting and starts missing things in the dark
+# patches between lamps.
+UNIFORMITY_ALERT = 0.4
+
+
+def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[str, Any]:
+    """Judge a lux survey grid against the required illuminance.
+
+    The average says whether enough light falls; uniformity
+    says whether it falls where drivers look. A grid can pass
+    on average and fail on uniformity, and that failure is the
+    one that hides debris in the gap between two bright pools.
+    """
+    if not readings_lux:
+        raise ValidationError("readings_lux must name at least one reading")
+    required = require_positive(required_lux, "required_lux", max_value=500.0)
+    readings = [
+        require_finite_range(reading, "reading_lux", 0.0, 2_000.0) for reading in readings_lux
+    ]
+    average = sum(readings) / len(readings)
+    minimum = min(readings)
+    uniformity = minimum / average if average > 0 else 0.0
+    dark = sum(1 for reading in readings if reading < required / 2.0)
+    if average < required:
+        state = "under_lit"
+    elif uniformity < UNIFORMITY_ALERT:
+        state = "uneven_lighting"
+    else:
+        state = "acceptable"
+    return {
+        "readings": len(readings),
+        "required_lux": required,
+        "average_lux": round(average, 2),
+        "minimum_lux": round(minimum, 2),
+        "maximum_lux": round(max(readings), 2),
+        "uniformity": round(uniformity, 4),
+        "dark_points": dark,
+        "state": state,
+    }
