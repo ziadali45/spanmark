@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
@@ -217,3 +218,48 @@ def anode_renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10
     due.sort(key=lambda row: (str(row["anode_due_on"]), str(row["bridge_code"])))
     total, by_year = planning.costed_by_year(due, "anode_due_on", "renewal_cents")
     return planning.programme_summary(as_of, horizon_years, "systems_due", due, total, by_year)
+
+
+# Current density bare steel demands in seawater and in soil,
+# milliamps per square metre; coated steel demands a share of
+# the bare figure set by coating breakdown.
+BARE_CURRENT_DENSITY_MA_M2 = {"seawater": 120.0, "soil": 20.0, "concrete": 15.0}
+# Charge a kilogram of zinc anode delivers before it is spent,
+# ampere-hours, at practical utilisation.
+ZINC_CAPACITY_AH_KG = 780.0
+
+
+def current_demand_a(
+    *,
+    protected_area_m2: float,
+    environment: str,
+    coating_breakdown_pct: float,
+) -> float:
+    """Protection current a zone demands, in amperes.
+
+    Bare steel takes the full density for its environment;
+    coated steel takes it only where the coating has broken
+    down, which is why recoating and cathodic protection are
+    one budget conversation, not two.
+    """
+    area = require_positive(protected_area_m2, "protected_area_m2", max_value=1_000_000.0)
+    if environment not in BARE_CURRENT_DENSITY_MA_M2:
+        raise ValidationError(
+            f"environment must be one of: {', '.join(BARE_CURRENT_DENSITY_MA_M2)}"
+        )
+    breakdown = require_finite_range(coating_breakdown_pct, "coating_breakdown_pct", 0.0, 100.0)
+    density = BARE_CURRENT_DENSITY_MA_M2[environment]
+    return round(area * density * breakdown / 100.0 / 1000.0, 4)
+
+
+def anode_life_years(*, anode_mass_kg: float, current_a: float) -> float:
+    """Years a zinc anode mass lasts delivering the stated current.
+
+    Faraday's law with a practical capacity: mass times charge
+    per kilogram over the current drawn. Undersized anodes do
+    not fail dramatically; they simply run out early and the
+    potential drifts back above the protection criterion.
+    """
+    mass = require_positive(anode_mass_kg, "anode_mass_kg", max_value=100_000.0)
+    current = require_positive(current_a, "current_a", max_value=10_000.0)
+    return round(mass * ZINC_CAPACITY_AH_KG / (current * 24.0 * 365.25), 2)
