@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import math
 from itertools import pairwise
+from typing import Any
 
-from spanmark.validation import require_finite_range
+from spanmark.errors import ValidationError
+from spanmark.validation import require_finite_range, require_positive
 
 # Ambient temperature the fire curves rise from, in Celsius.
 AMBIENT_C = 20.0
@@ -62,3 +64,72 @@ def steel_strength_retained_pct(temperature_c: float) -> float:
             share = (temperature - low_t) / (high_t - low_t)
             return round(low_s + share * (high_s - low_s), 2)
     return 11.0
+
+
+# Lumped heating: a member chases gas temperature with a time
+# constant set by its section factor (exposed surface over
+# volume). Thin bracing chases fast; a massive girder lags.
+STEEL_DENSITY_KG_M3 = 7850.0
+STEEL_SPECIFIC_HEAT_J_KG_K = 600.0
+HEAT_TRANSFER_W_M2_K = 25.0
+
+
+def member_temperature_c(
+    *,
+    gas_temperature_c: float,
+    minutes: float,
+    section_factor_per_m: float,
+) -> float:
+    """Steel temperature after exposure to a steady gas temperature.
+
+    Exponential approach with the lumped time constant: the
+    member never quite reaches the gas, and how close it gets
+    in the fire's duration is the whole question.
+    """
+    gas = require_finite_range(gas_temperature_c, "gas_temperature_c", 0.0, 1_300.0)
+    elapsed = require_finite_range(minutes, "minutes", 0.0, 480.0)
+    factor = require_positive(section_factor_per_m, "section_factor_per_m", max_value=500.0)
+    rate = HEAT_TRANSFER_W_M2_K * factor / (STEEL_DENSITY_KG_M3 * STEEL_SPECIFIC_HEAT_J_KG_K)
+    approach = 1.0 - math.exp(-rate * elapsed * 60.0)
+    return round(AMBIENT_C + (gas - AMBIENT_C) * approach, 2)
+
+
+def fire_assessment(
+    *,
+    fire_kind: str,
+    minutes: float,
+    section_factor_per_m: float,
+    load_ratio: float,
+) -> dict[str, Any]:
+    """Screen one member in one fire for the stated duration.
+
+    Gas curve, member heating, and retained strength combine
+    against the load ratio the member actually carries: a
+    lightly loaded girder survives temperatures that drop a
+    fully loaded hanger.
+    """
+    if fire_kind == "hydrocarbon":
+        gas = hydrocarbon_fire_c(minutes)
+    elif fire_kind == "cellulosic":
+        gas = cellulosic_fire_c(minutes)
+    else:
+        raise ValidationError("fire_kind must be hydrocarbon or cellulosic")
+    ratio = require_finite_range(load_ratio, "load_ratio", 0.0, 1.0)
+    steel = member_temperature_c(
+        gas_temperature_c=gas, minutes=minutes, section_factor_per_m=section_factor_per_m
+    )
+    retained = steel_strength_retained_pct(steel)
+    if retained / 100.0 < ratio:
+        state = "strength_insufficient"
+    elif steel > STEEL_CRITICAL_C:
+        state = "critical_temperature_reached"
+    else:
+        state = "survives_screening"
+    return {
+        "fire_kind": fire_kind,
+        "gas_temperature_c": gas,
+        "steel_temperature_c": steel,
+        "strength_retained_pct": retained,
+        "load_ratio": ratio,
+        "state": state,
+    }
