@@ -9,9 +9,11 @@ not on either alone.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark import planning
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     component_values,
@@ -177,3 +179,47 @@ def recoat_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     items.sort(key=lambda item: (str(item["recoat_due_on"]), int(item["coating_id"])))
     total, by_year = planning.costed_by_year(items, "recoat_due_on", "recoat_cents")
     return planning.programme_summary(as_of, horizon_years, "zones_due", items, total, by_year)
+
+
+# Dry-film acceptance: the mean must reach specification, no
+# reading may fall below four fifths of it, and only a small
+# share may sit between that floor and the specification.
+DFT_MINIMUM_SHARE = 0.8
+DFT_BELOW_SPEC_SHARE = 0.2
+
+
+def dry_film_statistics(readings_um: list[float], specified_um: float) -> dict[str, Any]:
+    """Judge a set of dry-film thickness readings against spec.
+
+    A single gauge reading proves nothing about a zone; the
+    mean, the minimum, and the share below specification
+    together decide whether the film that was paid for is the
+    film that is on the steel.
+    """
+    if not readings_um:
+        raise ValidationError("readings_um must name at least one reading")
+    specified = require_positive(specified_um, "specified_um", max_value=2_000.0)
+    readings = [
+        require_positive(reading, "reading_um", max_value=3_000.0) for reading in readings_um
+    ]
+    mean = sum(readings) / len(readings)
+    variance = sum((reading - mean) ** 2 for reading in readings) / len(readings)
+    below = sum(1 for reading in readings if reading < specified)
+    below_floor = sum(1 for reading in readings if reading < DFT_MINIMUM_SHARE * specified)
+    if mean < specified or below_floor:
+        state = "reject"
+    elif below / len(readings) > DFT_BELOW_SPEC_SHARE:
+        state = "marginal"
+    else:
+        state = "accept"
+    return {
+        "readings": len(readings),
+        "specified_um": specified,
+        "mean_um": round(mean, 2),
+        "minimum_um": round(min(readings), 2),
+        "maximum_um": round(max(readings), 2),
+        "std_dev_um": round(math.sqrt(variance), 2),
+        "below_spec": below,
+        "below_floor": below_floor,
+        "state": state,
+    }

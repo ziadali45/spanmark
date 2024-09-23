@@ -76,3 +76,16 @@ def test_coating_validation_and_conflicts(store: Store) -> None:
             measured_by="sam",
         )
     assert [row["code"] for row in coatings.list_coatings(store, int(bridge["id"]))] == ["C-1"]
+
+
+def test_dry_film_statistics_acceptance() -> None:
+    good = coatings.dry_film_statistics([240.0, 260.0, 230.0, 250.0, 245.0], 240.0)
+    assert good["mean_um"] == 245.0
+    assert good["minimum_um"] == 230.0
+    assert good["below_spec"] == 1
+    assert good["state"] == "accept"
+    thin = coatings.dry_film_statistics([240.0, 180.0, 250.0], 240.0)
+    assert thin["below_floor"] == 1
+    assert thin["state"] == "reject"
+    with pytest.raises(ValidationError, match="at least one reading"):
+        coatings.dry_film_statistics([], 240.0)
