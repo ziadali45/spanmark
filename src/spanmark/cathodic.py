@@ -38,7 +38,6 @@ from spanmark.validation import (
     parse_date,
     require_choice,
     require_finite_range,
-    require_horizon_years,
     require_int_range,
     require_positive,
 )
@@ -211,13 +210,16 @@ def cathodic_attention(store: Store, *, as_of: str) -> dict[str, Any]:
 
 def anode_renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
     """Anode renewals due within the horizon, costed by due year."""
-    horizon_years = require_horizon_years(horizon_years)
     rows = store.fetch_all(_LATEST_POTENTIAL_SQL, (None, None))
-    assessed = [_assess(row, as_of) for row in rows]
-    due = [row for row in assessed if int(row["anode_remaining_days"]) <= horizon_years * 366]
-    due.sort(key=lambda row: (str(row["anode_due_on"]), str(row["bridge_code"])))
-    total, by_year = planning.costed_by_year(due, "anode_due_on", "renewal_cents")
-    return planning.programme_summary(as_of, horizon_years, "systems_due", due, total, by_year)
+    return planning.due_programme(
+        [_assess(row, as_of) for row in rows],
+        as_of=as_of,
+        horizon_years=horizon_years,
+        remaining_key="anode_remaining_days",
+        due_key="anode_due_on",
+        cents_key="renewal_cents",
+        summary_key="systems_due",
+    )
 
 
 # Current density bare steel demands in seawater and in soil,
