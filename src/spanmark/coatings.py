@@ -9,11 +9,10 @@ not on either alone.
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 from spanmark import planning
-from spanmark.errors import ValidationError
+from spanmark.readings import reading_summary, validated_readings
 from spanmark.registers import (
     RegisterSpec,
     component_values,
@@ -196,29 +195,24 @@ def dry_film_statistics(readings_um: list[float], specified_um: float) -> dict[s
     together decide whether the film that was paid for is the
     film that is on the steel.
     """
-    if not readings_um:
-        raise ValidationError("readings_um must name at least one reading")
     specified = require_positive(specified_um, "specified_um", max_value=2_000.0)
-    readings = [
-        require_positive(reading, "reading_um", max_value=3_000.0) for reading in readings_um
-    ]
-    mean = sum(readings) / len(readings)
-    variance = sum((reading - mean) ** 2 for reading in readings) / len(readings)
+    readings = validated_readings(readings_um, "readings_um", low=0.0, high=3_000.0)
+    summary = reading_summary(readings)
     below = sum(1 for reading in readings if reading < specified)
     below_floor = sum(1 for reading in readings if reading < DFT_MINIMUM_SHARE * specified)
-    if mean < specified or below_floor:
+    if summary["mean"] < specified or below_floor:
         state = "reject"
     elif below / len(readings) > DFT_BELOW_SPEC_SHARE:
         state = "marginal"
     else:
         state = "accept"
     return {
-        "readings": len(readings),
+        "readings": summary["readings"],
         "specified_um": specified,
-        "mean_um": round(mean, 2),
-        "minimum_um": round(min(readings), 2),
-        "maximum_um": round(max(readings), 2),
-        "std_dev_um": round(math.sqrt(variance), 2),
+        "mean_um": summary["mean"],
+        "minimum_um": summary["minimum"],
+        "maximum_um": summary["maximum"],
+        "std_dev_um": summary["std_dev"],
         "below_spec": below,
         "below_floor": below_floor,
         "state": state,

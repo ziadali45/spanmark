@@ -15,6 +15,7 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.errors import ValidationError
+from spanmark.readings import reading_summary, validated_readings
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
@@ -229,15 +230,11 @@ def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[st
     on average and fail on uniformity, and that failure is the
     one that hides debris in the gap between two bright pools.
     """
-    if not readings_lux:
-        raise ValidationError("readings_lux must name at least one reading")
     required = require_positive(required_lux, "required_lux", max_value=500.0)
-    readings = [
-        require_finite_range(reading, "reading_lux", 0.0, 2_000.0) for reading in readings_lux
-    ]
-    average = sum(readings) / len(readings)
-    minimum = min(readings)
-    uniformity = minimum / average if average > 0 else 0.0
+    readings = validated_readings(readings_lux, "readings_lux", low=0.0, high=2_000.0)
+    summary = reading_summary(readings)
+    average = float(summary["mean"])
+    uniformity = float(summary["minimum"]) / average if average > 0 else 0.0
     dark = sum(1 for reading in readings if reading < required / 2.0)
     if average < required:
         state = "under_lit"
@@ -246,11 +243,11 @@ def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[st
     else:
         state = "acceptable"
     return {
-        "readings": len(readings),
+        "readings": summary["readings"],
         "required_lux": required,
-        "average_lux": round(average, 2),
-        "minimum_lux": round(minimum, 2),
-        "maximum_lux": round(max(readings), 2),
+        "average_lux": summary["mean"],
+        "minimum_lux": summary["minimum"],
+        "maximum_lux": summary["maximum"],
         "uniformity": round(uniformity, 4),
         "dark_points": dark,
         "state": state,
