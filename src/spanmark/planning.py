@@ -147,6 +147,30 @@ def programme_summary(
     }
 
 
+def due_programme(
+    assessed: list[dict[str, Any]],
+    *,
+    as_of: str,
+    horizon_years: int,
+    remaining_key: str,
+    due_key: str,
+    cents_key: str,
+    summary_key: str,
+) -> dict[str, Any]:
+    """Programme from assessed rows carrying remaining days.
+
+    Some registers assess every row first and only then ask
+    which fall due inside the horizon; that filter, sort, and
+    costing is identical wherever it appears, so it lives here
+    and each register states only its vocabulary.
+    """
+    horizon_years = require_horizon_years(horizon_years)
+    due = [row for row in assessed if int(row[remaining_key]) <= horizon_years * 366]
+    due.sort(key=lambda row: (str(row[due_key]), str(row["bridge_code"])))
+    total, by_year = costed_by_year(due, due_key, cents_key)
+    return programme_summary(as_of, horizon_years, summary_key, due, total, by_year)
+
+
 def register_programme(
     rows: list[dict[str, Any]],
     *,
