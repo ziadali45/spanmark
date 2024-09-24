@@ -10,6 +10,7 @@ blockage.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.registers import (
@@ -164,3 +165,35 @@ def drainage_attention(store: Store) -> dict[str, Any]:
         "needing_attention": len(attention),
         "items": attention,
     }
+
+
+# Grate inlet discharge coefficient and the ponding depth a
+# traffic lane tolerates before spray and aquaplaning govern.
+GRATE_DISCHARGE_COEFFICIENT = 0.6
+PONDING_ALERT_MM = 10.0
+
+
+def grate_capacity_l_s(*, grate_area_m2: float, ponding_depth_mm: float) -> float:
+    """Flow a deck grate passes under the stated ponding depth.
+
+    Orifice behaviour: capacity grows with the square root of
+    depth, so a grate that only works under deep ponding is a
+    grate that floods the lane first and drains it second.
+    """
+    area = require_positive(grate_area_m2, "grate_area_m2", max_value=5.0)
+    depth = require_finite_range(ponding_depth_mm, "ponding_depth_mm", 0.0, 500.0)
+    velocity = math.sqrt(2.0 * 9.81 * depth / 1000.0)
+    return round(GRATE_DISCHARGE_COEFFICIENT * area * velocity * 1000.0, 3)
+
+
+def ponding_depth_mm(*, flow_l_s: float, grate_area_m2: float) -> float:
+    """Ponding depth a grate needs to pass the stated flow.
+
+    The inverse question, and the one that matters on a deck:
+    given the design flow, how deep does water stand in the
+    lane before the grate keeps up?
+    """
+    flow = require_positive(flow_l_s, "flow_l_s", max_value=10_000.0)
+    area = require_positive(grate_area_m2, "grate_area_m2", max_value=5.0)
+    velocity = flow / 1000.0 / (GRATE_DISCHARGE_COEFFICIENT * area)
+    return round(velocity**2 / (2.0 * 9.81) * 1000.0, 2)

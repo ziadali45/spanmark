@@ -80,3 +80,12 @@ def test_drainage_validation_and_conflicts(store: Store) -> None:
             measured_by="sam",
         )
     assert [row["code"] for row in drainage.list_drainage(store, int(bridge["id"]))] == ["D-1"]
+
+
+def test_grate_capacity_and_ponding_inverse() -> None:
+    capacity = drainage.grate_capacity_l_s(grate_area_m2=0.1, ponding_depth_mm=25.0)
+    # 0.6 * 0.1 * sqrt(2*9.81*0.025) m3/s = 42.03 l/s.
+    assert capacity == pytest.approx(42.03, abs=0.05)
+    depth = drainage.ponding_depth_mm(flow_l_s=capacity, grate_area_m2=0.1)
+    assert depth == pytest.approx(25.0, abs=0.1)
+    assert drainage.grate_capacity_l_s(grate_area_m2=0.1, ponding_depth_mm=0.0) == 0.0
