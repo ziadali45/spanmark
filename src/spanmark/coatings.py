@@ -26,7 +26,6 @@ from spanmark.validation import (
     parse_date,
     require_choice,
     require_finite_range,
-    require_horizon_years,
     require_int_range,
     require_positive,
 )
@@ -164,20 +163,25 @@ def recoat_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     """Zones needing recoat within the horizon, costed by year.
 
     One query fetches every in-service coating with its latest
-    breakdown reading; grouping by due year happens over those rows.
+    breakdown reading; a breakdown alert enters at once, the
+    rest by remaining life inside the horizon.
     """
-    horizon_years = require_horizon_years(horizon_years)
     rows = store.rows_with_latest("coatings", "coating_readings", "coating_id", "breakdown_pct")
-    horizon_end = life_due_on(as_of, "as_of", horizon_years)
-    items: list[dict[str, Any]] = []
-    for row in rows:
-        latest = row.pop("latest_value")
-        assessed = _assess(row, float(latest) if latest is not None else None, as_of)
-        if assessed["state"] == "breakdown_alert" or assessed["recoat_due_on"] <= horizon_end:
-            items.append(assessed)
-    items.sort(key=lambda item: (str(item["recoat_due_on"]), int(item["coating_id"])))
-    total, by_year = planning.costed_by_year(items, "recoat_due_on", "recoat_cents")
-    return planning.programme_summary(as_of, horizon_years, "zones_due", items, total, by_year)
+    assessed = [
+        _assess(row, float(row["latest_value"]) if row["latest_value"] is not None else None, as_of)
+        for row in rows
+    ]
+    return planning.due_programme(
+        assessed,
+        as_of=as_of,
+        horizon_years=horizon_years,
+        remaining_key="remaining_days",
+        due_key="recoat_due_on",
+        cents_key="recoat_cents",
+        summary_key="zones_due",
+        failed_states=("breakdown_alert",),
+        sort_key="coating_id",
+    )
 
 
 # Dry-film acceptance: the mean must reach specification, no

@@ -156,17 +156,24 @@ def due_programme(
     due_key: str,
     cents_key: str,
     summary_key: str,
+    failed_states: tuple[str, ...] = (),
+    sort_key: str = "bridge_code",
 ) -> dict[str, Any]:
     """Programme from assessed rows carrying remaining days.
 
     Some registers assess every row first and only then ask
     which fall due inside the horizon; that filter, sort, and
     costing is identical wherever it appears, so it lives here
-    and each register states only its vocabulary.
+    and each register states only its vocabulary. A failed
+    state enters at once whatever its remaining days say.
     """
     horizon_years = require_horizon_years(horizon_years)
-    due = [row for row in assessed if int(row[remaining_key]) <= horizon_years * 366]
-    due.sort(key=lambda row: (str(row[due_key]), str(row["bridge_code"])))
+    due = [
+        row
+        for row in assessed
+        if row["state"] in failed_states or int(row[remaining_key]) <= horizon_years * 366
+    ]
+    due.sort(key=lambda row: (str(row[due_key]), row[sort_key]))
     total, by_year = costed_by_year(due, due_key, cents_key)
     return programme_summary(as_of, horizon_years, summary_key, due, total, by_year)
 
