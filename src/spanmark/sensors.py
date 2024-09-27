@@ -187,3 +187,33 @@ def sensor_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         healthy_states=("healthy", "no_reading"),
         sort_key=lambda row: (-int(row["calibration_overdue_days"]), int(row["sensor_id"])),
     )
+
+
+def drift_corrected_reading(
+    *,
+    reading: float,
+    drift_pct: float,
+    months_since_calibration: float,
+    calibration_interval_months: int,
+) -> dict[str, Any]:
+    """Correct a reading for drift accrued since calibration.
+
+    Drift is measured at health checks as a share of reading;
+    between calibrations it accrues roughly linearly, so a
+    reading taken halfway through the interval carries half
+    the drift a reading at the due date would. Past the due
+    date the correction itself is untrustworthy and says so.
+    """
+    value = require_finite_range(reading, "reading", -1_000_000.0, 1_000_000.0)
+    drift = require_finite_range(drift_pct, "drift_pct", -50.0, 50.0)
+    months = require_finite_range(months_since_calibration, "months_since_calibration", 0.0, 240.0)
+    interval = require_int_range(calibration_interval_months, "calibration_interval_months", 1, 120)
+    accrued_pct = drift * min(months / interval, 1.0)
+    corrected = value / (1.0 + accrued_pct / 100.0)
+    return {
+        "reading": value,
+        "accrued_drift_pct": round(accrued_pct, 4),
+        "corrected_reading": round(corrected, 4),
+        "calibration_overdue": months > interval,
+        "trustworthy": months <= interval and abs(accrued_pct) <= DRIFT_ALERT_PCT,
+    }
