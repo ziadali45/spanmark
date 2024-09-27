@@ -81,3 +81,24 @@ def test_registration_guards_and_retirement(store: Store) -> None:
         sensors.sensor_assessment(store, sensor_id, as_of="2026-02-01")
     assert [row["code"] for row in sensors.list_sensors(store, bridge_id)] == ["SHM1"]
     assert sensors.sensor_attention(store, as_of="2026-02-01")["sensors_checked"] == 0
+
+
+def test_drift_corrected_reading_accrues_linearly() -> None:
+    halfway = sensors.drift_corrected_reading(
+        reading=102.0,
+        drift_pct=4.0,
+        months_since_calibration=6.0,
+        calibration_interval_months=12,
+    )
+    assert halfway["accrued_drift_pct"] == 2.0
+    assert halfway["corrected_reading"] == pytest.approx(100.0)
+    assert halfway["trustworthy"] is True
+    overdue = sensors.drift_corrected_reading(
+        reading=110.0,
+        drift_pct=10.0,
+        months_since_calibration=18.0,
+        calibration_interval_months=12,
+    )
+    assert overdue["accrued_drift_pct"] == 10.0
+    assert overdue["calibration_overdue"] is True
+    assert overdue["trustworthy"] is False
