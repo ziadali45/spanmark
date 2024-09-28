@@ -15,6 +15,24 @@ def test_impact_energy_lateral_component() -> None:
     assert shallow == pytest.approx(35.1, abs=0.2)
 
 
+def test_pier_force_and_assessment() -> None:
+    # 10000 kg at 36 km/h: 500 kJ over 0.5 m crush = 1000 kN.
+    force = collision.pier_impact_force_kn(
+        vehicle_mass_kg=10_000.0, speed_kmh=36.0, crush_distance_m=0.5
+    )
+    assert force == 1000.0
+    result = collision.collision_assessment(
+        vehicle_mass_kg=1500.0,
+        speed_kmh=72.0,
+        angle_deg=20.0,
+        installed_containment="N2",
+        pier_capacity_kn=500.0,
+        crush_distance_m=0.5,
+    )
+    assert result["required_containment"] == "N2"
+    assert result["state"] == "pier_deficient"
+
+
 def test_required_containment_classes() -> None:
     assert collision.required_containment(50.0) == "N2"
     assert collision.required_containment(200.0) == "H2"
