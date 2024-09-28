@@ -29,12 +29,13 @@ def test_pier_force_and_assessment() -> None:
         pier_capacity_kn=500.0,
         crush_distance_m=0.5,
     )
-    assert result["required_containment"] == "N2"
+    assert result["required_containment"] == "N1"
     assert result["state"] == "pier_deficient"
 
 
 def test_required_containment_classes() -> None:
     assert collision.required_containment(50.0) == "N2"
+    assert collision.required_containment(100.0) == "H1"
     assert collision.required_containment(200.0) == "H2"
     assert collision.required_containment(700.0) == "H4b"
     assert collision.required_containment(900.0) == "above_H4b"
