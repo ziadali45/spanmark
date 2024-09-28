@@ -10,6 +10,7 @@ using the bridge; they do not replace crash testing.
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from spanmark.validation import require_finite_range, require_positive
 
@@ -40,3 +41,67 @@ def required_containment(energy_kj: float) -> str:
         if energy <= capacity:
             return name
     return "above_H4b"
+
+
+def pier_impact_force_kn(
+    *,
+    vehicle_mass_kg: float,
+    speed_kmh: float,
+    crush_distance_m: float,
+) -> float:
+    """Average force of a vehicle stopping against a pier.
+
+    Energy over crush distance: a stiff pier that stops a
+    truck in half a metre feels forces no ordinary load case
+    approaches, which is why protection or setback, not pier
+    strength alone, is the usual answer.
+    """
+    mass = require_positive(vehicle_mass_kg, "vehicle_mass_kg", max_value=100_000.0)
+    speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 160.0)
+    crush = require_positive(crush_distance_m, "crush_distance_m", max_value=10.0)
+    energy_j = 0.5 * mass * (speed / 3.6) ** 2
+    return round(energy_j / crush / 1000.0, 2)
+
+
+def collision_assessment(
+    *,
+    vehicle_mass_kg: float,
+    speed_kmh: float,
+    angle_deg: float,
+    installed_containment: str,
+    pier_capacity_kn: float,
+    crush_distance_m: float,
+) -> dict[str, Any]:
+    """Screen barrier containment and pier force together.
+
+    The barrier is judged on lateral energy, the pier on the
+    square hit that reaches it if the barrier is breached or
+    absent; a bridge can pass one and fail the other.
+    """
+    energy = impact_energy_kj(
+        vehicle_mass_kg=vehicle_mass_kg, speed_kmh=speed_kmh, angle_deg=angle_deg
+    )
+    required = required_containment(energy)
+    installed_capacity = CONTAINMENT_ENERGY_KJ.get(installed_containment, 0.0)
+    force = pier_impact_force_kn(
+        vehicle_mass_kg=vehicle_mass_kg, speed_kmh=speed_kmh, crush_distance_m=crush_distance_m
+    )
+    capacity = require_positive(pier_capacity_kn, "pier_capacity_kn", max_value=1_000_000.0)
+    barrier_ok = energy <= installed_capacity
+    pier_ok = force <= capacity
+    if barrier_ok and pier_ok:
+        state = "acceptable"
+    elif not barrier_ok and not pier_ok:
+        state = "barrier_and_pier_deficient"
+    elif not barrier_ok:
+        state = "containment_deficient"
+    else:
+        state = "pier_deficient"
+    return {
+        "impact_energy_kj": energy,
+        "required_containment": required,
+        "installed_containment": installed_containment,
+        "pier_impact_force_kn": force,
+        "pier_capacity_kn": capacity,
+        "state": state,
+    }
