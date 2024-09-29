@@ -22,6 +22,7 @@ from spanmark.registers import (
     transition_register,
 )
 from spanmark.store import Store
+from spanmark.thermal import expansion_mm as thermal_expansion_mm
 from spanmark.validation import (
     life_due_on,
     parse_date,
@@ -182,3 +183,60 @@ def replacement_programme(store: Store, *, as_of: str, horizon_years: int = 10) 
         cents_key="replacement_cents",
         summary_key="bearings_due",
     )
+
+
+# Share of movement capacity that must remain unused at the
+# design temperature extremes for installation tolerance and
+# the temperature nobody forecast.
+MOVEMENT_RESERVE_SHARE = 0.2
+
+
+def movement_demand_mm(
+    *,
+    expansion_length_m: float,
+    material: str,
+    temperature_range_c: float,
+    shrinkage_microstrain: float = 0.0,
+) -> float:
+    """Travel a bearing must accommodate over the design range.
+
+    Thermal movement over the expansion length plus concrete
+    shrinkage shortening, which only ever moves one way and is
+    the part most often forgotten at the fixed end.
+    """
+    length = require_positive(expansion_length_m, "expansion_length_m", max_value=2_000.0)
+    thermal = thermal_expansion_mm(material, length, temperature_range_c)
+    shrinkage = require_finite_range(shrinkage_microstrain, "shrinkage_microstrain", 0.0, 1_000.0)
+    return round(thermal + shrinkage * 1e-6 * length * 1000.0, 2)
+
+
+def movement_assessment(
+    *,
+    expansion_length_m: float,
+    material: str,
+    temperature_range_c: float,
+    movement_capacity_mm: float,
+    shrinkage_microstrain: float = 0.0,
+) -> dict[str, Any]:
+    """Screen bearing travel capacity against movement demand."""
+    capacity = require_positive(movement_capacity_mm, "movement_capacity_mm", max_value=2_000.0)
+    demand = movement_demand_mm(
+        expansion_length_m=expansion_length_m,
+        material=material,
+        temperature_range_c=temperature_range_c,
+        shrinkage_microstrain=shrinkage_microstrain,
+    )
+    usable = capacity * (1.0 - MOVEMENT_RESERVE_SHARE)
+    if demand > capacity:
+        state = "capacity_exceeded"
+    elif demand > usable:
+        state = "reserve_consumed"
+    else:
+        state = "acceptable"
+    return {
+        "movement_demand_mm": demand,
+        "movement_capacity_mm": capacity,
+        "usable_capacity_mm": round(usable, 2),
+        "utilisation": round(demand / capacity, 4),
+        "state": state,
+    }

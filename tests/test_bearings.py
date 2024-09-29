@@ -84,3 +84,23 @@ def test_bearing_validation_and_conflicts(store: Store) -> None:
             measured_by="sam",
         )
     assert [row["code"] for row in bearings.list_bearings(store, int(bridge["id"]))] == ["B-1"]
+
+
+def test_movement_demand_and_assessment() -> None:
+    # Steel 100 m over 40 C: 48 mm, plus 200 microstrain: 20 mm.
+    demand = bearings.movement_demand_mm(
+        expansion_length_m=100.0,
+        material="steel",
+        temperature_range_c=40.0,
+        shrinkage_microstrain=200.0,
+    )
+    assert demand == 68.0
+    result = bearings.movement_assessment(
+        expansion_length_m=100.0,
+        material="steel",
+        temperature_range_c=40.0,
+        movement_capacity_mm=80.0,
+        shrinkage_microstrain=200.0,
+    )
+    assert result["usable_capacity_mm"] == 64.0
+    assert result["state"] == "reserve_consumed"
