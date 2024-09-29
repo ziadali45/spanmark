@@ -193,3 +193,55 @@ def joints_needing_attention(store: Store, *, as_of: str) -> list[dict[str, Any]
     rows = store.fetch_all(_LATEST_READING_SQL, (None, None))
     assessed = [_assess(row, as_of) for row in rows]
     return [row for row in assessed if row["state"] != "moving"]
+
+
+def gap_at_temperature_mm(
+    reference_gap_mm_value: float, temperature_c: float, bridge_length_m: float
+) -> float:
+    """Gap expected at a temperature, from the reference gap.
+
+    The inverse of the reading correction, used to preset a
+    joint on installation day: set the gap the deck temperature
+    that morning dictates, not the reference figure on the
+    drawing.
+    """
+    reference = require_finite_range(reference_gap_mm_value, "reference_gap_mm", 0.0, 2_000.0)
+    temperature = require_finite_range(temperature_c, "temperature_c", -60.0, 80.0)
+    length = require_positive(bridge_length_m, "bridge_length_m", max_value=10_000.0)
+    growth_mm = THERMAL_COEFFICIENT * length * 1_000.0 * (temperature - REFERENCE_TEMPERATURE_C)
+    return round(reference - growth_mm, 2)
+
+
+def preset_assessment(
+    *,
+    movement_capacity_mm: float,
+    bridge_length_m: float,
+    installation_temperature_c: float,
+    min_temperature_c: float,
+    max_temperature_c: float,
+) -> dict[str, Any]:
+    """Preset gap so the joint survives both temperature extremes.
+
+    The reference gap is centred in the movement range after
+    allowing for the full thermal swing; if the swing alone
+    exceeds capacity, no preset saves the joint and the
+    assessment says so instead of splitting the difference.
+    """
+    capacity = require_positive(movement_capacity_mm, "movement_capacity_mm", max_value=2_000.0)
+    length = require_positive(bridge_length_m, "bridge_length_m", max_value=10_000.0)
+    low = require_finite_range(min_temperature_c, "min_temperature_c", -60.0, 60.0)
+    high = require_finite_range(max_temperature_c, "max_temperature_c", -60.0, 80.0)
+    swing_mm = THERMAL_COEFFICIENT * length * 1_000.0 * (high - low)
+    reference_gap = (capacity - swing_mm) / 2.0 + THERMAL_COEFFICIENT * length * 1_000.0 * (
+        high - REFERENCE_TEMPERATURE_C
+    )
+    preset = gap_at_temperature_mm(reference_gap, installation_temperature_c, length)
+    return {
+        "thermal_swing_mm": round(swing_mm, 2),
+        "movement_capacity_mm": capacity,
+        "reference_gap_mm": round(reference_gap, 2),
+        "preset_gap_mm": preset,
+        "gap_at_max_temperature_mm": gap_at_temperature_mm(reference_gap, high, length),
+        "gap_at_min_temperature_mm": gap_at_temperature_mm(reference_gap, low, length),
+        "state": "capacity_exceeded" if swing_mm > capacity else "acceptable",
+    }
