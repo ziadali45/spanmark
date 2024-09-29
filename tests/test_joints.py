@@ -108,3 +108,22 @@ def test_joint_validation_and_conflicts(store: Store) -> None:
             measured_by="sam",
         )
     assert [row["code"] for row in joints.list_joints(store, int(bridge["id"]))] == ["EJ-1"]
+
+
+def test_preset_gap_centres_the_swing() -> None:
+    result = joints.preset_assessment(
+        movement_capacity_mm=100.0,
+        bridge_length_m=100.0,
+        installation_temperature_c=20.0,
+        min_temperature_c=-10.0,
+        max_temperature_c=40.0,
+    )
+    # Swing 60 mm in 100 mm capacity leaves 20 mm each end.
+    assert result["thermal_swing_mm"] == 60.0
+    assert result["gap_at_max_temperature_mm"] == 20.0
+    assert result["gap_at_min_temperature_mm"] == 80.0
+    assert result["preset_gap_mm"] == result["reference_gap_mm"]
+    assert result["state"] == "acceptable"
+    # Round trip: gap at temperature corrected back is reference.
+    gap = joints.gap_at_temperature_mm(44.0, 35.0, 100.0)
+    assert joints.reference_gap_mm(gap, 35.0, 100.0) == 44.0
