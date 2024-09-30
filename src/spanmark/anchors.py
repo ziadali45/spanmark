@@ -11,8 +11,10 @@ load retained or load lost, not as a bare number.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_attention,
@@ -179,3 +181,47 @@ def anchor_attention(store: Store) -> dict[str, Any]:
         healthy_states=("sound", "no_reading"),
         sort_key=lambda row: (-float(row["load_loss_pct"] or 0.0), int(row["anchor_id"])),
     )
+
+
+# Ultimate grout-ground bond stress by ground class, kPa, for
+# screening bonded length; proof testing remains the evidence.
+BOND_STRESS_KPA = {"rock": 800.0, "dense_sand": 250.0, "clay": 120.0, "weathered_rock": 400.0}
+# Factor on ultimate bond for a working anchor load.
+BOND_FACTOR = 2.0
+
+
+def bond_capacity_kn(
+    *,
+    borehole_diameter_m: float,
+    bonded_length_m: float,
+    ground_class: str,
+) -> float:
+    """Working pull-out capacity of the grouted bonded length.
+
+    Capacity is bond stress over the borehole wall area,
+    factored down to a working load. Doubling bonded length
+    doubles capacity on paper; in weak ground the far end of
+    a long bond carries little, which is why proof loads, not
+    this arithmetic, accept an anchor.
+    """
+    diameter = require_positive(borehole_diameter_m, "borehole_diameter_m", max_value=1.0)
+    length = require_positive(bonded_length_m, "bonded_length_m", max_value=60.0)
+    if ground_class not in BOND_STRESS_KPA:
+        raise ValidationError(f"ground_class must be one of: {', '.join(BOND_STRESS_KPA)}")
+    ultimate = BOND_STRESS_KPA[ground_class] * math.pi * diameter * length
+    return round(ultimate / BOND_FACTOR, 2)
+
+
+def required_bonded_length_m(
+    *,
+    working_load_kn: float,
+    borehole_diameter_m: float,
+    ground_class: str,
+) -> float:
+    """Bonded length a working load needs in the stated ground."""
+    load = require_positive(working_load_kn, "working_load_kn", max_value=100_000.0)
+    diameter = require_positive(borehole_diameter_m, "borehole_diameter_m", max_value=1.0)
+    if ground_class not in BOND_STRESS_KPA:
+        raise ValidationError(f"ground_class must be one of: {', '.join(BOND_STRESS_KPA)}")
+    per_metre = BOND_STRESS_KPA[ground_class] * math.pi * diameter / BOND_FACTOR
+    return round(load / per_metre, 2)
