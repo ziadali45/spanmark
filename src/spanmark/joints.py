@@ -23,6 +23,7 @@ from spanmark.registers import (
 )
 from spanmark.registers import record_reading as _store_reading
 from spanmark.store import Store
+from spanmark.thermal import EXPANSION_PER_C
 from spanmark.validation import (
     parse_date,
     require_choice,
@@ -42,8 +43,9 @@ JOINT_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "removed": (),
 }
 REFERENCE_TEMPERATURE_C = 20.0
-# Thermal expansion coefficient for steel and concrete decks, per C.
-THERMAL_COEFFICIENT = 12e-6
+# Deck thermal coefficient, shared with the thermal module so
+# joint gaps and deck expansion cannot disagree.
+THERMAL_COEFFICIENT = EXPANSION_PER_C["steel"]
 # Margin to either end of the movement range that raises attention.
 MARGIN_ALERT_MM = 5.0
 STALE_READING_DAYS = 366
@@ -119,6 +121,11 @@ def transition_joint(store: Store, *, actor: str, joint_id: int, status: str) ->
     )
 
 
+def _growth_mm(length_m: float, temperature_change_c: float) -> float:
+    """Deck length change over a temperature change, in mm."""
+    return THERMAL_COEFFICIENT * length_m * 1_000.0 * temperature_change_c
+
+
 def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float) -> float:
     """Gap corrected to the reference temperature.
 
@@ -126,10 +133,7 @@ def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float
     smaller than the reference gap by the thermal growth since the
     reference temperature; a cold deck has contracted away from it.
     """
-    growth_mm = (
-        THERMAL_COEFFICIENT * bridge_length_m * 1_000.0 * (temperature_c - REFERENCE_TEMPERATURE_C)
-    )
-    return round(gap_mm + growth_mm, 2)
+    return round(gap_mm + _growth_mm(bridge_length_m, temperature_c - REFERENCE_TEMPERATURE_C), 2)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -208,8 +212,7 @@ def gap_at_temperature_mm(
     reference = require_finite_range(reference_gap_mm_value, "reference_gap_mm", 0.0, 2_000.0)
     temperature = require_finite_range(temperature_c, "temperature_c", -60.0, 80.0)
     length = require_positive(bridge_length_m, "bridge_length_m", max_value=10_000.0)
-    growth_mm = THERMAL_COEFFICIENT * length * 1_000.0 * (temperature - REFERENCE_TEMPERATURE_C)
-    return round(reference - growth_mm, 2)
+    return round(reference - _growth_mm(length, temperature - REFERENCE_TEMPERATURE_C), 2)
 
 
 def preset_assessment(
@@ -231,10 +234,8 @@ def preset_assessment(
     length = require_positive(bridge_length_m, "bridge_length_m", max_value=10_000.0)
     low = require_finite_range(min_temperature_c, "min_temperature_c", -60.0, 60.0)
     high = require_finite_range(max_temperature_c, "max_temperature_c", -60.0, 80.0)
-    swing_mm = THERMAL_COEFFICIENT * length * 1_000.0 * (high - low)
-    reference_gap = (capacity - swing_mm) / 2.0 + THERMAL_COEFFICIENT * length * 1_000.0 * (
-        high - REFERENCE_TEMPERATURE_C
-    )
+    swing_mm = _growth_mm(length, high - low)
+    reference_gap = (capacity - swing_mm) / 2.0 + _growth_mm(length, high - REFERENCE_TEMPERATURE_C)
     preset = gap_at_temperature_mm(reference_gap, installation_temperature_c, length)
     return {
         "thermal_swing_mm": round(swing_mm, 2),
