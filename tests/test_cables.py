@@ -136,3 +136,15 @@ def test_fan_summary_totals_by_plane_and_worst_deviation(store: Store) -> None:
     worst = summary["worst_deviation"]
     assert worst["code"] == "S1"
     assert worst["deviation_pct"] == 30.0
+
+
+def test_taut_string_frequency_round_trip() -> None:
+    # sqrt(4000000/40) / 200 = 1.5811 Hz for 4000 kN, 100 m, 40 kg/m.
+    frequency = cables.fundamental_frequency_hz(
+        tension_kn=4000.0, length_m=100.0, mass_per_m_kg=40.0
+    )
+    assert frequency == pytest.approx(1.5811, abs=0.001)
+    tension = cables.tension_from_frequency_kn(
+        frequency_hz=frequency, length_m=100.0, mass_per_m_kg=40.0
+    )
+    assert tension == pytest.approx(4000.0, abs=1.0)
