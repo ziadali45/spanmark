@@ -11,6 +11,7 @@ away across the whole fan.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.registers import (
@@ -262,3 +263,40 @@ def fan_summary(store: Store, bridge_id: int) -> dict[str, Any]:
         "planes": [planes[name] for name in sorted(planes)],
         "worst_deviation": worst,
     }
+
+
+def fundamental_frequency_hz(
+    *,
+    tension_kn: float,
+    length_m: float,
+    mass_per_m_kg: float,
+) -> float:
+    """First vibration frequency of a taut stay cable.
+
+    The taut-string relation is how cable tension is measured
+    in the field without touching the anchorage: pluck or
+    record the cable, read the frequency, and the tension
+    follows from length and mass.
+    """
+    tension = require_positive(tension_kn, "tension_kn", max_value=100_000.0)
+    length = require_positive(length_m, "length_m", max_value=2_000.0)
+    mass = require_positive(mass_per_m_kg, "mass_per_m_kg", max_value=1_000.0)
+    return round(math.sqrt(tension * 1000.0 / mass) / (2.0 * length), 4)
+
+
+def tension_from_frequency_kn(
+    *,
+    frequency_hz: float,
+    length_m: float,
+    mass_per_m_kg: float,
+) -> float:
+    """Cable tension implied by a measured vibration frequency.
+
+    The inverse of the taut-string relation, and the number
+    that gets compared with design tension after a frequency
+    survey of the fan.
+    """
+    frequency = require_positive(frequency_hz, "frequency_hz", max_value=100.0)
+    length = require_positive(length_m, "length_m", max_value=2_000.0)
+    mass = require_positive(mass_per_m_kg, "mass_per_m_kg", max_value=1_000.0)
+    return round(mass * (2.0 * length * frequency) ** 2 / 1000.0, 2)
