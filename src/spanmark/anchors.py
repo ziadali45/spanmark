@@ -190,6 +190,12 @@ BOND_STRESS_KPA = {"rock": 800.0, "dense_sand": 250.0, "clay": 120.0, "weathered
 BOND_FACTOR = 2.0
 
 
+def _bond_stress_kpa(ground_class: str) -> float:
+    if ground_class not in BOND_STRESS_KPA:
+        raise ValidationError(f"ground_class must be one of: {', '.join(BOND_STRESS_KPA)}")
+    return BOND_STRESS_KPA[ground_class]
+
+
 def bond_capacity_kn(
     *,
     borehole_diameter_m: float,
@@ -206,9 +212,7 @@ def bond_capacity_kn(
     """
     diameter = require_positive(borehole_diameter_m, "borehole_diameter_m", max_value=1.0)
     length = require_positive(bonded_length_m, "bonded_length_m", max_value=60.0)
-    if ground_class not in BOND_STRESS_KPA:
-        raise ValidationError(f"ground_class must be one of: {', '.join(BOND_STRESS_KPA)}")
-    ultimate = BOND_STRESS_KPA[ground_class] * math.pi * diameter * length
+    ultimate = _bond_stress_kpa(ground_class) * math.pi * diameter * length
     return round(ultimate / BOND_FACTOR, 2)
 
 
@@ -221,7 +225,5 @@ def required_bonded_length_m(
     """Bonded length a working load needs in the stated ground."""
     load = require_positive(working_load_kn, "working_load_kn", max_value=100_000.0)
     diameter = require_positive(borehole_diameter_m, "borehole_diameter_m", max_value=1.0)
-    if ground_class not in BOND_STRESS_KPA:
-        raise ValidationError(f"ground_class must be one of: {', '.join(BOND_STRESS_KPA)}")
-    per_metre = BOND_STRESS_KPA[ground_class] * math.pi * diameter / BOND_FACTOR
+    per_metre = _bond_stress_kpa(ground_class) * math.pi * diameter / BOND_FACTOR
     return round(load / per_metre, 2)
