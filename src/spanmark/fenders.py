@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_attention,
@@ -208,3 +209,56 @@ def fender_attention(store: Store) -> dict[str, Any]:
         healthy_states=("sound", "no_reading"),
         sort_key=lambda row: (-float(row["utilisation"] or 0.0), int(row["fender_id"])),
     )
+
+
+# Abnormal berthing factor: design energy is normal berthing
+# energy scaled for the approach that goes wrong, by vessel
+# size and exposure. Screening values, stated plainly.
+ABNORMAL_FACTOR = {"small": 1.25, "medium": 1.5, "large": 2.0}
+
+
+def design_berthing_energy_kj(
+    *,
+    vessel_tonnes: float,
+    approach_velocity_m_s: float,
+    eccentricity_factor: float,
+    added_mass_factor: float,
+    softness_factor: float,
+    vessel_class: str,
+) -> dict[str, Any]:
+    """Normal and abnormal berthing energy for fender selection.
+
+    Fenders are chosen on abnormal energy, not the textbook
+    approach: the factor covers the gust, the current, and the
+    master having a bad day, and it grows with vessel size
+    because the consequences do.
+    """
+    if vessel_class not in ABNORMAL_FACTOR:
+        raise ValidationError(f"vessel_class must be one of: {', '.join(ABNORMAL_FACTOR)}")
+    normal = berthing_energy_kj(
+        vessel_tonnes=vessel_tonnes,
+        approach_velocity_m_s=approach_velocity_m_s,
+        eccentricity_factor=eccentricity_factor,
+        added_mass_factor=added_mass_factor,
+        softness_factor=softness_factor,
+    )
+    factor = ABNORMAL_FACTOR[vessel_class]
+    return {
+        "normal_energy_kj": normal,
+        "abnormal_factor": factor,
+        "design_energy_kj": round(normal * factor, 2),
+    }
+
+
+def fenders_required(*, design_energy_kj: float, rated_energy_kj: float) -> int:
+    """Fenders that must share one berthing to absorb its energy.
+
+    Energy divides between fenders only when the hull contacts
+    them together; the count is a floor, and spacing that
+    guarantees shared contact is a layout question this
+    arithmetic cannot answer.
+    """
+    design = require_positive(design_energy_kj, "design_energy_kj", max_value=1_000_000.0)
+    rated = require_positive(rated_energy_kj, "rated_energy_kj", max_value=100_000.0)
+    count = int(design / rated)
+    return count + 1 if design > count * rated else max(count, 1)
