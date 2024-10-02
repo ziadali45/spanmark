@@ -136,3 +136,18 @@ def test_duplicate_code_bad_type_and_retirement(store: Store) -> None:
     with pytest.raises(ValidationError, match="settlement point is not in service"):
         settlement.point_assessment(store, point_id)
     assert [row["code"] for row in settlement.list_points(store, bridge_id)] == ["S1"]
+
+
+def test_angular_distortion_scale() -> None:
+    # 20 mm over 20 m is 1 in 1000: acceptable.
+    mild = settlement.angular_distortion(differential_settlement_mm=20.0, span_to_adjacent_m=20.0)
+    assert mild["one_in_n"] == 1000.0
+    assert mild["state"] == "acceptable"
+    # 100 mm over 20 m is 1 in 200: serviceability damage.
+    worse = settlement.angular_distortion(
+        differential_settlement_mm=-100.0, span_to_adjacent_m=20.0
+    )
+    assert worse["one_in_n"] == 200.0
+    assert worse["state"] == "serviceability_damage"
+    level = settlement.angular_distortion(differential_settlement_mm=0.0, span_to_adjacent_m=20.0)
+    assert level["state"] == "level"
