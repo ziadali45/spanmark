@@ -21,6 +21,7 @@ import json
 from typing import Any
 
 from spanmark import trends
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     attention_summary,
@@ -258,3 +259,42 @@ def fatigue_attention(store: Store, *, as_of: str) -> dict[str, Any]:
 
     urgent.sort(key=lambda row: (fuse(row), int(row["detail_id"])))
     return attention_summary("details_checked", assessed, urgent)
+
+
+def miner_damage(
+    detail_category: str,
+    spectrum: list[tuple[float, float]],
+) -> dict[str, Any]:
+    """Miner damage per year under a stress-range spectrum.
+
+    Real traffic is not one stress range: a few heavy axles at
+    high range usually out-damage the many light ones, because
+    damage grows with the cube of range. The spectrum form
+    shows which band is spending the detail's life.
+    """
+    if detail_category not in DETAIL_CATEGORIES:
+        raise ValidationError(f"detail_category must be one of: {', '.join(DETAIL_CATEGORIES)}")
+    if not spectrum:
+        raise ValidationError("spectrum must name at least one stress band")
+    bands: list[dict[str, Any]] = []
+    damage_per_year = 0.0
+    for stress_range, cycles_per_year in spectrum:
+        stress = require_positive(stress_range, "stress_range_mpa", max_value=500.0)
+        cycles = require_positive(cycles_per_year, "cycles_per_year", max_value=100_000_000.0)
+        allowable = allowable_cycles(detail_category, stress)
+        band_damage = cycles / allowable if allowable is not None else 0.0
+        damage_per_year += band_damage
+        bands.append(
+            {
+                "stress_range_mpa": stress,
+                "cycles_per_year": cycles,
+                "allowable_cycles": round(allowable) if allowable is not None else None,
+                "damage_per_year": round(band_damage, 8),
+            }
+        )
+    return {
+        "detail_category": detail_category,
+        "bands": bands,
+        "damage_per_year": round(damage_per_year, 8),
+        "remaining_life_years": round(1.0 / damage_per_year, 2) if damage_per_year else None,
+    }
