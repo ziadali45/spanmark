@@ -208,3 +208,43 @@ def settlement_attention(store: Store) -> dict[str, Any]:
     urgent = [row for row in assessed if row["state"] not in ("stable", "no_reading")]
     urgent.sort(key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])))
     return attention_summary("points_checked", assessed, urgent)
+
+
+# Angular distortion limits as 1-in-N: serviceability damage
+# begins around 1/500 in framed structures; 1/150 is where
+# structural distress, not finishes, is the concern.
+DISTORTION_SERVICEABILITY = 500.0
+DISTORTION_STRUCTURAL = 150.0
+
+
+def angular_distortion(
+    *,
+    differential_settlement_mm: float,
+    span_to_adjacent_m: float,
+) -> dict[str, Any]:
+    """Distortion between adjacent supports as a 1-in-N slope.
+
+    Total settlement rarely damages a bridge; differential
+    settlement twists it. Expressing the difference over the
+    span as 1-in-N puts it on the scale engineers already
+    judge building damage by.
+    """
+    differential = require_finite_range(
+        differential_settlement_mm, "differential_settlement_mm", -5_000.0, 5_000.0
+    )
+    span = require_positive(span_to_adjacent_m, "span_to_adjacent_m", max_value=2_000.0)
+    if differential == 0:
+        return {"differential_mm": 0.0, "one_in_n": None, "state": "level"}
+    one_in_n = span * 1000.0 / abs(differential)
+    if one_in_n < DISTORTION_STRUCTURAL:
+        state = "structural_distress"
+    elif one_in_n < DISTORTION_SERVICEABILITY:
+        state = "serviceability_damage"
+    else:
+        state = "acceptable"
+    return {
+        "differential_mm": differential,
+        "span_to_adjacent_m": span,
+        "one_in_n": round(one_in_n, 1),
+        "state": state,
+    }
