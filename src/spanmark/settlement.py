@@ -35,9 +35,12 @@ SUPPORT_TYPES = ("pier", "abutment", "pile_cap", "spread_footing", "retaining_wa
 # Settlement still moving faster than this a year after handover
 # has not finished consolidating and earns a geotechnical look.
 RAPID_RATE_MM_YEAR = 5.0
-# Angular distortion beyond 1 in 500 starts cracking approach
-# slabs and binding bearings on most deck types.
-DISTORTION_LIMIT = 1.0 / 500.0
+# Angular distortion limits as 1-in-N: beyond 1 in 500 starts
+# cracking approach slabs and binding bearings; 1 in 150 is
+# where structural distress, not finishes, is the concern.
+DISTORTION_SERVICEABILITY = 500.0
+DISTORTION_STRUCTURAL = 150.0
+DISTORTION_LIMIT = 1.0 / DISTORTION_SERVICEABILITY
 # Tilt beyond this on a support face suggests rotation, not just
 # vertical settlement, and changes the remedy entirely.
 TILT_ALERT_MM_PER_M = 2.0
@@ -156,7 +159,10 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
     else:
         settlement_mm = (baseline - float(elevation)) * 1000.0
         tilt = float(row["tilt_mm_per_m"])
-        distortion = abs(settlement_mm) / 1000.0 / span_m
+        one_in_n = angular_distortion(
+            differential_settlement_mm=settlement_mm, span_to_adjacent_m=span_m
+        )["one_in_n"]
+        distortion = 1.0 / float(one_in_n) if one_in_n is not None else 0.0
         first_on = parse_date(str(row["first_on"]), "measured_on")
         latest_on = parse_date(str(row["reading_on"]), "measured_on")
         years = (latest_on - first_on).days / 365.25
@@ -208,13 +214,6 @@ def settlement_attention(store: Store) -> dict[str, Any]:
     urgent = [row for row in assessed if row["state"] not in ("stable", "no_reading")]
     urgent.sort(key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])))
     return attention_summary("points_checked", assessed, urgent)
-
-
-# Angular distortion limits as 1-in-N: serviceability damage
-# begins around 1/500 in framed structures; 1/150 is where
-# structural distress, not finishes, is the concern.
-DISTORTION_SERVICEABILITY = 500.0
-DISTORTION_STRUCTURAL = 150.0
 
 
 def angular_distortion(
