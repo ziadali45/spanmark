@@ -48,3 +48,20 @@ def test_seismic_assessment_states() -> None:
     assert _assess(seat_width_mm=80.0)["state"] == "unseating_risk"
     assert _assess(yield_displacement_mm=20.0)["state"] == "ductility_alert"
     assert _assess(period_s=0.3, yield_displacement_mm=80.0)["state"] == "elastic"
+
+
+def test_damping_reduction_and_isolation() -> None:
+    assert response.damping_reduction_factor(0.05) == 1.0
+    assert response.damping_reduction_factor(0.2) == pytest.approx(0.5)
+    result = response.isolation_assessment(
+        mass_tonnes=5000.0,
+        isolator_stiffness_kn_per_m=20_000.0,
+        damping_ratio=0.2,
+        peak_ground_acceleration_g=0.3,
+        soil_factor=1.2,
+        seismic_weight_kn=50_000.0,
+        displacement_capacity_mm=400.0,
+    )
+    assert result["isolated_period_s"] > 2.0
+    assert result["damped_spectral_acceleration_g"] < result["spectral_acceleration_g"]
+    assert result["state"] in ("acceptable", "travel_exceeded")
