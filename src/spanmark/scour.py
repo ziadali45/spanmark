@@ -7,11 +7,19 @@ readings, is flagged for the underwater inspection programme.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_choice, require_text
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    parse_date,
+    require_choice,
+    require_finite_range,
+    require_positive,
+    require_text,
+)
 
 SCOUR_METHODS = ("diver", "sonar", "rod", "survey")
 ALERT_DEPTH_M = 2.0
@@ -96,3 +104,39 @@ def scour_alerts(store: Store) -> list[dict[str, Any]]:
 def list_readings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     store.require_row("bridges", bridge_id)
     return store.rows("scour_readings", "pier_ref, measured_on, id", "bridge_id = ?", (bridge_id,))
+
+
+# Riprap stability: stone size from the Isbash relation with a
+# turbulence factor for flow around a pier, and rock density
+# ratio against water.
+RIPRAP_TURBULENCE_FACTOR = 1.5
+ROCK_SPECIFIC_GRAVITY = 2.65
+
+
+def riprap_stone_size_m(*, velocity_m_s: float) -> float:
+    """Median stone size that resists the stated flow velocity.
+
+    Isbash: diameter grows with velocity squared, so a flood
+    twice as fast needs stone four times the diameter and
+    sixty-four times the weight. Undersized riprap does not
+    degrade gracefully; it leaves.
+    """
+    velocity = require_finite_range(velocity_m_s, "velocity_m_s", 0.0, 15.0)
+    denominator = 2.0 * GRAVITY_M_S2 * (ROCK_SPECIFIC_GRAVITY - 1.0)
+    return round(RIPRAP_TURBULENCE_FACTOR**2 * velocity**2 / denominator, 3)
+
+
+def riprap_layer_thickness_m(*, velocity_m_s: float) -> float:
+    """Layer thickness for the sized stone, two diameters minimum.
+
+    A single stone thick is a suggestion; two diameters let
+    stones interlock and still cover the bed when one shifts.
+    """
+    return round(2.0 * riprap_stone_size_m(velocity_m_s=velocity_m_s), 3)
+
+
+def critical_velocity_m_s(*, stone_size_m: float) -> float:
+    """Flow velocity that starts moving stone of the stated size."""
+    size = require_positive(stone_size_m, "stone_size_m", max_value=5.0)
+    numerator = 2.0 * GRAVITY_M_S2 * (ROCK_SPECIFIC_GRAVITY - 1.0) * size
+    return round(math.sqrt(numerator) / RIPRAP_TURBULENCE_FACTOR, 3)

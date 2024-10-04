@@ -94,3 +94,11 @@ def test_scour_validation_and_empty_trend(store: Store) -> None:
             depth_m=-1.0,
             method="rod",
         )
+
+
+def test_riprap_sizing_round_trip() -> None:
+    size = scour.riprap_stone_size_m(velocity_m_s=3.0)
+    # 2.25 * 9 / (2*9.81*1.65) = 0.626 m.
+    assert size == pytest.approx(0.626, abs=0.005)
+    assert scour.riprap_layer_thickness_m(velocity_m_s=3.0) == pytest.approx(2.0 * size)
+    assert scour.critical_velocity_m_s(stone_size_m=size) == pytest.approx(3.0, abs=0.02)
