@@ -14,9 +14,8 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
 
-GRAVITY_M_S2 = 9.81
 # Freeboard below this at the design flood leaves no room for
 # debris rafts or wave action against the deck edge.
 MIN_FREEBOARD_M = 0.6

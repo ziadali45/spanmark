@@ -12,13 +12,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
 
 # Driver reaction time and comfortable braking deceleration used
 # for stopping sight distance screening, in seconds and m/s^2.
 REACTION_TIME_S = 2.5
 BRAKING_DECELERATION_M_S2 = 3.4
-GRAVITY_M_S2 = 9.81
 
 
 def stopping_sight_distance_m(speed_kmh: float, grade_pct: float = 0.0) -> float:
