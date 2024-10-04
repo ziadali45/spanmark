@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
 
 AIR_DENSITY_KG_M3 = 1.225
 # Strouhal number for a bluff deck section: shedding frequency is
@@ -116,7 +116,7 @@ def vehicle_overturning_ratio(
     track = require_positive(track_width_m, "track_width_m", max_value=4.0)
     side_force_n = dynamic_pressure_pa(wind_speed_m_s) * height * length
     overturning = side_force_n * height / 2.0
-    restoring = mass * 9.81 * track / 2.0
+    restoring = mass * GRAVITY_M_S2 * track / 2.0
     return round(overturning / restoring, 3)
 
 

@@ -21,7 +21,12 @@ from spanmark.registers import (
     transition_register,
 )
 from spanmark.store import Store
-from spanmark.validation import require_choice, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    require_choice,
+    require_finite_range,
+    require_positive,
+)
 
 DRAINAGE_KINDS = ("gully", "scupper", "carrier_pipe", "channel", "outfall")
 # Design storm intensity for the capacity check, mm per hour. A
@@ -182,7 +187,7 @@ def grate_capacity_l_s(*, grate_area_m2: float, ponding_depth_mm: float) -> floa
     """
     area = require_positive(grate_area_m2, "grate_area_m2", max_value=5.0)
     depth = require_finite_range(ponding_depth_mm, "ponding_depth_mm", 0.0, 500.0)
-    velocity = math.sqrt(2.0 * 9.81 * depth / 1000.0)
+    velocity = math.sqrt(2.0 * GRAVITY_M_S2 * depth / 1000.0)
     return round(GRATE_DISCHARGE_COEFFICIENT * area * velocity * 1000.0, 3)
 
 
@@ -196,4 +201,4 @@ def ponding_depth_mm(*, flow_l_s: float, grate_area_m2: float) -> float:
     flow = require_positive(flow_l_s, "flow_l_s", max_value=10_000.0)
     area = require_positive(grate_area_m2, "grate_area_m2", max_value=5.0)
     velocity = flow / 1000.0 / (GRATE_DISCHARGE_COEFFICIENT * area)
-    return round(velocity**2 / (2.0 * 9.81) * 1000.0, 2)
+    return round(velocity**2 / (2.0 * GRAVITY_M_S2) * 1000.0, 2)

@@ -14,9 +14,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
 
-GRAVITY_M_S2 = 9.81
 # Ductility demand beyond this on ordinary reinforced concrete
 # columns consumes the confinement detailing faster than it can
 # be inspected back to health after the event.
