@@ -30,12 +30,16 @@ FIRST_YEAR_LOSS_UM = {
 LOSS_EXPONENT = 0.65
 
 
-def cumulative_loss_um(*, environment: str, years: float) -> float:
-    """Section loss from one face after the stated exposure."""
+def _first_year_loss_um(environment: str) -> float:
     if environment not in FIRST_YEAR_LOSS_UM:
         raise ValidationError(f"environment must be one of: {', '.join(FIRST_YEAR_LOSS_UM)}")
+    return FIRST_YEAR_LOSS_UM[environment]
+
+
+def cumulative_loss_um(*, environment: str, years: float) -> float:
+    """Section loss from one face after the stated exposure."""
     exposure = require_finite_range(years, "years", 0.0, 200.0)
-    return round(FIRST_YEAR_LOSS_UM[environment] * float(exposure**LOSS_EXPONENT), 2)
+    return round(_first_year_loss_um(environment) * float(exposure**LOSS_EXPONENT), 2)
 
 
 def remaining_thickness_mm(
@@ -78,10 +82,8 @@ def years_to_thickness(
         raise ValidationError("minimum_thickness_mm must be below original_thickness_mm")
     if faces_exposed not in (1, 2):
         raise ValidationError("faces_exposed must be 1 or 2")
-    if environment not in FIRST_YEAR_LOSS_UM:
-        raise ValidationError(f"environment must be one of: {', '.join(FIRST_YEAR_LOSS_UM)}")
     allowable_loss_um = (original - minimum) * 1000.0 / faces_exposed
-    years = (allowable_loss_um / FIRST_YEAR_LOSS_UM[environment]) ** (1.0 / LOSS_EXPONENT)
+    years = (allowable_loss_um / _first_year_loss_um(environment)) ** (1.0 / LOSS_EXPONENT)
     return round(float(years), 2)
 
 
