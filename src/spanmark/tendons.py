@@ -212,3 +212,60 @@ def tendon_attention(store: Store) -> dict[str, Any]:
     urgent = [row for row in assessed if row["state"] not in ("holding", "no_reading")]
     urgent.sort(key=lambda row: (-float(row["stress_ratio"] or 0.0), int(row["tendon_id"])))
     return attention_summary("tendons_checked", assessed, urgent)
+
+
+def jacking_elongation_mm(
+    *,
+    jacking_force_kn: float,
+    tendon_length_m: float,
+    steel_area_mm2: float,
+    strand_modulus_gpa: float = 195.0,
+) -> float:
+    """Extension a tendon should show at the jack under load.
+
+    Elongation is the site check on force: pressure gauges lie
+    through friction and calibration, but a tape measure on
+    the strand tail does not. Measured extension far from this
+    figure means the force is not what the gauge claims.
+    """
+    force = require_positive(jacking_force_kn, "jacking_force_kn", max_value=100_000.0)
+    length = require_positive(tendon_length_m, "tendon_length_m", max_value=1_000.0)
+    area = require_positive(steel_area_mm2, "steel_area_mm2", max_value=100_000.0)
+    modulus = require_positive(strand_modulus_gpa, "strand_modulus_gpa", max_value=300.0)
+    return round(force * 1000.0 * length * 1000.0 / (area * modulus * 1000.0), 2)
+
+
+def elongation_assessment(
+    *,
+    jacking_force_kn: float,
+    tendon_length_m: float,
+    steel_area_mm2: float,
+    measured_elongation_mm: float,
+) -> dict[str, Any]:
+    """Compare measured jacking extension with the predicted one.
+
+    Agreement within a few percent accepts the tendon; a short
+    extension means friction or a blockage is stealing force,
+    a long one means broken wires or a wrong strand count.
+    """
+    measured = require_positive(
+        measured_elongation_mm, "measured_elongation_mm", max_value=10_000.0
+    )
+    predicted = jacking_elongation_mm(
+        jacking_force_kn=jacking_force_kn,
+        tendon_length_m=tendon_length_m,
+        steel_area_mm2=steel_area_mm2,
+    )
+    deviation_pct = (measured - predicted) / predicted * 100.0
+    if deviation_pct < -7.0:
+        state = "short_extension"
+    elif deviation_pct > 7.0:
+        state = "long_extension"
+    else:
+        state = "acceptable"
+    return {
+        "predicted_elongation_mm": predicted,
+        "measured_elongation_mm": measured,
+        "deviation_pct": round(deviation_pct, 2),
+        "state": state,
+    }
