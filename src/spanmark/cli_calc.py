@@ -12,6 +12,9 @@ from collections.abc import Callable
 from typing import Any
 
 from spanmark import (
+    barriers,
+    collision,
+    corrosion,
     durability,
     geometry,
     hydraulics,
@@ -181,6 +184,29 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "rod_count",
         ),
     ),
+    (
+        "collision",
+        collision.collision_assessment,
+        (
+            "vehicle_mass_kg",
+            "speed_kmh",
+            "angle_deg",
+            "installed_containment",
+            "pier_capacity_kn",
+            "crush_distance_m",
+        ),
+    ),
+    (
+        "corrosion",
+        corrosion.corrosion_assessment,
+        (
+            "original_thickness_mm",
+            "minimum_thickness_mm",
+            "environment",
+            "years_exposed",
+            "faces_exposed",
+        ),
+    ),
 )
 
 
@@ -192,7 +218,11 @@ def add_calc_commands(subparsers: Subparsers) -> None:
             flag = "--" + field.replace("_", "-")
             if field == "material":
                 _choice(leaf, flag, tuple(thermal.EXPANSION_PER_C), required=True)
-            elif field in ("crowd_count", "rod_count"):
+            elif field == "installed_containment":
+                _choice(leaf, flag, barriers.CONTAINMENT, required=True)
+            elif field == "environment":
+                _choice(leaf, flag, tuple(corrosion.FIRST_YEAR_LOSS_UM), required=True)
+            elif field in ("crowd_count", "rod_count", "faces_exposed"):
                 _required_int(leaf, flag)
             else:
                 _required_float(leaf, flag)

@@ -343,3 +343,45 @@ def test_calc_lightning_earthing(tmp_path: Path, capsys: pytest.CaptureFixture[s
     answer = json.loads(capsys.readouterr().out)
     assert answer["earth_resistance_ohm"] == pytest.approx(32.31, abs=0.05)
     assert answer["state"] == "earthing_inadequate"
+
+
+def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "collision",
+        "--vehicle-mass-kg",
+        "1500",
+        "--speed-kmh",
+        "72",
+        "--angle-deg",
+        "20",
+        "--installed-containment",
+        "N2",
+        "--pier-capacity-kn",
+        "500",
+        "--crush-distance-m",
+        "0.5",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["required_containment"] == "N1"
+    assert answer["state"] == "pier_deficient"
+    code = _calc(
+        db,
+        "corrosion",
+        "--original-thickness-mm",
+        "20",
+        "--minimum-thickness-mm",
+        "18",
+        "--environment",
+        "coastal",
+        "--years-exposed",
+        "10",
+        "--faces-exposed",
+        "2",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["state"] == "acceptable"
+    assert answer["remaining_thickness_mm"] == pytest.approx(18.93, abs=0.02)
