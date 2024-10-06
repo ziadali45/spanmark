@@ -10,6 +10,8 @@ judgement on the night.
 
 from __future__ import annotations
 
+from typing import Any
+
 from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
 
 # Density of settled snow and of wind-packed drift, kg/m3.
@@ -40,3 +42,42 @@ def drift_load_kn_per_m(*, drift_height_m: float, drift_width_m: float) -> float
     width = require_positive(drift_width_m, "drift_width_m", max_value=30.0)
     area = 0.5 * height * width
     return round(area * DRIFT_SNOW_DENSITY_KG_M3 * GRAVITY_M_S2 / 1000.0, 3)
+
+
+def salt_spread_g_per_m2(*, ice_thickness_mm: float, temperature_c: float) -> float:
+    """Salt needed to melt the stated ice at the stated temperature.
+
+    Salt works by depressing the freezing point, and its
+    appetite grows as temperature falls; below about -10 C
+    plain salt is nearly useless and the honest answer is a
+    very large number, not a hopeful one.
+    """
+    ice = require_finite_range(ice_thickness_mm, "ice_thickness_mm", 0.0, 100.0)
+    temperature = require_finite_range(temperature_c, "temperature_c", -40.0, 10.0)
+    ice_kg_per_m2 = ice / 1000.0 * 917.0
+    melt_ratio = SALT_MELT_RATIO_AT_ZERO * max(1.0 + temperature / 12.0, 0.05)
+    return round(ice_kg_per_m2 / melt_ratio * 1000.0, 2)
+
+
+def winter_assessment(
+    *,
+    snow_depth_m: float,
+    deck_area_m2: float,
+    ice_thickness_mm: float,
+    temperature_c: float,
+    salt_stock_kg: float,
+) -> dict[str, Any]:
+    """Screen one winter event: load on deck, salt in stock."""
+    area = require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
+    stock = require_finite_range(salt_stock_kg, "salt_stock_kg", 0.0, 10_000_000.0)
+    load = snow_load_kn_per_m2(depth_m=snow_depth_m)
+    spread = salt_spread_g_per_m2(ice_thickness_mm=ice_thickness_mm, temperature_c=temperature_c)
+    salt_needed_kg = spread * area / 1000.0
+    return {
+        "snow_load_kn_per_m2": load,
+        "total_snow_load_kn": round(load * area, 2),
+        "salt_spread_g_per_m2": spread,
+        "salt_needed_kg": round(salt_needed_kg, 2),
+        "salt_stock_kg": stock,
+        "state": "salt_shortage" if salt_needed_kg > stock else "stocked",
+    }
