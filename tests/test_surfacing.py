@@ -156,3 +156,14 @@ def test_resurfacing_programme_costs_failed_and_due_layers(store: Store) -> None
     assert programme["by_year_cents"] == {"2026": 18_960_000, "2033": 18_960_000}
     near = surfacing.resurfacing_programme(store, as_of="2026-06-01", horizon_years=2)
     assert [item["code"] for item in near["items"]] == ["SF1"]
+
+
+def test_wet_braking_and_skid_life() -> None:
+    # 72 km/h at skid 50: 400 / (2*9.81*0.5) = 40.77 m.
+    distance = surfacing.wet_braking_distance_m(speed_kmh=72.0, skid_resistance=50.0)
+    assert distance == pytest.approx(40.77, abs=0.05)
+    result = surfacing.skid_life_assessment(
+        current_skid=60.0, required_skid=50.0, polishing_per_year=2.0, speed_kmh=72.0
+    )
+    assert result["years_to_required"] == 5.0
+    assert result["state"] == "acceptable"
