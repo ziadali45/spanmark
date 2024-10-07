@@ -31,6 +31,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    GRAVITY_M_S2,
     require_choice,
     require_finite_range,
     require_int_range,
@@ -233,3 +234,41 @@ def resurfacing_programme(store: Store, *, as_of: str, horizon_years: int = 10) 
         id_key="layer_id",
         summary_key="layers_due",
     )
+
+
+def wet_braking_distance_m(*, speed_kmh: float, skid_resistance: float) -> float:
+    """Wet braking distance implied by a skid resistance value.
+
+    Skid resistance is a friction coefficient in hundredths;
+    braking distance is speed squared over twice the friction
+    deceleration. The same surface that feels adequate at
+    urban speed is a long slide at highway speed, which is
+    why required skid rises with site category.
+    """
+    speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 160.0)
+    skid = require_finite_range(skid_resistance, "skid_resistance", 1.0, 100.0)
+    metres_per_second = speed / 3.6
+    return round(metres_per_second**2 / (2.0 * GRAVITY_M_S2 * skid / 100.0), 2)
+
+
+def skid_life_assessment(
+    *,
+    current_skid: float,
+    required_skid: float,
+    polishing_per_year: float,
+    speed_kmh: float,
+) -> dict[str, Any]:
+    """Years until polishing takes skid below the required value."""
+    current = require_finite_range(current_skid, "current_skid", 0.0, 100.0)
+    required = require_finite_range(required_skid, "required_skid", 20.0, 80.0)
+    polishing = require_positive(polishing_per_year, "polishing_per_year", max_value=20.0)
+    years = max((current - required) / polishing, 0.0)
+    return {
+        "current_skid": current,
+        "required_skid": required,
+        "years_to_required": round(years, 2),
+        "wet_braking_distance_m": wet_braking_distance_m(
+            speed_kmh=speed_kmh, skid_resistance=max(current, 1.0)
+        ),
+        "state": "skid_deficient" if current < required else "acceptable",
+    }
