@@ -12,6 +12,7 @@ not control.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark import planning
@@ -210,3 +211,41 @@ def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> d
         id_key="system_id",
         summary_key="systems_due",
     )
+
+
+def dew_point_c(*, temperature_c: float, relative_humidity_pct: float) -> float:
+    """Dew point of air at the stated temperature and humidity.
+
+    Magnus relation. Steel colder than the dew point collects
+    condensation whatever the average humidity says, so the
+    margin between steel temperature and dew point is the
+    number that decides whether a box girder is dry.
+    """
+    temperature = require_finite_range(temperature_c, "temperature_c", -40.0, 60.0)
+    humidity = require_finite_range(relative_humidity_pct, "relative_humidity_pct", 1.0, 100.0)
+    alpha = math.log(humidity / 100.0) + 17.625 * temperature / (243.04 + temperature)
+    return round(243.04 * alpha / (17.625 - alpha), 2)
+
+
+def condensation_assessment(
+    *,
+    air_temperature_c: float,
+    relative_humidity_pct: float,
+    steel_temperature_c: float,
+) -> dict[str, Any]:
+    """Screen steel against condensation from the trapped air."""
+    steel = require_finite_range(steel_temperature_c, "steel_temperature_c", -40.0, 80.0)
+    dew = dew_point_c(temperature_c=air_temperature_c, relative_humidity_pct=relative_humidity_pct)
+    margin = round(steel - dew, 2)
+    if margin <= 0:
+        state = "condensing"
+    elif margin < 3.0:
+        state = "condensation_risk"
+    else:
+        state = "dry"
+    return {
+        "dew_point_c": dew,
+        "steel_temperature_c": steel,
+        "margin_c": margin,
+        "state": state,
+    }
