@@ -29,12 +29,14 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    GRAVITY_M_S2,
     require_cents,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
 )
+from spanmark.wind import dynamic_pressure_pa as wind_dynamic_pressure_pa
 
 UNIT_TYPES = ("underbridge_unit", "gantry_platform", "travelling_cradle", "inspection_walkway")
 # Proof load below this share of rated load proves little about
@@ -208,3 +210,48 @@ def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> d
         id_key="unit_id",
         summary_key="units_due",
     )
+
+
+# Overturning margin an access platform must keep against wind
+# on the platform and crew at full reach.
+OVERTURNING_MARGIN = 1.5
+# Wind speed above which platforms stop work regardless of the
+# arithmetic, because gusts, not means, throw people.
+WIND_STOP_M_S = 12.5
+
+
+def platform_wind_assessment(
+    *,
+    wind_speed_m_s: float,
+    platform_area_m2: float,
+    platform_mass_kg: float,
+    reach_m: float,
+    base_half_width_m: float,
+) -> dict[str, Any]:
+    """Screen a platform at full reach against wind overturning.
+
+    Wind force on platform and crew acts at the reach, weight
+    resists at the base half-width; the ratio is the margin
+    between a working day and a rescue.
+    """
+    speed = require_finite_range(wind_speed_m_s, "wind_speed_m_s", 0.0, 60.0)
+    area = require_positive(platform_area_m2, "platform_area_m2", max_value=100.0)
+    mass = require_positive(platform_mass_kg, "platform_mass_kg", max_value=100_000.0)
+    reach = require_positive(reach_m, "reach_m", max_value=60.0)
+    half_width = require_positive(base_half_width_m, "base_half_width_m", max_value=20.0)
+    wind_force_n = wind_dynamic_pressure_pa(speed) * area
+    overturning = wind_force_n * reach
+    restoring = mass * GRAVITY_M_S2 * half_width
+    margin = restoring / overturning if overturning else float("inf")
+    if speed >= WIND_STOP_M_S:
+        state = "stop_work_wind"
+    elif margin < OVERTURNING_MARGIN:
+        state = "overturning_margin_low"
+    else:
+        state = "acceptable"
+    return {
+        "wind_speed_m_s": speed,
+        "wind_force_n": round(wind_force_n, 2),
+        "overturning_margin": round(margin, 3) if margin != float("inf") else None,
+        "state": state,
+    }

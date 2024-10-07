@@ -189,3 +189,23 @@ def test_access_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert json.loads(capsys.readouterr().out)["state"] == "under_proved"
     assert run("access", "programme", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["units_due"] == 1
+
+
+def test_platform_wind_assessment() -> None:
+    calm = access.platform_wind_assessment(
+        wind_speed_m_s=5.0,
+        platform_area_m2=6.0,
+        platform_mass_kg=2000.0,
+        reach_m=15.0,
+        base_half_width_m=2.0,
+    )
+    assert calm["state"] == "acceptable"
+    assert calm["overturning_margin"] > 1.5
+    storm = access.platform_wind_assessment(
+        wind_speed_m_s=15.0,
+        platform_area_m2=6.0,
+        platform_mass_kg=2000.0,
+        reach_m=15.0,
+        base_half_width_m=2.0,
+    )
+    assert storm["state"] == "stop_work_wind"
