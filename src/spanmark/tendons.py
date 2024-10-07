@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.prestress import STRAND_MODULUS_GPA
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
@@ -219,7 +220,7 @@ def jacking_elongation_mm(
     jacking_force_kn: float,
     tendon_length_m: float,
     steel_area_mm2: float,
-    strand_modulus_gpa: float = 195.0,
+    strand_modulus_gpa: float = STRAND_MODULUS_GPA,
 ) -> float:
     """Extension a tendon should show at the jack under load.
 
