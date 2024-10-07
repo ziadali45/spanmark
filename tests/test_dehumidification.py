@@ -237,3 +237,19 @@ def test_humidity_trend_projects_crossing_the_target(store: Store) -> None:
     assert trend["state"] == "approaching"
     assert trend["crossing_on"] is not None
     assert trend["crossing_on"] > "2027-01-01"
+
+
+def test_dew_point_and_condensation() -> None:
+    # Saturated air: dew point equals temperature.
+    assert dehumidification.dew_point_c(temperature_c=20.0, relative_humidity_pct=100.0) == 20.0
+    # 20 C at 40 percent RH: dew point about 6 C.
+    dew = dehumidification.dew_point_c(temperature_c=20.0, relative_humidity_pct=40.0)
+    assert dew == pytest.approx(6.0, abs=0.3)
+    result = dehumidification.condensation_assessment(
+        air_temperature_c=20.0, relative_humidity_pct=40.0, steel_temperature_c=5.0
+    )
+    assert result["state"] == "condensing"
+    dry = dehumidification.condensation_assessment(
+        air_temperature_c=20.0, relative_humidity_pct=40.0, steel_temperature_c=15.0
+    )
+    assert dry["state"] == "dry"
