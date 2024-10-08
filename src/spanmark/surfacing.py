@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
+from spanmark.geometry import braking_distance_m
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
@@ -245,10 +246,8 @@ def wet_braking_distance_m(*, speed_kmh: float, skid_resistance: float) -> float
     urban speed is a long slide at highway speed, which is
     why required skid rises with site category.
     """
-    speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 160.0)
     skid = require_finite_range(skid_resistance, "skid_resistance", 1.0, 100.0)
-    metres_per_second = speed / 3.6
-    return round(metres_per_second**2 / (2.0 * GRAVITY_M_S2 * skid / 100.0), 2)
+    return braking_distance_m(speed_kmh, GRAVITY_M_S2 * skid / 100.0)
 
 
 def skid_life_assessment(
