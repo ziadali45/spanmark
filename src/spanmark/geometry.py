@@ -30,11 +30,21 @@ def stopping_sight_distance_m(speed_kmh: float, grade_pct: float = 0.0) -> float
     """
     speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 160.0)
     grade = require_finite_range(grade_pct, "grade_pct", -12.0, 12.0)
-    metres_per_second = speed / 3.6
-    reaction = metres_per_second * REACTION_TIME_S
+    reaction = speed / 3.6 * REACTION_TIME_S
     effective = BRAKING_DECELERATION_M_S2 + GRAVITY_M_S2 * grade / 100.0
-    braking = metres_per_second**2 / (2.0 * effective)
-    return round(reaction + braking, 2)
+    return round(reaction + braking_distance_m(speed, effective), 2)
+
+
+def braking_distance_m(speed_kmh: float, deceleration_m_s2: float) -> float:
+    """Distance to brake from speed at a stated deceleration.
+
+    Speed squared over twice the deceleration, shared by sight
+    distance and wet-skid arithmetic so the two cannot drift
+    into different physics.
+    """
+    speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 160.0)
+    deceleration = require_positive(deceleration_m_s2, "deceleration_m_s2", max_value=20.0)
+    return round((speed / 3.6) ** 2 / (2.0 * deceleration), 2)
 
 
 def curve_radius_m(speed_kmh: float, superelevation_pct: float, friction: float) -> float:
