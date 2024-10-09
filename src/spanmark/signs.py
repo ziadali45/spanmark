@@ -17,7 +17,9 @@ from spanmark.validation import (
     optional_choice,
     parse_date,
     require_choice,
+    require_finite_range,
     require_int_range,
+    require_positive,
     require_text,
 )
 
@@ -101,3 +103,51 @@ def poor_signs(store: Store, *, max_condition: int = 3) -> list[dict[str, Any]]:
         "WHERE s.condition <= ? ORDER BY s.condition, b.code",
         (max_condition,),
     )
+
+
+# Minimum maintained retroreflectivity by sign kind, candela
+# per lux per square metre, for night legibility screening.
+MIN_RETROREFLECTIVITY = {
+    "load_posting": 250.0,
+    "clearance": 250.0,
+    "speed": 250.0,
+    "warning": 200.0,
+    "information": 100.0,
+}
+# Sheeting loses retroreflectivity roughly exponentially; this
+# is the annual retention share for prismatic sheeting.
+ANNUAL_RETENTION = 0.94
+
+
+def retroreflectivity_assessment(
+    *,
+    sign_kind: str,
+    initial_retroreflectivity: float,
+    age_years: float,
+) -> dict[str, Any]:
+    """Screen a sign's night legibility from its age and sheeting.
+
+    A sign readable at noon can be invisible at midnight;
+    retroreflectivity decay is why sign replacement runs on a
+    clock even when the face looks sound in daylight.
+    """
+    if sign_kind not in MIN_RETROREFLECTIVITY:
+        raise ValidationError(f"sign_kind must be one of: {', '.join(MIN_RETROREFLECTIVITY)}")
+    initial = require_positive(
+        initial_retroreflectivity, "initial_retroreflectivity", max_value=2_000.0
+    )
+    age = require_finite_range(age_years, "age_years", 0.0, 50.0)
+    current = initial * ANNUAL_RETENTION**age
+    minimum = MIN_RETROREFLECTIVITY[sign_kind]
+    if current < minimum:
+        state = "replace"
+    elif current < minimum * 1.25:
+        state = "watch"
+    else:
+        state = "acceptable"
+    return {
+        "sign_kind": sign_kind,
+        "current_retroreflectivity": round(current, 2),
+        "minimum_retroreflectivity": minimum,
+        "state": state,
+    }
