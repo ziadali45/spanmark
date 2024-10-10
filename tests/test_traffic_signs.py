@@ -122,3 +122,17 @@ def test_retroreflectivity_decay() -> None:
     )
     assert old["current_retroreflectivity"] == pytest.approx(190.6, abs=0.5)
     assert old["state"] == "replace"
+
+
+def test_axle_damage_fourth_power() -> None:
+    assert traffic.axle_damage_factor(80.0) == 1.0
+    assert traffic.axle_damage_factor(160.0) == 16.0
+    result = traffic.daily_esals(
+        vehicles_per_day=10_000,
+        trucks_pct=10.0,
+        axles_per_truck=5.0,
+        mean_axle_load_kn=80.0,
+    )
+    assert result["trucks_per_day"] == 1000.0
+    assert result["daily_esals"] == 5000.0
+    assert result["annual_esals"] == 1_825_000.0

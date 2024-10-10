@@ -6,7 +6,13 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_choice, require_int_range
+from spanmark.validation import (
+    parse_date,
+    require_choice,
+    require_finite_range,
+    require_int_range,
+    require_positive,
+)
 
 COUNT_METHODS = ("automatic", "manual", "estimate")
 
@@ -110,4 +116,46 @@ def count_growth(store: Store, bridge_id: int) -> dict[str, Any]:
         "years": round(years, 2),
         "growth_pct": round(total, 2),
         "annual_growth_pct": round(total / years, 2),
+    }
+
+
+# Standard axle load for equivalent single axle load arithmetic,
+# kilonewtons; damage scales with the fourth power of load.
+STANDARD_AXLE_KN = 80.0
+
+
+def axle_damage_factor(axle_load_kn: float) -> float:
+    """Pavement and deck damage of one axle, in standard axles.
+
+    The fourth-power law is why one overloaded axle out-damages
+    a convoy of cars: double the load, sixteen times the wear.
+    """
+    load = require_positive(axle_load_kn, "axle_load_kn", max_value=1_000.0)
+    return round((load / STANDARD_AXLE_KN) ** 4, 4)
+
+
+def daily_esals(
+    *,
+    vehicles_per_day: int,
+    trucks_pct: float,
+    axles_per_truck: float,
+    mean_axle_load_kn: float,
+) -> dict[str, Any]:
+    """Equivalent standard axles a day of traffic applies.
+
+    Cars contribute almost nothing; the truck share, its axle
+    count, and its axle loads decide how fast the deck surface
+    and fatigue details spend their lives.
+    """
+    vehicles = require_int_range(vehicles_per_day, "vehicles_per_day", 0, 2_000_000)
+    trucks = require_finite_range(trucks_pct, "trucks_pct", 0.0, 100.0)
+    axles = require_positive(axles_per_truck, "axles_per_truck", max_value=12.0)
+    trucks_per_day = vehicles * trucks / 100.0
+    esals = trucks_per_day * axles * axle_damage_factor(mean_axle_load_kn)
+    return {
+        "vehicles_per_day": vehicles,
+        "trucks_per_day": round(trucks_per_day, 2),
+        "axle_damage_factor": axle_damage_factor(mean_axle_load_kn),
+        "daily_esals": round(esals, 2),
+        "annual_esals": round(esals * 365.0, 2),
     }
