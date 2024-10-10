@@ -10,6 +10,7 @@ calculations state their curves plainly.
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from spanmark.validation import require_finite_range, require_positive
 
@@ -51,3 +52,32 @@ def strength_ratio(*, equivalent_age_days_value: float, cement_factor: float = 0
     age = require_positive(equivalent_age_days_value, "equivalent_age_days", max_value=10_000.0)
     factor = require_finite_range(cement_factor, "cement_factor", 0.1, 0.6)
     return round(math.exp(factor * (1.0 - math.sqrt(28.0 / age))), 4)
+
+
+def striking_assessment(
+    *,
+    characteristic_strength_mpa: float,
+    required_strength_mpa: float,
+    temperature_c: float,
+    days_cured: float,
+) -> dict[str, Any]:
+    """Screen formwork striking or early loading on maturity.
+
+    Required strength is what the operation actually needs
+    (self-weight, prestress transfer, construction load); the
+    maturity curve says what the concrete has, at the
+    temperature it actually cured at.
+    """
+    characteristic = require_positive(
+        characteristic_strength_mpa, "characteristic_strength_mpa", max_value=150.0
+    )
+    required = require_positive(required_strength_mpa, "required_strength_mpa", max_value=150.0)
+    equivalent = equivalent_age_days(temperature_c=temperature_c, days=days_cured)
+    achieved = characteristic * strength_ratio(equivalent_age_days_value=max(equivalent, 0.01))
+    return {
+        "equivalent_age_days": equivalent,
+        "achieved_strength_mpa": round(achieved, 2),
+        "required_strength_mpa": required,
+        "margin_mpa": round(achieved - required, 2),
+        "state": "ready" if achieved >= required else "not_ready",
+    }

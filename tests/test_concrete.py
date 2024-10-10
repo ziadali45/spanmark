@@ -20,3 +20,21 @@ def test_strength_ratio_curve() -> None:
     # exp(0.25*(1-2)) at 7 days.
     ratio = concrete.strength_ratio(equivalent_age_days_value=7.0)
     assert ratio == pytest.approx(0.7788, abs=0.001)
+
+
+def test_striking_assessment_cold_week() -> None:
+    warm = concrete.striking_assessment(
+        characteristic_strength_mpa=40.0,
+        required_strength_mpa=25.0,
+        temperature_c=20.0,
+        days_cured=7.0,
+    )
+    assert warm["state"] == "ready"
+    cold = concrete.striking_assessment(
+        characteristic_strength_mpa=40.0,
+        required_strength_mpa=28.0,
+        temperature_c=5.0,
+        days_cured=7.0,
+    )
+    assert cold["equivalent_age_days"] == 3.5
+    assert cold["state"] == "not_ready"
