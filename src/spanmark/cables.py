@@ -23,7 +23,13 @@ from spanmark.registers import (
     transition_register,
 )
 from spanmark.store import Store
-from spanmark.validation import require_choice, require_int_range, require_positive
+from spanmark.validation import (
+    require_choice,
+    require_finite_range,
+    require_int_range,
+    require_positive,
+)
+from spanmark.wind import scruton_number as _scruton_number
 
 CABLE_PLANES = ("single_central", "double_edge", "double_inclined", "hanger")
 # Measured tension may drift this far from design before the cable
@@ -300,3 +306,50 @@ def tension_from_frequency_kn(
     length = require_positive(length_m, "length_m", max_value=2_000.0)
     mass = require_positive(mass_per_m_kg, "mass_per_m_kg", max_value=1_000.0)
     return round(mass * (2.0 * length * frequency) ** 2 / 1000.0, 2)
+
+
+# Scruton number below which rain-wind vibration of a stay is
+# expected without dampers or surface treatment.
+CABLE_SCRUTON_ALERT = 10.0
+
+
+def cable_scruton_number(
+    *,
+    mass_per_m_kg: float,
+    log_decrement: float,
+    diameter_m: float,
+) -> float:
+    """Mass-damping parameter for stay cable vibration.
+
+    Light, smooth, lightly damped stays are the ones that
+    dance in rain and wind; the Scruton number combines the
+    three properties that decide it into one screening figure.
+    """
+    require_positive(mass_per_m_kg, "mass_per_m_kg", max_value=1_000.0)
+    require_finite_range(log_decrement, "log_decrement", 0.0, 1.0)
+    require_positive(diameter_m, "diameter_m", max_value=2.0)
+    return _scruton_number(mass_per_m_kg, log_decrement, diameter_m)
+
+
+def vibration_assessment(
+    *,
+    mass_per_m_kg: float,
+    log_decrement: float,
+    diameter_m: float,
+    has_damper: bool,
+) -> dict[str, Any]:
+    """Screen a stay for rain-wind vibration susceptibility."""
+    scruton = cable_scruton_number(
+        mass_per_m_kg=mass_per_m_kg, log_decrement=log_decrement, diameter_m=diameter_m
+    )
+    if scruton >= CABLE_SCRUTON_ALERT:
+        state = "acceptable"
+    elif has_damper:
+        state = "damper_required_and_fitted"
+    else:
+        state = "vibration_susceptible"
+    return {
+        "scruton_number": scruton,
+        "has_damper": has_damper,
+        "state": state,
+    }
