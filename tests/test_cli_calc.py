@@ -385,3 +385,39 @@ def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixt
     answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "acceptable"
     assert answer["remaining_thickness_mm"] == pytest.approx(18.93, abs=0.02)
+
+
+def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    code = _calc(
+        db,
+        "concrete",
+        "--characteristic-strength-mpa",
+        "40",
+        "--required-strength-mpa",
+        "25",
+        "--temperature-c",
+        "20",
+        "--days-cured",
+        "7",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["state"] == "ready"
+    code = _calc(
+        db,
+        "snow",
+        "--snow-depth-m",
+        "0.3",
+        "--deck-area-m2",
+        "1000",
+        "--ice-thickness-mm",
+        "1",
+        "--temperature-c",
+        "0",
+        "--salt-stock-kg",
+        "50",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["state"] == "salt_shortage"
