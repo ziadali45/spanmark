@@ -148,3 +148,17 @@ def test_taut_string_frequency_round_trip() -> None:
         frequency_hz=frequency, length_m=100.0, mass_per_m_kg=40.0
     )
     assert tension == pytest.approx(4000.0, abs=1.0)
+
+
+def test_cable_vibration_screening() -> None:
+    # 40 kg/m, decrement 0.01, 0.2 m diameter: scruton 8.16.
+    scruton = cables.cable_scruton_number(mass_per_m_kg=40.0, log_decrement=0.01, diameter_m=0.2)
+    assert scruton == pytest.approx(8.16, abs=0.05)
+    bare = cables.vibration_assessment(
+        mass_per_m_kg=40.0, log_decrement=0.01, diameter_m=0.2, has_damper=False
+    )
+    assert bare["state"] == "vibration_susceptible"
+    damped = cables.vibration_assessment(
+        mass_per_m_kg=40.0, log_decrement=0.01, diameter_m=0.2, has_damper=True
+    )
+    assert damped["state"] == "damper_required_and_fitted"
