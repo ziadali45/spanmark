@@ -104,3 +104,25 @@ def test_movement_demand_and_assessment() -> None:
     )
     assert result["usable_capacity_mm"] == 64.0
     assert result["state"] == "reserve_consumed"
+
+
+def test_jacking_assessment() -> None:
+    result = bearings.jacking_assessment(
+        bearing_reaction_kn=4000.0,
+        jack_count=4,
+        jack_capacity_kn=1500.0,
+        lift_mm=25.0,
+        plinth_gap_mm=10.0,
+    )
+    assert result["load_per_jack_kn"] == 1000.0
+    assert result["required_jack_capacity_kn"] == 1250.0
+    assert result["clearance_mm"] == 15.0
+    assert result["state"] == "acceptable"
+    weak = bearings.jacking_assessment(
+        bearing_reaction_kn=4000.0,
+        jack_count=4,
+        jack_capacity_kn=1100.0,
+        lift_mm=25.0,
+        plinth_gap_mm=10.0,
+    )
+    assert weak["state"] == "jacks_undersized"
