@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
@@ -238,5 +239,50 @@ def movement_assessment(
         "movement_capacity_mm": capacity,
         "usable_capacity_mm": round(usable, 2),
         "utilisation": round(demand / capacity, 4),
+        "state": state,
+    }
+
+
+# Jacks are rated with this margin over the load they lift,
+# because a jack at its limit has no reserve for the load
+# redistributing as its neighbour takes up.
+JACK_MARGIN = 1.25
+
+
+def jacking_assessment(
+    *,
+    bearing_reaction_kn: float,
+    jack_count: int,
+    jack_capacity_kn: float,
+    lift_mm: float,
+    plinth_gap_mm: float,
+) -> dict[str, Any]:
+    """Screen a bearing replacement lift: jacks and clearance.
+
+    The deck must rise enough to free the old bearing and slide
+    the new one in, on jacks that share the reaction with
+    margin. Either failing stops the possession, so both are
+    judged together before the closure is booked.
+    """
+    reaction = require_positive(bearing_reaction_kn, "bearing_reaction_kn", max_value=100_000.0)
+    if jack_count < 1 or jack_count > 32:
+        raise ValidationError("jack_count must be between 1 and 32")
+    capacity = require_positive(jack_capacity_kn, "jack_capacity_kn", max_value=100_000.0)
+    lift = require_positive(lift_mm, "lift_mm", max_value=500.0)
+    gap = require_finite_range(plinth_gap_mm, "plinth_gap_mm", 0.0, 500.0)
+    per_jack = reaction / jack_count
+    required_capacity = per_jack * JACK_MARGIN
+    if capacity < required_capacity:
+        state = "jacks_undersized"
+    elif lift <= gap:
+        state = "insufficient_lift"
+    else:
+        state = "acceptable"
+    return {
+        "load_per_jack_kn": round(per_jack, 2),
+        "required_jack_capacity_kn": round(required_capacity, 2),
+        "lift_mm": lift,
+        "plinth_gap_mm": gap,
+        "clearance_mm": round(lift - gap, 2),
         "state": state,
     }
