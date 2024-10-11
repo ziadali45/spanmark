@@ -14,6 +14,7 @@ from typing import Any
 from spanmark import (
     barriers,
     collision,
+    concrete,
     corrosion,
     durability,
     geometry,
@@ -24,6 +25,7 @@ from spanmark import (
     pedestrian,
     prestress,
     response,
+    snow,
     thermal,
     wind,
 )
@@ -205,6 +207,27 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "environment",
             "years_exposed",
             "faces_exposed",
+        ),
+    ),
+    (
+        "concrete",
+        concrete.striking_assessment,
+        (
+            "characteristic_strength_mpa",
+            "required_strength_mpa",
+            "temperature_c",
+            "days_cured",
+        ),
+    ),
+    (
+        "snow",
+        snow.winter_assessment,
+        (
+            "snow_depth_m",
+            "deck_area_m2",
+            "ice_thickness_mm",
+            "temperature_c",
+            "salt_stock_kg",
         ),
     ),
 )
