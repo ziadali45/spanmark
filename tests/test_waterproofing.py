@@ -24,3 +24,10 @@ def test_membrane_life_and_lap_defects() -> None:
         waterproofing.membrane_remaining_life_years(
             membrane_class="tar_paper", age_years=1.0, lap_defects_per_100m=0.0
         )
+
+
+def test_leakage_through_defect() -> None:
+    # 10 mm2 hole under 25 mm head: about 363 litres a day.
+    leakage = waterproofing.leakage_litres_per_day(defect_area_mm2=10.0, ponding_head_mm=25.0)
+    assert leakage == pytest.approx(363.0, abs=5.0)
+    assert waterproofing.leakage_litres_per_day(defect_area_mm2=0.0, ponding_head_mm=25.0) == 0.0
