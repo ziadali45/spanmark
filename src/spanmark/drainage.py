@@ -178,17 +178,35 @@ GRATE_DISCHARGE_COEFFICIENT = 0.6
 PONDING_ALERT_MM = 10.0
 
 
+def orifice_flow_l_s(*, area_m2: float, head_mm: float, discharge_coefficient: float) -> float:
+    """Flow through an opening under a ponding head, litres/second.
+
+    Orifice behaviour: flow grows with the square root of
+    head. Shared by grate capacity and membrane leakage so a
+    hole in the deck and a grate in it obey one physics.
+    """
+    area = require_finite_range(area_m2, "area_m2", 0.0, 5.0)
+    head = require_finite_range(head_mm, "head_mm", 0.0, 500.0)
+    coefficient = require_finite_range(discharge_coefficient, "discharge_coefficient", 0.1, 1.0)
+    velocity = math.sqrt(2.0 * GRAVITY_M_S2 * head / 1000.0)
+    return round(coefficient * area * velocity * 1000.0, 6)
+
+
 def grate_capacity_l_s(*, grate_area_m2: float, ponding_depth_mm: float) -> float:
     """Flow a deck grate passes under the stated ponding depth.
 
-    Orifice behaviour: capacity grows with the square root of
-    depth, so a grate that only works under deep ponding is a
-    grate that floods the lane first and drains it second.
+    A grate that only works under deep ponding is a grate that
+    floods the lane first and drains it second.
     """
-    area = require_positive(grate_area_m2, "grate_area_m2", max_value=5.0)
-    depth = require_finite_range(ponding_depth_mm, "ponding_depth_mm", 0.0, 500.0)
-    velocity = math.sqrt(2.0 * GRAVITY_M_S2 * depth / 1000.0)
-    return round(GRATE_DISCHARGE_COEFFICIENT * area * velocity * 1000.0, 3)
+    require_positive(grate_area_m2, "grate_area_m2", max_value=5.0)
+    return round(
+        orifice_flow_l_s(
+            area_m2=grate_area_m2,
+            head_mm=ponding_depth_mm,
+            discharge_coefficient=GRATE_DISCHARGE_COEFFICIENT,
+        ),
+        3,
+    )
 
 
 def ponding_depth_mm(*, flow_l_s: float, grate_area_m2: float) -> float:

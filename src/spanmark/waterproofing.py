@@ -11,8 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.drainage import orifice_flow_l_s
 from spanmark.errors import ValidationError
-from spanmark.validation import GRAVITY_M_S2, require_finite_range
+from spanmark.validation import require_finite_range
 
 # Design life by membrane class, years, under trafficked
 # surfacing with sound laps and drainage.
@@ -78,8 +79,9 @@ def leakage_litres_per_day(
     membrane brand.
     """
     area = require_finite_range(defect_area_mm2, "defect_area_mm2", 0.0, 1_000_000.0)
-    head = require_finite_range(ponding_head_mm, "ponding_head_mm", 0.0, 500.0)
-    coefficient = require_finite_range(discharge_coefficient, "discharge_coefficient", 0.1, 1.0)
-    velocity = (2.0 * GRAVITY_M_S2 * head / 1000.0) ** 0.5
-    litres_per_second = coefficient * area / 1_000_000.0 * velocity * 1000.0
-    return round(float(litres_per_second) * 86_400.0, 2)
+    litres_per_second = orifice_flow_l_s(
+        area_m2=area / 1_000_000.0,
+        head_mm=ponding_head_mm,
+        discharge_coefficient=discharge_coefficient,
+    )
+    return round(litres_per_second * 86_400.0, 2)
