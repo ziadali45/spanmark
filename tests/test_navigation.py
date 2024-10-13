@@ -56,3 +56,19 @@ def test_navigation_assessment_states() -> None:
     assert _assess(vessel_air_draft_m=28.0)["state"] == "clearance_negative"
     assert _assess(vessel_air_draft_m=27.0)["state"] == "clearance_margin_low"
     assert _assess(pier_capacity_mn=50.0)["state"] == "impact_exceeds_capacity"
+
+
+def test_vessel_squat_and_under_keel() -> None:
+    # Block 0.8 at 10 knots in depth twice the draft: 0.4 m.
+    squat = navigation.vessel_squat_m(
+        block_coefficient=0.8, speed_knots=10.0, channel_depth_m=20.0, draft_m=10.0
+    )
+    assert squat == pytest.approx(0.4)
+    fast = navigation.under_keel_assessment(
+        channel_depth_m=11.0, draft_m=10.0, block_coefficient=0.8, speed_knots=12.0
+    )
+    assert fast["state"] == "grounding_risk"
+    slow = navigation.under_keel_assessment(
+        channel_depth_m=11.0, draft_m=10.0, block_coefficient=0.8, speed_knots=4.0
+    )
+    assert slow["state"] == "acceptable"
