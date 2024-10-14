@@ -131,8 +131,7 @@ def retroreflectivity_assessment(
     retroreflectivity decay is why sign replacement runs on a
     clock even when the face looks sound in daylight.
     """
-    if sign_kind not in MIN_RETROREFLECTIVITY:
-        raise ValidationError(f"sign_kind must be one of: {', '.join(MIN_RETROREFLECTIVITY)}")
+    require_choice(sign_kind, "sign_kind", MIN_RETROREFLECTIVITY)
     initial = require_positive(
         initial_retroreflectivity, "initial_retroreflectivity", max_value=2_000.0
     )

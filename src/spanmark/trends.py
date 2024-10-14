@@ -18,7 +18,7 @@ from typing import Any
 from spanmark import joints
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import parse_date, require_choice
 
 # Reading series per register: parent table, readings table, the
 # foreign key, the measured column, and the alert threshold the
@@ -158,8 +158,7 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
     reports the crossing as reached. Short or single-month series
     are reported as insufficient rather than fitted.
     """
-    if register not in REGISTERS:
-        raise ValidationError(f"register must be one of: {', '.join(REGISTERS)}")
+    require_choice(register, "register", REGISTERS)
     points, threshold = _series_points(store, register, component_id)
     result: dict[str, Any] = {
         "register": register,

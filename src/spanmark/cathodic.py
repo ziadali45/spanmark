@@ -19,7 +19,6 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
@@ -245,10 +244,7 @@ def current_demand_a(
     one budget conversation, not two.
     """
     area = require_positive(protected_area_m2, "protected_area_m2", max_value=1_000_000.0)
-    if environment not in BARE_CURRENT_DENSITY_MA_M2:
-        raise ValidationError(
-            f"environment must be one of: {', '.join(BARE_CURRENT_DENSITY_MA_M2)}"
-        )
+    require_choice(environment, "environment", BARE_CURRENT_DENSITY_MA_M2)
     breakdown = require_finite_range(coating_breakdown_pct, "coating_breakdown_pct", 0.0, 100.0)
     density = BARE_CURRENT_DENSITY_MA_M2[environment]
     return round(area * density * breakdown / 100.0 / 1000.0, 4)
