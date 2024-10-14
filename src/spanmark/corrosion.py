@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import require_choice, require_finite_range, require_positive
 
 # First-year corrosion loss by environment class, micrometres,
 # for carbon steel; loss then slows as rust scale builds.
@@ -31,8 +31,7 @@ LOSS_EXPONENT = 0.65
 
 
 def _first_year_loss_um(environment: str) -> float:
-    if environment not in FIRST_YEAR_LOSS_UM:
-        raise ValidationError(f"environment must be one of: {', '.join(FIRST_YEAR_LOSS_UM)}")
+    require_choice(environment, "environment", FIRST_YEAR_LOSS_UM)
     return FIRST_YEAR_LOSS_UM[environment]
 
 

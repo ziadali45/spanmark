@@ -272,8 +272,7 @@ def miner_damage(
     damage grows with the cube of range. The spectrum form
     shows which band is spending the detail's life.
     """
-    if detail_category not in DETAIL_CATEGORIES:
-        raise ValidationError(f"detail_category must be one of: {', '.join(DETAIL_CATEGORIES)}")
+    require_choice(detail_category, "detail_category", DETAIL_CATEGORIES)
     if not spectrum:
         raise ValidationError("spectrum must name at least one stress band")
     bands: list[dict[str, Any]] = []

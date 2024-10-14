@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_attention,
@@ -233,8 +232,7 @@ def design_berthing_energy_kj(
     master having a bad day, and it grows with vessel size
     because the consequences do.
     """
-    if vessel_class not in ABNORMAL_FACTOR:
-        raise ValidationError(f"vessel_class must be one of: {', '.join(ABNORMAL_FACTOR)}")
+    require_choice(vessel_class, "vessel_class", ABNORMAL_FACTOR)
     normal = berthing_energy_kj(
         vessel_tonnes=vessel_tonnes,
         approach_velocity_m_s=approach_velocity_m_s,
