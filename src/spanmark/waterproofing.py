@@ -12,8 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.drainage import orifice_flow_l_s
-from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range
+from spanmark.validation import require_choice, require_finite_range
 
 # Design life by membrane class, years, under trafficked
 # surfacing with sound laps and drainage.
@@ -40,8 +39,7 @@ def membrane_remaining_life_years(
     a door for water, and the membrane is only as old as its
     worst lap lets it be.
     """
-    if membrane_class not in MEMBRANE_LIFE_YEARS:
-        raise ValidationError(f"membrane_class must be one of: {', '.join(MEMBRANE_LIFE_YEARS)}")
+    require_choice(membrane_class, "membrane_class", MEMBRANE_LIFE_YEARS)
     age = require_finite_range(age_years, "age_years", 0.0, 100.0)
     defects = require_finite_range(lap_defects_per_100m, "lap_defects_per_100m", 0.0, 100.0)
     design_life = MEMBRANE_LIFE_YEARS[membrane_class]
