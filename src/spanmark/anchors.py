@@ -14,7 +14,6 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_attention,
@@ -191,8 +190,7 @@ BOND_FACTOR = 2.0
 
 
 def _bond_stress_kpa(ground_class: str) -> float:
-    if ground_class not in BOND_STRESS_KPA:
-        raise ValidationError(f"ground_class must be one of: {', '.join(BOND_STRESS_KPA)}")
+    require_choice(ground_class, "ground_class", BOND_STRESS_KPA)
     return BOND_STRESS_KPA[ground_class]
 
 

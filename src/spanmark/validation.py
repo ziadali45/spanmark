@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Collection
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -52,13 +53,14 @@ def require_actor(value: str) -> str:
     return require_text(value, "actor", max_length=120)
 
 
-def require_choice(value: str, field: str, choices: tuple[str, ...]) -> str:
+def require_choice(value: str, field: str, choices: Collection[str]) -> str:
+    """Validate against a tuple of choices or a lookup table's keys."""
     if value not in choices:
         raise ValidationError(f"{field} must be one of: {', '.join(choices)}")
     return value
 
 
-def optional_choice(value: str | None, field: str, choices: tuple[str, ...]) -> str | None:
+def optional_choice(value: str | None, field: str, choices: Collection[str]) -> str | None:
     """Validate an optional filter value; None means unfiltered."""
     return None if value is None else require_choice(value, field, choices)
 

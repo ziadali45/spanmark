@@ -13,8 +13,7 @@ import math
 from typing import Any
 
 from spanmark.barriers import CONTAINMENT
-from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import require_choice, require_finite_range, require_positive
 
 # Screening impact energy per containment class, kilojoules,
 # in the rising order the barrier register already defines.
@@ -92,8 +91,7 @@ def collision_assessment(
         vehicle_mass_kg=vehicle_mass_kg, speed_kmh=speed_kmh, angle_deg=angle_deg
     )
     required = required_containment(energy)
-    if installed_containment not in CONTAINMENT:
-        raise ValidationError(f"installed_containment must be one of: {', '.join(CONTAINMENT)}")
+    require_choice(installed_containment, "installed_containment", CONTAINMENT)
     installed_capacity = CONTAINMENT_ENERGY_KJ[installed_containment]
     force = pier_impact_force_kn(
         vehicle_mass_kg=vehicle_mass_kg, speed_kmh=speed_kmh, crush_distance_m=crush_distance_m
