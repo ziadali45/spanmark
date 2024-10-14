@@ -143,3 +143,43 @@ def pedestrian_assessment(
         "resonant_acceleration_m_s2": acceleration,
         "state": state,
     }
+
+
+# Comfort classes by crowd density, people per square metre;
+# above the last the crowd, not the bridge, is the hazard.
+DENSITY_CLASSES = (
+    (0.3, "free_flow"),
+    (0.7, "comfortable"),
+    (1.2, "dense"),
+    (2.0, "very_dense"),
+)
+
+
+def crowd_density_assessment(
+    *,
+    deck_length_m: float,
+    deck_width_m: float,
+    people_count: int,
+) -> dict[str, Any]:
+    """Screen crowd density on a footbridge deck.
+
+    Density decides both the load case and the evacuation
+    behaviour; a deck that is structurally fine can still be
+    a crowd hazard at event discharge.
+    """
+    length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    if people_count < 0 or people_count > 1_000_000:
+        raise ValidationError("people_count must be between 0 and 1000000")
+    density = people_count / (length * width)
+    state = "crush_risk"
+    for limit, label in DENSITY_CLASSES:
+        if density <= limit:
+            state = label
+            break
+    return {
+        "deck_area_m2": round(length * width, 2),
+        "people_count": people_count,
+        "density_per_m2": round(density, 3),
+        "state": state,
+    }
