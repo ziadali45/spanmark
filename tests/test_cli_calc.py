@@ -421,3 +421,31 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert code == 0
     answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "salt_shortage"
+    code = _calc(
+        db,
+        "spectrum",
+        "--period-s",
+        "1",
+        "--peak-ground-g",
+        "0.2",
+        "--pier-mass-t",
+        "1000",
+        "--seat-width-mm",
+        "500",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["state"] == "acceptable"
+    code = _calc(
+        db,
+        "waterproofing",
+        "--membrane-class",
+        "spray_applied",
+        "--age-years",
+        "10",
+        "--lap-defects-per-100m",
+        "0",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["remaining_life_years"] == 20.0
