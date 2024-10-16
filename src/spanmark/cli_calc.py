@@ -26,7 +26,9 @@ from spanmark import (
     prestress,
     response,
     snow,
+    spectrum,
     thermal,
+    waterproofing,
     wind,
 )
 from spanmark.cli import (
@@ -230,7 +232,28 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "salt_stock_kg",
         ),
     ),
+    (
+        "spectrum",
+        spectrum.pier_demand_assessment,
+        ("period_s", "peak_ground_g", "pier_mass_t", "seat_width_mm"),
+    ),
+    (
+        "waterproofing",
+        waterproofing.membrane_remaining_life_years,
+        ("membrane_class", "age_years", "lap_defects_per_100m"),
+    ),
 )
+
+
+# Fields whose value is a choice from a domain table, and
+# fields counted in whole units; everything else is a float.
+_CHOICE_FIELDS = {
+    "material": tuple(thermal.EXPANSION_PER_C),
+    "installed_containment": barriers.CONTAINMENT,
+    "environment": tuple(corrosion.FIRST_YEAR_LOSS_UM),
+    "membrane_class": tuple(waterproofing.MEMBRANE_LIFE_YEARS),
+}
+_INT_FIELDS = ("crowd_count", "rod_count", "faces_exposed")
 
 
 def add_calc_commands(subparsers: Subparsers) -> None:
@@ -239,13 +262,9 @@ def add_calc_commands(subparsers: Subparsers) -> None:
         leaf = _leaf(group, name, f"calc_{name}")
         for field in fields:
             flag = "--" + field.replace("_", "-")
-            if field == "material":
-                _choice(leaf, flag, tuple(thermal.EXPANSION_PER_C), required=True)
-            elif field == "installed_containment":
-                _choice(leaf, flag, barriers.CONTAINMENT, required=True)
-            elif field == "environment":
-                _choice(leaf, flag, tuple(corrosion.FIRST_YEAR_LOSS_UM), required=True)
-            elif field in ("crowd_count", "rod_count", "faces_exposed"):
+            if field in _CHOICE_FIELDS:
+                _choice(leaf, flag, _CHOICE_FIELDS[field], required=True)
+            elif field in _INT_FIELDS:
                 _required_int(leaf, flag)
             else:
                 _required_float(leaf, flag)
