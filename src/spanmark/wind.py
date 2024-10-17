@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
 
 AIR_DENSITY_KG_M3 = 1.225
@@ -160,5 +161,54 @@ def wind_assessment(
         "lock_in_speed_m_s": lock_in,
         "scruton_number": scruton,
         "flutter_margin": round(margin, 3) if math.isfinite(margin) else None,
+        "state": state,
+    }
+
+
+def turbulence_intensity(*, mean_speed_m_s: float, gust_speed_m_s_value: float) -> float:
+    """Gustiness of the wind climate at deck level.
+
+    The share by which gusts exceed the mean; open water and
+    hill crests gust harder than sheltered valleys, and the
+    buffeting load follows the gusts, not the mean.
+    """
+    mean = require_positive(mean_speed_m_s, "mean_speed_m_s", max_value=100.0)
+    gust = require_positive(gust_speed_m_s_value, "gust_speed_m_s", max_value=150.0)
+    if gust < mean:
+        raise ValidationError("gust_speed_m_s must not be below mean_speed_m_s")
+    return round((gust - mean) / mean, 4)
+
+
+def buffeting_assessment(
+    *,
+    mean_speed_m_s: float,
+    gust_speed_m_s_value: float,
+    deck_depth_m: float,
+    drag_coefficient: float,
+    design_load_kn_per_m: float,
+) -> dict[str, Any]:
+    """Screen gust buffeting load against the design wind load.
+
+    Load follows speed squared, so a gust factor of 1.4 is a
+    load factor near 2; screening on mean speed alone halves
+    the real demand on the parapets and hangers.
+    """
+    intensity = turbulence_intensity(
+        mean_speed_m_s=mean_speed_m_s, gust_speed_m_s_value=gust_speed_m_s_value
+    )
+    design = require_positive(design_load_kn_per_m, "design_load_kn_per_m", max_value=10_000.0)
+    gust_load = deck_wind_load_kn_per_m(gust_speed_m_s_value, deck_depth_m, drag_coefficient)
+    utilisation = gust_load / design
+    if utilisation > 1.0:
+        state = "gust_load_exceeds_design"
+    elif utilisation > 0.85:
+        state = "gust_margin_low"
+    else:
+        state = "acceptable"
+    return {
+        "turbulence_intensity": intensity,
+        "gust_load_kn_per_m": gust_load,
+        "design_load_kn_per_m": design,
+        "utilisation": round(utilisation, 4),
         "state": state,
     }
