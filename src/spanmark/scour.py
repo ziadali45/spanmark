@@ -140,3 +140,25 @@ def critical_velocity_m_s(*, stone_size_m: float) -> float:
     size = require_positive(stone_size_m, "stone_size_m", max_value=5.0)
     numerator = 2.0 * GRAVITY_M_S2 * (ROCK_SPECIFIC_GRAVITY - 1.0) * size
     return round(math.sqrt(numerator) / RIPRAP_TURBULENCE_FACTOR, 3)
+
+
+def pier_scour_depth_m(
+    *,
+    pier_width_m: float,
+    flow_depth_m: float,
+    velocity_m_s: float,
+    shape_factor: float = 1.0,
+) -> float:
+    """Local pier scour depth, CSU equation screening form.
+
+    Scour grows with pier width and the square root of depth,
+    driven by the Froude number; it is the hole the flood
+    digs at the pier nose while nobody can see the bed.
+    """
+    width = require_positive(pier_width_m, "pier_width_m", max_value=50.0)
+    depth = require_positive(flow_depth_m, "flow_depth_m", max_value=100.0)
+    velocity = require_finite_range(velocity_m_s, "velocity_m_s", 0.0, 30.0)
+    shape = require_finite_range(shape_factor, "shape_factor", 0.8, 1.1)
+    froude = velocity / math.sqrt(GRAVITY_M_S2 * depth)
+    depth_scour = 2.0 * shape * width**0.65 * depth**0.35 * froude**0.43
+    return round(float(depth_scour), 3)
