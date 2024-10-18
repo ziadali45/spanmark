@@ -109,3 +109,14 @@ def test_pier_scour_depth_csu() -> None:
     depth = scour.pier_scour_depth_m(pier_width_m=2.0, flow_depth_m=4.0, velocity_m_s=3.0)
     assert depth == pytest.approx(3.7, abs=0.15)
     assert scour.pier_scour_depth_m(pier_width_m=2.0, flow_depth_m=4.0, velocity_m_s=0.0) == 0.0
+
+
+def test_foundation_scour_margin() -> None:
+    shallow = scour.foundation_scour_assessment(
+        pier_width_m=2.0, flow_depth_m=4.0, velocity_m_s=3.0, foundation_depth_m=4.0
+    )
+    assert shallow["state"] == "scour_critical"
+    deep = scour.foundation_scour_assessment(
+        pier_width_m=2.0, flow_depth_m=4.0, velocity_m_s=3.0, foundation_depth_m=8.0
+    )
+    assert deep["state"] == "acceptable"

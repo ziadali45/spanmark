@@ -162,3 +162,37 @@ def pier_scour_depth_m(
     froude = velocity / math.sqrt(GRAVITY_M_S2 * depth)
     depth_scour = 2.0 * shape * width**0.65 * depth**0.35 * froude**0.43
     return round(float(depth_scour), 3)
+
+
+def foundation_scour_assessment(
+    *,
+    pier_width_m: float,
+    flow_depth_m: float,
+    velocity_m_s: float,
+    foundation_depth_m: float,
+) -> dict[str, Any]:
+    """Screen predicted scour against foundation embedment.
+
+    The question is not how deep the hole gets but whether
+    anything is left holding the pier when it does; margin
+    under a metre of embedment is a scour-critical bridge.
+    """
+    foundation = require_positive(foundation_depth_m, "foundation_depth_m", max_value=100.0)
+    scour = pier_scour_depth_m(
+        pier_width_m=pier_width_m, flow_depth_m=flow_depth_m, velocity_m_s=velocity_m_s
+    )
+    margin = foundation - scour
+    if margin < 0:
+        state = "foundation_undermined"
+    elif margin < 1.0:
+        state = "scour_critical"
+    elif margin < 2.0:
+        state = "margin_low"
+    else:
+        state = "acceptable"
+    return {
+        "predicted_scour_m": scour,
+        "foundation_depth_m": foundation,
+        "embedment_margin_m": round(margin, 3),
+        "state": state,
+    }
