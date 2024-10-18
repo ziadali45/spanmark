@@ -102,3 +102,10 @@ def test_riprap_sizing_round_trip() -> None:
     assert size == pytest.approx(0.626, abs=0.005)
     assert scour.riprap_layer_thickness_m(velocity_m_s=3.0) == pytest.approx(2.0 * size)
     assert scour.critical_velocity_m_s(stone_size_m=size) == pytest.approx(3.0, abs=0.02)
+
+
+def test_pier_scour_depth_csu() -> None:
+    # Width 2 m, depth 4 m, velocity 3 m/s: about 3.7 m.
+    depth = scour.pier_scour_depth_m(pier_width_m=2.0, flow_depth_m=4.0, velocity_m_s=3.0)
+    assert depth == pytest.approx(3.7, abs=0.15)
+    assert scour.pier_scour_depth_m(pier_width_m=2.0, flow_depth_m=4.0, velocity_m_s=0.0) == 0.0
