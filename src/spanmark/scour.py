@@ -11,6 +11,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.hydraulics import froude_number
 from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
@@ -159,7 +160,7 @@ def pier_scour_depth_m(
     depth = require_positive(flow_depth_m, "flow_depth_m", max_value=100.0)
     velocity = require_finite_range(velocity_m_s, "velocity_m_s", 0.0, 30.0)
     shape = require_finite_range(shape_factor, "shape_factor", 0.8, 1.1)
-    froude = velocity / math.sqrt(GRAVITY_M_S2 * depth)
+    froude = froude_number(velocity, depth)
     depth_scour = 2.0 * shape * width**0.65 * depth**0.35 * froude**0.43
     return round(float(depth_scour), 3)
 
