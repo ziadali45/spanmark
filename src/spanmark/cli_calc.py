@@ -24,7 +24,9 @@ from spanmark import (
     navigation,
     pedestrian,
     prestress,
+    rating_factor,
     response,
+    slab,
     snow,
     spectrum,
     thermal,
@@ -241,6 +243,22 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "waterproofing",
         waterproofing.membrane_remaining_life_years,
         ("membrane_class", "age_years", "lap_defects_per_100m"),
+    ),
+    (
+        "rating",
+        rating_factor.posting_assessment,
+        ("capacity_knm", "dead_load_knm", "live_load_knm", "vehicle_weight_t"),
+    ),
+    (
+        "slab",
+        slab.wheel_load_assessment,
+        (
+            "wheel_load_kn",
+            "slab_thickness_mm",
+            "concrete_strength_mpa",
+            "contact_width_mm",
+            "contact_length_mm",
+        ),
     ),
 )
 

@@ -449,3 +449,35 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert code == 0
     answer = json.loads(capsys.readouterr().out)
     assert answer["remaining_life_years"] == 20.0
+    code = _calc(
+        db,
+        "rating",
+        "--capacity-knm",
+        "900",
+        "--dead-load-knm",
+        "400",
+        "--live-load-knm",
+        "250",
+        "--vehicle-weight-t",
+        "40",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["state"] == "posting_required"
+    code = _calc(
+        db,
+        "slab",
+        "--wheel-load-kn",
+        "100",
+        "--slab-thickness-mm",
+        "200",
+        "--concrete-strength-mpa",
+        "36",
+        "--contact-width-mm",
+        "400",
+        "--contact-length-mm",
+        "400",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["state"] == "acceptable"
