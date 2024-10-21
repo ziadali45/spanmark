@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from spanmark import (
+    arch,
     barriers,
     collision,
     concrete,
@@ -29,6 +30,7 @@ from spanmark import (
     slab,
     snow,
     spectrum,
+    suspension,
     thermal,
     waterproofing,
     wind,
@@ -259,6 +261,16 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "contact_width_mm",
             "contact_length_mm",
         ),
+    ),
+    (
+        "arch",
+        arch.arch_assessment,
+        ("span_m", "rise_m", "uniform_load_kn_per_m", "abutment_resistance_kn"),
+    ),
+    (
+        "suspension",
+        suspension.cable_assessment,
+        ("span_m", "sag_m", "uniform_load_kn_per_m", "breaking_strength_kn"),
     ),
 )
 
