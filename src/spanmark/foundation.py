@@ -9,8 +9,10 @@ calculations screen both.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.settlement import angular_distortion
 from spanmark.validation import require_finite_range, require_positive
 
@@ -102,5 +104,62 @@ def differential_settlement_assessment(
     return {
         "differential_mm": round(differential, 2),
         "one_in_n": one_in_n,
+        "state": state,
+    }
+
+
+def pile_capacity_kn(
+    *,
+    shaft_friction_kpa: float,
+    pile_diameter_m: float,
+    pile_length_m: float,
+    end_bearing_kpa: float,
+) -> float:
+    """Ultimate pile capacity from shaft friction and end bearing.
+
+    Shaft friction usually carries the pile; end bearing is
+    the bonus at the toe. Scour that strips the upper shaft
+    removes capacity the load test once proved, which is why
+    scour and foundation are one conversation.
+    """
+    friction = require_finite_range(shaft_friction_kpa, "shaft_friction_kpa", 0.0, 1_000.0)
+    diameter = require_positive(pile_diameter_m, "pile_diameter_m", max_value=10.0)
+    length = require_positive(pile_length_m, "pile_length_m", max_value=200.0)
+    bearing = require_finite_range(end_bearing_kpa, "end_bearing_kpa", 0.0, 100_000.0)
+    shaft = friction * math.pi * diameter * length
+    toe = bearing * math.pi * diameter**2 / 4.0
+    return round(shaft + toe, 2)
+
+
+def pile_group_assessment(
+    *,
+    pile_count: int,
+    single_capacity_kn: float,
+    group_efficiency: float,
+    applied_load_kn: float,
+) -> dict[str, Any]:
+    """Screen a pile group; piles together carry less each.
+
+    Group efficiency below one is the soil between piles
+    being asked twice; ignoring it overstates capacity by
+    exactly the margin that matters.
+    """
+    if pile_count < 1 or pile_count > 10_000:
+        raise ValidationError("pile_count must be between 1 and 10000")
+    single = require_positive(single_capacity_kn, "single_capacity_kn", max_value=1e7)
+    efficiency = require_finite_range(group_efficiency, "group_efficiency", 0.1, 1.0)
+    load = require_positive(applied_load_kn, "applied_load_kn", max_value=1e8)
+    capacity = pile_count * single * efficiency
+    utilisation = load / capacity
+    if utilisation > 1.0:
+        state = "group_overloaded"
+    elif utilisation > 0.85:
+        state = "margin_low"
+    else:
+        state = "acceptable"
+    return {
+        "group_capacity_kn": round(capacity, 2),
+        "applied_load_kn": load,
+        "utilisation": round(utilisation, 4),
         "state": state,
     }
