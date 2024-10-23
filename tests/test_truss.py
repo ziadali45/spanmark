@@ -23,3 +23,16 @@ def test_fracture_critical_threshold() -> None:
         member_force_kn=800.0, member_capacity_kn=1000.0, fracture_critical=False
     )
     assert redundant["state"] == "acceptable"
+
+
+def test_euler_buckling_and_slenderness() -> None:
+    load = truss.euler_buckling_kn(
+        elastic_modulus_gpa=200.0, second_moment_m4=0.001, effective_length_m=10.0
+    )
+    # pi^2 * 200e9 * 0.001 / 100 = 19,739 kN.
+    assert load == pytest.approx(19739.0, abs=5.0)
+    braced = truss.euler_buckling_kn(
+        elastic_modulus_gpa=200.0, second_moment_m4=0.001, effective_length_m=5.0
+    )
+    assert braced == pytest.approx(4.0 * load, rel=0.01)
+    assert truss.slenderness_ratio(effective_length_m=10.0, radius_of_gyration_m=0.1) == 100.0
