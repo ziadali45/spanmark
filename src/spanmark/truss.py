@@ -78,3 +78,38 @@ def member_assessment(
         "fracture_critical": fracture_critical,
         "state": state,
     }
+
+
+def euler_buckling_kn(
+    *,
+    elastic_modulus_gpa: float,
+    second_moment_m4: float,
+    effective_length_m: float,
+) -> float:
+    """Euler buckling load of a compression member.
+
+    Capacity falls with length squared: bracing that halves
+    the effective length quadruples the buckling load, which
+    is why missing bracing is a structural defect, not a
+    cosmetic one.
+    """
+    modulus = require_positive(elastic_modulus_gpa, "elastic_modulus_gpa", max_value=500.0)
+    inertia = require_positive(second_moment_m4, "second_moment_m4", max_value=10.0)
+    length = require_positive(effective_length_m, "effective_length_m", max_value=500.0)
+    load_n = math.pi**2 * modulus * 1e9 * inertia / length**2
+    return round(load_n / 1000.0, 2)
+
+
+def slenderness_ratio(
+    *,
+    effective_length_m: float,
+    radius_of_gyration_m: float,
+) -> float:
+    """Slenderness: effective length over radius of gyration.
+
+    The single number that decides whether a member fails by
+    yielding or by bowing out sideways first.
+    """
+    length = require_positive(effective_length_m, "effective_length_m", max_value=500.0)
+    radius = require_positive(radius_of_gyration_m, "radius_of_gyration_m", max_value=5.0)
+    return round(length / radius, 2)
