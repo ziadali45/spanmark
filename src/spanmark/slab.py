@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_positive
+from spanmark.validation import require_positive, utilisation_state
 
 # Punching shear strength as a share of sqrt(concrete
 # strength), screening form.
@@ -58,12 +58,7 @@ def wheel_load_assessment(
         contact_length_mm=contact_length_mm,
     )
     utilisation = load / capacity
-    if utilisation > 1.0:
-        state = "punching_risk"
-    elif utilisation > 0.8:
-        state = "margin_low"
-    else:
-        state = "acceptable"
+    state = utilisation_state(utilisation, over_state="punching_risk", alert=0.8)
     return {
         "wheel_load_kn": load,
         "punching_capacity_kn": capacity,

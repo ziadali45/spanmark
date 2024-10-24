@@ -14,7 +14,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.settlement import angular_distortion
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import require_finite_range, require_positive, utilisation_state
 
 # Differential settlement between adjacent supports above
 # this, millimetres, starts to govern bearings and joints.
@@ -62,12 +62,7 @@ def foundation_assessment(
         eccentricity_m=eccentricity_m,
     )
     utilisation = peak / allowable
-    if utilisation > 1.0:
-        state = "bearing_exceeded"
-    elif utilisation > 0.85:
-        state = "margin_low"
-    else:
-        state = "acceptable"
+    state = utilisation_state(utilisation, over_state="bearing_exceeded")
     return {
         "peak_pressure_kpa": peak,
         "allowable_pressure_kpa": allowable,
@@ -151,12 +146,7 @@ def pile_group_assessment(
     load = require_positive(applied_load_kn, "applied_load_kn", max_value=1e8)
     capacity = pile_count * single * efficiency
     utilisation = load / capacity
-    if utilisation > 1.0:
-        state = "group_overloaded"
-    elif utilisation > 0.85:
-        state = "margin_low"
-    else:
-        state = "acceptable"
+    state = utilisation_state(utilisation, over_state="group_overloaded")
     return {
         "group_capacity_kn": round(capacity, 2),
         "applied_load_kn": load,
