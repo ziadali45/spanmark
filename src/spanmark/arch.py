@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_positive
+from spanmark.validation import require_positive, utilisation_state
 
 # Rise-to-span below which thrust grows punishingly and
 # abutment movement sensitivity dominates.
@@ -51,14 +51,9 @@ def arch_assessment(
     thrust = arch_thrust_kn(span_m=span, rise_m=rise, uniform_load_kn_per_m=uniform_load_kn_per_m)
     ratio = rise / span
     utilisation = thrust / resistance
-    if utilisation > 1.0:
-        state = "abutment_overloaded"
-    elif ratio < FLAT_ARCH_RATIO:
+    state = utilisation_state(utilisation, over_state="abutment_overloaded", alert=0.8)
+    if ratio < FLAT_ARCH_RATIO and state != "abutment_overloaded":
         state = "flat_arch_sensitive"
-    elif utilisation > 0.8:
-        state = "margin_low"
-    else:
-        state = "acceptable"
     return {
         "thrust_kn": thrust,
         "rise_span_ratio": round(ratio, 4),
