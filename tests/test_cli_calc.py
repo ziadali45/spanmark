@@ -14,6 +14,11 @@ def _calc(db: Path, *argv: str) -> int:
     return main(["--db", str(db), "--json", "calc", *argv])
 
 
+def _calc_answer(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> dict:
+    assert _calc(db, *argv) == 0
+    return json.loads(capsys.readouterr().out)
+
+
 def test_calc_wind_acceptable_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
     code = _calc(
@@ -389,8 +394,9 @@ def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixt
 
 def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "concrete",
         "--characteristic-strength-mpa",
         "40",
@@ -401,11 +407,10 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "--days-cured",
         "7",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "ready"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "snow",
         "--snow-depth-m",
         "0.3",
@@ -418,11 +423,10 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "--salt-stock-kg",
         "50",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "salt_shortage"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "spectrum",
         "--period-s",
         "1",
@@ -433,11 +437,10 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "--seat-width-mm",
         "500",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "acceptable"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "waterproofing",
         "--membrane-class",
         "spray_applied",
@@ -446,11 +449,10 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "--lap-defects-per-100m",
         "0",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["remaining_life_years"] == 20.0
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "rating",
         "--capacity-knm",
         "900",
@@ -461,11 +463,10 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "--vehicle-weight-t",
         "40",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "posting_required"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "slab",
         "--wheel-load-kn",
         "100",
@@ -478,11 +479,10 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "--contact-length-mm",
         "400",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "acceptable"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "arch",
         "--span-m",
         "100",
@@ -493,11 +493,10 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "--abutment-resistance-kn",
         "8000",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["thrust_kn"] == 5000.0
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "suspension",
         "--span-m",
         "1000",
@@ -508,11 +507,10 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "--breaking-strength-kn",
         "800000",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "acceptable"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "foundation",
         "--vertical-load-kn",
         "10000",
@@ -525,11 +523,10 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "--eccentricity-m",
         "0",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["peak_pressure_kpa"] == 200.0
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "scour",
         "--pier-width-m",
         "2",
@@ -540,6 +537,4 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "--foundation-depth-m",
         "8",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "acceptable"
