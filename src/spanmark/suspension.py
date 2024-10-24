@@ -13,7 +13,7 @@ import math
 from typing import Any
 
 from spanmark.arch import arch_thrust_kn
-from spanmark.validation import require_positive
+from spanmark.validation import require_positive, utilisation_state
 
 # Working tension above this share of breaking strength
 # leaves too little for the loads nobody modelled.
@@ -54,12 +54,12 @@ def cable_assessment(
         span_m=span_m, sag_m=sag_m, uniform_load_kn_per_m=uniform_load_kn_per_m
     )
     utilisation = tension / breaking
-    if utilisation > 0.5:
-        state = "cable_overstressed"
-    elif utilisation > CABLE_UTILISATION_ALERT:
-        state = "margin_low"
-    else:
-        state = "acceptable"
+    state = utilisation_state(
+        utilisation,
+        over_state="cable_overstressed",
+        alert=CABLE_UTILISATION_ALERT,
+        limit=0.5,
+    )
     return {
         "tension_kn": tension,
         "breaking_strength_kn": breaking,

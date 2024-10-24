@@ -181,6 +181,7 @@ def utilisation_state(
     *,
     over_state: str,
     low_margin_state: str = "margin_low",
+    ok_state: str = "acceptable",
     alert: float = 0.85,
     limit: float = 1.0,
 ) -> str:
@@ -194,4 +195,4 @@ def utilisation_state(
         return over_state
     if utilisation > alert:
         return low_margin_state
-    return "acceptable"
+    return ok_state
