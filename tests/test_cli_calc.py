@@ -511,3 +511,35 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert code == 0
     answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "acceptable"
+    code = _calc(
+        db,
+        "foundation",
+        "--vertical-load-kn",
+        "10000",
+        "--footing-length-m",
+        "10",
+        "--footing-width-m",
+        "5",
+        "--allowable-pressure-kpa",
+        "250",
+        "--eccentricity-m",
+        "0",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["peak_pressure_kpa"] == 200.0
+    code = _calc(
+        db,
+        "scour",
+        "--pier-width-m",
+        "2",
+        "--flow-depth-m",
+        "4",
+        "--velocity-m-s",
+        "3",
+        "--foundation-depth-m",
+        "8",
+    )
+    assert code == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["state"] == "acceptable"

@@ -18,6 +18,7 @@ from spanmark import (
     concrete,
     corrosion,
     durability,
+    foundation,
     geometry,
     hydraulics,
     ice,
@@ -27,6 +28,7 @@ from spanmark import (
     prestress,
     rating_factor,
     response,
+    scour,
     slab,
     snow,
     spectrum,
@@ -271,6 +273,22 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "suspension",
         suspension.cable_assessment,
         ("span_m", "sag_m", "uniform_load_kn_per_m", "breaking_strength_kn"),
+    ),
+    (
+        "foundation",
+        foundation.foundation_assessment,
+        (
+            "vertical_load_kn",
+            "footing_length_m",
+            "footing_width_m",
+            "allowable_pressure_kpa",
+            "eccentricity_m",
+        ),
+    ),
+    (
+        "scour",
+        scour.foundation_scour_assessment,
+        ("pier_width_m", "flow_depth_m", "velocity_m_s", "foundation_depth_m"),
     ),
 )
 
