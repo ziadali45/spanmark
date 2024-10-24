@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import require_finite_range, require_positive, utilisation_state
 
 
 def chord_force_kn(
@@ -66,12 +66,12 @@ def member_assessment(
     capacity = require_positive(member_capacity_kn, "member_capacity_kn", max_value=1e7)
     utilisation = abs(force) / capacity
     alert = 0.75 if fracture_critical else 0.9
-    if utilisation > 1.0:
-        state = "member_overloaded"
-    elif utilisation > alert:
-        state = "fracture_critical_alert" if fracture_critical else "margin_low"
-    else:
-        state = "acceptable"
+    state = utilisation_state(
+        utilisation,
+        over_state="member_overloaded",
+        low_margin_state="fracture_critical_alert" if fracture_critical else "margin_low",
+        alert=alert,
+    )
     return {
         "member_force_kn": force,
         "utilisation": round(utilisation, 4),
