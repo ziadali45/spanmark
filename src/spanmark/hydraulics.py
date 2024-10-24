@@ -14,7 +14,12 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    require_finite_range,
+    require_positive,
+    utilisation_state,
+)
 
 # Freeboard below this at the design flood leaves no room for
 # debris rafts or wave action against the deck edge.
@@ -208,12 +213,9 @@ def channel_capacity_assessment(
         roughness_n=roughness_n,
     )
     utilisation = flood / capacity
-    if utilisation > 1.0:
-        state = "channel_undersized"
-    elif utilisation > 0.85:
-        state = "capacity_margin_low"
-    else:
-        state = "acceptable"
+    state = utilisation_state(
+        utilisation, over_state="channel_undersized", low_margin_state="capacity_margin_low"
+    )
     return {
         "capacity_m3_s": capacity,
         "design_flood_m3_s": flood,

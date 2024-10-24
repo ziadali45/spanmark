@@ -15,7 +15,12 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    require_finite_range,
+    require_positive,
+    utilisation_state,
+)
 
 AIR_DENSITY_KG_M3 = 1.225
 # Strouhal number for a bluff deck section: shedding frequency is
@@ -199,12 +204,9 @@ def buffeting_assessment(
     design = require_positive(design_load_kn_per_m, "design_load_kn_per_m", max_value=10_000.0)
     gust_load = deck_wind_load_kn_per_m(gust_speed_m_s_value, deck_depth_m, drag_coefficient)
     utilisation = gust_load / design
-    if utilisation > 1.0:
-        state = "gust_load_exceeds_design"
-    elif utilisation > 0.85:
-        state = "gust_margin_low"
-    else:
-        state = "acceptable"
+    state = utilisation_state(
+        utilisation, over_state="gust_load_exceeds_design", low_margin_state="gust_margin_low"
+    )
     return {
         "turbulence_intensity": intensity,
         "gust_load_kn_per_m": gust_load,
