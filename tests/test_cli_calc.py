@@ -267,8 +267,9 @@ def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFi
 
 def test_calc_prestress_loss_ledger(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "prestress",
         "--jacking-stress-mpa",
         "1400",
@@ -289,8 +290,6 @@ def test_calc_prestress_loss_ledger(tmp_path: Path, capsys: pytest.CaptureFixtur
         "--relaxation-pct",
         "2.5",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["anchorage_slip_loss_mpa"] == 39.0
     assert answer["effective_stress_mpa"] < 1400.0
     assert answer["state"] == "losses_excessive"
@@ -298,8 +297,9 @@ def test_calc_prestress_loss_ledger(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 def test_calc_geometry_sight_and_curve(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "geometry",
         "--speed-kmh",
         "72",
@@ -316,16 +316,15 @@ def test_calc_geometry_sight_and_curve(tmp_path: Path, capsys: pytest.CaptureFix
         "--friction",
         "0.15",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["required_sight_m"] == pytest.approx(108.82, abs=0.05)
     assert answer["state"] == "acceptable"
 
 
 def test_calc_lightning_earthing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "lightning",
         "--length-m",
         "500",
@@ -344,16 +343,15 @@ def test_calc_lightning_earthing(tmp_path: Path, capsys: pytest.CaptureFixture[s
         "--rod-count",
         "1",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["earth_resistance_ohm"] == pytest.approx(32.31, abs=0.05)
     assert answer["state"] == "earthing_inadequate"
 
 
 def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "collision",
         "--vehicle-mass-kg",
         "1500",
@@ -368,12 +366,11 @@ def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixt
         "--crush-distance-m",
         "0.5",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["required_containment"] == "N1"
     assert answer["state"] == "pier_deficient"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "corrosion",
         "--original-thickness-mm",
         "20",
@@ -386,8 +383,6 @@ def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixt
         "--faces-exposed",
         "2",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "acceptable"
     assert answer["remaining_thickness_mm"] == pytest.approx(18.93, abs=0.02)
 
