@@ -185,8 +185,9 @@ def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "seismic",
         "--peak-ground-acceleration-g",
         "0.2",
@@ -201,8 +202,6 @@ def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFix
         "--seat-width-mm",
         "400",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     # Plateau spectrum: 2.5 times 0.2 g times the 1.2 soil factor.
     assert answer["spectral_acceleration_g"] == pytest.approx(0.6)
     assert answer["base_shear_kn"] == pytest.approx(24_000.0)
@@ -211,8 +210,9 @@ def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFix
 
 def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "freeboard",
         "--soffit-elevation-m",
         "14",
@@ -227,8 +227,6 @@ def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFix
         "--waterway-area-m2",
         "240",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["nominal_freeboard_m"] == pytest.approx(3.0)
     assert answer["blockage_pct"] == pytest.approx(10.0)
     assert answer["effective_freeboard_m"] < answer["nominal_freeboard_m"]
@@ -237,8 +235,9 @@ def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFix
 
 def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "durability",
         "--cover-mm",
         "45",
@@ -251,8 +250,6 @@ def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFi
         "--diffusion-mm2-year",
         "30",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     # Carbonation front grows with root age: 12 mm at 25 years
     # reaches 45 mm cover at (45/12)^2 * 25 = 351.6 years.
     assert answer["carbonation_arrival_age_years"] == pytest.approx(351.56, abs=0.1)
