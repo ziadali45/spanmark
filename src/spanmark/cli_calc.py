@@ -28,6 +28,7 @@ from spanmark import (
     prestress,
     rating_factor,
     response,
+    retaining,
     scour,
     slab,
     snow,
@@ -289,6 +290,19 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "scour",
         scour.foundation_scour_assessment,
         ("pier_width_m", "flow_depth_m", "velocity_m_s", "foundation_depth_m"),
+    ),
+    (
+        "retaining",
+        retaining.wall_stability_assessment,
+        (
+            "wall_height_m",
+            "soil_unit_weight_kn_m3",
+            "friction_angle_deg",
+            "wall_weight_kn_per_m",
+            "base_width_m",
+            "base_friction_coefficient",
+            "surcharge_kpa",
+        ),
     ),
 )
 
