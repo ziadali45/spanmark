@@ -21,8 +21,9 @@ def _calc_answer(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> di
 
 def test_calc_wind_acceptable_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "wind",
         "--design-wind-speed-m-s",
         "25",
@@ -41,8 +42,6 @@ def test_calc_wind_acceptable_deck(tmp_path: Path, capsys: pytest.CaptureFixture
         "--critical-flutter-speed-m-s",
         "80",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "acceptable"
     assert answer["flutter_margin"] == pytest.approx(3.2)
     assert answer["lock_in_speed_m_s"] == pytest.approx(40.0)
@@ -78,8 +77,9 @@ def test_calc_wind_refuses_impossible_input(
 
 def test_calc_thermal_joint_travel(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "thermal",
         "--material",
         "steel",
@@ -98,8 +98,6 @@ def test_calc_thermal_joint_travel(tmp_path: Path, capsys: pytest.CaptureFixture
         "--elastic-modulus-gpa",
         "200",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     # 12e-6 per degree over 120 m and a 45-degree swing is 64.8 mm.
     assert answer["movement_range_mm"] == pytest.approx(64.8)
     assert answer["state"] == "acceptable"
@@ -109,8 +107,9 @@ def test_calc_ice_thrust_against_capacity(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "ice",
         "--pier-width-m",
         "3",
@@ -127,8 +126,6 @@ def test_calc_ice_thrust_against_capacity(
         "--water-level-range-m",
         "1.5",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     # 1500 kPa over 3 m by 0.6 m at half pressure for the nose.
     assert answer["crushing_thrust_kn"] == pytest.approx(1350.0)
     assert answer["state"] == "acceptable"
@@ -136,8 +133,9 @@ def test_calc_ice_thrust_against_capacity(
 
 def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "navigation",
         "--soffit-elevation-m",
         "18",
@@ -158,8 +156,6 @@ def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture
         "--stopping-distance-m",
         "2",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["air_draft_clearance_m"] == pytest.approx(2.0)
     assert answer["channel_beam_ratio"] == pytest.approx(6.0)
     assert answer["state"] == "acceptable"
@@ -167,8 +163,9 @@ def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture
 
 def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "pedestrian",
         "--vertical-frequency-hz",
         "5.5",
@@ -181,8 +178,6 @@ def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixtur
         "--damping-ratio",
         "0.01",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["in_walking_band"] is False
     assert answer["modal_mass_kg"] == pytest.approx(90_000.0)
     assert answer["state"] == "acceptable"
