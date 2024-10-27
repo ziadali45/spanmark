@@ -31,6 +31,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    utilisation_state,
 )
 
 BEARING_TYPES = ("elastomeric", "pot", "spherical", "roller", "rocker", "sliding", "fixed")
@@ -228,12 +229,12 @@ def movement_assessment(
         shrinkage_microstrain=shrinkage_microstrain,
     )
     usable = capacity * (1.0 - MOVEMENT_RESERVE_SHARE)
-    if demand > capacity:
-        state = "capacity_exceeded"
-    elif demand > usable:
-        state = "reserve_consumed"
-    else:
-        state = "acceptable"
+    state = utilisation_state(
+        demand / capacity,
+        over_state="capacity_exceeded",
+        low_margin_state="reserve_consumed",
+        alert=1.0 - MOVEMENT_RESERVE_SHARE,
+    )
     return {
         "movement_demand_mm": demand,
         "movement_capacity_mm": capacity,

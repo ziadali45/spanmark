@@ -12,7 +12,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    require_finite_range,
+    require_positive,
+    utilisation_state,
+)
 
 # Corner periods of the screening spectrum, seconds: rising
 # branch to TB, plateau to TC, then decaying branches.
@@ -71,12 +76,12 @@ def pier_demand_assessment(
         spectral_displacement_m(period_s=period_s, peak_ground_g=peak_ground_g) * 1000.0
     )
     base_shear_kn = acceleration * mass * GRAVITY_M_S2
-    if displacement_mm > seat:
-        state = "unseating_risk"
-    elif displacement_mm > seat * 0.75:
-        state = "seat_margin_low"
-    else:
-        state = "acceptable"
+    state = utilisation_state(
+        displacement_mm / seat,
+        over_state="unseating_risk",
+        low_margin_state="seat_margin_low",
+        alert=0.75,
+    )
     return {
         "spectral_acceleration_g": acceleration,
         "base_shear_kn": round(base_shear_kn, 2),
