@@ -525,3 +525,23 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "8",
     )
     assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "retaining",
+        "--wall-height-m",
+        "6",
+        "--soil-unit-weight-kn-m3",
+        "19",
+        "--friction-angle-deg",
+        "30",
+        "--wall-weight-kn-per-m",
+        "600",
+        "--base-width-m",
+        "4",
+        "--base-friction-coefficient",
+        "0.5",
+        "--surcharge-kpa",
+        "0",
+    )
+    assert answer["state"] == "acceptable"
