@@ -12,7 +12,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    paired_state,
+    require_finite_range,
+    require_positive,
+)
 
 # Driver reaction time and comfortable braking deceleration used
 # for stopping sight distance screening, in seconds and m/s^2.
@@ -105,16 +110,13 @@ def geometry_assessment(
     radius = require_positive(
         curve_radius_available_m, "curve_radius_available_m", max_value=20_000.0
     )
-    sight_ok = available_sight >= required_sight
-    curve_ok = radius >= required_radius
-    if sight_ok and curve_ok:
-        state = "acceptable"
-    elif not sight_ok and not curve_ok:
-        state = "sight_and_curve_deficient"
-    elif not sight_ok:
-        state = "sight_deficient"
-    else:
-        state = "curve_deficient"
+    state = paired_state(
+        available_sight >= required_sight,
+        radius >= required_radius,
+        both_deficient_state="sight_and_curve_deficient",
+        first_deficient_state="sight_deficient",
+        second_deficient_state="curve_deficient",
+    )
     return {
         "required_sight_m": required_sight,
         "available_sight_m": available_sight,

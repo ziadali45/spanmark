@@ -196,3 +196,26 @@ def utilisation_state(
     if utilisation > alert:
         return low_margin_state
     return ok_state
+
+
+def paired_state(
+    first_ok: bool,
+    second_ok: bool,
+    *,
+    both_deficient_state: str,
+    first_deficient_state: str,
+    second_deficient_state: str,
+) -> str:
+    """State naming which of two checks binds, or both, or neither.
+
+    Paired screenings (barrier and pier, sight and curve)
+    have different remedies per failure, so the state names
+    the binding check instead of merging into one verdict.
+    """
+    if first_ok and second_ok:
+        return "acceptable"
+    if not first_ok and not second_ok:
+        return both_deficient_state
+    if not first_ok:
+        return first_deficient_state
+    return second_deficient_state
