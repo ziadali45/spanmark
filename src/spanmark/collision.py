@@ -13,7 +13,12 @@ import math
 from typing import Any
 
 from spanmark.barriers import CONTAINMENT
-from spanmark.validation import require_choice, require_finite_range, require_positive
+from spanmark.validation import (
+    paired_state,
+    require_choice,
+    require_finite_range,
+    require_positive,
+)
 
 # Screening impact energy per containment class, kilojoules,
 # in the rising order the barrier register already defines.
@@ -97,16 +102,13 @@ def collision_assessment(
         vehicle_mass_kg=vehicle_mass_kg, speed_kmh=speed_kmh, crush_distance_m=crush_distance_m
     )
     capacity = require_positive(pier_capacity_kn, "pier_capacity_kn", max_value=1_000_000.0)
-    barrier_ok = energy <= installed_capacity
-    pier_ok = force <= capacity
-    if barrier_ok and pier_ok:
-        state = "acceptable"
-    elif not barrier_ok and not pier_ok:
-        state = "barrier_and_pier_deficient"
-    elif not barrier_ok:
-        state = "containment_deficient"
-    else:
-        state = "pier_deficient"
+    state = paired_state(
+        energy <= installed_capacity,
+        force <= capacity,
+        both_deficient_state="barrier_and_pier_deficient",
+        first_deficient_state="containment_deficient",
+        second_deficient_state="pier_deficient",
+    )
     return {
         "impact_energy_kj": energy,
         "required_containment": required,
