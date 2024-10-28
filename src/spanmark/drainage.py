@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     component_values,
@@ -26,6 +27,7 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_positive,
+    utilisation_state,
 )
 
 DRAINAGE_KINDS = ("gully", "scupper", "carrier_pipe", "channel", "outfall")
@@ -220,3 +222,55 @@ def ponding_depth_mm(*, flow_l_s: float, grate_area_m2: float) -> float:
     area = require_positive(grate_area_m2, "grate_area_m2", max_value=5.0)
     velocity = flow / 1000.0 / (GRATE_DISCHARGE_COEFFICIENT * area)
     return round(velocity**2 / (2.0 * GRAVITY_M_S2) * 1000.0, 2)
+
+
+def runoff_flow_l_s(
+    *,
+    rainfall_mm_per_hour: float,
+    catchment_area_m2: float,
+    runoff_coefficient: float = 0.95,
+) -> float:
+    """Design runoff from a deck catchment in a stated storm.
+
+    A sealed deck sheds almost everything that falls on it;
+    the coefficient near one is why bridge drainage is sized
+    on rainfall directly, not on what the ground absorbs.
+    """
+    rainfall = require_finite_range(rainfall_mm_per_hour, "rainfall_mm_per_hour", 0.0, 500.0)
+    area = require_positive(catchment_area_m2, "catchment_area_m2", max_value=1_000_000.0)
+    coefficient = require_finite_range(runoff_coefficient, "runoff_coefficient", 0.0, 1.0)
+    return round(coefficient * rainfall * area / 3600.0, 2)
+
+
+def scupper_spacing_assessment(
+    *,
+    deck_length_m: float,
+    deck_width_m: float,
+    rainfall_mm_per_hour: float,
+    scupper_capacity_l_s: float,
+    scupper_count: int,
+) -> dict[str, Any]:
+    """Screen scupper count against design storm runoff.
+
+    Too few scuppers and the storm ponds in the lane; the
+    spacing that results is reported because maintenance
+    clears scuppers by location, not by arithmetic.
+    """
+    length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    capacity_each = require_positive(
+        scupper_capacity_l_s, "scupper_capacity_l_s", max_value=1_000.0
+    )
+    if scupper_count < 1 or scupper_count > 10_000:
+        raise ValidationError("scupper_count must be between 1 and 10000")
+    runoff = runoff_flow_l_s(
+        rainfall_mm_per_hour=rainfall_mm_per_hour, catchment_area_m2=length * width
+    )
+    total_capacity = capacity_each * scupper_count
+    state = utilisation_state(runoff / total_capacity, over_state="scuppers_undersized")
+    return {
+        "runoff_l_s": runoff,
+        "total_capacity_l_s": round(total_capacity, 2),
+        "spacing_m": round(length / scupper_count, 2),
+        "state": state,
+    }
