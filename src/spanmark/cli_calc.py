@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from spanmark import (
+    approach,
     arch,
     barriers,
     collision,
@@ -303,6 +304,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "base_friction_coefficient",
             "surcharge_kpa",
         ),
+    ),
+    (
+        "approach",
+        approach.approach_step_assessment,
+        ("fill_settlement_mm", "slab_length_m", "speed_kmh"),
     ),
 )
 
