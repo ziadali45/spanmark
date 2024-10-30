@@ -219,3 +219,23 @@ def paired_state(
     if not first_ok:
         return first_deficient_state
     return second_deficient_state
+
+
+def deviation_state(
+    deviation_pct: float,
+    *,
+    tolerance_pct: float,
+    low_state: str,
+    high_state: str,
+    ok_state: str = "acceptable",
+) -> str:
+    """Band a signed deviation against a symmetric tolerance.
+
+    Short and long, under and over: the sign names the
+    failure mode, the tolerance names how much is noise.
+    """
+    if deviation_pct < -tolerance_pct:
+        return low_state
+    if deviation_pct > tolerance_pct:
+        return high_state
+    return ok_state
