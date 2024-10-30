@@ -28,6 +28,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    deviation_state,
     require_choice,
     require_finite_range,
     require_int_range,
@@ -258,12 +259,9 @@ def elongation_assessment(
         steel_area_mm2=steel_area_mm2,
     )
     deviation_pct = (measured - predicted) / predicted * 100.0
-    if deviation_pct < -7.0:
-        state = "short_extension"
-    elif deviation_pct > 7.0:
-        state = "long_extension"
-    else:
-        state = "acceptable"
+    state = deviation_state(
+        deviation_pct, tolerance_pct=7.0, low_state="short_extension", high_state="long_extension"
+    )
     return {
         "predicted_elongation_mm": predicted,
         "measured_elongation_mm": measured,
