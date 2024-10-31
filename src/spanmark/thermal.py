@@ -14,7 +14,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_choice, require_finite_range, require_positive
+from spanmark.validation import (
+    require_choice,
+    require_finite_range,
+    require_positive,
+    utilisation_state,
+)
 
 # Linear expansion coefficients per degree Celsius for the deck
 # materials the register distinguishes; concrete and steel agree
@@ -148,14 +153,13 @@ def thermal_assessment(
         gradient_c=gradient,
         restraint_factor=0.5,
     )
-    if travel > capacity:
-        state = "joint_capacity_exceeded"
-    elif travel > 0.85 * capacity:
-        state = "joint_travel_high"
-    elif abs(gradient) > GRADIENT_ALERT_C:
+    state = utilisation_state(
+        travel / capacity,
+        over_state="joint_capacity_exceeded",
+        low_margin_state="joint_travel_high",
+    )
+    if state == "acceptable" and abs(gradient) > GRADIENT_ALERT_C:
         state = "gradient_alert"
-    else:
-        state = "acceptable"
     return {
         "movement_range_mm": travel,
         "joint_capacity_mm": capacity,
