@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
@@ -245,4 +246,47 @@ def preset_assessment(
         "gap_at_max_temperature_mm": gap_at_temperature_mm(reference_gap, high, length),
         "gap_at_min_temperature_mm": gap_at_temperature_mm(reference_gap, low, length),
         "state": "capacity_exceeded" if swing_mm > capacity else "acceptable",
+    }
+
+
+# Compression seal working range as a share of its nominal
+# width: below the low end it loses contact and leaks, above
+# the high end it extrudes and tears.
+SEAL_MIN_COMPRESSION = 0.15
+SEAL_MAX_COMPRESSION = 0.55
+
+
+def seal_assessment(
+    *,
+    seal_width_mm: float,
+    gap_at_max_temperature_mm_value: float,
+    gap_at_min_temperature_mm_value: float,
+) -> dict[str, Any]:
+    """Screen a compression seal across the temperature swing.
+
+    The seal must stay compressed at the widest gap (coldest
+    day) without being crushed at the narrowest (hottest);
+    both ends of the swing are checked, not the average.
+    """
+    width = require_positive(seal_width_mm, "seal_width_mm", max_value=500.0)
+    widest = require_finite_range(
+        gap_at_min_temperature_mm_value, "gap_at_min_temperature_mm", 0.0, 1_000.0
+    )
+    narrowest = require_finite_range(
+        gap_at_max_temperature_mm_value, "gap_at_max_temperature_mm", 0.0, 1_000.0
+    )
+    if narrowest > widest:
+        raise ValidationError("gap at max temperature must not exceed gap at min")
+    compression_widest = (width - widest) / width
+    compression_narrowest = (width - narrowest) / width
+    if compression_widest < SEAL_MIN_COMPRESSION:
+        state = "seal_loses_contact"
+    elif compression_narrowest > SEAL_MAX_COMPRESSION:
+        state = "seal_overcompressed"
+    else:
+        state = "acceptable"
+    return {
+        "compression_at_widest_pct": round(compression_widest * 100.0, 2),
+        "compression_at_narrowest_pct": round(compression_narrowest * 100.0, 2),
+        "state": state,
     }
