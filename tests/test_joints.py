@@ -127,3 +127,20 @@ def test_preset_gap_centres_the_swing() -> None:
     # Round trip: gap at temperature corrected back is reference.
     gap = joints.gap_at_temperature_mm(44.0, 35.0, 100.0)
     assert joints.reference_gap_mm(gap, 35.0, 100.0) == 44.0
+
+
+def test_seal_compression_range() -> None:
+    result = joints.seal_assessment(
+        seal_width_mm=100.0,
+        gap_at_max_temperature_mm_value=50.0,
+        gap_at_min_temperature_mm_value=80.0,
+    )
+    assert result["compression_at_widest_pct"] == 20.0
+    assert result["compression_at_narrowest_pct"] == 50.0
+    assert result["state"] == "acceptable"
+    loose = joints.seal_assessment(
+        seal_width_mm=100.0,
+        gap_at_max_temperature_mm_value=50.0,
+        gap_at_min_temperature_mm_value=90.0,
+    )
+    assert loose["state"] == "seal_loses_contact"
