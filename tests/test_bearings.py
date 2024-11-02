@@ -126,3 +126,22 @@ def test_jacking_assessment() -> None:
         plinth_gap_mm=10.0,
     )
     assert weak["state"] == "jacks_undersized"
+
+
+def test_elastomeric_shear_strain() -> None:
+    result = bearings.elastomeric_assessment(
+        movement_mm=35.0,
+        rubber_thickness_mm=70.0,
+        vertical_load_kn=2000.0,
+        plan_area_mm2=200_000.0,
+    )
+    assert result["shear_strain"] == 0.5
+    assert result["compressive_stress_mpa"] == 10.0
+    assert result["state"] == "acceptable"
+    strained = bearings.elastomeric_assessment(
+        movement_mm=60.0,
+        rubber_thickness_mm=70.0,
+        vertical_load_kn=2000.0,
+        plan_area_mm2=200_000.0,
+    )
+    assert strained["state"] == "shear_strain_exceeded"
