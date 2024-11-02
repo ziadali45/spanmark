@@ -287,3 +287,42 @@ def jacking_assessment(
         "clearance_mm": round(lift - gap, 2),
         "state": state,
     }
+
+
+# Elastomeric bearing shear strain limit: movement over total
+# rubber thickness. Beyond it the rubber tears at the shims
+# instead of shearing, and the bearing walks.
+SHEAR_STRAIN_LIMIT = 0.7
+
+
+def elastomeric_assessment(
+    *,
+    movement_mm: float,
+    rubber_thickness_mm: float,
+    vertical_load_kn: float,
+    plan_area_mm2: float,
+) -> dict[str, Any]:
+    """Screen an elastomeric bearing for shear strain and pressure.
+
+    The bearing accommodates movement by shearing its rubber;
+    strain is movement over thickness, and compressive stress
+    is load over plan area. Either beyond its limit shortens
+    bearing life from decades to years.
+    """
+    movement = require_finite_range(movement_mm, "movement_mm", 0.0, 2_000.0)
+    thickness = require_positive(rubber_thickness_mm, "rubber_thickness_mm", max_value=1_000.0)
+    load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=1e7)
+    area = require_positive(plan_area_mm2, "plan_area_mm2", max_value=1e8)
+    strain = movement / thickness
+    stress_mpa = load * 1000.0 / area
+    if strain > SHEAR_STRAIN_LIMIT:
+        state = "shear_strain_exceeded"
+    elif stress_mpa > 15.0:
+        state = "compressive_stress_high"
+    else:
+        state = "acceptable"
+    return {
+        "shear_strain": round(strain, 4),
+        "compressive_stress_mpa": round(stress_mpa, 3),
+        "state": state,
+    }
