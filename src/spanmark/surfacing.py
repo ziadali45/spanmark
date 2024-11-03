@@ -37,6 +37,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    utilisation_state,
 )
 
 SURFACE_TYPES = (
@@ -270,4 +271,36 @@ def skid_life_assessment(
             speed_kmh=speed_kmh, skid_resistance=max(current, 1.0)
         ),
         "state": "skid_deficient" if current < required else "acceptable",
+    }
+
+
+def aquaplaning_speed_kmh(*, tyre_pressure_kpa: float, water_depth_mm: float) -> float:
+    """Speed at which a tyre rides up on standing water.
+
+    Dynamic aquaplaning speed grows with tyre pressure and
+    falls as water deepens; texture depth and drainage decide
+    whether that water is there to ride on.
+    """
+    pressure = require_positive(tyre_pressure_kpa, "tyre_pressure_kpa", max_value=1_000.0)
+    depth = require_finite_range(water_depth_mm, "water_depth_mm", 0.0, 100.0)
+    base = 63.0 * float((pressure / 220.0) ** 0.5)
+    return round(base / (1.0 + 0.15 * depth), 2)
+
+
+def aquaplaning_assessment(
+    *,
+    speed_kmh: float,
+    tyre_pressure_kpa: float,
+    water_depth_mm: float,
+) -> dict[str, Any]:
+    """Screen traffic speed against aquaplaning onset."""
+    speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 200.0)
+    onset = aquaplaning_speed_kmh(
+        tyre_pressure_kpa=tyre_pressure_kpa, water_depth_mm=water_depth_mm
+    )
+    state = utilisation_state(speed / onset, over_state="aquaplaning_risk", alert=0.85)
+    return {
+        "speed_kmh": speed,
+        "aquaplaning_speed_kmh": onset,
+        "state": state,
     }

@@ -167,3 +167,11 @@ def test_wet_braking_and_skid_life() -> None:
     )
     assert result["years_to_required"] == 5.0
     assert result["state"] == "acceptable"
+
+
+def test_aquaplaning_onset() -> None:
+    assert surfacing.aquaplaning_speed_kmh(tyre_pressure_kpa=220.0, water_depth_mm=0.0) == 63.0
+    deep = surfacing.aquaplaning_assessment(
+        speed_kmh=80.0, tyre_pressure_kpa=220.0, water_depth_mm=5.0
+    )
+    assert deep["state"] == "aquaplaning_risk"
