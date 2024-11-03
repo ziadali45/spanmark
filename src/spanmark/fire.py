@@ -14,8 +14,7 @@ import math
 from itertools import pairwise
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import require_choice, require_finite_range, require_positive
 
 # Ambient temperature the fire curves rise from, in Celsius.
 AMBIENT_C = 20.0
@@ -46,6 +45,14 @@ def cellulosic_fire_c(minutes: float) -> float:
     """
     elapsed = require_finite_range(minutes, "minutes", 0.0, 480.0)
     return round(AMBIENT_C + 345.0 * math.log10(8.0 * elapsed + 1.0), 2)
+
+
+# Fire scenario curves by kind; the assessment dispatches
+# through this table so a new scenario is one entry.
+FIRE_CURVES = {
+    "hydrocarbon": hydrocarbon_fire_c,
+    "cellulosic": cellulosic_fire_c,
+}
 
 
 def steel_strength_retained_pct(temperature_c: float) -> float:
@@ -108,12 +115,8 @@ def fire_assessment(
     lightly loaded girder survives temperatures that drop a
     fully loaded hanger.
     """
-    if fire_kind == "hydrocarbon":
-        gas = hydrocarbon_fire_c(minutes)
-    elif fire_kind == "cellulosic":
-        gas = cellulosic_fire_c(minutes)
-    else:
-        raise ValidationError("fire_kind must be hydrocarbon or cellulosic")
+    require_choice(fire_kind, "fire_kind", FIRE_CURVES)
+    gas = FIRE_CURVES[fire_kind](minutes)
     ratio = require_finite_range(load_ratio, "load_ratio", 0.0, 1.0)
     steel = member_temperature_c(
         gas_temperature_c=gas, minutes=minutes, section_factor_per_m=section_factor_per_m
