@@ -129,3 +129,13 @@ def test_miner_damage_spectrum() -> None:
     assert result["bands"][1]["allowable_cycles"] is None
     with pytest.raises(ValidationError, match="at least one stress band"):
         fatigue.miner_damage("D", [])
+
+
+def test_paris_crack_growth() -> None:
+    intensity = fatigue.stress_intensity_mpa_sqrt_m(stress_range_mpa=100.0, crack_length_mm=10.0)
+    # 1.12 * 100 * sqrt(pi * 0.01) = 19.85.
+    assert intensity == pytest.approx(19.85, abs=0.05)
+    growth = fatigue.crack_growth_mm_per_year(
+        stress_range_mpa=100.0, crack_length_mm=10.0, cycles_per_year=100_000.0
+    )
+    assert growth == pytest.approx(2.35, abs=0.1)

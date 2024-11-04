@@ -18,6 +18,7 @@ they are stated once, in one table, so a policy change is one edit.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 from spanmark import trends
@@ -297,3 +298,43 @@ def miner_damage(
         "damage_per_year": round(damage_per_year, 8),
         "remaining_life_years": round(1.0 / damage_per_year, 2) if damage_per_year else None,
     }
+
+
+# Paris law constants for structural steel in air: crack
+# growth per cycle scales with stress intensity range cubed.
+PARIS_C = 3.0e-12
+PARIS_M = 3.0
+
+
+def stress_intensity_mpa_sqrt_m(
+    *,
+    stress_range_mpa: float,
+    crack_length_mm: float,
+    geometry_factor: float = 1.12,
+) -> float:
+    """Stress intensity range at a crack tip.
+
+    The crack concentrates the stress range by its length;
+    doubling crack length raises intensity by root two, and
+    growth rate by nearly three, which is why small cracks
+    are monitored and long ones are repaired.
+    """
+    stress = require_positive(stress_range_mpa, "stress_range_mpa", max_value=1_000.0)
+    crack = require_positive(crack_length_mm, "crack_length_mm", max_value=10_000.0)
+    factor = require_finite_range(geometry_factor, "geometry_factor", 0.5, 3.0)
+    return round(factor * stress * math.sqrt(math.pi * crack / 1000.0), 3)
+
+
+def crack_growth_mm_per_year(
+    *,
+    stress_range_mpa: float,
+    crack_length_mm: float,
+    cycles_per_year: float,
+) -> float:
+    """Paris-law crack extension over a year of traffic cycles."""
+    cycles = require_positive(cycles_per_year, "cycles_per_year", max_value=1e9)
+    intensity = stress_intensity_mpa_sqrt_m(
+        stress_range_mpa=stress_range_mpa, crack_length_mm=crack_length_mm
+    )
+    growth_m = PARIS_C * float(intensity**PARIS_M) * cycles
+    return round(growth_m * 1000.0, 4)
