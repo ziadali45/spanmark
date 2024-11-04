@@ -16,6 +16,17 @@ based on Keep a Changelog, and versions follow semantic versioning.
   urgent states by severity, and combined renewal cashflow now
   folds in surfacing, lighting, dehumidification, cathodic, and
   access programmes beside bearings and coatings.
+- Screening calculation catalogue (`calc`) widened: prestress
+  losses, geometry, lightning, collision, corrosion, concrete
+  maturity, snow, seismic spectrum, waterproofing life, load
+  rating, slab punching, arch thrust, suspension cable,
+  foundation bearing, scour margin, retaining stability, and
+  approach settlement, each stating its factors.
+- Depth in existing registers: bearing movement and jacking,
+  joint preset and seal range, cable vibration, sign
+  retroreflectivity, traffic axle damage, drainage runoff and
+  scupper spacing, elastomeric bearing strain, and surfacing
+  aquaplaning onset.
 
 ## [0.7.0] - 2026-12-27
 
