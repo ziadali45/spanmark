@@ -239,3 +239,14 @@ def deviation_state(
     if deviation_pct > tolerance_pct:
         return high_state
     return ok_state
+
+
+def cylindrical_area_m2(*, diameter_m: float, length_m: float) -> float:
+    """Wall area of a cylinder: pile shaft, anchor bond, borehole.
+
+    Bond and friction capacities are a stress over this area;
+    one definition so every buried cylinder is measured alike.
+    """
+    diameter = require_positive(diameter_m, "diameter_m", max_value=100.0)
+    length = require_positive(length_m, "length_m", max_value=1_000.0)
+    return math.pi * diameter * length

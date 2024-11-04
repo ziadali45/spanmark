@@ -11,7 +11,6 @@ load retained or load lost, not as a bare number.
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 from spanmark.registers import (
@@ -27,7 +26,12 @@ from spanmark.registers import (
     transition_register,
 )
 from spanmark.store import Store
-from spanmark.validation import require_choice, require_finite_range, require_positive
+from spanmark.validation import (
+    cylindrical_area_m2,
+    require_choice,
+    require_finite_range,
+    require_positive,
+)
 
 ANCHOR_TYPES = ("strand", "bar", "removable_strand", "double_corrosion_protected")
 # Load loss beyond this share of lock-off means the bonded length
@@ -210,7 +214,9 @@ def bond_capacity_kn(
     """
     diameter = require_positive(borehole_diameter_m, "borehole_diameter_m", max_value=1.0)
     length = require_positive(bonded_length_m, "bonded_length_m", max_value=60.0)
-    ultimate = _bond_stress_kpa(ground_class) * math.pi * diameter * length
+    ultimate = _bond_stress_kpa(ground_class) * cylindrical_area_m2(
+        diameter_m=diameter, length_m=length
+    )
     return round(ultimate / BOND_FACTOR, 2)
 
 
@@ -223,5 +229,9 @@ def required_bonded_length_m(
     """Bonded length a working load needs in the stated ground."""
     load = require_positive(working_load_kn, "working_load_kn", max_value=100_000.0)
     diameter = require_positive(borehole_diameter_m, "borehole_diameter_m", max_value=1.0)
-    per_metre = _bond_stress_kpa(ground_class) * math.pi * diameter / BOND_FACTOR
+    per_metre = (
+        _bond_stress_kpa(ground_class)
+        * cylindrical_area_m2(diameter_m=diameter, length_m=1.0)
+        / BOND_FACTOR
+    )
     return round(load / per_metre, 2)

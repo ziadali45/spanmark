@@ -14,7 +14,12 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.settlement import angular_distortion
-from spanmark.validation import require_finite_range, require_positive, utilisation_state
+from spanmark.validation import (
+    cylindrical_area_m2,
+    require_finite_range,
+    require_positive,
+    utilisation_state,
+)
 
 # Differential settlement between adjacent supports above
 # this, millimetres, starts to govern bearings and joints.
@@ -121,7 +126,7 @@ def pile_capacity_kn(
     diameter = require_positive(pile_diameter_m, "pile_diameter_m", max_value=10.0)
     length = require_positive(pile_length_m, "pile_length_m", max_value=200.0)
     bearing = require_finite_range(end_bearing_kpa, "end_bearing_kpa", 0.0, 100_000.0)
-    shaft = friction * math.pi * diameter * length
+    shaft = friction * cylindrical_area_m2(diameter_m=diameter, length_m=length)
     toe = bearing * math.pi * diameter**2 / 4.0
     return round(shaft + toe, 2)
 
