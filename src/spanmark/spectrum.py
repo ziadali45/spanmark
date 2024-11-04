@@ -9,9 +9,9 @@ These planning calculations screen spectral demand.
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
+from spanmark.response import displacement_demand_mm
 from spanmark.validation import (
     GRAVITY_M_S2,
     require_finite_range,
@@ -57,8 +57,8 @@ def spectral_displacement_m(*, period_s: float, peak_ground_g: float) -> float:
     """
     period = require_finite_range(period_s, "period_s", 0.01, 10.0)
     acceleration = spectral_acceleration_g(period_s=period, peak_ground_g=peak_ground_g)
-    angular = 2.0 * math.pi / period
-    return round(acceleration * GRAVITY_M_S2 / angular**2, 4)
+    millimetres = displacement_demand_mm(spectral_acceleration=acceleration, period_s=period)
+    return round(millimetres / 1000.0, 4)
 
 
 def pier_demand_assessment(
