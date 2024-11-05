@@ -16,6 +16,7 @@ negative is not simply better.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark import planning
@@ -261,3 +262,38 @@ def anode_life_years(*, anode_mass_kg: float, current_a: float) -> float:
     mass = require_positive(anode_mass_kg, "anode_mass_kg", max_value=100_000.0)
     current = require_positive(current_a, "current_a", max_value=10_000.0)
     return round(mass * ZINC_CAPACITY_AH_KG / (current * 24.0 * 365.25), 2)
+
+
+def anode_count_assessment(
+    *,
+    protected_area_m2: float,
+    environment: str,
+    coating_breakdown_pct: float,
+    anode_mass_kg: float,
+    design_life_years: float,
+) -> dict[str, Any]:
+    """Screen anode count for area, demand, and design life.
+
+    Count follows from total charge over the design life
+    divided by what one anode delivers; spacing then falls
+    out of area per anode, and wide spacing leaves the
+    steel between anodes under-protected.
+    """
+    area = require_positive(protected_area_m2, "protected_area_m2", max_value=1_000_000.0)
+    life = require_positive(design_life_years, "design_life_years", max_value=100.0)
+    demand = current_demand_a(
+        protected_area_m2=area,
+        environment=environment,
+        coating_breakdown_pct=coating_breakdown_pct,
+    )
+    if demand > 0:
+        single_life = anode_life_years(anode_mass_kg=anode_mass_kg, current_a=demand)
+        count = max(1, math.ceil(life / single_life))
+    else:
+        count = 1
+    return {
+        "current_demand_a": demand,
+        "anode_count": count,
+        "area_per_anode_m2": round(area / count, 2),
+        "state": "acceptable" if demand > 0 else "no_demand",
+    }

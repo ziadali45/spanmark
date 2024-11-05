@@ -159,3 +159,15 @@ def test_current_demand_and_anode_life() -> None:
         cathodic.current_demand_a(
             protected_area_m2=10.0, environment="air", coating_breakdown_pct=5.0
         )
+
+
+def test_anode_count_for_design_life() -> None:
+    result = cathodic.anode_count_assessment(
+        protected_area_m2=1000.0,
+        environment="seawater",
+        coating_breakdown_pct=10.0,
+        anode_mass_kg=100.0,
+        design_life_years=20.0,
+    )
+    assert result["anode_count"] >= 1
+    assert result["area_per_anode_m2"] == pytest.approx(1000.0 / result["anode_count"], abs=0.01)
