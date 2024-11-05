@@ -6,12 +6,25 @@
 cli.py                parser, handler registry, rendering, exit codes
 cli_ops.py            operations command groups
 cli_views.py          register/planning/analysis command groups
+cli_calc.py           screening calculation leaves from one spec table
         |
 domain modules        bridges, structure, contractors, inspections,
                       defects, ratings, budgets, work_orders,
                       closures, reports, transfer, permits, findings,
                       crews, documents, traffic, signs, materials,
                       scour, csv_transfer
+component registers   joints, bearings, coatings, drainage, barriers,
+                      cables, fatigue, cathodic, seismic, tendons,
+                      settlement, surfacing, fenders, anchors,
+                      sensors, lighting, dehumidification, access
+                      (one shared spine in registers.py)
+screening modules     wind, thermal, ice, navigation, pedestrian,
+                      response, spectrum, hydraulics, durability,
+                      prestress, geometry, lightning, fire,
+                      collision, corrosion, concrete, snow,
+                      waterproofing, rating_factor, slab, arch,
+                      suspension, truss, foundation, retaining,
+                      approach, composite
 analysis modules      forecast, programme, prioritisation, quality,
                       performance, portfolio, planning, risk,
                       economics, analytics, scheduling, renewal,
@@ -19,8 +32,9 @@ analysis modules      forecast, programme, prioritisation, quality,
                       outlook, audit_report, notifications, health
         |
 store.py              SQLite, migrations, transaction boundary, audit
-schema.py             append-only migrations (currently 1-7)
-validation.py         one home for text/date/money/code rules
+schema.py             append-only migrations (currently 1-25)
+validation.py         one home for text/date/money/code rules and
+                      shared screening banding
 transitions.py        shared state-transition guard
 errors.py             typed errors with stable codes and exit codes
 observability.py      structlog, Prometheus counters, optional Sentry
