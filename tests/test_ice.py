@@ -56,3 +56,10 @@ def test_ice_assessment_states() -> None:
     assert _assess(pier_capacity_kn=2000.0)["state"] == "thrust_high"
     assert _assess(abrasion_depth_mm=45.0)["state"] == "abrasion_alert"
     assert _assess(abrasion_depth_mm=35.0)["state"] == "abrasion_watch"
+
+
+def test_ice_accretion_load() -> None:
+    load = ice.accretion_load_kn_per_m(cable_diameter_mm=200.0, ice_thickness_mm=25.0)
+    # Annulus area pi*(0.125^2-0.1^2)=0.0177 m2 at 917 kg/m3.
+    assert load == pytest.approx(0.159, abs=0.005)
+    assert ice.accretion_load_kn_per_m(cable_diameter_mm=200.0, ice_thickness_mm=0.0) == 0.0
