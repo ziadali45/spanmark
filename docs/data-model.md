@@ -32,6 +32,21 @@ and every mutation writes an `audit_log` row in the same transaction.
 | `scour_readings` | pier, depth, method, date | alert at 2 m latest depth |
 | `audit_log` | actor, action, entity, detail, timestamp | written with every mutation |
 
+## Component registers
+
+Eighteen component registers share one spine (`registers.py`):
+each component row carries bridge, code, condition, location,
+and installed date; each reading row carries the measured
+values, date, and reader. Registers: joints, bearings,
+coatings, drainage, barriers, cables, fatigue details,
+cathodic systems, seismic devices, tendons, settlement points,
+surfacing layers, fenders, anchors, sensors, lighting units,
+dehumidification plant, and access equipment. Status
+transitions are guarded per register; terminal states never
+return. Assessments judge the latest reading, and renewal
+programmes cost the components whose remaining life falls
+inside the horizon.
+
 ## Derived views (not stored)
 
 - Budget committed/spent/remaining: aggregated from work orders.
