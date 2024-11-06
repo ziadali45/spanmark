@@ -214,3 +214,26 @@ def buffeting_assessment(
         "utilisation": round(utilisation, 4),
         "state": state,
     }
+
+
+# Gust speed bands for traffic restriction on exposed decks,
+# metres per second: high-sided vehicles first, then all.
+RESTRICT_HIGH_SIDED_M_S = 20.0
+CLOSE_ALL_M_S = 30.0
+
+
+def traffic_restriction_assessment(*, gust_speed_m_s: float) -> dict[str, Any]:
+    """Screen gust speed against deck traffic restrictions.
+
+    Restrictions are set on gusts, not means, because the
+    vehicle that overturns meets the gust, not the average
+    of the hour it crossed in.
+    """
+    gust = require_finite_range(gust_speed_m_s, "gust_speed_m_s", 0.0, 100.0)
+    if gust >= CLOSE_ALL_M_S:
+        state = "close_all_traffic"
+    elif gust >= RESTRICT_HIGH_SIDED_M_S:
+        state = "restrict_high_sided"
+    else:
+        state = "open"
+    return {"gust_speed_m_s": gust, "state": state}
