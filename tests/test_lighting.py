@@ -239,3 +239,14 @@ def test_survey_statistics_uniformity() -> None:
     assert patchy["state"] == "uneven_lighting"
     dim = lighting.survey_statistics([10.0, 12.0], 20.0)
     assert dim["state"] == "under_lit"
+
+
+def test_annual_energy_with_dimming() -> None:
+    full = lighting.annual_energy_kwh(
+        lamp_count=100, lamp_watts=100.0, burning_hours_per_year=4000.0
+    )
+    assert full == 40_000.0
+    dimmed = lighting.annual_energy_kwh(
+        lamp_count=100, lamp_watts=100.0, burning_hours_per_year=4000.0, dimming_share=0.5
+    )
+    assert dimmed == 30_000.0
