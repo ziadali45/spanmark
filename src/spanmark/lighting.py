@@ -252,3 +252,25 @@ def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[st
         "dark_points": dark,
         "state": state,
     }
+
+
+def annual_energy_kwh(
+    *,
+    lamp_count: int,
+    lamp_watts: float,
+    burning_hours_per_year: float,
+    dimming_share: float = 0.0,
+) -> float:
+    """Annual lighting energy with part-night dimming.
+
+    Dimming share is the fraction of burning hours run at
+    half power; energy is the budget line that makes LED
+    conversion and dimming profiles pay for themselves.
+    """
+    if lamp_count < 0 or lamp_count > 100_000:
+        raise ValidationError("lamp_count must be between 0 and 100000")
+    watts = require_positive(lamp_watts, "lamp_watts", max_value=2_000.0)
+    hours = require_finite_range(burning_hours_per_year, "burning_hours_per_year", 0.0, 8_760.0)
+    dimming = require_finite_range(dimming_share, "dimming_share", 0.0, 1.0)
+    effective_hours = hours * (1.0 - 0.5 * dimming)
+    return round(lamp_count * watts * effective_hours / 1000.0, 2)
