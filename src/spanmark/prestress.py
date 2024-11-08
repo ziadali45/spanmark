@@ -91,7 +91,8 @@ def anchorage_slip_loss_mpa(
     slip = require_finite_range(slip_mm, "slip_mm", 0.0, 25.0)
     length = require_positive(tendon_length_m, "tendon_length_m", max_value=1_000.0)
     modulus = require_positive(strand_modulus_gpa, "strand_modulus_gpa", max_value=300.0)
-    return round(modulus * 1000.0 * slip / (length * 1000.0), 2)
+    # Strain is slip over length; modulus in GPa to MPa.
+    return round(modulus * slip / length, 2)
 
 
 def elastic_shortening_loss_mpa(
@@ -151,7 +152,7 @@ def shrinkage_loss_mpa(
     """
     microstrain = require_finite_range(shrinkage_microstrain, "shrinkage_microstrain", 0.0, 1_000.0)
     modulus = require_positive(strand_modulus_gpa, "strand_modulus_gpa", max_value=300.0)
-    return round(microstrain * 1e-6 * modulus * 1000.0, 2)
+    return round(microstrain * modulus / 1000.0, 2)
 
 
 def relaxation_loss_mpa(

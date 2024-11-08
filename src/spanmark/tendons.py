@@ -234,7 +234,8 @@ def jacking_elongation_mm(
     length = require_positive(tendon_length_m, "tendon_length_m", max_value=1_000.0)
     area = require_positive(steel_area_mm2, "steel_area_mm2", max_value=100_000.0)
     modulus = require_positive(strand_modulus_gpa, "strand_modulus_gpa", max_value=300.0)
-    return round(force * 1000.0 * length * 1000.0 / (area * modulus * 1000.0), 2)
+    # kN, m, mm2, and GPa combine to millimetres directly.
+    return round(force * length * 1000.0 / (area * modulus), 2)
 
 
 def elongation_assessment(
