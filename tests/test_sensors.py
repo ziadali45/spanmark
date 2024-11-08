@@ -102,3 +102,14 @@ def test_drift_corrected_reading_accrues_linearly() -> None:
     assert overdue["accrued_drift_pct"] == 10.0
     assert overdue["calibration_overdue"] is True
     assert overdue["trustworthy"] is False
+
+
+def test_battery_life_duty_cycle() -> None:
+    # Average 1 mA from 2400 mAh: 100 days.
+    life = sensors.battery_life_days(
+        capacity_mah=2400.0,
+        sleep_current_ma=0.1,
+        sample_current_ma=90.1,
+        sample_seconds_per_hour=36.0,
+    )
+    assert life == pytest.approx(100.0, abs=0.5)
