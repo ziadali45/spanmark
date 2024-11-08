@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
@@ -217,3 +218,26 @@ def drift_corrected_reading(
         "calibration_overdue": months > interval,
         "trustworthy": months <= interval and abs(accrued_pct) <= DRIFT_ALERT_PCT,
     }
+
+
+def battery_life_days(
+    *,
+    capacity_mah: float,
+    sleep_current_ma: float,
+    sample_current_ma: float,
+    sample_seconds_per_hour: float,
+) -> float:
+    """Battery life from sleep and sampling duty cycle.
+
+    A sensor that samples often and transmits far dies young;
+    the duty cycle arithmetic decides whether the battery
+    outlasts the calibration interval or the other way round.
+    """
+    capacity = require_positive(capacity_mah, "capacity_mah", max_value=1_000_000.0)
+    sleep = require_finite_range(sleep_current_ma, "sleep_current_ma", 0.0, 1_000.0)
+    sample = require_finite_range(sample_current_ma, "sample_current_ma", 0.0, 10_000.0)
+    seconds = require_finite_range(sample_seconds_per_hour, "sample_seconds_per_hour", 0.0, 3600.0)
+    average_ma = sleep + (sample - sleep) * seconds / 3600.0
+    if average_ma <= 0:
+        raise ValidationError("average current must be positive")
+    return round(capacity / (average_ma * 24.0), 2)
