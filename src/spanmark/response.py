@@ -79,7 +79,8 @@ def isolated_period_s(*, mass_tonnes: float, isolator_stiffness_kn_per_m: float)
     stiffness = require_positive(
         isolator_stiffness_kn_per_m, "isolator_stiffness_kn_per_m", max_value=10_000_000.0
     )
-    return round(2.0 * math.pi * math.sqrt(mass * 1000.0 / (stiffness * 1000.0)), 3)
+    # Tonnes and kN/m cancel to seconds directly.
+    return round(2.0 * math.pi * math.sqrt(mass / stiffness), 3)
 
 
 def seismic_assessment(
