@@ -15,7 +15,14 @@ from spanmark import traffic
 from spanmark.errors import ValidationError
 from spanmark.registers import attention_summary, component_values, transition_component
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_choice, require_positive, require_text
+from spanmark.validation import (
+    parse_date,
+    require_choice,
+    require_finite_range,
+    require_positive,
+    require_text,
+    utilisation_state,
+)
 
 BARRIER_TYPES = ("steel_beam", "concrete_step", "wire_rope", "aluminium_rail", "timber")
 SIDES = ("north", "south", "east", "west", "median", "both")
@@ -209,3 +216,41 @@ def barrier_attention(store: Store) -> dict[str, Any]:
                 }
             )
     return attention_summary("barriers_checked", rows, items)
+
+
+# Working width class limits, metres of dynamic deflection
+# plus vehicle intrusion behind the barrier face.
+WORKING_WIDTH_CLASSES_M = {
+    "W1": 0.6,
+    "W2": 0.8,
+    "W3": 1.0,
+    "W4": 1.3,
+    "W5": 1.7,
+    "W6": 2.1,
+    "W7": 2.5,
+    "W8": 3.5,
+}
+
+
+def working_width_assessment(
+    *,
+    working_width_class: str,
+    clearance_behind_m: float,
+) -> dict[str, Any]:
+    """Screen barrier working width against clearance behind it.
+
+    A barrier that deflects into the pier, sign, or drop it
+    protects has moved the hazard, not removed it; the class
+    width must fit the space actually available.
+    """
+    require_choice(working_width_class, "working_width_class", WORKING_WIDTH_CLASSES_M)
+    clearance = require_finite_range(clearance_behind_m, "clearance_behind_m", 0.0, 50.0)
+    width = WORKING_WIDTH_CLASSES_M[working_width_class]
+    ratio = width / clearance if clearance else float("inf")
+    state = utilisation_state(ratio, over_state="working_width_exceeds_clearance")
+    return {
+        "working_width_class": working_width_class,
+        "working_width_m": width,
+        "clearance_behind_m": clearance,
+        "state": state,
+    }
