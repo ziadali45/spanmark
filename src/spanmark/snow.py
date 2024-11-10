@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.ice import ICE_DENSITY_KG_M3
 from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
 
 # Density of settled snow and of wind-packed drift, kg/m3.
@@ -54,7 +55,7 @@ def salt_spread_g_per_m2(*, ice_thickness_mm: float, temperature_c: float) -> fl
     """
     ice = require_finite_range(ice_thickness_mm, "ice_thickness_mm", 0.0, 100.0)
     temperature = require_finite_range(temperature_c, "temperature_c", -40.0, 10.0)
-    ice_kg_per_m2 = ice / 1000.0 * 917.0
+    ice_kg_per_m2 = ice / 1000.0 * ICE_DENSITY_KG_M3
     melt_ratio = SALT_MELT_RATIO_AT_ZERO * max(1.0 + temperature / 12.0, 0.05)
     return round(ice_kg_per_m2 / melt_ratio * 1000.0, 2)
 
