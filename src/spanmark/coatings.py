@@ -28,6 +28,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    utilisation_state,
 )
 
 COATING_SYSTEMS = (
@@ -219,5 +220,33 @@ def dry_film_statistics(readings_um: list[float], specified_um: float) -> dict[s
         "std_dev_um": summary["std_dev"],
         "below_spec": below,
         "below_floor": below_floor,
+        "state": state,
+    }
+
+
+# Pull-off adhesion below this, MPa, means the coating system
+# is leaving the steel whatever its thickness readings say.
+ADHESION_MINIMUM_MPA = 5.0
+
+
+def adhesion_assessment(readings_mpa: list[float]) -> dict[str, Any]:
+    """Judge pull-off adhesion readings against the minimum.
+
+    Thickness without adhesion is a film waiting to sheet
+    off; the minimum reading governs because failure starts
+    at the weakest dolly, not the average one.
+    """
+    readings = validated_readings(readings_mpa, "readings_mpa", low=0.0, high=50.0)
+    summary = reading_summary(readings)
+    state = utilisation_state(
+        ADHESION_MINIMUM_MPA / float(summary["minimum"]) if summary["minimum"] else float("inf"),
+        over_state="adhesion_failed",
+        low_margin_state="adhesion_marginal",
+        alert=ADHESION_MINIMUM_MPA / (ADHESION_MINIMUM_MPA * 1.25),
+    )
+    return {
+        "readings": summary["readings"],
+        "mean_mpa": summary["mean"],
+        "minimum_mpa": summary["minimum"],
         "state": state,
     }

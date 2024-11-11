@@ -89,3 +89,11 @@ def test_dry_film_statistics_acceptance() -> None:
     assert thin["state"] == "reject"
     with pytest.raises(ValidationError, match="at least one reading"):
         coatings.dry_film_statistics([], 240.0)
+
+
+def test_adhesion_minimum_governs() -> None:
+    result = coatings.adhesion_assessment([8.0, 7.5, 9.0])
+    assert result["minimum_mpa"] == 7.5
+    assert result["state"] == "acceptable"
+    weak = coatings.adhesion_assessment([8.0, 3.0, 9.0])
+    assert weak["state"] == "adhesion_failed"
