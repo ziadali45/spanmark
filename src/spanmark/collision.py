@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.barriers import CONTAINMENT
 from spanmark.validation import (
+    kmh_to_m_s,
     paired_state,
     require_choice,
     require_finite_range,
@@ -44,7 +45,7 @@ def impact_energy_kj(*, vehicle_mass_kg: float, speed_kmh: float, angle_deg: flo
     mass = require_positive(vehicle_mass_kg, "vehicle_mass_kg", max_value=100_000.0)
     speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 160.0)
     angle = require_finite_range(angle_deg, "angle_deg", 0.0, 90.0)
-    lateral_speed = speed / 3.6 * math.sin(math.radians(angle))
+    lateral_speed = kmh_to_m_s(speed) * math.sin(math.radians(angle))
     return round(0.5 * mass * lateral_speed**2 / 1000.0, 2)
 
 
@@ -73,7 +74,7 @@ def pier_impact_force_kn(
     mass = require_positive(vehicle_mass_kg, "vehicle_mass_kg", max_value=100_000.0)
     speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 160.0)
     crush = require_positive(crush_distance_m, "crush_distance_m", max_value=10.0)
-    energy_j = 0.5 * mass * (speed / 3.6) ** 2
+    energy_j = 0.5 * mass * kmh_to_m_s(speed) ** 2
     return round(energy_j / crush / 1000.0, 2)
 
 

@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
+    kmh_to_m_s,
     paired_state,
     require_finite_range,
     require_positive,
@@ -35,7 +36,7 @@ def stopping_sight_distance_m(speed_kmh: float, grade_pct: float = 0.0) -> float
     """
     speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 160.0)
     grade = require_finite_range(grade_pct, "grade_pct", -12.0, 12.0)
-    reaction = speed / 3.6 * REACTION_TIME_S
+    reaction = kmh_to_m_s(speed) * REACTION_TIME_S
     effective = BRAKING_DECELERATION_M_S2 + GRAVITY_M_S2 * grade / 100.0
     return round(reaction + braking_distance_m(speed, effective), 2)
 
@@ -49,7 +50,7 @@ def braking_distance_m(speed_kmh: float, deceleration_m_s2: float) -> float:
     """
     speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 160.0)
     deceleration = require_positive(deceleration_m_s2, "deceleration_m_s2", max_value=20.0)
-    return round((speed / 3.6) ** 2 / (2.0 * deceleration), 2)
+    return round(kmh_to_m_s(speed) ** 2 / (2.0 * deceleration), 2)
 
 
 def curve_radius_m(speed_kmh: float, superelevation_pct: float, friction: float) -> float:
@@ -62,7 +63,7 @@ def curve_radius_m(speed_kmh: float, superelevation_pct: float, friction: float)
     speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 160.0)
     banking = require_finite_range(superelevation_pct, "superelevation_pct", -6.0, 12.0)
     grip = require_finite_range(friction, "friction", 0.02, 0.6)
-    metres_per_second = speed / 3.6
+    metres_per_second = kmh_to_m_s(speed)
     demand = banking / 100.0 + grip
     return round(metres_per_second**2 / (GRAVITY_M_S2 * demand), 2)
 
