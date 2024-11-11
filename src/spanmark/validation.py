@@ -250,3 +250,8 @@ def cylindrical_area_m2(*, diameter_m: float, length_m: float) -> float:
     diameter = require_positive(diameter_m, "diameter_m", max_value=100.0)
     length = require_positive(length_m, "length_m", max_value=1_000.0)
     return math.pi * diameter * length
+
+
+def kmh_to_m_s(speed_kmh: float) -> float:
+    """Kilometres per hour to metres per second, one definition."""
+    return speed_kmh / 3.6
