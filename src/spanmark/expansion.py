@@ -12,15 +12,16 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.thermal import EXPANSION_PER_C
 from spanmark.validation import (
     require_finite_range,
     require_positive,
     utilisation_state,
 )
 
-# Thermal expansion coefficient for steel and concrete decks,
-# per degree Celsius; close enough that one value screens both.
-EXPANSION_COEFFICIENT_PER_C = 12.0e-6
+# Steel-deck coefficient from the thermal module; concrete
+# decks move a little less, so this screens conservatively.
+EXPANSION_COEFFICIENT_PER_C = EXPANSION_PER_C["steel"]
 
 
 def thermal_movement_mm(
