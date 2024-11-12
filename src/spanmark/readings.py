@@ -8,7 +8,7 @@ grid cannot drift into two definitions of the same numbers.
 
 from __future__ import annotations
 
-import math
+import statistics
 from typing import Any
 
 from spanmark.errors import ValidationError
@@ -26,12 +26,10 @@ def validated_readings(
 
 def reading_summary(readings: list[float]) -> dict[str, Any]:
     """Count, mean, extremes, and spread of a validated set."""
-    mean = sum(readings) / len(readings)
-    variance = sum((reading - mean) ** 2 for reading in readings) / len(readings)
     return {
         "readings": len(readings),
-        "mean": round(mean, 2),
+        "mean": round(statistics.fmean(readings), 2),
         "minimum": round(min(readings), 2),
         "maximum": round(max(readings), 2),
-        "std_dev": round(math.sqrt(variance), 2),
+        "std_dev": round(statistics.pstdev(readings), 2),
     }
