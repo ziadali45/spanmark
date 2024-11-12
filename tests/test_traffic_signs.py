@@ -136,3 +136,9 @@ def test_axle_damage_fourth_power() -> None:
     assert result["trucks_per_day"] == 1000.0
     assert result["daily_esals"] == 5000.0
     assert result["annual_esals"] == 1_825_000.0
+
+
+def test_forecast_compounds() -> None:
+    assert traffic.forecast_vehicles_per_day(
+        current_vehicles_per_day=10_000, annual_growth_pct=2.0, years=10.0
+    ) == 12_190

@@ -159,3 +159,21 @@ def daily_esals(
         "daily_esals": round(esals, 2),
         "annual_esals": round(esals * 365.0, 2),
     }
+
+
+def forecast_vehicles_per_day(
+    *,
+    current_vehicles_per_day: int,
+    annual_growth_pct: float,
+    years: float,
+) -> int:
+    """Compound traffic growth to a future year.
+
+    Growth compounds: two percent a year is a fifth more
+    traffic in a decade, and fatigue and surfacing lives
+    sized on today's count expire early against it.
+    """
+    current = require_int_range(current_vehicles_per_day, "current_vehicles_per_day", 0, 2_000_000)
+    growth = require_finite_range(annual_growth_pct, "annual_growth_pct", -20.0, 20.0)
+    horizon = require_finite_range(years, "years", 0.0, 100.0)
+    return int(round(current * (1.0 + growth / 100.0) ** horizon))
