@@ -19,6 +19,7 @@ from spanmark import (
     concrete,
     corrosion,
     durability,
+    expansion,
     foundation,
     geometry,
     hydraulics,
@@ -309,6 +310,17 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "approach",
         approach.approach_step_assessment,
         ("fill_settlement_mm", "slab_length_m", "speed_kmh"),
+    ),
+    (
+        "expansion",
+        expansion.joint_capacity_assessment,
+        (
+            "deck_length_m",
+            "temperature_range_c",
+            "shrinkage_microstrain",
+            "creep_microstrain",
+            "joint_capacity_mm",
+        ),
     ),
 )
 
