@@ -9,6 +9,7 @@ figures per bearing type, stated in one table.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark import planning
@@ -324,5 +325,32 @@ def elastomeric_assessment(
     return {
         "shear_strain": round(strain, 4),
         "compressive_stress_mpa": round(stress_mpa, 3),
+        "state": state,
+    }
+
+
+def pot_bearing_rotation_assessment(
+    *,
+    rotation_rad: float,
+    rotation_capacity_rad: float,
+    vertical_load_kn: float,
+    pot_diameter_mm: float,
+) -> dict[str, Any]:
+    """Screen a pot bearing's rotation and contact pressure.
+
+    Rotation capacity is the pot bearing's whole purpose;
+    exceed it and the seal extrudes, the disc binds, and the
+    bearing becomes a fixed point the pier never asked for.
+    """
+    rotation = require_finite_range(rotation_rad, "rotation_rad", 0.0, 0.1)
+    capacity = require_positive(rotation_capacity_rad, "rotation_capacity_rad", max_value=0.1)
+    load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=200_000.0)
+    diameter = require_positive(pot_diameter_mm, "pot_diameter_mm", max_value=3_000.0)
+    pressure_mpa = load * 1000.0 / (math.pi * diameter**2 / 4.0)
+    state = utilisation_state(rotation / capacity, over_state="rotation_capacity_exceeded")
+    return {
+        "rotation_rad": rotation,
+        "rotation_capacity_rad": capacity,
+        "contact_pressure_mpa": round(pressure_mpa, 2),
         "state": state,
     }
