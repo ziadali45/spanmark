@@ -145,3 +145,14 @@ def test_elastomeric_shear_strain() -> None:
         plan_area_mm2=200_000.0,
     )
     assert strained["state"] == "shear_strain_exceeded"
+
+
+def test_pot_bearing_rotation() -> None:
+    result = bearings.pot_bearing_rotation_assessment(
+        rotation_rad=0.01,
+        rotation_capacity_rad=0.02,
+        vertical_load_kn=5000.0,
+        pot_diameter_mm=800.0,
+    )
+    assert result["contact_pressure_mpa"] == pytest.approx(9.95, abs=0.05)
+    assert result["state"] == "acceptable"
