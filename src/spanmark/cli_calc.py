@@ -22,6 +22,7 @@ from spanmark import (
     expansion,
     foundation,
     geometry,
+    grout,
     hydraulics,
     ice,
     lightning,
@@ -321,6 +322,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "creep_microstrain",
             "joint_capacity_mm",
         ),
+    ),
+    (
+        "grout",
+        grout.grout_take_assessment,
+        ("duct_diameter_mm", "duct_length_m", "strand_area_mm2", "grout_pumped_litres"),
     ),
 )
 
