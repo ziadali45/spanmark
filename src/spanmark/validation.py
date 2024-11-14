@@ -255,3 +255,8 @@ def cylindrical_area_m2(*, diameter_m: float, length_m: float) -> float:
 def kmh_to_m_s(speed_kmh: float) -> float:
     """Kilometres per hour to metres per second, one definition."""
     return speed_kmh / 3.6
+
+
+def circle_area(diameter: float) -> float:
+    """Area of a circle from its diameter, in square units."""
+    return math.pi * diameter**2 / 4.0

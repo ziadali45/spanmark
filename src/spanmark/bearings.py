@@ -9,7 +9,6 @@ figures per bearing type, stated in one table.
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 from spanmark import planning
@@ -26,6 +25,7 @@ from spanmark.registers import (
 from spanmark.store import Store
 from spanmark.thermal import expansion_mm as thermal_expansion_mm
 from spanmark.validation import (
+    circle_area,
     life_due_on,
     parse_date,
     require_choice,
@@ -346,7 +346,7 @@ def pot_bearing_rotation_assessment(
     capacity = require_positive(rotation_capacity_rad, "rotation_capacity_rad", max_value=0.1)
     load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=200_000.0)
     diameter = require_positive(pot_diameter_mm, "pot_diameter_mm", max_value=3_000.0)
-    pressure_mpa = load * 1000.0 / (math.pi * diameter**2 / 4.0)
+    pressure_mpa = load * 1000.0 / circle_area(diameter)
     state = utilisation_state(rotation / capacity, over_state="rotation_capacity_exceeded")
     return {
         "rotation_rad": rotation,
