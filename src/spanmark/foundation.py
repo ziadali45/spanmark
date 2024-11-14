@@ -9,12 +9,12 @@ calculations screen both.
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.settlement import angular_distortion
 from spanmark.validation import (
+    circle_area,
     cylindrical_area_m2,
     require_finite_range,
     require_positive,
@@ -127,7 +127,7 @@ def pile_capacity_kn(
     length = require_positive(pile_length_m, "pile_length_m", max_value=200.0)
     bearing = require_finite_range(end_bearing_kpa, "end_bearing_kpa", 0.0, 100_000.0)
     shaft = friction * cylindrical_area_m2(diameter_m=diameter, length_m=length)
-    toe = bearing * math.pi * diameter**2 / 4.0
+    toe = bearing * circle_area(diameter)
     return round(shaft + toe, 2)
 
 
