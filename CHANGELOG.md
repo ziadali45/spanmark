@@ -20,13 +20,16 @@ based on Keep a Changelog, and versions follow semantic versioning.
   losses, geometry, lightning, collision, corrosion, concrete
   maturity, snow, seismic spectrum, waterproofing life, load
   rating, slab punching, arch thrust, suspension cable,
-  foundation bearing, scour margin, retaining stability, and
-  approach settlement, each stating its factors.
+  foundation bearing, scour margin, retaining stability,
+  approach settlement, expansion movement budget, and duct
+  grout take, each stating its factors.
 - Depth in existing registers: bearing movement and jacking,
   joint preset and seal range, cable vibration, sign
-  retroreflectivity, traffic axle damage, drainage runoff and
-  scupper spacing, elastomeric bearing strain, and surfacing
-  aquaplaning onset.
+  retroreflectivity, traffic axle damage and growth forecast,
+  drainage runoff and scupper spacing, elastomeric bearing
+  strain, pot bearing rotation, barrier working width,
+  coating adhesion, lighting energy, sensor battery life, and
+  surfacing aquaplaning onset.
 
 ## [0.7.0] - 2026-12-27
 
