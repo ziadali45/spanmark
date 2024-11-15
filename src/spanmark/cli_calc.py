@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from spanmark import (
+    anchorage,
     approach,
     arch,
     barriers,
@@ -327,6 +328,17 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "grout",
         grout.grout_take_assessment,
         ("duct_diameter_mm", "duct_length_m", "strand_area_mm2", "grout_pumped_litres"),
+    ),
+    (
+        "anchorage",
+        anchorage.anchorage_assessment,
+        (
+            "cable_force_kn",
+            "plate_area_mm2",
+            "plate_width_mm",
+            "section_width_mm",
+            "concrete_strength_mpa",
+        ),
     ),
 )
 
