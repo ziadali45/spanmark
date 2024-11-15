@@ -69,3 +69,32 @@ def grout_take_assessment(
         "take_ratio": round(ratio, 3),
         "state": state,
     }
+
+
+# Bleed water above this share of grout volume, after three
+# hours standing, leaves a water lens at duct high points.
+BLEED_LIMIT_PCT = 2.0
+
+
+def bleed_assessment(*, bleed_pct: float, fluidity_seconds: float) -> dict[str, Any]:
+    """Screen grout bleed and fluidity before pumping.
+
+    Fluid enough to pump, stable enough not to segregate:
+    the cone time and the bleed test judge the same mix from
+    opposite ends, and both must pass before a duct is filled.
+    """
+    bleed = require_finite_range(bleed_pct, "bleed_pct", 0.0, 50.0)
+    fluidity = require_finite_range(fluidity_seconds, "fluidity_seconds", 0.0, 300.0)
+    if bleed > BLEED_LIMIT_PCT:
+        state = "bleed_excessive"
+    elif fluidity > 25.0:
+        state = "too_stiff_to_pump"
+    elif fluidity < 8.0:
+        state = "over_fluid_segregation_risk"
+    else:
+        state = "acceptable"
+    return {
+        "bleed_pct": bleed,
+        "fluidity_seconds": fluidity,
+        "state": state,
+    }

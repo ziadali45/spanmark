@@ -29,3 +29,12 @@ def test_grout_take_states() -> None:
         grout_pumped_litres=200.0,
     )
     assert short["state"] == "under_grouted"
+
+
+def test_bleed_and_fluidity_states() -> None:
+    ok = grout.bleed_assessment(bleed_pct=1.0, fluidity_seconds=15.0)
+    assert ok["state"] == "acceptable"
+    bleeding = grout.bleed_assessment(bleed_pct=4.0, fluidity_seconds=15.0)
+    assert bleeding["state"] == "bleed_excessive"
+    stiff = grout.bleed_assessment(bleed_pct=1.0, fluidity_seconds=40.0)
+    assert stiff["state"] == "too_stiff_to_pump"
