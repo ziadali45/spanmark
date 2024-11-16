@@ -57,7 +57,8 @@ conflict, invalid state), 2 unusable input or environment.
   seismic, freeboard, durability, prestress, geometry, lightning,
   collision, corrosion, concrete, snow, spectrum, waterproofing,
   rating, slab, arch, suspension, foundation, scour, retaining,
-  approach, and expansion. Each states its factors and names the binding
+  approach, expansion, grout, and anchorage. Each states its
+  factors and names the binding
   failure mode. A calculation never mutates the register it
   screens for.
 
