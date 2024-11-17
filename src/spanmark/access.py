@@ -30,6 +30,7 @@ from spanmark.registers import (
 from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -243,12 +244,10 @@ def platform_wind_assessment(
     overturning = wind_force_n * reach
     restoring = mass * GRAVITY_M_S2 * half_width
     margin = restoring / overturning if overturning else float("inf")
-    if speed >= WIND_STOP_M_S:
-        state = "stop_work_wind"
-    elif margin < OVERTURNING_MARGIN:
-        state = "overturning_margin_low"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (speed >= WIND_STOP_M_S, "stop_work_wind"),
+        (margin < OVERTURNING_MARGIN, "overturning_margin_low"),
+    )
     return {
         "wind_speed_m_s": speed,
         "wind_force_n": round(wind_force_n, 2),
