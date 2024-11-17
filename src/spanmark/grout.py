@@ -12,7 +12,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import circle_area, require_finite_range, require_positive
+from spanmark.validation import (
+    circle_area,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+)
 
 
 def duct_volume_litres(
@@ -85,14 +90,11 @@ def bleed_assessment(*, bleed_pct: float, fluidity_seconds: float) -> dict[str, 
     """
     bleed = require_finite_range(bleed_pct, "bleed_pct", 0.0, 50.0)
     fluidity = require_finite_range(fluidity_seconds, "fluidity_seconds", 0.0, 300.0)
-    if bleed > BLEED_LIMIT_PCT:
-        state = "bleed_excessive"
-    elif fluidity > 25.0:
-        state = "too_stiff_to_pump"
-    elif fluidity < 8.0:
-        state = "over_fluid_segregation_risk"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (bleed > BLEED_LIMIT_PCT, "bleed_excessive"),
+        (fluidity > 25.0, "too_stiff_to_pump"),
+        (fluidity < 8.0, "over_fluid_segregation_risk"),
+    )
     return {
         "bleed_pct": bleed,
         "fluidity_seconds": fluidity,
