@@ -260,3 +260,16 @@ def kmh_to_m_s(speed_kmh: float) -> float:
 def circle_area(diameter: float) -> float:
     """Area of a circle from its diameter, in square units."""
     return math.pi * diameter**2 / 4.0
+
+
+def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:
+    """First failing check's state, else the ok state.
+
+    Screening assessments judge several failure modes in a
+    stated priority order; the order is the caller's, the
+    selection arithmetic lives here once.
+    """
+    for failed, state in checks:
+        if failed:
+            return state
+    return ok_state
