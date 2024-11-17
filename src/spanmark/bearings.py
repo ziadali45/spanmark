@@ -26,6 +26,7 @@ from spanmark.store import Store
 from spanmark.thermal import expansion_mm as thermal_expansion_mm
 from spanmark.validation import (
     circle_area,
+    first_failure_state,
     life_due_on,
     parse_date,
     require_choice,
@@ -274,12 +275,10 @@ def jacking_assessment(
     gap = require_finite_range(plinth_gap_mm, "plinth_gap_mm", 0.0, 500.0)
     per_jack = reaction / jack_count
     required_capacity = per_jack * JACK_MARGIN
-    if capacity < required_capacity:
-        state = "jacks_undersized"
-    elif lift <= gap:
-        state = "insufficient_lift"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (capacity < required_capacity, "jacks_undersized"),
+        (lift <= gap, "insufficient_lift"),
+    )
     return {
         "load_per_jack_kn": round(per_jack, 2),
         "required_jack_capacity_kn": round(required_capacity, 2),
@@ -316,12 +315,10 @@ def elastomeric_assessment(
     area = require_positive(plan_area_mm2, "plan_area_mm2", max_value=1e8)
     strain = movement / thickness
     stress_mpa = load * 1000.0 / area
-    if strain > SHEAR_STRAIN_LIMIT:
-        state = "shear_strain_exceeded"
-    elif stress_mpa > 15.0:
-        state = "compressive_stress_high"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (strain > SHEAR_STRAIN_LIMIT, "shear_strain_exceeded"),
+        (stress_mpa > 15.0, "compressive_stress_high"),
+    )
     return {
         "shear_strain": round(strain, 4),
         "compressive_stress_mpa": round(stress_mpa, 3),
