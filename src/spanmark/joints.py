@@ -26,6 +26,7 @@ from spanmark.registers import record_reading as _store_reading
 from spanmark.store import Store
 from spanmark.thermal import EXPANSION_PER_C
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
@@ -279,12 +280,10 @@ def seal_assessment(
         raise ValidationError("gap at max temperature must not exceed gap at min")
     compression_widest = (width - widest) / width
     compression_narrowest = (width - narrowest) / width
-    if compression_widest < SEAL_MIN_COMPRESSION:
-        state = "seal_loses_contact"
-    elif compression_narrowest > SEAL_MAX_COMPRESSION:
-        state = "seal_overcompressed"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (compression_widest < SEAL_MIN_COMPRESSION, "seal_loses_contact"),
+        (compression_narrowest > SEAL_MAX_COMPRESSION, "seal_overcompressed"),
+    )
     return {
         "compression_at_widest_pct": round(compression_widest * 100.0, 2),
         "compression_at_narrowest_pct": round(compression_narrowest * 100.0, 2),
