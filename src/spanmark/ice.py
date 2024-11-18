@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+)
 
 ICE_DENSITY_KG_M3 = 917.0
 # Effective crushing pressure of river ice against a vertical
@@ -131,16 +136,12 @@ def ice_assessment(
     years_to_alert = (
         (ABRASION_ALERT_MM - depth) / rate if rate > 0 and depth < ABRASION_ALERT_MM else 0.0
     )
-    if thrust > capacity:
-        state = "thrust_exceeds_capacity"
-    elif depth >= ABRASION_ALERT_MM:
-        state = "abrasion_alert"
-    elif thrust > 0.8 * capacity:
-        state = "thrust_high"
-    elif years_to_alert < 10.0:
-        state = "abrasion_watch"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (thrust > capacity, "thrust_exceeds_capacity"),
+        (depth >= ABRASION_ALERT_MM, "abrasion_alert"),
+        (thrust > 0.8 * capacity, "thrust_high"),
+        (years_to_alert < 10.0, "abrasion_watch"),
+    )
     return {
         "crushing_thrust_kn": thrust,
         "pier_capacity_kn": capacity,

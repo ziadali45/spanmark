@@ -16,6 +16,7 @@ from spanmark.settlement import angular_distortion
 from spanmark.validation import (
     circle_area,
     cylindrical_area_m2,
+    first_failure_state,
     require_finite_range,
     require_positive,
     utilisation_state,
@@ -95,12 +96,10 @@ def differential_settlement_assessment(
     one_in_n = angular_distortion(differential_settlement_mm=differential, span_to_adjacent_m=span)[
         "one_in_n"
     ]
-    if differential > DIFFERENTIAL_ALERT_MM * 2:
-        state = "settlement_severe"
-    elif differential > DIFFERENTIAL_ALERT_MM:
-        state = "differential_alert"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (differential > DIFFERENTIAL_ALERT_MM * 2, "settlement_severe"),
+        (differential > DIFFERENTIAL_ALERT_MM, "differential_alert"),
+    )
     return {
         "differential_mm": round(differential, 2),
         "one_in_n": one_in_n,

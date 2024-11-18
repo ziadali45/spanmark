@@ -13,7 +13,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_choice, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_choice,
+    require_finite_range,
+    require_positive,
+)
 
 # First-year corrosion loss by environment class, micrometres,
 # for carbon steel; loss then slows as rust scale builds.
@@ -108,12 +113,10 @@ def corrosion_assessment(
         faces_exposed=faces_exposed,
     )
     years_left = round(total_years - years_exposed, 2)
-    if remaining <= minimum_thickness_mm:
-        state = "below_minimum"
-    elif years_left <= 10.0:
-        state = "intervention_due"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (remaining <= minimum_thickness_mm, "below_minimum"),
+        (years_left <= 10.0, "intervention_due"),
+    )
     return {
         "environment": environment,
         "remaining_thickness_mm": remaining,
