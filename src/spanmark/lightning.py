@@ -14,7 +14,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import first_failure_state, require_finite_range, require_positive
 
 # Collection area of a structure is taken as the footprint plus
 # a border three times its height on every side, the standard
@@ -115,14 +115,11 @@ def lightning_assessment(
         rod_count=rod_count,
     )
     poor_earth = resistance > EARTH_RESISTANCE_ALERT_OHM
-    if poor_earth and strikes >= 0.1:
-        state = "earthing_inadequate"
-    elif poor_earth:
-        state = "earthing_marginal"
-    elif strikes >= 1.0:
-        state = "frequent_strikes_well_earthed"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (poor_earth and strikes >= 0.1, "earthing_inadequate"),
+        (poor_earth, "earthing_marginal"),
+        (strikes >= 1.0, "frequent_strikes_well_earthed"),
+    )
     return {
         "collection_area_m2": collection_area_m2(length_m, width_m, height_m),
         "expected_strikes_per_year": strikes,
