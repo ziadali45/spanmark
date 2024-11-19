@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import first_failure_state, require_finite_range, require_positive
 
 # Clearance margin below this over the design vessel leaves no
 # room for tide prediction error, wave action, or a vessel
@@ -132,16 +132,12 @@ def navigation_assessment(
         eccentricity_factor=0.7,
     )
     force = impact_force_mn(energy, stopping_distance_m)
-    if clearance < 0:
-        state = "clearance_negative"
-    elif force > capacity:
-        state = "impact_exceeds_capacity"
-    elif clearance < CLEARANCE_MARGIN_ALERT_M:
-        state = "clearance_margin_low"
-    elif ratio < CHANNEL_BEAM_RATIO_ALERT:
-        state = "channel_narrow"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (clearance < 0, "clearance_negative"),
+        (force > capacity, "impact_exceeds_capacity"),
+        (clearance < CLEARANCE_MARGIN_ALERT_M, "clearance_margin_low"),
+        (ratio < CHANNEL_BEAM_RATIO_ALERT, "channel_narrow"),
+    )
     return {
         "air_draft_clearance_m": clearance,
         "channel_beam_ratio": ratio,
@@ -194,12 +190,10 @@ def under_keel_assessment(
         draft_m=draft,
     )
     clearance = depth - draft - squat
-    if clearance < 0:
-        state = "grounding_risk"
-    elif clearance < 0.5:
-        state = "margin_insufficient"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (clearance < 0, "grounding_risk"),
+        (clearance < 0.5, "margin_insufficient"),
+    )
     return {
         "squat_m": squat,
         "under_keel_clearance_m": round(clearance, 3),

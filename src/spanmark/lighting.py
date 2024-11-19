@@ -33,6 +33,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -140,18 +141,13 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         )
         outages = int(row["outages"])
         margin = round(float(average) - required, 1)
-    if average is None:
-        state = "no_reading"
-    elif outages:
-        state = "lamp_outage"
-    elif float(average) < required:
-        state = "under_lit"
-    elif uniformity is not None and uniformity < UNIFORMITY_ALERT:
-        state = "uneven_lighting"
-    elif age_years > design_life:
-        state = "end_of_life"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (average is None, "no_reading"),
+        (bool(outages), "lamp_outage"),
+        (average is not None and float(average) < required, "under_lit"),
+        (uniformity is not None and uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
+        (age_years > design_life, "end_of_life"),
+    )
     assessed = assessed_identity(row, "unit_id", "lamp_type")
     assessed.update(
         assessed_fields(
@@ -236,12 +232,10 @@ def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[st
     average = float(summary["mean"])
     uniformity = float(summary["minimum"]) / average if average > 0 else 0.0
     dark = sum(1 for reading in readings if reading < required / 2.0)
-    if average < required:
-        state = "under_lit"
-    elif uniformity < UNIFORMITY_ALERT:
-        state = "uneven_lighting"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (average < required, "under_lit"),
+        (uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
+    )
     return {
         "readings": summary["readings"],
         "required_lux": required,
