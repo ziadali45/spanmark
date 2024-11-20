@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.drainage import orifice_flow_l_s
-from spanmark.validation import require_choice, require_finite_range
+from spanmark.validation import first_failure_state, require_choice, require_finite_range
 
 # Design life by membrane class, years, under trafficked
 # surfacing with sound laps and drainage.
@@ -46,14 +46,11 @@ def membrane_remaining_life_years(
     defect_factor = 1.0 / (1.0 + 0.25 * defects)
     effective_life = design_life * defect_factor
     remaining = round(effective_life - age, 2)
-    if remaining <= 0:
-        state = "renewal_overdue"
-    elif defects > LAP_DEFECT_ALERT:
-        state = "workmanship_limited"
-    elif remaining <= 5.0:
-        state = "renewal_due_soon"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (remaining <= 0, "renewal_overdue"),
+        (defects > LAP_DEFECT_ALERT, "workmanship_limited"),
+        (remaining <= 5.0, "renewal_due_soon"),
+    )
     return {
         "membrane_class": membrane_class,
         "design_life_years": design_life,

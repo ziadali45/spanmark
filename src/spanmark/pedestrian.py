@@ -15,7 +15,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import first_failure_state, require_finite_range, require_positive
 
 # Vertical pacing band where walking crowds can synchronise with
 # a deck mode; lateral sway synchronises near half this rate,
@@ -124,16 +124,12 @@ def pedestrian_assessment(
         modal_mass_kg_value=mass,
         damping_ratio=damping_ratio,
     )
-    if in_lateral_band and acceleration > COMFORT_LIMIT_M_S2:
-        state = "lateral_synchronisation_risk"
-    elif in_walking_band and acceleration > ALARM_LIMIT_M_S2:
-        state = "comfort_alarm"
-    elif in_walking_band and acceleration > COMFORT_LIMIT_M_S2:
-        state = "comfort_exceeded"
-    elif in_walking_band or in_lateral_band:
-        state = "resonance_possible_damped"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (in_lateral_band and acceleration > COMFORT_LIMIT_M_S2, "lateral_synchronisation_risk"),
+        (in_walking_band and acceleration > ALARM_LIMIT_M_S2, "comfort_alarm"),
+        (in_walking_band and acceleration > COMFORT_LIMIT_M_S2, "comfort_exceeded"),
+        (in_walking_band or in_lateral_band, "resonance_possible_damped"),
+    )
     return {
         "vertical_frequency_hz": vertical,
         "lateral_frequency_hz": lateral,

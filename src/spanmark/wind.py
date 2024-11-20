@@ -17,6 +17,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.validation import (
     GRAVITY_M_S2,
+    first_failure_state,
     require_finite_range,
     require_positive,
     utilisation_state,
@@ -151,14 +152,11 @@ def wind_assessment(
     margin = flutter / design if design > 0 else math.inf
     lock_in = lock_in_speed_m_s(natural_frequency_hz, deck_depth_m)
     scruton = scruton_number(mass_per_m_kg, log_decrement, deck_width_m)
-    if margin < FLUTTER_MARGIN_ALERT:
-        state = "flutter_margin_low"
-    elif lock_in <= design and scruton < SCRUTON_ALERT:
-        state = "vortex_lock_in_risk"
-    elif lock_in <= design:
-        state = "vortex_lock_in_damped"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (margin < FLUTTER_MARGIN_ALERT, "flutter_margin_low"),
+        (lock_in <= design and scruton < SCRUTON_ALERT, "vortex_lock_in_risk"),
+        (lock_in <= design, "vortex_lock_in_damped"),
+    )
     return {
         "dynamic_pressure_pa": dynamic_pressure_pa(design),
         "deck_load_kn_per_m": deck_wind_load_kn_per_m(design, deck_depth_m, drag_coefficient),
