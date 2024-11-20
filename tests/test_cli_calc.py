@@ -605,3 +605,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["bursting_force_kn"] == 300.0
     assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "parapet",
+        "--use",
+        "cycle",
+        "--height-m",
+        "1.4",
+        "--largest-opening-mm",
+        "90",
+        "--horizontal-rails",
+        "1",
+    )
+    assert answer["state"] == "acceptable"

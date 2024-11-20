@@ -28,6 +28,7 @@ from spanmark import (
     ice,
     lightning,
     navigation,
+    parapet,
     pedestrian,
     prestress,
     rating_factor,
@@ -340,6 +341,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "concrete_strength_mpa",
         ),
     ),
+    (
+        "parapet",
+        parapet.parapet_assessment,
+        ("use", "height_m", "largest_opening_mm", "horizontal_rails"),
+    ),
 )
 
 
@@ -350,8 +356,9 @@ _CHOICE_FIELDS = {
     "installed_containment": barriers.CONTAINMENT,
     "environment": tuple(corrosion.FIRST_YEAR_LOSS_UM),
     "membrane_class": tuple(waterproofing.MEMBRANE_LIFE_YEARS),
+    "use": tuple(parapet.MINIMUM_HEIGHT_M),
 }
-_INT_FIELDS = ("crowd_count", "rod_count", "faces_exposed")
+_INT_FIELDS = ("crowd_count", "rod_count", "faces_exposed", "horizontal_rails")
 
 
 def add_calc_commands(subparsers: Subparsers) -> None:
