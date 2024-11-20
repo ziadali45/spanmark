@@ -15,6 +15,7 @@ from spanmark.hydraulics import froude_number
 from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
@@ -183,14 +184,11 @@ def foundation_scour_assessment(
         pier_width_m=pier_width_m, flow_depth_m=flow_depth_m, velocity_m_s=velocity_m_s
     )
     margin = foundation - scour
-    if margin < 0:
-        state = "foundation_undermined"
-    elif margin < 1.0:
-        state = "scour_critical"
-    elif margin < 2.0:
-        state = "margin_low"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (margin < 0, "foundation_undermined"),
+        (margin < 1.0, "scour_critical"),
+        (margin < 2.0, "margin_low"),
+    )
     return {
         "predicted_scour_m": scour,
         "foundation_depth_m": foundation,

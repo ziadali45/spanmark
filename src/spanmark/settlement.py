@@ -25,6 +25,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
@@ -235,12 +236,10 @@ def angular_distortion(
     if differential == 0:
         return {"differential_mm": 0.0, "one_in_n": None, "state": "level"}
     one_in_n = span * 1000.0 / abs(differential)
-    if one_in_n < DISTORTION_STRUCTURAL:
-        state = "structural_distress"
-    elif one_in_n < DISTORTION_SERVICEABILITY:
-        state = "serviceability_damage"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (one_in_n < DISTORTION_STRUCTURAL, "structural_distress"),
+        (one_in_n < DISTORTION_SERVICEABILITY, "serviceability_damage"),
+    )
     return {
         "differential_mm": differential,
         "span_to_adjacent_m": span,
