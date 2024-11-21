@@ -25,6 +25,7 @@ from spanmark.registers import (
 from spanmark.store import Store
 from spanmark.validation import (
     deviation_state,
+    first_failure_state,
     require_choice,
     require_finite_range,
     require_int_range,
@@ -344,12 +345,10 @@ def vibration_assessment(
     scruton = cable_scruton_number(
         mass_per_m_kg=mass_per_m_kg, log_decrement=log_decrement, diameter_m=diameter_m
     )
-    if scruton >= CABLE_SCRUTON_ALERT:
-        state = "acceptable"
-    elif has_damper:
-        state = "damper_required_and_fitted"
-    else:
-        state = "vibration_susceptible"
+    state = first_failure_state(
+        (scruton < CABLE_SCRUTON_ALERT and has_damper, "damper_required_and_fitted"),
+        (scruton < CABLE_SCRUTON_ALERT, "vibration_susceptible"),
+    )
     return {
         "scruton_number": scruton,
         "has_damper": has_damper,
