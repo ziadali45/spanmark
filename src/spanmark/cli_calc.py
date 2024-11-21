@@ -19,6 +19,7 @@ from spanmark import (
     collision,
     concrete,
     corrosion,
+    crack,
     durability,
     expansion,
     foundation,
@@ -346,6 +347,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         parapet.parapet_assessment,
         ("use", "height_m", "largest_opening_mm", "horizontal_rails"),
     ),
+    (
+        "crack",
+        crack.crack_assessment,
+        ("exposure", "steel_stress_mpa", "cover_mm", "bar_spacing_mm", "bar_diameter_mm"),
+    ),
 )
 
 
@@ -357,6 +363,7 @@ _CHOICE_FIELDS = {
     "environment": tuple(corrosion.FIRST_YEAR_LOSS_UM),
     "membrane_class": tuple(waterproofing.MEMBRANE_LIFE_YEARS),
     "use": tuple(parapet.MINIMUM_HEIGHT_M),
+    "exposure": tuple(crack.CRACK_LIMIT_MM),
 }
 _INT_FIELDS = ("crowd_count", "rod_count", "faces_exposed", "horizontal_rails")
 
