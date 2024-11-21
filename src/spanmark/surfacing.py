@@ -33,6 +33,7 @@ from spanmark.registers import (
 from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
+    first_failure_state,
     require_choice,
     require_finite_range,
     require_int_range,
@@ -155,20 +156,15 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     skid = row["skid_resistance"]
     rut = float(row["rut_depth_mm"]) if row["rut_depth_mm"] is not None else None
     delamination = float(row["delamination_pct"]) if row["delamination_pct"] is not None else None
-    if skid is not None and float(skid) < required:
-        state = "skid_deficient"
-    elif rut is not None and rut > RUT_ALERT_MM:
-        state = "rutting_alert"
-    elif delamination is not None and delamination > DELAMINATION_ALERT_PCT:
-        state = "delamination_alert"
-    elif age_years > design_life:
-        state = "life_expired"
-    elif skid is None:
-        state = "no_reading"
-    elif float(skid) < required + SKID_WATCH_MARGIN:
-        state = "polishing_watch"
-    else:
-        state = "sound"
+    state = first_failure_state(
+        (skid is not None and float(skid) < required, "skid_deficient"),
+        (rut is not None and rut > RUT_ALERT_MM, "rutting_alert"),
+        (delamination is not None and delamination > DELAMINATION_ALERT_PCT, "delamination_alert"),
+        (age_years > design_life, "life_expired"),
+        (skid is None, "no_reading"),
+        (skid is not None and float(skid) < required + SKID_WATCH_MARGIN, "polishing_watch"),
+        ok_state="sound",
+    )
     assessed = assessed_identity(row, "layer_id", "surface_type")
     assessed.update(
         {
