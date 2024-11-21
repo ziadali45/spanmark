@@ -62,12 +62,10 @@ def grout_take_assessment(
         strand_area_mm2=strand_area_mm2,
     )
     ratio = pumped / theoretical if theoretical else float("inf")
-    if ratio < 0.95:
-        state = "under_grouted"
-    elif ratio > 1.3:
-        state = "excess_take_investigate"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (ratio < 0.95, "under_grouted"),
+        (ratio > 1.3, "excess_take_investigate"),
+    )
     return {
         "theoretical_litres": theoretical,
         "pumped_litres": pumped,
