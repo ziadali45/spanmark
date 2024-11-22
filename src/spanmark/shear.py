@@ -79,3 +79,32 @@ def shear_assessment(
         "total_capacity_kn": capacity,
         "state": state,
     }
+
+
+def torsion_assessment(
+    *,
+    torque_knm: float,
+    section_width_mm: float,
+    section_depth_mm: float,
+    concrete_strength_mpa: float,
+) -> dict[str, Any]:
+    """Screen torsion against the cracking torque.
+
+    Below cracking, concrete carries torsion quietly; above
+    it, closed links and longitudinal steel must carry the
+    whole torque, and open links carry none of it.
+    """
+    torque = require_finite_range(torque_knm, "torque_knm", 0.0, 100_000.0)
+    width = require_positive(section_width_mm, "section_width_mm", max_value=5_000.0)
+    depth = require_positive(section_depth_mm, "section_depth_mm", max_value=10_000.0)
+    strength = require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+    tensile = 0.3 * float(strength) ** (2.0 / 3.0)
+    cracking = round(float(tensile * width**2 * depth / 3.0 / 1_000_000.0), 2)
+    state = first_failure_state(
+        (torque > cracking, "torsion_links_required"),
+        (torque > 0.8 * cracking, "near_cracking_torque"),
+    )
+    return {
+        "cracking_torque_knm": cracking,
+        "state": state,
+    }
