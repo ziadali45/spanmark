@@ -36,6 +36,7 @@ from spanmark import (
     response,
     retaining,
     scour,
+    shear,
     slab,
     snow,
     spectrum,
@@ -351,6 +352,18 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "crack",
         crack.crack_assessment,
         ("exposure", "steel_stress_mpa", "cover_mm", "bar_spacing_mm", "bar_diameter_mm"),
+    ),
+    (
+        "shear",
+        shear.shear_assessment,
+        (
+            "shear_kn",
+            "width_mm",
+            "effective_depth_mm",
+            "concrete_strength_mpa",
+            "link_area_mm2",
+            "link_spacing_mm",
+        ),
     ),
 )
 
