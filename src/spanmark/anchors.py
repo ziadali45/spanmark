@@ -28,6 +28,7 @@ from spanmark.registers import (
 from spanmark.store import Store
 from spanmark.validation import (
     cylindrical_area_m2,
+    first_failure_state,
     require_choice,
     require_finite_range,
     require_positive,
@@ -138,16 +139,13 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         design_utilisation = load / design if design > 0 else 0.0
         displacement = float(row["head_displacement_mm"])
         corrosion = float(row["corrosion_pct"])
-        if load > design:
-            state = "over_design_load"
-        elif load_loss_pct > LOAD_LOSS_ALERT_PCT:
-            state = "load_loss_alert"
-        elif corrosion > CORROSION_ALERT_PCT:
-            state = "corrosion_alert"
-        elif displacement > DISPLACEMENT_ALERT_MM:
-            state = "displacement_alert"
-        else:
-            state = "sound"
+        state = first_failure_state(
+            (load > design, "over_design_load"),
+            (load_loss_pct > LOAD_LOSS_ALERT_PCT, "load_loss_alert"),
+            (corrosion > CORROSION_ALERT_PCT, "corrosion_alert"),
+            (displacement > DISPLACEMENT_ALERT_MM, "displacement_alert"),
+            ok_state="sound",
+        )
     assessed = assessed_identity(row, "anchor_id", "anchor_type")
     assessed.update(
         {
