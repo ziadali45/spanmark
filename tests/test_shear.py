@@ -35,3 +35,14 @@ def test_shear_assessment_states() -> None:
         link_spacing_mm=150.0,
     )
     assert over["state"] == "shear_capacity_exceeded"
+
+
+def test_torsion_cracking() -> None:
+    result = shear.torsion_assessment(
+        torque_knm=10.0,
+        section_width_mm=400.0,
+        section_depth_mm=900.0,
+        concrete_strength_mpa=40.0,
+    )
+    assert result["cracking_torque_knm"] > 10.0
+    assert result["state"] == "acceptable"

@@ -34,6 +34,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     life_due_on,
     parse_date,
     require_choice,
@@ -148,18 +149,14 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     remaining = (parse_date(due, "anode_due_on") - parse_date(as_of, "as_of")).days
     potential = float(row["potential_mv"]) if row["potential_mv"] is not None else None
     current = float(row["current_a"]) if row["current_a"] is not None else None
-    if remaining < 0:
-        state = "anode_overdue"
-    elif potential is None:
-        state = "no_reading"
-    elif potential < OVERPROTECTION_POTENTIAL_MV:
-        state = "overprotected"
-    elif potential > PROTECTION_POTENTIAL_MV:
-        state = "underprotected"
-    elif remaining <= ANODE_DUE_SOON_DAYS:
-        state = "anode_due_soon"
-    else:
-        state = "protected"
+    state = first_failure_state(
+        (remaining < 0, "anode_overdue"),
+        (potential is None, "no_reading"),
+        (potential is not None and potential < OVERPROTECTION_POTENTIAL_MV, "overprotected"),
+        (potential is not None and potential > PROTECTION_POTENTIAL_MV, "underprotected"),
+        (remaining <= ANODE_DUE_SOON_DAYS, "anode_due_soon"),
+        ok_state="protected",
+    )
     area = float(row["protected_area_m2"])
     assessed = assessed_identity(row, "system_id", "system_type")
     assessed.update(
