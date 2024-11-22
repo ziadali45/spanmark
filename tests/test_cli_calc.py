@@ -635,3 +635,21 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "16",
     )
     assert answer["limit_mm"] == 0.3
+    answer = _calc_answer(
+        db,
+        capsys,
+        "shear",
+        "--shear-kn",
+        "400",
+        "--width-mm",
+        "400",
+        "--effective-depth-mm",
+        "900",
+        "--concrete-strength-mpa",
+        "40",
+        "--link-area-mm2",
+        "157",
+        "--link-spacing-mm",
+        "150",
+    )
+    assert answer["total_capacity_kn"] > 400.0
