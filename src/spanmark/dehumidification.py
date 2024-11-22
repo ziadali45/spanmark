@@ -31,6 +31,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -139,18 +140,14 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     target = float(row["target_rh_pct"])
     humidity = row["relative_humidity_pct"]
     downtime = float(row["downtime_hours"]) if humidity is not None else None
-    if humidity is None:
-        state = "no_reading"
-    elif float(humidity) >= CORROSION_RH_PCT:
-        state = "corrosion_risk"
-    elif float(humidity) > target:
-        state = "above_target"
-    elif downtime is not None and downtime > DOWNTIME_ALERT_HOURS:
-        state = "plant_unreliable"
-    elif age_years > design_life:
-        state = "end_of_life"
-    else:
-        state = "dry"
+    state = first_failure_state(
+        (humidity is None, "no_reading"),
+        (humidity is not None and float(humidity) >= CORROSION_RH_PCT, "corrosion_risk"),
+        (humidity is not None and float(humidity) > target, "above_target"),
+        (downtime is not None and downtime > DOWNTIME_ALERT_HOURS, "plant_unreliable"),
+        (age_years > design_life, "end_of_life"),
+        ok_state="dry",
+    )
     assessed = assessed_identity(row, "system_id", "protected_space")
     assessed.update(
         assessed_fields(
