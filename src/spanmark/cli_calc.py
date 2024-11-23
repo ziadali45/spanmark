@@ -22,6 +22,7 @@ from spanmark import (
     crack,
     durability,
     expansion,
+    flexure,
     foundation,
     geometry,
     grout,
@@ -363,6 +364,18 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "concrete_strength_mpa",
             "link_area_mm2",
             "link_spacing_mm",
+        ),
+    ),
+    (
+        "flexure",
+        flexure.flexure_assessment,
+        (
+            "moment_knm",
+            "steel_area_mm2",
+            "steel_yield_mpa",
+            "effective_depth_mm",
+            "width_mm",
+            "concrete_strength_mpa",
         ),
     ),
 )
