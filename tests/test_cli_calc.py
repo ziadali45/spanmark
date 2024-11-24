@@ -671,3 +671,21 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "40",
     )
     assert answer["moment_capacity_knm"] > 800.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "column",
+        "--axial-load-kn",
+        "50000",
+        "--concrete-area-mm2",
+        "3000000",
+        "--concrete-strength-mpa",
+        "40",
+        "--steel-area-mm2",
+        "30000",
+        "--effective-length-m",
+        "15",
+        "--radius-of-gyration-m",
+        "0.5",
+    )
+    assert answer["state"] == "acceptable"

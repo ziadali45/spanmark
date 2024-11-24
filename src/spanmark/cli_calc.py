@@ -17,6 +17,7 @@ from spanmark import (
     arch,
     barriers,
     collision,
+    column,
     concrete,
     corrosion,
     crack,
@@ -376,6 +377,18 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "effective_depth_mm",
             "width_mm",
             "concrete_strength_mpa",
+        ),
+    ),
+    (
+        "column",
+        column.column_assessment,
+        (
+            "axial_load_kn",
+            "concrete_area_mm2",
+            "concrete_strength_mpa",
+            "steel_area_mm2",
+            "effective_length_m",
+            "radius_of_gyration_m",
         ),
     ),
 )
