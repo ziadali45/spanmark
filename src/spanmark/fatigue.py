@@ -34,6 +34,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
@@ -185,16 +186,13 @@ def _assess(detail: dict[str, Any], readings: list[dict[str, Any]], as_of: str) 
         remaining = round(max(allowable / cycles - age_years, 0.0), 2)
     growth, crack_years = _crack_growth(readings, float(detail["critical_crack_mm"]))
     latest_crack = float(readings[-1]["crack_length_mm"]) if readings else None
-    if crack_years == 0.0 or (remaining is not None and remaining == 0.0):
-        state = "life_exhausted"
-    elif crack_years is not None and crack_years <= RETROFIT_HORIZON_YEARS:
-        state = "crack_growing"
-    elif remaining is not None and remaining <= RETROFIT_HORIZON_YEARS:
-        state = "retrofit_due"
-    elif allowable is None:
-        state = "below_fatigue_limit"
-    else:
-        state = "in_life"
+    state = first_failure_state(
+        (crack_years == 0.0 or remaining == 0.0, "life_exhausted"),
+        (crack_years is not None and crack_years <= RETROFIT_HORIZON_YEARS, "crack_growing"),
+        (remaining is not None and remaining <= RETROFIT_HORIZON_YEARS, "retrofit_due"),
+        (allowable is None, "below_fatigue_limit"),
+        ok_state="in_life",
+    )
     return {
         "detail_id": int(detail["id"]),
         "bridge_id": int(detail["bridge_id"]),
