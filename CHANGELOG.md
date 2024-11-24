@@ -21,8 +21,10 @@ based on Keep a Changelog, and versions follow semantic versioning.
   maturity, snow, seismic spectrum, waterproofing life, load
   rating, slab punching, arch thrust, suspension cable,
   foundation bearing, scour margin, retaining stability,
-  approach settlement, expansion movement budget, and duct
-  grout take, each stating its factors.
+  approach settlement, expansion movement budget, duct grout
+  take, anchorage bursting, parapet height and openings,
+  crack width by exposure, beam shear and torsion, flexure
+  ductility, and column slenderness, each stating its factors.
 - Depth in existing registers: bearing movement and jacking,
   joint preset and seal range, cable vibration, sign
   retroreflectivity, traffic axle damage and growth forecast,
