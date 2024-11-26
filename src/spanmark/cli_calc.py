@@ -21,6 +21,7 @@ from spanmark import (
     concrete,
     corrosion,
     crack,
+    deflection,
     durability,
     expansion,
     flexure,
@@ -390,6 +391,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "effective_length_m",
             "radius_of_gyration_m",
         ),
+    ),
+    (
+        "deflection",
+        deflection.deflection_assessment,
+        ("load_kn_per_m", "span_m", "modulus_gpa", "second_moment_m4"),
     ),
 )
 
