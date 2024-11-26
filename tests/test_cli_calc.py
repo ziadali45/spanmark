@@ -689,3 +689,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "0.5",
     )
     assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "deflection",
+        "--load-kn-per-m",
+        "10",
+        "--span-m",
+        "20",
+        "--modulus-gpa",
+        "35",
+        "--second-moment-m4",
+        "0.5",
+    )
+    assert answer["limit_mm"] == 25.0
