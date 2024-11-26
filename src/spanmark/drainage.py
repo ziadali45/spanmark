@@ -24,6 +24,7 @@ from spanmark.registers import (
 from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
+    first_failure_state,
     require_choice,
     require_finite_range,
     require_positive,
@@ -119,14 +120,12 @@ def _assess(asset: dict[str, Any], blockage_pct: float | None) -> dict[str, Any]
     design = design_flow_l_s(float(asset["catchment_m2"]), float(asset["runoff_coefficient"]))
     blockage = blockage_pct or 0.0
     effective = round(float(asset["capacity_l_s"]) * (1.0 - blockage / 100.0), 3)
-    if blockage >= BLOCKAGE_ALERT_PCT:
-        state = "blocked"
-    elif effective < design:
-        state = "undersized"
-    elif effective < design * 1.25:
-        state = "marginal"
-    else:
-        state = "adequate"
+    state = first_failure_state(
+        (blockage >= BLOCKAGE_ALERT_PCT, "blocked"),
+        (effective < design, "undersized"),
+        (effective < design * 1.25, "marginal"),
+        ok_state="adequate",
+    )
     return {
         "drainage_id": asset["id"],
         "bridge_id": asset["bridge_id"],
