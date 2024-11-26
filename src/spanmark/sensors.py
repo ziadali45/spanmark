@@ -28,6 +28,7 @@ from spanmark.registers import (
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
@@ -142,18 +143,14 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     else:
         completeness = float(row["completeness_pct"])
         drift = float(row["drift_pct"])
-    if calibration_overdue_days > 0:
-        state = "calibration_overdue"
-    elif battery is None:
-        state = "no_reading"
-    elif float(battery) < BATTERY_ALERT_PCT:
-        state = "battery_low"
-    elif completeness is not None and completeness < COMPLETENESS_ALERT_PCT:
-        state = "data_gaps"
-    elif drift is not None and abs(drift) > DRIFT_ALERT_PCT:
-        state = "drift_alert"
-    else:
-        state = "healthy"
+    state = first_failure_state(
+        (calibration_overdue_days > 0, "calibration_overdue"),
+        (battery is None, "no_reading"),
+        (battery is not None and float(battery) < BATTERY_ALERT_PCT, "battery_low"),
+        (completeness is not None and completeness < COMPLETENESS_ALERT_PCT, "data_gaps"),
+        (drift is not None and abs(drift) > DRIFT_ALERT_PCT, "drift_alert"),
+        ok_state="healthy",
+    )
     assessed = assessed_identity(row, "sensor_id", "sensor_type")
     assessed.update(
         {

@@ -21,3 +21,14 @@ def test_camber_includes_creep() -> None:
         load_kn_per_m=10.0, span_m=20.0, modulus_gpa=35.0, second_moment_m4=0.5
     )
     assert result["limit_mm"] == 25.0
+
+
+def test_point_load_and_frequency() -> None:
+    point = deflection.point_load_deflection_mm(
+        load_kn=500.0, span_m=20.0, modulus_gpa=35.0, second_moment_m4=0.5
+    )
+    assert point > 0
+    frequency = deflection.natural_frequency_hz(
+        span_m=20.0, mass_per_m_kg=10_000.0, modulus_gpa=35.0, second_moment_m4=0.5
+    )
+    assert frequency > 1.0
