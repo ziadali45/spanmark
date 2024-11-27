@@ -29,6 +29,7 @@ from spanmark.registers import (
 from spanmark.store import Store
 from spanmark.validation import (
     deviation_state,
+    first_failure_state,
     require_choice,
     require_finite_range,
     require_int_range,
@@ -169,18 +170,14 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         stress_ratio = force * 1000.0 / surviving_area / ultimate if surviving_area else 1.0
         loss_pct = 100.0 * (jacking - force) / jacking
         surviving_capacity_kn = surviving_area * ultimate / 1000.0
-        if broken > 0 and stress_ratio > SERVICE_STRESS_LIMIT:
-            state = "strand_failure_overstressed"
-        elif broken > 0:
-            state = "broken_strands"
-        elif stress_ratio > SERVICE_STRESS_LIMIT:
-            state = "overstressed"
-        elif loss_pct > LOSS_ALERT_PCT:
-            state = "excessive_loss"
-        elif void > VOID_ALERT_PCT:
-            state = "grout_voids"
-        else:
-            state = "holding"
+        state = first_failure_state(
+            (broken > 0 and stress_ratio > SERVICE_STRESS_LIMIT, "strand_failure_overstressed"),
+            (broken > 0, "broken_strands"),
+            (stress_ratio > SERVICE_STRESS_LIMIT, "overstressed"),
+            (loss_pct > LOSS_ALERT_PCT, "excessive_loss"),
+            (void > VOID_ALERT_PCT, "grout_voids"),
+            ok_state="holding",
+        )
     assessed = assessed_identity(row, "tendon_id", "duct_type")
     assessed.update(
         {
