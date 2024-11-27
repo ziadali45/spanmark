@@ -96,3 +96,32 @@ def euler_buckling_load_kn(
     inertia = require_positive(second_moment_m4, "second_moment_m4", max_value=10_000.0)
     length = require_positive(effective_length_m, "effective_length_m", max_value=500.0)
     return round(math.pi**2 * modulus * 1_000_000.0 * inertia / length**2, 2)
+
+
+def interaction_assessment(
+    *,
+    axial_load_kn: float,
+    axial_capacity_kn: float,
+    moment_knm: float,
+    moment_capacity_knm: float,
+) -> dict[str, Any]:
+    """Linear axial-moment interaction for a pier section.
+
+    Axial load and moment share the same concrete; a section
+    near its squash load has almost no moment left, however
+    strong it looks in pure bending. The linear screen is
+    conservative inside the true interaction curve.
+    """
+    axial = require_finite_range(axial_load_kn, "axial_load_kn", 0.0, 10_000_000.0)
+    axial_capacity = require_positive(axial_capacity_kn, "axial_capacity_kn", max_value=1e9)
+    moment = require_finite_range(moment_knm, "moment_knm", 0.0, 10_000_000.0)
+    moment_capacity = require_positive(moment_capacity_knm, "moment_capacity_knm", max_value=1e9)
+    utilisation = axial / axial_capacity + moment / moment_capacity
+    state = first_failure_state(
+        (utilisation > 1.0, "interaction_exceeded"),
+        (utilisation > 0.85, "interaction_margin_low"),
+    )
+    return {
+        "interaction_utilisation": round(utilisation, 4),
+        "state": state,
+    }

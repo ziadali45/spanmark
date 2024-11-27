@@ -26,7 +26,12 @@ from spanmark.registers import (
     transition_register,
 )
 from spanmark.store import Store
-from spanmark.validation import require_choice, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_choice,
+    require_finite_range,
+    require_positive,
+)
 
 DEVICE_TYPES = (
     "viscous_damper",
@@ -124,14 +129,12 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         utilisation = None
     else:
         utilisation = max(abs(displacement) / design, force / capacity)
-        if utilisation > 1.0:
-            state = "over_capacity"
-        elif utilisation >= HIGH_UTILISATION:
-            state = "high_utilisation"
-        elif abs(displacement) > float(row["gap_mm"]):
-            state = "engaged"
-        else:
-            state = "within_gap"
+        state = first_failure_state(
+            (utilisation > 1.0, "over_capacity"),
+            (utilisation >= HIGH_UTILISATION, "high_utilisation"),
+            (abs(displacement) > float(row["gap_mm"]), "engaged"),
+            ok_state="within_gap",
+        )
     assessed = assessed_identity(row, "device_id", "device_type")
     assessed.update(
         {

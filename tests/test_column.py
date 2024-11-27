@@ -33,3 +33,14 @@ def test_column_assessment_states() -> None:
         radius_of_gyration_m=0.5,
     )
     assert over["state"] == "axial_capacity_exceeded"
+
+
+def test_interaction_shares_capacity() -> None:
+    result = column.interaction_assessment(
+        axial_load_kn=40_000.0,
+        axial_capacity_kn=100_000.0,
+        moment_knm=3_000.0,
+        moment_capacity_knm=10_000.0,
+    )
+    assert result["interaction_utilisation"] == 0.7
+    assert result["state"] == "acceptable"
