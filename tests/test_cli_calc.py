@@ -703,3 +703,19 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "0.5",
     )
     assert answer["limit_mm"] == 25.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "distribution",
+        "--axle-load-kn",
+        "200",
+        "--girder-spacing-m",
+        "3",
+        "--span-m",
+        "30",
+        "--lanes-loaded",
+        "2",
+        "--girder-capacity-kn",
+        "500",
+    )
+    assert answer["girder_load_kn"] < 200.0

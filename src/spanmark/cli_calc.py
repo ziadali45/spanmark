@@ -22,6 +22,7 @@ from spanmark import (
     corrosion,
     crack,
     deflection,
+    distribution,
     durability,
     expansion,
     flexure,
@@ -397,6 +398,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         deflection.deflection_assessment,
         ("load_kn_per_m", "span_m", "modulus_gpa", "second_moment_m4"),
     ),
+    (
+        "distribution",
+        distribution.distribution_assessment,
+        ("axle_load_kn", "girder_spacing_m", "span_m", "lanes_loaded", "girder_capacity_kn"),
+    ),
 )
 
 
@@ -410,7 +416,7 @@ _CHOICE_FIELDS = {
     "use": tuple(parapet.MINIMUM_HEIGHT_M),
     "exposure": tuple(crack.CRACK_LIMIT_MM),
 }
-_INT_FIELDS = ("crowd_count", "rod_count", "faces_exposed", "horizontal_rails")
+_INT_FIELDS = ("crowd_count", "rod_count", "faces_exposed", "horizontal_rails", "lanes_loaded")
 
 
 def add_calc_commands(subparsers: Subparsers) -> None:
