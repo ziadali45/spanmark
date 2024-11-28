@@ -25,3 +25,11 @@ def test_distribution_assessment_and_strip() -> None:
     )
     assert result["girder_load_kn"] < 200.0
     assert distribution.slab_strip_width_m(span_m=30.0, load_position_m=15.0) > 1.0
+
+
+def test_crossbeam_sharing() -> None:
+    result = distribution.crossbeam_share(
+        girder_count=6, crossbeam_spacing_m=6.0, span_m=30.0
+    )
+    assert result["crossbeam_bays"] == 5.0
+    assert result["sharing_share"] > 0.5
