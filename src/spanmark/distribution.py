@@ -102,3 +102,31 @@ def slab_strip_width_m(
     if position > span:
         raise ValidationError("load_position_m exceeds span_m")
     return round(0.66 + 0.55 * min(position, span - position), 3)
+
+
+def crossbeam_share(
+    *,
+    girder_count: int,
+    crossbeam_spacing_m: float,
+    span_m: float,
+) -> dict[str, Any]:
+    """How much transverse sharing crossbeams provide.
+
+    Closely spaced crossbeams tie girders into one grillage;
+    widely spaced ones leave each girder carrying its own
+    lane. The share names which regime the deck is in.
+    """
+    girders = require_int_range(girder_count, "girder_count", 2, 50)
+    spacing = require_positive(crossbeam_spacing_m, "crossbeam_spacing_m", max_value=200.0)
+    span = require_positive(span_m, "span_m", max_value=2_000.0)
+    bays = span / spacing
+    share = round(min(0.9, 0.25 + 0.08 * bays + 0.02 * girders), 4)
+    state = first_failure_state(
+        (spacing > span / 3.0, "crossbeams_too_sparse"),
+        (share < 0.5, "sharing_limited"),
+    )
+    return {
+        "crossbeam_bays": round(bays, 2),
+        "sharing_share": share,
+        "state": state,
+    }
