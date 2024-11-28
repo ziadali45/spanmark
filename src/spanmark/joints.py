@@ -150,14 +150,12 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
     measured = parse_date(str(row["measured_on"]), "measured_on")
     age_days = (parse_date(as_of, "as_of") - measured).days
-    if reference <= MARGIN_ALERT_MM:
-        state = "closure_risk"
-    elif reference >= capacity - MARGIN_ALERT_MM:
-        state = "over_open"
-    elif age_days > STALE_READING_DAYS:
-        state = "stale_reading"
-    else:
-        state = "moving"
+    state = first_failure_state(
+        (reference <= MARGIN_ALERT_MM, "closure_risk"),
+        (reference >= capacity - MARGIN_ALERT_MM, "over_open"),
+        (age_days > STALE_READING_DAYS, "stale_reading"),
+        ok_state="moving",
+    )
     result.update(
         {
             "state": state,
