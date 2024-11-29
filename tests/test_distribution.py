@@ -37,3 +37,5 @@ def test_crossbeam_sharing() -> None:
         girder_count=4, crossbeam_spacing_m=20.0, span_m=30.0
     )
     assert sparse["state"] == "crossbeams_too_sparse"
+    assert sparse["crossbeam_bays"] == 1.5
+    assert sparse["sharing_share"] < result["sharing_share"]
