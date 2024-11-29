@@ -24,7 +24,8 @@ based on Keep a Changelog, and versions follow semantic versioning.
   approach settlement, expansion movement budget, duct grout
   take, anchorage bursting, parapet height and openings,
   crack width by exposure, beam shear and torsion, flexure
-  ductility, and column slenderness, each stating its factors.
+  ductility, column slenderness, deflection and camber, and
+  transverse load distribution, each stating its factors.
 - Depth in existing registers: bearing movement and jacking,
   joint preset and seal range, cable vibration, sign
   retroreflectivity, traffic axle damage and growth forecast,
