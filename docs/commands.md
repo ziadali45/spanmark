@@ -60,7 +60,7 @@ conflict, invalid state), 2 unusable input or environment.
   approach, expansion, grout, anchorage, parapet, crack,
   shear, flexure, column, deflection, and distribution.
   Each states its factors and names the binding failure
-  mode. Calculations never mutate the registers they screen.
+  mode; calculations never mutate the registers they screen.
 
 ## Component registers
 
