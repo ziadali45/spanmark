@@ -39,3 +39,4 @@ def test_crossbeam_sharing() -> None:
     assert sparse["state"] == "crossbeams_too_sparse"
     assert sparse["crossbeam_bays"] == 1.5
     assert sparse["sharing_share"] < result["sharing_share"]
+    assert result["state"] == "acceptable"
