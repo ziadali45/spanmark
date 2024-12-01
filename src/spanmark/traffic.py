@@ -176,4 +176,5 @@ def forecast_vehicles_per_day(
     current = require_int_range(current_vehicles_per_day, "current_vehicles_per_day", 0, 2_000_000)
     growth = require_finite_range(annual_growth_pct, "annual_growth_pct", -20.0, 20.0)
     horizon = require_finite_range(years, "years", 0.0, 100.0)
-    return int(round(current * (1.0 + growth / 100.0) ** horizon))
+    forecast: int = round(float(current) * (1.0 + growth / 100.0) ** horizon)
+    return forecast
