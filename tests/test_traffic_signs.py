@@ -139,6 +139,7 @@ def test_axle_damage_fourth_power() -> None:
 
 
 def test_forecast_compounds() -> None:
-    assert traffic.forecast_vehicles_per_day(
+    forecast = traffic.forecast_vehicles_per_day(
         current_vehicles_per_day=10_000, annual_growth_pct=2.0, years=10.0
-    ) == 12_190
+    )
+    assert forecast == 12_190
