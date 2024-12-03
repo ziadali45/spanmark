@@ -235,6 +235,9 @@ class Store:
         subquery lives once here. Identifiers come only from code
         constants: tables are allowlisted, columns must be plain
         names. The reading value arrives as ``latest_value``.
+        This is the scalar form, for trend and attention scans
+        that need one number per asset; registers.latest_reading_sql
+        is the joined form assessments use for the full reading.
         """
         _identifier(table, TABLES, "table")
         _identifier(readings, TABLES, "table")
