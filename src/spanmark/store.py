@@ -191,6 +191,15 @@ class Store:
     def fetch_all(self, sql: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
         return [dict(row) for row in self.conn.execute(sql, params).fetchall()]
 
+    def execute(self, sql: str, params: Sequence[Any] = ()) -> None:
+        """Run one parameterised write through the store boundary.
+
+        Domain modules state the SQL; the connection itself
+        stays private to the store, so transaction and audit
+        discipline have exactly one home.
+        """
+        self.conn.execute(sql, params)
+
     def rows(
         self,
         table: str,
