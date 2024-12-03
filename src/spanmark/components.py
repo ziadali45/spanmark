@@ -230,58 +230,68 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     folded into one table keyed by register, keeping the older
     bearings/coatings count names existing readers use.
     """
+    # Register, programme due-count key, combined-answer key:
+    # coatings zones keep their established answer name.
     programmes = (
         (
             "bearings",
+            "bearings_due",
             "bearings_due",
             bearings.replacement_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "coatings",
             "zones_due",
+            "zones_due",
             coatings.recoat_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "surfacing",
             "layers_due",
+            "surfacing_due",
             surfacing.resurfacing_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "lighting",
             "units_due",
+            "lighting_due",
             lighting.relamp_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "dehumidification",
             "systems_due",
+            "dehumidification_due",
             dehumidification.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "cathodic",
             "systems_due",
+            "cathodic_due",
             cathodic.anode_renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "access",
             "units_due",
+            "access_due",
             access.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
     )
     years = sorted(
-        {year for _name, _due, programme in programmes for year in programme["by_year_cents"]}
+        {year for _n, _d, _a, programme in programmes for year in programme["by_year_cents"]}
     )
     by_year: dict[str, dict[str, int]] = {}
     for year in years:
         entry = {
             f"{name}_cents": int(programme["by_year_cents"].get(year, 0))
-            for name, _due, programme in programmes
+            for name, _due, _answer, programme in programmes
         }
         entry["total_cents"] = sum(entry.values())
         by_year[year] = entry
     answer: dict[str, Any] = {"as_of": as_of, "horizon_years": horizon_years}
-    for name, due_key, programme in programmes:
-        answer[f"{name}_due"] = programme[due_key]
-    answer["zones_due"] = answer.pop("coatings_due")
-    answer["total_cents"] = sum(int(programme["total_cents"]) for _n, _d, programme in programmes)
+    for _name, due_key, answer_key, programme in programmes:
+        answer[answer_key] = programme[due_key]
+    answer["total_cents"] = sum(
+        int(programme["total_cents"]) for _n, _d, _a, programme in programmes
+    )
     answer["by_year"] = by_year
     return answer
