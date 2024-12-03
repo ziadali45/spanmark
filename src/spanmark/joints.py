@@ -19,6 +19,7 @@ from spanmark.registers import (
     assessed_identity,
     component_values,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     transition_register,
 )
@@ -171,20 +172,13 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     return result
 
 
-_LATEST_READING_SQL = """
-SELECT j.*, b.code AS bridge_code, b.length_m AS length_m,
-       r.measured_on AS measured_on, r.gap_mm AS gap_mm,
-       r.temperature_c AS temperature_c
-FROM expansion_joints j
-JOIN bridges b ON b.id = j.bridge_id
-LEFT JOIN joint_readings r ON r.id = (
-    SELECT r2.id FROM joint_readings r2
-    WHERE r2.joint_id = j.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_READING_SQL = latest_reading_sql(
+    _SPEC,
+    "joint_id",
+    ("gap_mm", "temperature_c"),
+    bridge_columns=("length_m",),
+    reading_date_alias="measured_on",
 )
-WHERE j.status = 'in_service' AND (? IS NULL OR j.id = ?)
-ORDER BY b.code, j.code
-"""
 
 
 def joint_assessment(store: Store, joint_id: int, *, as_of: str) -> dict[str, Any]:
