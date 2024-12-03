@@ -12,6 +12,7 @@ from typing import Any
 from spanmark import budgets, contractors
 from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
+from spanmark.transitions import require_transition
 from spanmark.validation import (
     optional_choice,
     parse_date,
@@ -84,9 +85,9 @@ def create_work_order(
 
 
 def _move(store: Store, order: dict[str, Any], target: str) -> None:
-    current = str(order["status"])
-    if target not in WORK_TRANSITIONS[current]:
-        raise StateError(f"work order cannot move from {current} to {target}")
+    require_transition(
+        WORK_TRANSITIONS, label="work order", current=str(order["status"]), target=target
+    )
 
 
 def approve_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
@@ -98,7 +99,7 @@ def approve_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, 
             if int(order["estimated_cents"]) > remaining:
                 raise ValidationError(f"estimate exceeds the budget remaining ({remaining} cents)")
         if order["defect_id"] is not None:
-            store.conn.execute(
+            store.execute(
                 "UPDATE defects SET status = 'repair_planned' "
                 "WHERE id = ? AND status IN ('open', 'monitor')",
                 (int(order["defect_id"]),),
@@ -155,7 +156,7 @@ def complete_work_order(
         ):
             raise ValidationError("completed_on must not be before planned_start")
         if order["defect_id"] is not None:
-            store.conn.execute(
+            store.execute(
                 "UPDATE defects SET status = 'repaired' WHERE id = ? AND status = 'repair_planned'",
                 (int(order["defect_id"]),),
             )
@@ -177,7 +178,7 @@ def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, A
         if order["defect_id"] is not None:
             # Cancelling the repair returns the defect to the open backlog;
             # it must not stay "planned" behind work that will never run.
-            store.conn.execute(
+            store.execute(
                 "UPDATE defects SET status = 'open' WHERE id = ? AND status = 'repair_planned'",
                 (int(order["defect_id"]),),
             )

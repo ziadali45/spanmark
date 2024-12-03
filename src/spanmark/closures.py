@@ -81,12 +81,12 @@ def transition_closure(store: Store, *, actor: str, closure_id: int, status: str
         current = str(closure["status"])
         require_transition(CLOSURE_TRANSITIONS, label="closure", current=current, target=status)
         if status == "active" and closure["kind"] == "full":
-            store.conn.execute(
+            store.execute(
                 "UPDATE bridges SET status = 'closed' WHERE id = ? AND status != 'retired'",
                 (int(closure["bridge_id"]),),
             )
         if status == "lifted" and closure["kind"] == "full":
-            store.conn.execute(
+            store.execute(
                 "UPDATE bridges SET status = 'restricted' WHERE id = ? AND status = 'closed'",
                 (int(closure["bridge_id"]),),
             )
