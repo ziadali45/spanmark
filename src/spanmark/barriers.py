@@ -16,6 +16,7 @@ from spanmark.errors import ValidationError
 from spanmark.registers import attention_summary, component_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
@@ -148,14 +149,12 @@ def barrier_assessment(store: Store, barrier_id: int) -> dict[str, Any]:
     trucks = exposure.get("trucks_per_day")
     required = required_containment(float(trucks)) if trucks is not None else None
     provided_rank = CONTAINMENT_RANK[str(barrier["containment"])]
-    if unrepaired > 0:
-        state = "damaged"
-    elif required is not None and provided_rank < CONTAINMENT_RANK[required]:
-        state = "under_contained"
-    elif required is None:
-        state = "unknown_exposure"
-    else:
-        state = "adequate"
+    state = first_failure_state(
+        (unrepaired > 0, "damaged"),
+        (required is not None and provided_rank < CONTAINMENT_RANK[required], "under_contained"),
+        (required is None, "unknown_exposure"),
+        ok_state="adequate",
+    )
     return {
         "barrier_id": barrier["id"],
         "bridge_id": barrier["bridge_id"],
