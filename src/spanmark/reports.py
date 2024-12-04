@@ -40,7 +40,7 @@ def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
         """
     )
     overdue = store.fetch_one(
-        "SELECT COUNT(*) AS n FROM inspections "
+        "SELECT COUNT(*) AS overdue_inspections FROM inspections "
         "WHERE status IN ('scheduled', 'in_progress') AND due_on < ?",
         (day,),
     )

@@ -12,31 +12,31 @@ not control.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
+    assessed_fields,
     assessed_identity,
-    attention_on,
+    assessment_on,
     component_values,
-    in_service_row,
-    life_fields,
-    margin_or_zero,
+    dated_attention,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 PROTECTED_SPACES = ("box_girder", "cable_anchorage", "tower_interior", "saddle_chamber")
@@ -73,13 +73,13 @@ def register_system(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         protected_space=require_choice(protected_space, "protected_space", PROTECTED_SPACES),
         capacity_kg_day=require_positive(capacity_kg_day, "capacity_kg_day", max_value=10_000.0),
         target_rh_pct=require_finite_range(target_rh_pct, "target_rh_pct", 10.0, 80.0),
         design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
         renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return store.create_on_bridge(
         "dehumidification_systems",
@@ -129,21 +129,9 @@ def transition_system(store: Store, *, actor: str, system_id: int, status: str) 
     return transition_register(store, _SPEC, system_id, actor, status)
 
 
-_LATEST_CLIMATE_SQL = """
-SELECT d.*, b.code AS bridge_code,
-       r.measured_on AS reading_on,
-       r.relative_humidity_pct AS relative_humidity_pct,
-       r.temperature_c AS temperature_c, r.downtime_hours AS downtime_hours
-FROM dehumidification_systems d
-JOIN bridges b ON b.id = d.bridge_id
-LEFT JOIN dehumidification_readings r ON r.id = (
-    SELECT r2.id FROM dehumidification_readings r2
-    WHERE r2.system_id = d.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_CLIMATE_SQL = latest_reading_sql(
+    _SPEC, "system_id", ("relative_humidity_pct", "temperature_c", "downtime_hours")
 )
-WHERE d.status = 'in_service' AND (? IS NULL OR d.id = ?)
-ORDER BY b.code, d.code
-"""
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -152,61 +140,50 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     target = float(row["target_rh_pct"])
     humidity = row["relative_humidity_pct"]
     downtime = float(row["downtime_hours"]) if humidity is not None else None
-    if humidity is None:
-        state = "no_reading"
-    elif float(humidity) >= CORROSION_RH_PCT:
-        state = "corrosion_risk"
-    elif float(humidity) > target:
-        state = "above_target"
-    elif downtime is not None and downtime > DOWNTIME_ALERT_HOURS:
-        state = "plant_unreliable"
-    elif age_years > design_life:
-        state = "end_of_life"
-    else:
-        state = "dry"
+    state = first_failure_state(
+        (humidity is None, "no_reading"),
+        (humidity is not None and float(humidity) >= CORROSION_RH_PCT, "corrosion_risk"),
+        (humidity is not None and float(humidity) > target, "above_target"),
+        (downtime is not None and downtime > DOWNTIME_ALERT_HOURS, "plant_unreliable"),
+        (age_years > design_life, "end_of_life"),
+        ok_state="dry",
+    )
     assessed = assessed_identity(row, "system_id", "protected_space")
     assessed.update(
-        {
-            "location": row["location"],
-            "target_rh_pct": target,
-            "relative_humidity_pct": float(humidity) if humidity is not None else None,
-            "humidity_margin_pct": (
-                round(target - float(humidity), 1) if humidity is not None else None
-            ),
-            "temperature_c": float(row["temperature_c"]) if humidity is not None else None,
-            "downtime_hours": downtime,
-            **life_fields(age_years, design_life),
-            "reading_on": row["reading_on"],
-            "state": state,
-        }
+        assessed_fields(
+            row,
+            age_years,
+            design_life,
+            state,
+            {
+                "target_rh_pct": target,
+                "relative_humidity_pct": float(humidity) if humidity is not None else None,
+                "humidity_margin_pct": (
+                    round(target - float(humidity), 1) if humidity is not None else None
+                ),
+                "temperature_c": float(row["temperature_c"]) if humidity is not None else None,
+                "downtime_hours": downtime,
+            },
+        )
     )
     return assessed
 
 
 def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(
-        store,
-        "dehumidification_systems",
-        system_id,
-        _LATEST_CLIMATE_SQL,
-        "dehumidification system",
-    )
-    return _assess(row, as_of)
+    return assessment_on(store, _SPEC, _LATEST_CLIMATE_SQL, _assess, system_id, as_of)
 
 
 def dehumidification_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Spaces too humid or plants unreliable, wettest first."""
-    return attention_on(
+    return dated_attention(
         store,
         _LATEST_CLIMATE_SQL,
         _assess,
         as_of,
         checked_key="systems_checked",
         healthy_states=("dry", "no_reading"),
-        sort_key=lambda row: (
-            margin_or_zero(row, "humidity_margin_pct"),
-            int(row["system_id"]),
-        ),
+        margin_key="humidity_margin_pct",
+        id_key="system_id",
     )
 
 
@@ -218,17 +195,54 @@ def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> d
     humid or the plant itself unreliable: corrosion does not
     wait for the machine's birthday.
     """
-    return planning.register_programme(
-        store.fetch_all(_LATEST_CLIMATE_SQL, (None, None)),
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_CLIMATE_SQL,
         as_of=as_of,
         horizon_years=horizon_years,
         assess=_assess,
         failed_states=("corrosion_risk", "above_target", "plant_unreliable"),
-        start_field="installed_on",
-        life_field="design_life_years",
         due_key="renewal_due_on",
         cents_key="renewal_cents",
-        cost_cents=lambda row: int(row["renewal_cost_cents"]),
+        cost_field="renewal_cost_cents",
         id_key="system_id",
         summary_key="systems_due",
     )
+
+
+def dew_point_c(*, temperature_c: float, relative_humidity_pct: float) -> float:
+    """Dew point of air at the stated temperature and humidity.
+
+    Magnus relation. Steel colder than the dew point collects
+    condensation whatever the average humidity says, so the
+    margin between steel temperature and dew point is the
+    number that decides whether a box girder is dry.
+    """
+    temperature = require_finite_range(temperature_c, "temperature_c", -40.0, 60.0)
+    humidity = require_finite_range(relative_humidity_pct, "relative_humidity_pct", 1.0, 100.0)
+    alpha = math.log(humidity / 100.0) + 17.625 * temperature / (243.04 + temperature)
+    return round(243.04 * alpha / (17.625 - alpha), 2)
+
+
+def condensation_assessment(
+    *,
+    air_temperature_c: float,
+    relative_humidity_pct: float,
+    steel_temperature_c: float,
+) -> dict[str, Any]:
+    """Screen steel against condensation from the trapped air."""
+    steel = require_finite_range(steel_temperature_c, "steel_temperature_c", -40.0, 80.0)
+    dew = dew_point_c(temperature_c=air_temperature_c, relative_humidity_pct=relative_humidity_pct)
+    margin = round(steel - dew, 2)
+    if margin <= 0:
+        state = "condensing"
+    elif margin < 3.0:
+        state = "condensation_risk"
+    else:
+        state = "dry"
+    return {
+        "dew_point_c": dew,
+        "steel_temperature_c": steel,
+        "margin_c": margin,
+        "state": state,
+    }

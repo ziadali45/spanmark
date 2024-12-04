@@ -25,20 +25,23 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
     require_positive,
-    require_text,
 )
 
 SUPPORT_TYPES = ("pier", "abutment", "pile_cap", "spread_footing", "retaining_wall")
 # Settlement still moving faster than this a year after handover
 # has not finished consolidating and earns a geotechnical look.
 RAPID_RATE_MM_YEAR = 5.0
-# Angular distortion beyond 1 in 500 starts cracking approach
-# slabs and binding bearings on most deck types.
-DISTORTION_LIMIT = 1.0 / 500.0
+# Angular distortion limits as 1-in-N: beyond 1 in 500 starts
+# cracking approach slabs and binding bearings; 1 in 150 is
+# where structural distress, not finishes, is the concern.
+DISTORTION_SERVICEABILITY = 500.0
+DISTORTION_STRUCTURAL = 150.0
+DISTORTION_LIMIT = 1.0 / DISTORTION_SERVICEABILITY
 # Tilt beyond this on a support face suggests rotation, not just
 # vertical settlement, and changes the remedy entirely.
 TILT_ALERT_MM_PER_M = 2.0
@@ -65,7 +68,8 @@ def register_point(
         bridge_id,
         code,
         condition,
-        support=require_text(support, "support"),
+        support,
+        installed_on,
         support_type=require_choice(support_type, "support_type", SUPPORT_TYPES),
         baseline_elevation_m=require_finite_range(
             baseline_elevation_m, "baseline_elevation_m", -100.0, 5000.0
@@ -76,7 +80,7 @@ def register_point(
         span_to_adjacent_m=require_positive(
             span_to_adjacent_m, "span_to_adjacent_m", max_value=2000.0
         ),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+        place_key="support",
     )
     return store.create_on_bridge(
         "settlement_points", values, actor, "settlement_point", label="settlement point"
@@ -156,7 +160,10 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
     else:
         settlement_mm = (baseline - float(elevation)) * 1000.0
         tilt = float(row["tilt_mm_per_m"])
-        distortion = abs(settlement_mm) / 1000.0 / span_m
+        one_in_n = angular_distortion(
+            differential_settlement_mm=settlement_mm, span_to_adjacent_m=span_m
+        )["one_in_n"]
+        distortion = 1.0 / float(one_in_n) if one_in_n is not None else 0.0
         first_on = parse_date(str(row["first_on"]), "measured_on")
         latest_on = parse_date(str(row["reading_on"]), "measured_on")
         years = (latest_on - first_on).days / 365.25
@@ -208,3 +215,34 @@ def settlement_attention(store: Store) -> dict[str, Any]:
     urgent = [row for row in assessed if row["state"] not in ("stable", "no_reading")]
     urgent.sort(key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])))
     return attention_summary("points_checked", assessed, urgent)
+
+
+def angular_distortion(
+    *,
+    differential_settlement_mm: float,
+    span_to_adjacent_m: float,
+) -> dict[str, Any]:
+    """Distortion between adjacent supports as a 1-in-N slope.
+
+    Total settlement rarely damages a bridge; differential
+    settlement twists it. Expressing the difference over the
+    span as 1-in-N puts it on the scale engineers already
+    judge building damage by.
+    """
+    differential = require_finite_range(
+        differential_settlement_mm, "differential_settlement_mm", -5_000.0, 5_000.0
+    )
+    span = require_positive(span_to_adjacent_m, "span_to_adjacent_m", max_value=2_000.0)
+    if differential == 0:
+        return {"differential_mm": 0.0, "one_in_n": None, "state": "level"}
+    one_in_n = span * 1000.0 / abs(differential)
+    state = first_failure_state(
+        (one_in_n < DISTORTION_STRUCTURAL, "structural_distress"),
+        (one_in_n < DISTORTION_SERVICEABILITY, "serviceability_damage"),
+    )
+    return {
+        "differential_mm": differential,
+        "span_to_adjacent_m": span,
+        "one_in_n": round(one_in_n, 1),
+        "state": state,
+    }

@@ -143,3 +143,31 @@ def test_duplicate_code_bad_type_and_retirement(store: Store) -> None:
     with pytest.raises(ValidationError, match="cathodic system is not in service"):
         cathodic.system_assessment(store, system_id, as_of="2026-02-01")
     assert [row["code"] for row in cathodic.list_systems(store, bridge_id)] == ["CP1"]
+
+
+def test_current_demand_and_anode_life() -> None:
+    # 1000 m2 in seawater at 10 percent breakdown: 12 A.
+    demand = cathodic.current_demand_a(
+        protected_area_m2=1000.0, environment="seawater", coating_breakdown_pct=10.0
+    )
+    assert demand == 12.0
+    # 500 kg of zinc at 12 A: 500*780 / (12*24*365.25) years.
+    assert cathodic.anode_life_years(anode_mass_kg=500.0, current_a=12.0) == pytest.approx(
+        3.71, abs=0.01
+    )
+    with pytest.raises(ValidationError, match="environment must be one of"):
+        cathodic.current_demand_a(
+            protected_area_m2=10.0, environment="air", coating_breakdown_pct=5.0
+        )
+
+
+def test_anode_count_for_design_life() -> None:
+    result = cathodic.anode_count_assessment(
+        protected_area_m2=1000.0,
+        environment="seawater",
+        coating_breakdown_pct=10.0,
+        anode_mass_kg=100.0,
+        design_life_years=20.0,
+    )
+    assert result["anode_count"] >= 1
+    assert result["area_per_anode_m2"] == pytest.approx(1000.0 / result["anode_count"], abs=0.01)

@@ -14,9 +14,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
 
-GRAVITY_M_S2 = 9.81
 # Ductility demand beyond this on ordinary reinforced concrete
 # columns consumes the confinement detailing faster than it can
 # be inspected back to health after the event.
@@ -80,7 +79,8 @@ def isolated_period_s(*, mass_tonnes: float, isolator_stiffness_kn_per_m: float)
     stiffness = require_positive(
         isolator_stiffness_kn_per_m, "isolator_stiffness_kn_per_m", max_value=10_000_000.0
     )
-    return round(2.0 * math.pi * math.sqrt(mass * 1000.0 / (stiffness * 1000.0)), 3)
+    # Tonnes and kN/m cancel to seconds directly.
+    return round(2.0 * math.pi * math.sqrt(mass / stiffness), 3)
 
 
 def seismic_assessment(
@@ -124,4 +124,60 @@ def seismic_assessment(
         "seat_width_mm": seat,
         "ductility_demand": ductility,
         "state": state,
+    }
+
+
+def damping_reduction_factor(damping_ratio: float) -> float:
+    """Spectrum scale for damping above the standard 5 percent.
+
+    Isolation bearings buy response reduction twice: once by
+    lengthening the period, once by dissipating energy. This
+    factor prices the second purchase, with diminishing
+    returns past about 30 percent damping.
+    """
+    ratio = require_finite_range(damping_ratio, "damping_ratio", 0.01, 0.5)
+    return round(math.sqrt(0.05 / ratio), 4) if ratio > 0.05 else 1.0
+
+
+def isolation_assessment(
+    *,
+    mass_tonnes: float,
+    isolator_stiffness_kn_per_m: float,
+    damping_ratio: float,
+    peak_ground_acceleration_g: float,
+    soil_factor: float,
+    seismic_weight_kn: float,
+    displacement_capacity_mm: float,
+) -> dict[str, Any]:
+    """Screen an isolated deck: period, damped spectrum, travel.
+
+    The isolator must have travel for the displacement its own
+    flexibility invites; a bearing that runs out of travel
+    mid-earthquake becomes a very stiff, very surprised pier.
+    """
+    capacity = require_positive(
+        displacement_capacity_mm, "displacement_capacity_mm", max_value=5_000.0
+    )
+    period = isolated_period_s(
+        mass_tonnes=mass_tonnes, isolator_stiffness_kn_per_m=isolator_stiffness_kn_per_m
+    )
+    spectrum = spectral_acceleration_g(
+        peak_ground_acceleration_g=peak_ground_acceleration_g,
+        period_s=period,
+        soil_factor=soil_factor,
+    )
+    reduction = damping_reduction_factor(damping_ratio)
+    damped = round(spectrum * reduction, 4)
+    displacement = displacement_demand_mm(spectral_acceleration=damped, period_s=period)
+    return {
+        "isolated_period_s": period,
+        "spectral_acceleration_g": spectrum,
+        "damping_reduction_factor": reduction,
+        "damped_spectral_acceleration_g": damped,
+        "base_shear_kn": base_shear_kn(
+            seismic_weight_kn=seismic_weight_kn, spectral_acceleration=damped
+        ),
+        "displacement_demand_mm": displacement,
+        "displacement_capacity_mm": capacity,
+        "state": "travel_exceeded" if displacement > capacity else "acceptable",
     }

@@ -108,6 +108,7 @@ _READING_REGISTERS = (
     ("sensor", "sensors", "sensor_readings", "sensor_id"),
     ("lighting", "lighting_units", "lighting_readings", "unit_id"),
     ("dehumidification", "dehumidification_systems", "dehumidification_readings", "system_id"),
+    ("access", "access_units", "access_readings", "unit_id"),
 )
 
 

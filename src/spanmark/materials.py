@@ -81,7 +81,7 @@ def move_material(
                 "note": optional_text(note, "note", max_length=300),
             },
         )
-        store.conn.execute(
+        store.execute(
             "UPDATE materials SET stock = ? WHERE id = ?", (round(new_stock, 6), material_id)
         )
         store.audit(actor, "move", "material", material_id, f"{quantity:+g}")

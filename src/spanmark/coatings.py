@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
+from spanmark.readings import reading_summary, validated_readings
 from spanmark.registers import (
     RegisterSpec,
     component_values,
@@ -25,10 +26,9 @@ from spanmark.validation import (
     parse_date,
     require_choice,
     require_finite_range,
-    require_horizon_years,
     require_int_range,
     require_positive,
-    require_text,
+    utilisation_state,
 )
 
 COATING_SYSTEMS = (
@@ -72,12 +72,14 @@ def register_coating(
         bridge_id,
         code,
         condition,
-        zone=require_text(zone, "zone"),
+        zone,
+        applied_on,
         system=require_choice(system, "system", COATING_SYSTEMS),
-        applied_on=parse_date(applied_on, "applied_on").isoformat(),
         expected_life_years=require_int_range(expected_life_years, "expected_life_years", 1, 60),
         area_m2=require_positive(area_m2, "area_m2"),
         dry_film_um=require_int_range(dry_film_um, "dry_film_um", 20, 2000),
+        place_key="zone",
+        dated_key="applied_on",
     )
     return store.create_on_bridge("coatings", values, actor, "coating", label="coating")
 
@@ -162,17 +164,89 @@ def recoat_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     """Zones needing recoat within the horizon, costed by year.
 
     One query fetches every in-service coating with its latest
-    breakdown reading; grouping by due year happens over those rows.
+    breakdown reading; a breakdown alert enters at once, the
+    rest by remaining life inside the horizon.
     """
-    horizon_years = require_horizon_years(horizon_years)
     rows = store.rows_with_latest("coatings", "coating_readings", "coating_id", "breakdown_pct")
-    horizon_end = life_due_on(as_of, "as_of", horizon_years)
-    items: list[dict[str, Any]] = []
-    for row in rows:
-        latest = row.pop("latest_value")
-        assessed = _assess(row, float(latest) if latest is not None else None, as_of)
-        if assessed["state"] == "breakdown_alert" or assessed["recoat_due_on"] <= horizon_end:
-            items.append(assessed)
-    items.sort(key=lambda item: (str(item["recoat_due_on"]), int(item["coating_id"])))
-    total, by_year = planning.costed_by_year(items, "recoat_due_on", "recoat_cents")
-    return planning.programme_summary(as_of, horizon_years, "zones_due", items, total, by_year)
+    assessed = [
+        _assess(row, float(row["latest_value"]) if row["latest_value"] is not None else None, as_of)
+        for row in rows
+    ]
+    return planning.due_programme(
+        assessed,
+        as_of=as_of,
+        horizon_years=horizon_years,
+        remaining_key="remaining_days",
+        due_key="recoat_due_on",
+        cents_key="recoat_cents",
+        summary_key="zones_due",
+        failed_states=("breakdown_alert",),
+        sort_key="coating_id",
+    )
+
+
+# Dry-film acceptance: the mean must reach specification, no
+# reading may fall below four fifths of it, and only a small
+# share may sit between that floor and the specification.
+DFT_MINIMUM_SHARE = 0.8
+DFT_BELOW_SPEC_SHARE = 0.2
+
+
+def dry_film_statistics(readings_um: list[float], specified_um: float) -> dict[str, Any]:
+    """Judge a set of dry-film thickness readings against spec.
+
+    A single gauge reading proves nothing about a zone; the
+    mean, the minimum, and the share below specification
+    together decide whether the film that was paid for is the
+    film that is on the steel.
+    """
+    specified = require_positive(specified_um, "specified_um", max_value=2_000.0)
+    readings = validated_readings(readings_um, "readings_um", low=0.0, high=3_000.0)
+    summary = reading_summary(readings)
+    below = sum(1 for reading in readings if reading < specified)
+    below_floor = sum(1 for reading in readings if reading < DFT_MINIMUM_SHARE * specified)
+    if summary["mean"] < specified or below_floor:
+        state = "reject"
+    elif below / len(readings) > DFT_BELOW_SPEC_SHARE:
+        state = "marginal"
+    else:
+        state = "accept"
+    return {
+        "readings": summary["readings"],
+        "specified_um": specified,
+        "mean_um": summary["mean"],
+        "minimum_um": summary["minimum"],
+        "maximum_um": summary["maximum"],
+        "std_dev_um": summary["std_dev"],
+        "below_spec": below,
+        "below_floor": below_floor,
+        "state": state,
+    }
+
+
+# Pull-off adhesion below this, MPa, means the coating system
+# is leaving the steel whatever its thickness readings say.
+ADHESION_MINIMUM_MPA = 5.0
+
+
+def adhesion_assessment(readings_mpa: list[float]) -> dict[str, Any]:
+    """Judge pull-off adhesion readings against the minimum.
+
+    Thickness without adhesion is a film waiting to sheet
+    off; the minimum reading governs because failure starts
+    at the weakest dolly, not the average one.
+    """
+    readings = validated_readings(readings_mpa, "readings_mpa", low=0.0, high=50.0)
+    summary = reading_summary(readings)
+    state = utilisation_state(
+        ADHESION_MINIMUM_MPA / float(summary["minimum"]) if summary["minimum"] else float("inf"),
+        over_state="adhesion_failed",
+        low_margin_state="adhesion_marginal",
+        alert=ADHESION_MINIMUM_MPA / (ADHESION_MINIMUM_MPA * 1.25),
+    )
+    return {
+        "readings": summary["readings"],
+        "mean_mpa": summary["mean"],
+        "minimum_mpa": summary["minimum"],
+        "state": state,
+    }

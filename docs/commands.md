@@ -52,15 +52,15 @@ conflict, invalid state), 2 unusable input or environment.
 - `performance contractors|inspectors|bridge-cost`.
 - `analytics recurrence|estimates|condition-trend|ageing|closure-impact`.
 - `report summary|condition|health|audit`.
-- `calc wind|thermal|ice|navigation|pedestrian|seismic|freeboard|durability`
-  — screening calculations over stated inputs, not stored rows:
-  wind pressure, vortex lock-in and flutter margin; thermal travel
-  against joint capacity; ice thrust and waterline abrasion;
-  navigation clearance, channel fit and vessel impact; pedestrian
-  crowd vibration; seismic spectrum, base shear, ductility and
-  seat width; flood freeboard after blockage afflux; and years
-  until carbonation or chlorides depassivate the reinforcement.
-  A calculation never mutates the register it screens for.
+- `calc <name>` — screening calculations over stated inputs, not
+  stored rows: wind, thermal, ice, navigation, pedestrian,
+  seismic, freeboard, durability, prestress, geometry, lightning,
+  collision, corrosion, concrete, snow, spectrum, waterproofing,
+  rating, slab, arch, suspension, foundation, scour, retaining,
+  approach, expansion, grout, anchorage, parapet, crack,
+  shear, flexure, column, deflection, and distribution.
+  Each states its factors and names the binding failure
+  mode; calculations never mutate the registers they screen.
 
 ## Component registers
 
@@ -113,9 +113,14 @@ conflict, invalid state), 2 unusable input or environment.
   — plant drying enclosed steel, relative humidity against the
   target for the protected space, corrosion risk above sixty
   percent, downtime reliability, and the renewal programme.
-- `component attention|cashflow|trend` — urgent components across all
-  registers, combined renewal cashflow, and reading-trend projection
-  to each register's alert threshold.
+- `access add|reading|list|assess|attention|programme|status` —
+  underbridge units and gantries, proof load against rated load,
+  deflection against reach, corrosion grounding, and renewal.
+- `component attention|risk|cashflow|trend|crossings` — urgent
+  components across all registers, bridges ranked by weighted
+  component risk, combined renewal cashflow across every register
+  programme, reading-trend projection to each register's alert
+  threshold, and fleet threshold crossings inside a horizon.
 - `planning allocate --budget <amount>` — exact budget allocation over
   draft work orders.
 

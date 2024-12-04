@@ -84,7 +84,7 @@ spanmark --db bridges.db report health 1
 | `compare` / `cost` | bridge comparison; inspection cost |
 | `history` / `outlook` | element timeline; budget outlook |
 | `joint` / `bearing` | expansion-joint gaps; bearing offsets and replacement |
-| `coating` / `component` | coating breakdown and recoats; component attention, cashflow, trends |
+| `coating` / `component` | coating breakdown and recoats; component attention, risk ranking, cashflow, trends |
 | `drainage` / `barrier` | deck drainage vs design storm; barrier containment and impacts |
 | `cable` | stay-cable tension drift, broken wires, fan load by plane |
 | `fatigue` / `cathodic` | fatigue detail life and crack growth; cathodic potentials and anode renewal |
@@ -97,7 +97,8 @@ spanmark --db bridges.db report health 1
 | `sensor` | monitoring sensor calibration, battery, completeness, drift |
 | `lighting` | deck lighting lux surveys, uniformity, outages, relamp programme |
 | `dehumidification` | enclosed-space humidity against target, corrosion risk, plant renewal |
-| `calc` | screening calculations: wind, thermal, ice, navigation, pedestrian, seismic, freeboard, durability |
+| `access` | underbridge unit proof load, deflection, corrosion grounding, renewal |
+| `calc` | screening calculations: wind, thermal, ice, navigation, pedestrian, seismic, freeboard, durability, prestress, geometry, lightning, collision, corrosion, concrete, snow, spectrum, waterproofing, rating, slab, arch, suspension, foundation, scour, retaining, approach, expansion, grout, anchorage, parapet, crack, shear, flexure, column, deflection, distribution |
 
 Run `spanmark <group> <command> --help` for exact flags.
 

@@ -147,6 +147,37 @@ def programme_summary(
     }
 
 
+def due_programme(
+    assessed: list[dict[str, Any]],
+    *,
+    as_of: str,
+    horizon_years: int,
+    remaining_key: str,
+    due_key: str,
+    cents_key: str,
+    summary_key: str,
+    failed_states: tuple[str, ...] = (),
+    sort_key: str = "bridge_code",
+) -> dict[str, Any]:
+    """Programme from assessed rows carrying remaining days.
+
+    Some registers assess every row first and only then ask
+    which fall due inside the horizon; that filter, sort, and
+    costing is identical wherever it appears, so it lives here
+    and each register states only its vocabulary. A failed
+    state enters at once whatever its remaining days say.
+    """
+    horizon_years = require_horizon_years(horizon_years)
+    due = [
+        row
+        for row in assessed
+        if row["state"] in failed_states or int(row[remaining_key]) <= horizon_years * 366
+    ]
+    due.sort(key=lambda row: (str(row[due_key]), row[sort_key]))
+    total, by_year = costed_by_year(due, due_key, cents_key)
+    return programme_summary(as_of, horizon_years, summary_key, due, total, by_year)
+
+
 def register_programme(
     rows: list[dict[str, Any]],
     *,
@@ -186,3 +217,41 @@ def register_programme(
     items.sort(key=lambda item: (str(item[due_key]), int(item[id_key])))
     total, by_year = costed_by_year(items, due_key, cents_key)
     return programme_summary(as_of, horizon_years, summary_key, items, total, by_year)
+
+
+def renewal_programme_for(
+    store: Store,
+    latest_sql: str,
+    *,
+    as_of: str,
+    horizon_years: int,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    failed_states: tuple[str, ...],
+    due_key: str,
+    cents_key: str,
+    cost_field: str,
+    id_key: str,
+    summary_key: str,
+    start_field: str = "installed_on",
+) -> dict[str, Any]:
+    """Renewal programme for a register priced by a stored cost field.
+
+    Most registers carry their renewal price on the row and age
+    from installation over a stated design life; only the failed
+    states and answer vocabulary differ, so those are the only
+    things each register states at its programme call site.
+    """
+    return register_programme(
+        store.fetch_all(latest_sql, (None, None)),
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=assess,
+        failed_states=failed_states,
+        start_field=start_field,
+        life_field="design_life_years",
+        due_key=due_key,
+        cents_key=cents_key,
+        cost_cents=lambda row: int(row[cost_field]),
+        id_key=id_key,
+        summary_key=summary_key,
+    )

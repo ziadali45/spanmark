@@ -13,12 +13,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
     attention_on,
     component_values,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
@@ -26,12 +28,12 @@ from spanmark.registers import (
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 SENSOR_TYPES = (
@@ -73,14 +75,14 @@ def register_sensor(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         sensor_type=require_choice(sensor_type, "sensor_type", SENSOR_TYPES),
         sampling_hz=require_positive(sampling_hz, "sampling_hz", max_value=10_000.0),
         calibration_interval_months=require_int_range(
             calibration_interval_months, "calibration_interval_months", 1, 120
         ),
         last_calibrated_on=parse_date(last_calibrated_on, "last_calibrated_on").isoformat(),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return store.create_on_bridge("sensors", values, actor, "sensor", label="sensor")
 
@@ -124,20 +126,9 @@ def transition_sensor(store: Store, *, actor: str, sensor_id: int, status: str) 
     return transition_register(store, _SPEC, sensor_id, actor, status)
 
 
-_LATEST_HEALTH_SQL = """
-SELECT s.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.battery_pct AS battery_pct,
-       r.completeness_pct AS completeness_pct, r.drift_pct AS drift_pct
-FROM sensors s
-JOIN bridges b ON b.id = s.bridge_id
-LEFT JOIN sensor_readings r ON r.id = (
-    SELECT r2.id FROM sensor_readings r2
-    WHERE r2.sensor_id = s.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_HEALTH_SQL = latest_reading_sql(
+    _SPEC, "sensor_id", ("battery_pct", "completeness_pct", "drift_pct")
 )
-WHERE s.status = 'in_service' AND (? IS NULL OR s.id = ?)
-ORDER BY b.code, s.code
-"""
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -152,18 +143,14 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     else:
         completeness = float(row["completeness_pct"])
         drift = float(row["drift_pct"])
-    if calibration_overdue_days > 0:
-        state = "calibration_overdue"
-    elif battery is None:
-        state = "no_reading"
-    elif float(battery) < BATTERY_ALERT_PCT:
-        state = "battery_low"
-    elif completeness is not None and completeness < COMPLETENESS_ALERT_PCT:
-        state = "data_gaps"
-    elif drift is not None and abs(drift) > DRIFT_ALERT_PCT:
-        state = "drift_alert"
-    else:
-        state = "healthy"
+    state = first_failure_state(
+        (calibration_overdue_days > 0, "calibration_overdue"),
+        (battery is None, "no_reading"),
+        (battery is not None and float(battery) < BATTERY_ALERT_PCT, "battery_low"),
+        (completeness is not None and completeness < COMPLETENESS_ALERT_PCT, "data_gaps"),
+        (drift is not None and abs(drift) > DRIFT_ALERT_PCT, "drift_alert"),
+        ok_state="healthy",
+    )
     assessed = assessed_identity(row, "sensor_id", "sensor_type")
     assessed.update(
         {
@@ -198,3 +185,56 @@ def sensor_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         healthy_states=("healthy", "no_reading"),
         sort_key=lambda row: (-int(row["calibration_overdue_days"]), int(row["sensor_id"])),
     )
+
+
+def drift_corrected_reading(
+    *,
+    reading: float,
+    drift_pct: float,
+    months_since_calibration: float,
+    calibration_interval_months: int,
+) -> dict[str, Any]:
+    """Correct a reading for drift accrued since calibration.
+
+    Drift is measured at health checks as a share of reading;
+    between calibrations it accrues roughly linearly, so a
+    reading taken halfway through the interval carries half
+    the drift a reading at the due date would. Past the due
+    date the correction itself is untrustworthy and says so.
+    """
+    value = require_finite_range(reading, "reading", -1_000_000.0, 1_000_000.0)
+    drift = require_finite_range(drift_pct, "drift_pct", -50.0, 50.0)
+    months = require_finite_range(months_since_calibration, "months_since_calibration", 0.0, 240.0)
+    interval = require_int_range(calibration_interval_months, "calibration_interval_months", 1, 120)
+    accrued_pct = drift * min(months / interval, 1.0)
+    corrected = value / (1.0 + accrued_pct / 100.0)
+    return {
+        "reading": value,
+        "accrued_drift_pct": round(accrued_pct, 4),
+        "corrected_reading": round(corrected, 4),
+        "calibration_overdue": months > interval,
+        "trustworthy": months <= interval and abs(accrued_pct) <= DRIFT_ALERT_PCT,
+    }
+
+
+def battery_life_days(
+    *,
+    capacity_mah: float,
+    sleep_current_ma: float,
+    sample_current_ma: float,
+    sample_seconds_per_hour: float,
+) -> float:
+    """Battery life from sleep and sampling duty cycle.
+
+    A sensor that samples often and transmits far dies young;
+    the duty cycle arithmetic decides whether the battery
+    outlasts the calibration interval or the other way round.
+    """
+    capacity = require_positive(capacity_mah, "capacity_mah", max_value=1_000_000.0)
+    sleep = require_finite_range(sleep_current_ma, "sleep_current_ma", 0.0, 1_000.0)
+    sample = require_finite_range(sample_current_ma, "sample_current_ma", 0.0, 10_000.0)
+    seconds = require_finite_range(sample_seconds_per_hour, "sample_seconds_per_hour", 0.0, 3600.0)
+    average_ma = sleep + (sample - sleep) * seconds / 3600.0
+    if average_ma <= 0:
+        raise ValidationError("average current must be positive")
+    return round(capacity / (average_ma * 24.0), 2)

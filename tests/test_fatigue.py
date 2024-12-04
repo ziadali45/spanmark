@@ -117,3 +117,25 @@ def test_duplicate_code_bad_category_and_retirement(store: Store) -> None:
     with pytest.raises(ValidationError, match="fatigue detail is replaced, not in service"):
         _crack(store, detail_id, "2026-01-02", 5.0)
     assert [row["code"] for row in fatigue.list_details(store, bridge_id)] == ["F1"]
+
+
+def test_miner_damage_spectrum() -> None:
+    # Category D: A=22e8, limit 48. At 100 MPa allowable is
+    # 22e8/1e6 = 2200 cycles; 110 cycles a year is 0.05 damage.
+    # The 40 MPa band is below the limit and does no damage.
+    result = fatigue.miner_damage("D", [(100.0, 110.0), (40.0, 1_000_000.0)])
+    assert result["damage_per_year"] == pytest.approx(0.05)
+    assert result["remaining_life_years"] == pytest.approx(20.0)
+    assert result["bands"][1]["allowable_cycles"] is None
+    with pytest.raises(ValidationError, match="at least one stress band"):
+        fatigue.miner_damage("D", [])
+
+
+def test_paris_crack_growth() -> None:
+    intensity = fatigue.stress_intensity_mpa_sqrt_m(stress_range_mpa=100.0, crack_length_mm=10.0)
+    # 1.12 * 100 * sqrt(pi * 0.01) = 19.85.
+    assert intensity == pytest.approx(19.85, abs=0.05)
+    growth = fatigue.crack_growth_mm_per_year(
+        stress_range_mpa=100.0, crack_length_mm=10.0, cycles_per_year=100_000.0
+    )
+    assert growth == pytest.approx(2.35, abs=0.1)

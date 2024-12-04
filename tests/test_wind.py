@@ -77,3 +77,25 @@ def test_wind_assessment_states() -> None:
     assert stiff["state"] == "acceptable"
     assert stiff["flutter_margin"] == pytest.approx(2.25)
     assert stiff["lock_in_speed_m_s"] == pytest.approx(60.0)
+
+
+def test_buffeting_gust_load() -> None:
+    assert wind.turbulence_intensity(mean_speed_m_s=20.0, gust_speed_m_s_value=28.0) == 0.4
+    result = wind.buffeting_assessment(
+        mean_speed_m_s=20.0,
+        gust_speed_m_s_value=28.0,
+        deck_depth_m=3.0,
+        drag_coefficient=1.3,
+        design_load_kn_per_m=2.0,
+    )
+    # Gust pressure at 28 m/s over 3 m at Cd 1.3: about 1.87 kN/m.
+    assert result["gust_load_kn_per_m"] == pytest.approx(1.87, abs=0.05)
+    assert result["state"] == "gust_margin_low"
+
+
+def test_traffic_restriction_bands() -> None:
+    assert wind.traffic_restriction_assessment(gust_speed_m_s=15.0)["state"] == "open"
+    restricted = wind.traffic_restriction_assessment(gust_speed_m_s=25.0)
+    assert restricted["state"] == "restrict_high_sided"
+    closed = wind.traffic_restriction_assessment(gust_speed_m_s=35.0)
+    assert closed["state"] == "close_all_traffic"

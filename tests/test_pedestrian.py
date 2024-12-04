@@ -58,3 +58,15 @@ def test_pedestrian_assessment_states() -> None:
     assert stiff["state"] == "acceptable"
     lateral = _assess(lateral_frequency_hz=0.8)
     assert lateral["state"] == "lateral_synchronisation_risk"
+
+
+def test_crowd_density_classes() -> None:
+    result = pedestrian.crowd_density_assessment(
+        deck_length_m=100.0, deck_width_m=4.0, people_count=200
+    )
+    assert result["density_per_m2"] == 0.5
+    assert result["state"] == "comfortable"
+    crush = pedestrian.crowd_density_assessment(
+        deck_length_m=100.0, deck_width_m=4.0, people_count=1000
+    )
+    assert crush["state"] == "crush_risk"

@@ -1,0 +1,82 @@
+"""Deck waterproofing: the membrane under the surfacing.
+
+Waterproofing is the layer nobody sees until it fails, by
+which time chlorides have had years with the deck steel.
+Its life is set by temperature cycling, traffic shear through
+the surfacing, and the quality of the laps. These planning
+calculations screen membrane selection and renewal timing.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from spanmark.drainage import orifice_flow_l_s
+from spanmark.validation import first_failure_state, require_choice, require_finite_range
+
+# Design life by membrane class, years, under trafficked
+# surfacing with sound laps and drainage.
+MEMBRANE_LIFE_YEARS = {
+    "bituminous_sheet": 25.0,
+    "liquid_applied": 20.0,
+    "spray_applied": 30.0,
+    "mastic_asphalt": 35.0,
+}
+# Lap defect rate above which workmanship, not material, is
+# the life-limiting factor, defects per 100 m of lap.
+LAP_DEFECT_ALERT = 2.0
+
+
+def membrane_remaining_life_years(
+    *,
+    membrane_class: str,
+    age_years: float,
+    lap_defects_per_100m: float,
+) -> dict[str, Any]:
+    """Remaining waterproofing life from age and lap quality.
+
+    Defective laps shorten life in proportion: each defect is
+    a door for water, and the membrane is only as old as its
+    worst lap lets it be.
+    """
+    require_choice(membrane_class, "membrane_class", MEMBRANE_LIFE_YEARS)
+    age = require_finite_range(age_years, "age_years", 0.0, 100.0)
+    defects = require_finite_range(lap_defects_per_100m, "lap_defects_per_100m", 0.0, 100.0)
+    design_life = MEMBRANE_LIFE_YEARS[membrane_class]
+    defect_factor = 1.0 / (1.0 + 0.25 * defects)
+    effective_life = design_life * defect_factor
+    remaining = round(effective_life - age, 2)
+    state = first_failure_state(
+        (remaining <= 0, "renewal_overdue"),
+        (defects > LAP_DEFECT_ALERT, "workmanship_limited"),
+        (remaining <= 5.0, "renewal_due_soon"),
+    )
+    return {
+        "membrane_class": membrane_class,
+        "design_life_years": design_life,
+        "effective_life_years": round(effective_life, 2),
+        "remaining_life_years": remaining,
+        "state": state,
+    }
+
+
+def leakage_litres_per_day(
+    *,
+    defect_area_mm2: float,
+    ponding_head_mm: float,
+    discharge_coefficient: float = 0.6,
+) -> float:
+    """Water leaking through a membrane defect under ponding.
+
+    Orifice flow through the hole: a pinhole under a ponded
+    deck passes litres a day onto the steel, every day it
+    rains, which is why lap testing matters more than the
+    membrane brand.
+    """
+    area = require_finite_range(defect_area_mm2, "defect_area_mm2", 0.0, 1_000_000.0)
+    litres_per_second = orifice_flow_l_s(
+        area_m2=area / 1_000_000.0,
+        head_mm=ponding_head_mm,
+        discharge_coefficient=discharge_coefficient,
+    )
+    return round(litres_per_second * 86_400.0, 2)

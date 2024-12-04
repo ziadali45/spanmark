@@ -18,18 +18,19 @@ from spanmark.registers import (
     assessed_identity,
     attention_summary,
     component_values,
+    create_component,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
+    first_failure_state,
     require_choice,
     require_finite_range,
     require_positive,
-    require_text,
 )
 
 DEVICE_TYPES = (
@@ -63,7 +64,8 @@ def register_device(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         device_type=require_choice(device_type, "device_type", DEVICE_TYPES),
         design_displacement_mm=require_positive(
             design_displacement_mm, "design_displacement_mm", max_value=5000.0
@@ -72,11 +74,8 @@ def register_device(
             force_capacity_kn, "force_capacity_kn", max_value=100_000.0
         ),
         gap_mm=require_finite_range(gap_mm, "gap_mm", 0.0, 1000.0),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
-    return store.create_on_bridge(
-        "seismic_devices", values, actor, "seismic_device", label="seismic device"
-    )
+    return create_component(store, _SPEC, values, actor)
 
 
 def record_movement(
@@ -117,20 +116,7 @@ def transition_device(store: Store, *, actor: str, device_id: int, status: str) 
     return transition_register(store, _SPEC, device_id, actor, status)
 
 
-_LATEST_MOVEMENT_SQL = """
-SELECT sd.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.displacement_mm AS displacement_mm,
-       r.force_kn AS force_kn
-FROM seismic_devices sd
-JOIN bridges b ON b.id = sd.bridge_id
-LEFT JOIN seismic_readings r ON r.id = (
-    SELECT r2.id FROM seismic_readings r2
-    WHERE r2.device_id = sd.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
-)
-WHERE sd.status = 'in_service' AND (? IS NULL OR sd.id = ?)
-ORDER BY b.code, sd.code
-"""
+_LATEST_MOVEMENT_SQL = latest_reading_sql(_SPEC, "device_id", ("displacement_mm", "force_kn"))
 
 
 def _assess(row: dict[str, Any]) -> dict[str, Any]:
@@ -143,14 +129,12 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         utilisation = None
     else:
         utilisation = max(abs(displacement) / design, force / capacity)
-        if utilisation > 1.0:
-            state = "over_capacity"
-        elif utilisation >= HIGH_UTILISATION:
-            state = "high_utilisation"
-        elif abs(displacement) > float(row["gap_mm"]):
-            state = "engaged"
-        else:
-            state = "within_gap"
+        state = first_failure_state(
+            (utilisation > 1.0, "over_capacity"),
+            (utilisation >= HIGH_UTILISATION, "high_utilisation"),
+            (abs(displacement) > float(row["gap_mm"]), "engaged"),
+            ok_state="within_gap",
+        )
     assessed = assessed_identity(row, "device_id", "device_type")
     assessed.update(
         {

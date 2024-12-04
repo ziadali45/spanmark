@@ -9,12 +9,17 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Collection
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from spanmark.errors import ValidationError
 
 _CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+# Standard gravity, shared by every screening calculation so
+# wind, water, road, and seismic arithmetic cannot drift apart.
+GRAVITY_M_S2 = 9.81
 
 
 def require_text(value: str, field: str, *, max_length: int = 200) -> str:
@@ -48,13 +53,14 @@ def require_actor(value: str) -> str:
     return require_text(value, "actor", max_length=120)
 
 
-def require_choice(value: str, field: str, choices: tuple[str, ...]) -> str:
+def require_choice(value: str, field: str, choices: Collection[str]) -> str:
+    """Validate against a tuple of choices or a lookup table's keys."""
     if value not in choices:
         raise ValidationError(f"{field} must be one of: {', '.join(choices)}")
     return value
 
 
-def optional_choice(value: str | None, field: str, choices: tuple[str, ...]) -> str | None:
+def optional_choice(value: str | None, field: str, choices: Collection[str]) -> str | None:
     """Validate an optional filter value; None means unfiltered."""
     return None if value is None else require_choice(value, field, choices)
 
@@ -168,3 +174,102 @@ def require_finite_range(value: float, field: str, low: float, high: float) -> f
     if not math.isfinite(number) or number < low or number > high:
         raise ValidationError(f"{field} must be between {low:g} and {high:g}")
     return number
+
+
+def utilisation_state(
+    utilisation: float,
+    *,
+    over_state: str,
+    low_margin_state: str = "margin_low",
+    ok_state: str = "acceptable",
+    alert: float = 0.85,
+    limit: float = 1.0,
+) -> str:
+    """Three-band screening state from a utilisation ratio.
+
+    Over the limit is the named failure, over the alert share
+    is low margin, otherwise acceptable. One definition so
+    every screening module bands demand the same way.
+    """
+    if utilisation > limit:
+        return over_state
+    if utilisation > alert:
+        return low_margin_state
+    return ok_state
+
+
+def paired_state(
+    first_ok: bool,
+    second_ok: bool,
+    *,
+    both_deficient_state: str,
+    first_deficient_state: str,
+    second_deficient_state: str,
+) -> str:
+    """State naming which of two checks binds, or both, or neither.
+
+    Paired screenings (barrier and pier, sight and curve)
+    have different remedies per failure, so the state names
+    the binding check instead of merging into one verdict.
+    """
+    if first_ok and second_ok:
+        return "acceptable"
+    if not first_ok and not second_ok:
+        return both_deficient_state
+    if not first_ok:
+        return first_deficient_state
+    return second_deficient_state
+
+
+def deviation_state(
+    deviation_pct: float,
+    *,
+    tolerance_pct: float,
+    low_state: str,
+    high_state: str,
+    ok_state: str = "acceptable",
+) -> str:
+    """Band a signed deviation against a symmetric tolerance.
+
+    Short and long, under and over: the sign names the
+    failure mode, the tolerance names how much is noise.
+    """
+    if deviation_pct < -tolerance_pct:
+        return low_state
+    if deviation_pct > tolerance_pct:
+        return high_state
+    return ok_state
+
+
+def cylindrical_area_m2(*, diameter_m: float, length_m: float) -> float:
+    """Wall area of a cylinder: pile shaft, anchor bond, borehole.
+
+    Bond and friction capacities are a stress over this area;
+    one definition so every buried cylinder is measured alike.
+    """
+    diameter = require_positive(diameter_m, "diameter_m", max_value=100.0)
+    length = require_positive(length_m, "length_m", max_value=1_000.0)
+    return math.pi * diameter * length
+
+
+def kmh_to_m_s(speed_kmh: float) -> float:
+    """Kilometres per hour to metres per second, one definition."""
+    return speed_kmh / 3.6
+
+
+def circle_area(diameter: float) -> float:
+    """Area of a circle from its diameter, in square units."""
+    return math.pi * diameter**2 / 4.0
+
+
+def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:
+    """First failing check's state, else the ok state.
+
+    Screening assessments judge several failure modes in a
+    stated priority order; the order is the caller's, the
+    selection arithmetic lives here once.
+    """
+    for failed, state in checks:
+        if failed:
+            return state
+    return ok_state

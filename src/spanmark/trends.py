@@ -18,7 +18,7 @@ from typing import Any
 from spanmark import joints
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import parse_date, require_choice
 
 # Reading series per register: parent table, readings table, the
 # foreign key, the measured column, and the alert threshold the
@@ -30,6 +30,16 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
     "drainage": ("drainage_assets", "drainage_readings", "drainage_id", "blockage_pct", 40.0),
     "cable": ("stay_cables", "cable_readings", "cable_id", "tension_kn", 0.0),
     "lighting": ("lighting_units", "lighting_readings", "unit_id", "average_lux", 0.0),
+    "dehumidification": (
+        "dehumidification_systems",
+        "dehumidification_readings",
+        "system_id",
+        "relative_humidity_pct",
+        0.0,
+    ),
+    # Access corrosion creeps toward the share that grounds the
+    # unit, so its series aims at that fixed threshold.
+    "access": ("access_units", "access_readings", "unit_id", "corrosion_pct", 10.0),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
 # A fit needs at least three readings spread over a month before a
@@ -55,6 +65,22 @@ def least_squares(points: list[tuple[float, float]]) -> tuple[float, float, floa
     intercept = mean_y - slope * mean_x
     rmse = math.sqrt(sum((y - (intercept + slope * x)) ** 2 for x, y in points) / count)
     return slope, intercept, rmse
+
+
+def fit_r_squared(points: list[tuple[float, float]], slope: float, intercept: float) -> float:
+    """Share of variance the fitted line explains, 0 to 1.
+
+    A flat series has no variance to explain; a line through it
+    is a perfect description, so it reports 1 rather than
+    dividing by zero. A noisy series reports low, warning the
+    reader that the crossing date rests on a weak fit.
+    """
+    mean_y = sum(y for _, y in points) / len(points)
+    total = sum((y - mean_y) ** 2 for _, y in points)
+    if total == 0:
+        return 1.0
+    residual = sum((y - (intercept + slope * x)) ** 2 for x, y in points)
+    return max(0.0, 1.0 - residual / total)
 
 
 def _series_points(
@@ -87,6 +113,12 @@ def _series_points(
         # series aims at that unit's own required value.
         unit = store.require_row("lighting_units", component_id)
         threshold = float(unit["required_lux"])
+    if register == "dehumidification":
+        # Humidity creeps up as plant capacity fades; the series
+        # aims at the target stated for that protected space, so a
+        # crossing date is when the space stops being held dry.
+        system = store.require_row("dehumidification_systems", component_id)
+        threshold = float(system["target_rh_pct"])
     return points, threshold
 
 
@@ -126,8 +158,7 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
     reports the crossing as reached. Short or single-month series
     are reported as insufficient rather than fitted.
     """
-    if register not in REGISTERS:
-        raise ValidationError(f"register must be one of: {', '.join(REGISTERS)}")
+    require_choice(register, "register", REGISTERS)
     points, threshold = _series_points(store, register, component_id)
     result: dict[str, Any] = {
         "register": register,
@@ -144,6 +175,7 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
                 "state": "insufficient_data",
                 "slope_per_year": None,
                 "rmse": None,
+                "r_squared": None,
                 "crossing_on": None,
             }
         )
@@ -156,6 +188,7 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
         {
             "slope_per_year": round(slope * 365.25, 4),
             "rmse": round(rmse, 4),
+            "r_squared": round(fit_r_squared(xy, slope, intercept), 4),
             "fitted_latest": round(latest_fit, 4),
         }
     )
@@ -168,7 +201,85 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
     elif moving_toward:
         days_to_cross = (threshold - intercept) / slope
         crossing = origin + timedelta(days=math.ceil(days_to_cross))
-        result.update({"state": "approaching", "crossing_on": crossing.isoformat()})
+        # The residual spread shifts the crossing by rmse/|slope|
+        # days either way; reporting that window keeps a noisy
+        # fit from reading as a precise date.
+        window_days = math.ceil(rmse / abs(slope)) if slope else 0
+        result.update(
+            {
+                "state": "approaching",
+                "crossing_on": crossing.isoformat(),
+                "crossing_earliest_on": (crossing - timedelta(days=window_days)).isoformat(),
+                "crossing_latest_on": (crossing + timedelta(days=window_days)).isoformat(),
+            }
+        )
     else:
         result.update({"state": "stable_or_improving", "crossing_on": None})
     return result
+
+
+def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Components projected to cross their alert threshold in time.
+
+    One trend answers for one component; planning needs the
+    fleet view: every in-service component whose fitted series
+    reaches its register threshold inside the horizon, soonest
+    first, with the already-crossed separated from the merely
+    approaching so overdue work is not hidden inside forecasts.
+    Components with too little history are counted, not fitted,
+    because a crossing date invented from two readings would
+    schedule real money on noise.
+    """
+    if horizon_years < 1 or horizon_years > 50:
+        raise ValidationError("horizon_years must be between 1 and 50")
+    start = parse_date(as_of, "as_of")
+    horizon_end = start.replace(year=start.year + horizon_years)
+    parents = {name: spec[0] for name, spec in _SERIES.items()}
+    parents["joint"] = "expansion_joints"
+    crossings: list[dict[str, Any]] = []
+    checked = 0
+    insufficient = 0
+    for register in REGISTERS:
+        rows = store.fetch_all(
+            f"SELECT id, code, bridge_id FROM {parents[register]} "
+            "WHERE status = 'in_service' ORDER BY id"
+        )
+        for row in rows:
+            checked += 1
+            trend = component_trend(store, register, int(row["id"]))
+            if trend["state"] == "insufficient_data":
+                insufficient += 1
+                continue
+            crossing_on = trend["crossing_on"]
+            if crossing_on is None or str(crossing_on) > horizon_end.isoformat():
+                continue
+            crossings.append(
+                {
+                    "register": register,
+                    "component_id": int(row["id"]),
+                    "code": row["code"],
+                    "bridge_id": int(row["bridge_id"]),
+                    "state": trend["state"],
+                    "crossing_on": crossing_on,
+                    "threshold": trend["threshold"],
+                    "latest_value": trend["latest_value"],
+                    "slope_per_year": trend["slope_per_year"],
+                }
+            )
+    crossings.sort(
+        key=lambda item: (str(item["crossing_on"]), item["register"], item["component_id"])
+    )
+    by_register: dict[str, int] = {}
+    for item in crossings:
+        by_register[item["register"]] = by_register.get(item["register"], 0) + 1
+    return {
+        "as_of": as_of,
+        "horizon_years": horizon_years,
+        "horizon_end": horizon_end.isoformat(),
+        "components_checked": checked,
+        "insufficient_data": insufficient,
+        "crossings_due": len(crossings),
+        "already_crossed": sum(1 for item in crossings if item["state"] == "threshold_reached"),
+        "by_register": by_register,
+        "items": crossings,
+    }

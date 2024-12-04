@@ -39,6 +39,18 @@ Full closures cannot overlap any other closure on the same bridge.
 `planning calendar` shows the window; move the new closure or
 cancel the conflicting planned closure first.
 
+## A component register shows urgent states
+
+`component attention --as-of <today>` lists every urgent
+component across the eighteen registers; `component risk`
+ranks bridges by severity-weighted urgency. An urgent state
+is judged from the latest reading, so first check the reading
+is current (`component trend <register> <id>` shows the
+series), then the component's own assess command for the
+binding number. Renewal timing and cost come from
+`component cashflow`; screening questions over stated inputs
+belong to `calc <name>`, which never mutates the register.
+
 ## Database file problems
 
 - The database and backups are mode `0600`. If another user cannot
