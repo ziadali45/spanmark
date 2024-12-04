@@ -74,16 +74,22 @@ def forward_register_add(
     name: str,
     function: Callable[..., Any],
     *fields: str,
+    place: str = "location",
+    dated: str = "installed_on",
     cents: dict[str, str] | None = None,
     **renames: str,
 ) -> None:
-    """Forward a component-register add: actor, bridge, condition.
+    """Forward a component-register add with its shared fields.
 
-    Every register creation carries those three plus its own fields,
-    so groups state only what differs. Keyword order is irrelevant
-    to the domain call, which is what makes one shape serve all.
+    Every register creation carries actor, bridge, code, a place,
+    an installation day, and condition plus its own fields, so
+    groups state only what differs; registers that name their
+    place or day differently (a coating zone, a grouted tendon)
+    pass those names instead. Keyword order is irrelevant to
+    the domain call, which is what makes one shape serve all.
     """
-    forward(name, function, "actor", "bridge_id", *fields, "condition", cents=cents, **renames)
+    shared = ("actor", "bridge_id", "code", place, dated, "condition")
+    forward(name, function, *shared, *fields, cents=cents, **renames)
 
 
 def forward_register_reading(
@@ -234,10 +240,27 @@ def _status_leaf(group: Subparsers, command: str, id_name: str, statuses: tuple[
 # one component, and attention/programme views are dated. Declaring
 # each shape once keeps a flag change from landing in one register
 # and missing the others.
-def _add_leaf(group: Subparsers, command: str) -> argparse.ArgumentParser:
-    """Register-add leaf: every component is added to one bridge."""
+def _add_leaf(
+    group: Subparsers,
+    command: str,
+    *,
+    place: str | None = "--location",
+    dated: str = "--installed-on",
+    extra: tuple[str, ...] = (),
+) -> argparse.ArgumentParser:
+    """Register-add leaf with the flags every component carries.
+
+    A component is added to one bridge under a code, at a place,
+    from an installation day, with a condition grade; registers
+    that name their place or day differently pass those flags,
+    a barrier's place is a side choice declared by its group,
+    and extra required text (a renewal cost) rides along here
+    so the shared shape is stated once.
+    """
     add = _leaf(group, "add", command)
     _ids(add, "bridge_id")
+    _required(add, "--code", *([place] if place else []), dated, *extra)
+    _required_int(add, "--condition")
     return add
 
 
@@ -464,6 +487,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_registers.add_sensor_commands(subparsers)
     cli_registers.add_lighting_commands(subparsers)
     cli_registers.add_dehumidification_commands(subparsers)
+    cli_registers.add_access_commands(subparsers)
     cli_structural.add_barrier_commands(subparsers)
     cli_structural.add_cable_commands(subparsers)
     cli_structural.add_fatigue_commands(subparsers)

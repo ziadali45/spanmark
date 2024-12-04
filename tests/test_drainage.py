@@ -80,3 +80,27 @@ def test_drainage_validation_and_conflicts(store: Store) -> None:
             measured_by="sam",
         )
     assert [row["code"] for row in drainage.list_drainage(store, int(bridge["id"]))] == ["D-1"]
+
+
+def test_grate_capacity_and_ponding_inverse() -> None:
+    capacity = drainage.grate_capacity_l_s(grate_area_m2=0.1, ponding_depth_mm=25.0)
+    # 0.6 * 0.1 * sqrt(2*9.81*0.025) m3/s = 42.03 l/s.
+    assert capacity == pytest.approx(42.03, abs=0.05)
+    depth = drainage.ponding_depth_mm(flow_l_s=capacity, grate_area_m2=0.1)
+    assert depth == pytest.approx(25.0, abs=0.1)
+    assert drainage.grate_capacity_l_s(grate_area_m2=0.1, ponding_depth_mm=0.0) == 0.0
+
+
+def test_runoff_and_scupper_spacing() -> None:
+    # 50 mm/h on 2000 m2 at 0.95: about 26.4 l/s.
+    runoff = drainage.runoff_flow_l_s(rainfall_mm_per_hour=50.0, catchment_area_m2=2000.0)
+    assert runoff == pytest.approx(26.39, abs=0.05)
+    result = drainage.scupper_spacing_assessment(
+        deck_length_m=200.0,
+        deck_width_m=10.0,
+        rainfall_mm_per_hour=50.0,
+        scupper_capacity_l_s=10.0,
+        scupper_count=4,
+    )
+    assert result["spacing_m"] == 50.0
+    assert result["state"] == "acceptable"

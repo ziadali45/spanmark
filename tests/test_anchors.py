@@ -77,3 +77,17 @@ def test_registration_guards_and_retirement(store: Store) -> None:
     with pytest.raises(ValidationError, match="ground anchor is not in service"):
         anchors.anchor_assessment(store, anchor_id)
     assert [row["code"] for row in anchors.list_anchors(store, bridge_id)] == ["A1"]
+
+
+def test_bond_capacity_and_required_length() -> None:
+    capacity = anchors.bond_capacity_kn(
+        borehole_diameter_m=0.15, bonded_length_m=8.0, ground_class="rock"
+    )
+    # 800 kPa * pi * 0.15 * 8 / 2 = 1507.96 kN.
+    assert capacity == pytest.approx(1507.96, abs=0.1)
+    length = anchors.required_bonded_length_m(
+        working_load_kn=capacity, borehole_diameter_m=0.15, ground_class="rock"
+    )
+    assert length == pytest.approx(8.0, abs=0.01)
+    with pytest.raises(ValidationError, match="ground_class must be one of"):
+        anchors.bond_capacity_kn(borehole_diameter_m=0.15, bonded_length_m=8.0, ground_class="peat")

@@ -45,6 +45,20 @@ spanmark --db bridges.db planning burn --fiscal-year 2026 --as-of 2026-07-02
 Burn ratio compares budget utilisation with the share of the fiscal
 year elapsed; above 1.0 means spending ahead of pace.
 
+## Component attention
+
+```bash
+spanmark --db bridges.db component attention --as-of 2026-03-01
+spanmark --db bridges.db component risk --as-of 2026-03-01
+spanmark --db bridges.db component cashflow --as-of 2026-03-01 --horizon-years 10
+```
+
+Attention lists every register component in an urgent state;
+risk ranks bridges by severity-weighted urgent states; cashflow
+folds every renewal programme into cost by year. Screening
+calculations (`calc <name>`) answer one-off engineering
+questions over stated inputs without touching the register.
+
 ## Closures and permits
 
 A full closure needs a detour and cannot overlap any other closure

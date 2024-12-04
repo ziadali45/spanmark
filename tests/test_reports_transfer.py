@@ -83,7 +83,7 @@ def test_network_summary_counts(store: Store) -> None:
     assert summary["open_defects"] == 1
     assert summary["backlog_cents"] == 123_456
     assert summary["severity_1"] == 1
-    assert summary["n"] == 1
+    assert summary["overdue_inspections"] == 1
 
 
 def test_condition_shares_by_kind(store: Store) -> None:

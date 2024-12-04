@@ -13,22 +13,25 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
     component_values,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     transition_register,
 )
 from spanmark.registers import record_reading as _store_reading
 from spanmark.store import Store
+from spanmark.thermal import EXPANSION_PER_C
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
     require_positive,
-    require_text,
 )
 
 JOINT_TYPES = ("strip_seal", "modular", "finger", "sliding_plate", "asphaltic_plug", "open")
@@ -43,8 +46,9 @@ JOINT_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "removed": (),
 }
 REFERENCE_TEMPERATURE_C = 20.0
-# Thermal expansion coefficient for steel and concrete decks, per C.
-THERMAL_COEFFICIENT = 12e-6
+# Deck thermal coefficient, shared with the thermal module so
+# joint gaps and deck expansion cannot disagree.
+THERMAL_COEFFICIENT = EXPANSION_PER_C["steel"]
 # Margin to either end of the movement range that raises attention.
 MARGIN_ALERT_MM = 5.0
 STALE_READING_DAYS = 366
@@ -69,12 +73,12 @@ def register_joint(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         joint_type=require_choice(joint_type, "joint_type", JOINT_TYPES),
         movement_capacity_mm=require_positive(
             movement_capacity_mm, "movement_capacity_mm", max_value=2_000.0
         ),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return store.create_on_bridge(
         "expansion_joints", values, actor, "expansion_joint", label="joint"
@@ -120,6 +124,11 @@ def transition_joint(store: Store, *, actor: str, joint_id: int, status: str) ->
     )
 
 
+def _growth_mm(length_m: float, temperature_change_c: float) -> float:
+    """Deck length change over a temperature change, in mm."""
+    return THERMAL_COEFFICIENT * length_m * 1_000.0 * temperature_change_c
+
+
 def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float) -> float:
     """Gap corrected to the reference temperature.
 
@@ -127,10 +136,7 @@ def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float
     smaller than the reference gap by the thermal growth since the
     reference temperature; a cold deck has contracted away from it.
     """
-    growth_mm = (
-        THERMAL_COEFFICIENT * bridge_length_m * 1_000.0 * (temperature_c - REFERENCE_TEMPERATURE_C)
-    )
-    return round(gap_mm + growth_mm, 2)
+    return round(gap_mm + _growth_mm(bridge_length_m, temperature_c - REFERENCE_TEMPERATURE_C), 2)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -145,14 +151,12 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
     measured = parse_date(str(row["measured_on"]), "measured_on")
     age_days = (parse_date(as_of, "as_of") - measured).days
-    if reference <= MARGIN_ALERT_MM:
-        state = "closure_risk"
-    elif reference >= capacity - MARGIN_ALERT_MM:
-        state = "over_open"
-    elif age_days > STALE_READING_DAYS:
-        state = "stale_reading"
-    else:
-        state = "moving"
+    state = first_failure_state(
+        (reference <= MARGIN_ALERT_MM, "closure_risk"),
+        (reference >= capacity - MARGIN_ALERT_MM, "over_open"),
+        (age_days > STALE_READING_DAYS, "stale_reading"),
+        ok_state="moving",
+    )
     result.update(
         {
             "state": state,
@@ -168,20 +172,13 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     return result
 
 
-_LATEST_READING_SQL = """
-SELECT j.*, b.code AS bridge_code, b.length_m AS length_m,
-       r.measured_on AS measured_on, r.gap_mm AS gap_mm,
-       r.temperature_c AS temperature_c
-FROM expansion_joints j
-JOIN bridges b ON b.id = j.bridge_id
-LEFT JOIN joint_readings r ON r.id = (
-    SELECT r2.id FROM joint_readings r2
-    WHERE r2.joint_id = j.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_READING_SQL = latest_reading_sql(
+    _SPEC,
+    "joint_id",
+    ("gap_mm", "temperature_c"),
+    bridge_columns=("length_m",),
+    reading_date_alias="measured_on",
 )
-WHERE j.status = 'in_service' AND (? IS NULL OR j.id = ?)
-ORDER BY b.code, j.code
-"""
 
 
 def joint_assessment(store: Store, joint_id: int, *, as_of: str) -> dict[str, Any]:
@@ -194,3 +191,93 @@ def joints_needing_attention(store: Store, *, as_of: str) -> list[dict[str, Any]
     rows = store.fetch_all(_LATEST_READING_SQL, (None, None))
     assessed = [_assess(row, as_of) for row in rows]
     return [row for row in assessed if row["state"] != "moving"]
+
+
+def gap_at_temperature_mm(
+    reference_gap_mm_value: float, temperature_c: float, bridge_length_m: float
+) -> float:
+    """Gap expected at a temperature, from the reference gap.
+
+    The inverse of the reading correction, used to preset a
+    joint on installation day: set the gap the deck temperature
+    that morning dictates, not the reference figure on the
+    drawing.
+    """
+    reference = require_finite_range(reference_gap_mm_value, "reference_gap_mm", 0.0, 2_000.0)
+    temperature = require_finite_range(temperature_c, "temperature_c", -60.0, 80.0)
+    length = require_positive(bridge_length_m, "bridge_length_m", max_value=10_000.0)
+    return round(reference - _growth_mm(length, temperature - REFERENCE_TEMPERATURE_C), 2)
+
+
+def preset_assessment(
+    *,
+    movement_capacity_mm: float,
+    bridge_length_m: float,
+    installation_temperature_c: float,
+    min_temperature_c: float,
+    max_temperature_c: float,
+) -> dict[str, Any]:
+    """Preset gap so the joint survives both temperature extremes.
+
+    The reference gap is centred in the movement range after
+    allowing for the full thermal swing; if the swing alone
+    exceeds capacity, no preset saves the joint and the
+    assessment says so instead of splitting the difference.
+    """
+    capacity = require_positive(movement_capacity_mm, "movement_capacity_mm", max_value=2_000.0)
+    length = require_positive(bridge_length_m, "bridge_length_m", max_value=10_000.0)
+    low = require_finite_range(min_temperature_c, "min_temperature_c", -60.0, 60.0)
+    high = require_finite_range(max_temperature_c, "max_temperature_c", -60.0, 80.0)
+    swing_mm = _growth_mm(length, high - low)
+    reference_gap = (capacity - swing_mm) / 2.0 + _growth_mm(length, high - REFERENCE_TEMPERATURE_C)
+    preset = gap_at_temperature_mm(reference_gap, installation_temperature_c, length)
+    return {
+        "thermal_swing_mm": round(swing_mm, 2),
+        "movement_capacity_mm": capacity,
+        "reference_gap_mm": round(reference_gap, 2),
+        "preset_gap_mm": preset,
+        "gap_at_max_temperature_mm": gap_at_temperature_mm(reference_gap, high, length),
+        "gap_at_min_temperature_mm": gap_at_temperature_mm(reference_gap, low, length),
+        "state": "capacity_exceeded" if swing_mm > capacity else "acceptable",
+    }
+
+
+# Compression seal working range as a share of its nominal
+# width: below the low end it loses contact and leaks, above
+# the high end it extrudes and tears.
+SEAL_MIN_COMPRESSION = 0.15
+SEAL_MAX_COMPRESSION = 0.55
+
+
+def seal_assessment(
+    *,
+    seal_width_mm: float,
+    gap_at_max_temperature_mm_value: float,
+    gap_at_min_temperature_mm_value: float,
+) -> dict[str, Any]:
+    """Screen a compression seal across the temperature swing.
+
+    The seal must stay compressed at the widest gap (coldest
+    day) without being crushed at the narrowest (hottest);
+    both ends of the swing are checked, not the average.
+    """
+    width = require_positive(seal_width_mm, "seal_width_mm", max_value=500.0)
+    widest = require_finite_range(
+        gap_at_min_temperature_mm_value, "gap_at_min_temperature_mm", 0.0, 1_000.0
+    )
+    narrowest = require_finite_range(
+        gap_at_max_temperature_mm_value, "gap_at_max_temperature_mm", 0.0, 1_000.0
+    )
+    if narrowest > widest:
+        raise ValidationError("gap at max temperature must not exceed gap at min")
+    compression_widest = (width - widest) / width
+    compression_narrowest = (width - narrowest) / width
+    state = first_failure_state(
+        (compression_widest < SEAL_MIN_COMPRESSION, "seal_loses_contact"),
+        (compression_narrowest > SEAL_MAX_COMPRESSION, "seal_overcompressed"),
+    )
+    return {
+        "compression_at_widest_pct": round(compression_widest * 100.0, 2),
+        "compression_at_narrowest_pct": round(compression_narrowest * 100.0, 2),
+        "state": state,
+    }

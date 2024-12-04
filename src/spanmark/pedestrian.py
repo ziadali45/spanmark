@@ -15,7 +15,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import first_failure_state, require_finite_range, require_positive
 
 # Vertical pacing band where walking crowds can synchronise with
 # a deck mode; lateral sway synchronises near half this rate,
@@ -124,16 +124,12 @@ def pedestrian_assessment(
         modal_mass_kg_value=mass,
         damping_ratio=damping_ratio,
     )
-    if in_lateral_band and acceleration > COMFORT_LIMIT_M_S2:
-        state = "lateral_synchronisation_risk"
-    elif in_walking_band and acceleration > ALARM_LIMIT_M_S2:
-        state = "comfort_alarm"
-    elif in_walking_band and acceleration > COMFORT_LIMIT_M_S2:
-        state = "comfort_exceeded"
-    elif in_walking_band or in_lateral_band:
-        state = "resonance_possible_damped"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (in_lateral_band and acceleration > COMFORT_LIMIT_M_S2, "lateral_synchronisation_risk"),
+        (in_walking_band and acceleration > ALARM_LIMIT_M_S2, "comfort_alarm"),
+        (in_walking_band and acceleration > COMFORT_LIMIT_M_S2, "comfort_exceeded"),
+        (in_walking_band or in_lateral_band, "resonance_possible_damped"),
+    )
     return {
         "vertical_frequency_hz": vertical,
         "lateral_frequency_hz": lateral,
@@ -141,5 +137,45 @@ def pedestrian_assessment(
         "in_lateral_band": in_lateral_band,
         "modal_mass_kg": mass,
         "resonant_acceleration_m_s2": acceleration,
+        "state": state,
+    }
+
+
+# Comfort classes by crowd density, people per square metre;
+# above the last the crowd, not the bridge, is the hazard.
+DENSITY_CLASSES = (
+    (0.3, "free_flow"),
+    (0.7, "comfortable"),
+    (1.2, "dense"),
+    (2.0, "very_dense"),
+)
+
+
+def crowd_density_assessment(
+    *,
+    deck_length_m: float,
+    deck_width_m: float,
+    people_count: int,
+) -> dict[str, Any]:
+    """Screen crowd density on a footbridge deck.
+
+    Density decides both the load case and the evacuation
+    behaviour; a deck that is structurally fine can still be
+    a crowd hazard at event discharge.
+    """
+    length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    if people_count < 0 or people_count > 1_000_000:
+        raise ValidationError("people_count must be between 0 and 1000000")
+    density = people_count / (length * width)
+    state = "crush_risk"
+    for limit, label in DENSITY_CLASSES:
+        if density <= limit:
+            state = label
+            break
+    return {
+        "deck_area_m2": round(length * width, 2),
+        "people_count": people_count,
+        "density_per_m2": round(density, 3),
         "state": state,
     }

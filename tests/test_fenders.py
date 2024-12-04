@@ -82,3 +82,20 @@ def test_berthing_energy_and_registration_guards(store: Store) -> None:
     with pytest.raises(ValidationError, match="fender is not in service"):
         fenders.fender_assessment(store, fender_id)
     assert [row["code"] for row in fenders.list_fenders(store, bridge_id)] == ["F1"]
+
+
+def test_design_berthing_energy_and_count() -> None:
+    result = fenders.design_berthing_energy_kj(
+        vessel_tonnes=10_000.0,
+        approach_velocity_m_s=0.2,
+        eccentricity_factor=0.8,
+        added_mass_factor=1.2,
+        softness_factor=0.9,
+        vessel_class="large",
+    )
+    # Normal: 0.5*10000*0.04*0.8*1.2*0.9 = 172.8 kJ; abnormal x2.
+    assert result["normal_energy_kj"] == pytest.approx(172.8)
+    assert result["design_energy_kj"] == pytest.approx(345.6)
+    assert fenders.fenders_required(design_energy_kj=345.6, rated_energy_kj=200.0) == 2
+    assert fenders.fenders_required(design_energy_kj=400.0, rated_energy_kj=200.0) == 2
+    assert fenders.fenders_required(design_energy_kj=401.0, rated_energy_kj=200.0) == 3

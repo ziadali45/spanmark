@@ -15,14 +15,17 @@ from typing import Any
 
 from spanmark import planning
 from spanmark.errors import ValidationError
+from spanmark.readings import reading_summary, validated_readings
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
+    assessed_fields,
     assessed_identity,
+    assessment_on,
     attention_on,
     component_values,
-    in_service_row,
-    life_fields,
+    create_component,
+    latest_reading_sql,
     margin_or_zero,
     reading_values,
     record_reading,
@@ -30,13 +33,12 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 LAMP_TYPES = ("led", "sodium", "metal_halide", "fluorescent")
@@ -67,18 +69,16 @@ def register_unit(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         lamp_type=require_choice(lamp_type, "lamp_type", LAMP_TYPES),
         column_height_m=require_positive(column_height_m, "column_height_m", max_value=60.0),
         wattage_w=require_int_range(wattage_w, "wattage_w", 1, 2_000),
         required_lux=require_positive(required_lux, "required_lux", max_value=500.0),
         design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
         relamp_cost_cents=require_cents(relamp_cost_cents, "relamp_cost_cents"),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
-    return store.create_on_bridge(
-        "lighting_units", values, actor, "lighting_unit", label="lighting unit"
-    )
+    return create_component(store, _SPEC, values, actor)
 
 
 def record_survey(
@@ -123,20 +123,7 @@ def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> d
     return transition_register(store, _SPEC, unit_id, actor, status)
 
 
-_LATEST_SURVEY_SQL = """
-SELECT u.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.average_lux AS average_lux,
-       r.minimum_lux AS minimum_lux, r.outages AS outages
-FROM lighting_units u
-JOIN bridges b ON b.id = u.bridge_id
-LEFT JOIN lighting_readings r ON r.id = (
-    SELECT r2.id FROM lighting_readings r2
-    WHERE r2.unit_id = u.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
-)
-WHERE u.status = 'in_service' AND (? IS NULL OR u.id = ?)
-ORDER BY b.code, u.code
-"""
+_LATEST_SURVEY_SQL = latest_reading_sql(_SPEC, "unit_id", ("average_lux", "minimum_lux", "outages"))
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -154,39 +141,35 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         )
         outages = int(row["outages"])
         margin = round(float(average) - required, 1)
-    if average is None:
-        state = "no_reading"
-    elif outages:
-        state = "lamp_outage"
-    elif float(average) < required:
-        state = "under_lit"
-    elif uniformity is not None and uniformity < UNIFORMITY_ALERT:
-        state = "uneven_lighting"
-    elif age_years > design_life:
-        state = "end_of_life"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (average is None, "no_reading"),
+        (bool(outages), "lamp_outage"),
+        (average is not None and float(average) < required, "under_lit"),
+        (uniformity is not None and uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
+        (age_years > design_life, "end_of_life"),
+    )
     assessed = assessed_identity(row, "unit_id", "lamp_type")
     assessed.update(
-        {
-            "location": row["location"],
-            "required_lux": required,
-            "average_lux": float(average) if average is not None else None,
-            "minimum_lux": float(row["minimum_lux"]) if average is not None else None,
-            "uniformity": uniformity,
-            "lux_margin": margin,
-            "outages": outages,
-            **life_fields(age_years, design_life),
-            "reading_on": row["reading_on"],
-            "state": state,
-        }
+        assessed_fields(
+            row,
+            age_years,
+            design_life,
+            state,
+            {
+                "required_lux": required,
+                "average_lux": float(average) if average is not None else None,
+                "minimum_lux": float(row["minimum_lux"]) if average is not None else None,
+                "uniformity": uniformity,
+                "lux_margin": margin,
+                "outages": outages,
+            },
+        )
     )
     return assessed
 
 
 def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(store, "lighting_units", unit_id, _LATEST_SURVEY_SQL, "lighting unit")
-    return _assess(row, as_of)
+    return assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, unit_id, as_of)
 
 
 def lighting_attention(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -214,17 +197,74 @@ def relamp_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     under-lit, or uneven: failed light does not wait for the
     lamp's birthday, so that money lands in the current year.
     """
-    return planning.register_programme(
-        store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_SURVEY_SQL,
         as_of=as_of,
         horizon_years=horizon_years,
         assess=_assess,
         failed_states=("lamp_outage", "under_lit", "uneven_lighting"),
-        start_field="installed_on",
-        life_field="design_life_years",
         due_key="relamp_due_on",
         cents_key="relamp_cents",
-        cost_cents=lambda row: int(row["relamp_cost_cents"]),
+        cost_field="relamp_cost_cents",
         id_key="unit_id",
         summary_key="units_due",
     )
+
+
+# Uniformity below this ratio of minimum to average is where
+# the eye stops adapting and starts missing things in the dark
+# patches between lamps.
+UNIFORMITY_ALERT = 0.4
+
+
+def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[str, Any]:
+    """Judge a lux survey grid against the required illuminance.
+
+    The average says whether enough light falls; uniformity
+    says whether it falls where drivers look. A grid can pass
+    on average and fail on uniformity, and that failure is the
+    one that hides debris in the gap between two bright pools.
+    """
+    required = require_positive(required_lux, "required_lux", max_value=500.0)
+    readings = validated_readings(readings_lux, "readings_lux", low=0.0, high=2_000.0)
+    summary = reading_summary(readings)
+    average = float(summary["mean"])
+    uniformity = float(summary["minimum"]) / average if average > 0 else 0.0
+    dark = sum(1 for reading in readings if reading < required / 2.0)
+    state = first_failure_state(
+        (average < required, "under_lit"),
+        (uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
+    )
+    return {
+        "readings": summary["readings"],
+        "required_lux": required,
+        "average_lux": summary["mean"],
+        "minimum_lux": summary["minimum"],
+        "maximum_lux": summary["maximum"],
+        "uniformity": round(uniformity, 4),
+        "dark_points": dark,
+        "state": state,
+    }
+
+
+def annual_energy_kwh(
+    *,
+    lamp_count: int,
+    lamp_watts: float,
+    burning_hours_per_year: float,
+    dimming_share: float = 0.0,
+) -> float:
+    """Annual lighting energy with part-night dimming.
+
+    Dimming share is the fraction of burning hours run at
+    half power; energy is the budget line that makes LED
+    conversion and dimming profiles pay for themselves.
+    """
+    if lamp_count < 0 or lamp_count > 100_000:
+        raise ValidationError("lamp_count must be between 0 and 100000")
+    watts = require_positive(lamp_watts, "lamp_watts", max_value=2_000.0)
+    hours = require_finite_range(burning_hours_per_year, "burning_hours_per_year", 0.0, 8_760.0)
+    dimming = require_finite_range(dimming_share, "dimming_share", 0.0, 1.0)
+    effective_hours = hours * (1.0 - 0.5 * dimming)
+    return round(lamp_count * watts * effective_hours / 1000.0, 2)

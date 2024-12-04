@@ -5,6 +5,37 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
+### Added
+
+- Access equipment register for underbridge units and gantries:
+  proof readings judged as load against rated capacity,
+  deflection against reach, and corrosion grounding, plus a
+  costed renewal programme; included in component attention,
+  risk ranking, cashflow, quality checks, and corrosion trends.
+- Bridge component risk ranking (`component risk`) weighting
+  urgent states by severity, and combined renewal cashflow now
+  folds in surfacing, lighting, dehumidification, cathodic, and
+  access programmes beside bearings and coatings.
+- Screening calculation catalogue (`calc`) widened: prestress
+  losses, geometry, lightning, collision, corrosion, concrete
+  maturity, snow, seismic spectrum, waterproofing life, load
+  rating, slab punching, arch thrust, suspension cable,
+  foundation bearing, scour margin, retaining stability,
+  approach settlement, expansion movement budget, duct grout
+  take, anchorage bursting, parapet height and openings,
+  crack width by exposure, beam shear and torsion, flexure
+  ductility, column slenderness, deflection and camber, and
+  transverse load distribution, each stating its factors.
+- Depth in existing registers: bearing movement and jacking,
+  joint preset and seal range, cable vibration, sign
+  retroreflectivity, traffic axle damage and growth forecast,
+  drainage runoff and scupper spacing, elastomeric bearing
+  strain, pot bearing rotation, barrier working width,
+  coating adhesion, lighting energy, sensor battery life, and
+  surfacing aquaplaning onset.
+
 ## [0.7.0] - 2026-12-27
 
 ### Added

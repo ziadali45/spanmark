@@ -18,25 +18,28 @@ they are stated once, in one table, so a policy change is one edit.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 from spanmark import trends
+from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     attention_summary,
     component_values,
+    create_component,
     reading_values,
     record_reading,
     transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
 
 # category -> (A constant in MPa^3, fatigue limit in MPa)
@@ -86,18 +89,16 @@ def register_detail(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         detail_category=require_choice(
             detail_category, "detail_category", tuple(DETAIL_CATEGORIES)
         ),
         stress_range_mpa=require_positive(stress_range_mpa, "stress_range_mpa", max_value=500.0),
         cycles_per_year=require_int_range(cycles_per_year, "cycles_per_year", 1, 10_000_000),
         critical_crack_mm=require_positive(critical_crack_mm, "critical_crack_mm"),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
-    return store.create_on_bridge(
-        "fatigue_details", values, actor, "fatigue_detail", label="fatigue detail"
-    )
+    return create_component(store, _SPEC, values, actor)
 
 
 def record_crack(
@@ -185,16 +186,13 @@ def _assess(detail: dict[str, Any], readings: list[dict[str, Any]], as_of: str) 
         remaining = round(max(allowable / cycles - age_years, 0.0), 2)
     growth, crack_years = _crack_growth(readings, float(detail["critical_crack_mm"]))
     latest_crack = float(readings[-1]["crack_length_mm"]) if readings else None
-    if crack_years == 0.0 or (remaining is not None and remaining == 0.0):
-        state = "life_exhausted"
-    elif crack_years is not None and crack_years <= RETROFIT_HORIZON_YEARS:
-        state = "crack_growing"
-    elif remaining is not None and remaining <= RETROFIT_HORIZON_YEARS:
-        state = "retrofit_due"
-    elif allowable is None:
-        state = "below_fatigue_limit"
-    else:
-        state = "in_life"
+    state = first_failure_state(
+        (crack_years == 0.0 or remaining == 0.0, "life_exhausted"),
+        (crack_years is not None and crack_years <= RETROFIT_HORIZON_YEARS, "crack_growing"),
+        (remaining is not None and remaining <= RETROFIT_HORIZON_YEARS, "retrofit_due"),
+        (allowable is None, "below_fatigue_limit"),
+        ok_state="in_life",
+    )
     return {
         "detail_id": int(detail["id"]),
         "bridge_id": int(detail["bridge_id"]),
@@ -260,3 +258,81 @@ def fatigue_attention(store: Store, *, as_of: str) -> dict[str, Any]:
 
     urgent.sort(key=lambda row: (fuse(row), int(row["detail_id"])))
     return attention_summary("details_checked", assessed, urgent)
+
+
+def miner_damage(
+    detail_category: str,
+    spectrum: list[tuple[float, float]],
+) -> dict[str, Any]:
+    """Miner damage per year under a stress-range spectrum.
+
+    Real traffic is not one stress range: a few heavy axles at
+    high range usually out-damage the many light ones, because
+    damage grows with the cube of range. The spectrum form
+    shows which band is spending the detail's life.
+    """
+    require_choice(detail_category, "detail_category", DETAIL_CATEGORIES)
+    if not spectrum:
+        raise ValidationError("spectrum must name at least one stress band")
+    bands: list[dict[str, Any]] = []
+    damage_per_year = 0.0
+    for stress_range, cycles_per_year in spectrum:
+        stress = require_positive(stress_range, "stress_range_mpa", max_value=500.0)
+        cycles = require_positive(cycles_per_year, "cycles_per_year", max_value=100_000_000.0)
+        allowable = allowable_cycles(detail_category, stress)
+        band_damage = cycles / allowable if allowable is not None else 0.0
+        damage_per_year += band_damage
+        bands.append(
+            {
+                "stress_range_mpa": stress,
+                "cycles_per_year": cycles,
+                "allowable_cycles": round(allowable) if allowable is not None else None,
+                "damage_per_year": round(band_damage, 8),
+            }
+        )
+    return {
+        "detail_category": detail_category,
+        "bands": bands,
+        "damage_per_year": round(damage_per_year, 8),
+        "remaining_life_years": round(1.0 / damage_per_year, 2) if damage_per_year else None,
+    }
+
+
+# Paris law constants for structural steel in air: crack
+# growth per cycle scales with stress intensity range cubed.
+PARIS_C = 3.0e-12
+PARIS_M = 3.0
+
+
+def stress_intensity_mpa_sqrt_m(
+    *,
+    stress_range_mpa: float,
+    crack_length_mm: float,
+    geometry_factor: float = 1.12,
+) -> float:
+    """Stress intensity range at a crack tip.
+
+    The crack concentrates the stress range by its length;
+    doubling crack length raises intensity by root two, and
+    growth rate by nearly three, which is why small cracks
+    are monitored and long ones are repaired.
+    """
+    stress = require_positive(stress_range_mpa, "stress_range_mpa", max_value=1_000.0)
+    crack = require_positive(crack_length_mm, "crack_length_mm", max_value=10_000.0)
+    factor = require_finite_range(geometry_factor, "geometry_factor", 0.5, 3.0)
+    return round(factor * stress * math.sqrt(math.pi * crack / 1000.0), 3)
+
+
+def crack_growth_mm_per_year(
+    *,
+    stress_range_mpa: float,
+    crack_length_mm: float,
+    cycles_per_year: float,
+) -> float:
+    """Paris-law crack extension over a year of traffic cycles."""
+    cycles = require_positive(cycles_per_year, "cycles_per_year", max_value=1e9)
+    intensity = stress_intensity_mpa_sqrt_m(
+        stress_range_mpa=stress_range_mpa, crack_length_mm=crack_length_mm
+    )
+    growth_m = PARIS_C * float(intensity**PARIS_M) * cycles
+    return round(growth_m * 1000.0, 4)

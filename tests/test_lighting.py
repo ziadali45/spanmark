@@ -226,3 +226,27 @@ def test_lighting_trend_projects_dimming_to_required_lux(store: Store) -> None:
     assert trend["state"] == "approaching"
     assert trend["crossing_on"] is not None
     assert trend["crossing_on"] > "2027-01-01"
+
+
+def test_survey_statistics_uniformity() -> None:
+    even = lighting.survey_statistics([22.0, 24.0, 21.0, 23.0], 20.0)
+    assert even["average_lux"] == 22.5
+    assert even["uniformity"] == pytest.approx(21.0 / 22.5, abs=0.001)
+    assert even["state"] == "acceptable"
+    patchy = lighting.survey_statistics([40.0, 42.0, 8.0, 38.0], 20.0)
+    assert patchy["average_lux"] == 32.0
+    assert patchy["dark_points"] == 1
+    assert patchy["state"] == "uneven_lighting"
+    dim = lighting.survey_statistics([10.0, 12.0], 20.0)
+    assert dim["state"] == "under_lit"
+
+
+def test_annual_energy_with_dimming() -> None:
+    full = lighting.annual_energy_kwh(
+        lamp_count=100, lamp_watts=100.0, burning_hours_per_year=4000.0
+    )
+    assert full == 40_000.0
+    dimmed = lighting.annual_energy_kwh(
+        lamp_count=100, lamp_watts=100.0, burning_hours_per_year=4000.0, dimming_share=0.5
+    )
+    assert dimmed == 30_000.0

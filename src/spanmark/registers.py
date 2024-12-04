@@ -38,14 +38,33 @@ COMPONENT_TRANSITIONS: dict[str, tuple[str, ...]] = {
 }
 
 
-def component_values(bridge_id: int, code: str, condition: int, **fields: Any) -> dict[str, Any]:
+def component_values(
+    bridge_id: int,
+    code: str,
+    condition: int,
+    place: str | None = None,
+    dated: str | None = None,
+    *,
+    place_key: str = "location",
+    dated_key: str = "installed_on",
+    **fields: Any,
+) -> dict[str, Any]:
     """Validated core values for one component register entry.
 
-    ``fields`` are the register's own already-validated columns.
-    The core keys are written after them so a register field can
-    never shadow the bridge, code, condition, or starting status.
+    Every entry sits somewhere from some day: the place is
+    required text and the day a real date, under whatever names
+    the register gives them (a coating zone, a grouted tendon).
+    A barrier's place is a side choice its own module validates,
+    so it passes no place here. ``fields`` are the register's
+    own already-validated columns; the core keys are written
+    after them so a register field can never shadow the bridge,
+    code, condition, or starting status.
     """
     values = dict(fields)
+    if place is not None:
+        values[place_key] = require_text(place, place_key)
+    if dated is not None:
+        values[dated_key] = parse_date(dated, dated_key).isoformat()
     values.update(
         {
             "bridge_id": bridge_id,
@@ -133,6 +152,25 @@ def record_reading(
     )
 
 
+def create_component(
+    store: Store,
+    spec: RegisterSpec,
+    values: dict[str, Any],
+    actor: str,
+    *,
+    label: str | None = None,
+) -> dict[str, Any]:
+    """Register one component under its spec's table and audit words.
+
+    Creation audits against the parent entity — the transition
+    entity where a register's reading entity differs — and the
+    duplicate-code refusal names the spec label unless the
+    register's established wording is shorter, as with joints.
+    """
+    entity = spec.transition_entity or spec.entity
+    return store.create_on_bridge(spec.table, values, actor, entity, label=label or spec.label)
+
+
 def transition_component(
     store: Store,
     table: str,
@@ -176,6 +214,42 @@ def transition_register(
     return transition_component(
         store, spec.table, component_id, actor, status, entity, statuses, transitions
     )
+
+
+def latest_reading_sql(
+    spec: RegisterSpec,
+    foreign_key: str,
+    columns: tuple[str, ...],
+    *,
+    bridge_columns: tuple[str, ...] = (),
+    reading_date_alias: str = "reading_on",
+) -> str:
+    """Joined latest-reading query for one component register.
+
+    Every register assessment reads the component row, its bridge
+    code, and the newest reading's measured columns; only the
+    tables, foreign key, and column names differ, so the join is
+    stated once here. A register may also pull extra bridge
+    columns (the joint register needs bridge length) and name
+    the reading date as its assessment expects. Table and column
+    names come from the register's own spec and code, never
+    from caller input.
+    """
+    selected = ", ".join(f"r.{column} AS {column}" for column in columns)
+    bridge = "".join(f", b.{column} AS {column}" for column in bridge_columns)
+    return f"""
+SELECT c.*, b.code AS bridge_code{bridge},
+       r.measured_on AS {reading_date_alias}, {selected}
+FROM {spec.table} c
+JOIN bridges b ON b.id = c.bridge_id
+LEFT JOIN {spec.readings_table} r ON r.id = (
+    SELECT r2.id FROM {spec.readings_table} r2
+    WHERE r2.{foreign_key} = c.id
+    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+)
+WHERE c.status = 'in_service' AND (? IS NULL OR c.id = ?)
+ORDER BY b.code, c.code
+"""
 
 
 def in_service_row(
@@ -271,6 +345,47 @@ def attention_on(
     )
 
 
+def assessment_on(
+    store: Store,
+    spec: RegisterSpec,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    component_id: int,
+    as_of: str,
+) -> dict[str, Any]:
+    """One dated assessment, refusing retired components by label."""
+    row = in_service_row(store, spec.table, component_id, latest_sql, spec.label)
+    return assess(row, as_of)
+
+
+def dated_attention(
+    store: Store,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    as_of: str,
+    *,
+    checked_key: str,
+    healthy_states: tuple[str, ...],
+    margin_key: str,
+    id_key: str,
+) -> dict[str, Any]:
+    """Attention sweep ranked worst margin first, id as tiebreak.
+
+    Every dated register ranks its urgent rows by the margin
+    only it can compute; the sweep, the healthy-state filter,
+    and the tiebreak are the same judgement in each.
+    """
+    return attention_on(
+        store,
+        latest_sql,
+        assess,
+        as_of,
+        checked_key=checked_key,
+        healthy_states=healthy_states,
+        sort_key=lambda row: (margin_or_zero(row, margin_key), int(row[id_key])),
+    )
+
+
 def margin_or_zero(row: dict[str, Any], margin_key: str) -> float:
     """Severity margin for attention ranking, zero when unmeasured.
 
@@ -293,6 +408,26 @@ def life_fields(age_years: float, design_life_years: int) -> dict[str, Any]:
         "age_years": round(age_years, 2),
         "remaining_life_years": round(design_life_years - age_years, 2),
     }
+
+
+def assessed_fields(
+    row: dict[str, Any],
+    age_years: float,
+    design_life_years: int,
+    state: str,
+    measured: dict[str, Any],
+) -> dict[str, Any]:
+    """Measured fields plus the frame every dated assessment shares.
+
+    Location, remaining life, reading day, and state mean the
+    same thing in each register; the measured values between
+    them are the register's own judgement and arrive as a dict.
+    """
+    fields: dict[str, Any] = {"location": row["location"]}
+    fields.update(measured)
+    fields.update(life_fields(age_years, design_life_years))
+    fields.update({"reading_on": row["reading_on"], "state": state})
+    return fields
 
 
 def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:

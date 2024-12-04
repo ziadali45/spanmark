@@ -15,13 +15,15 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
+from spanmark.geometry import braking_distance_m
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
     assessed_identity,
+    assessment_on,
     attention_on,
     component_values,
-    in_service_row,
+    latest_reading_sql,
     life_fields,
     margin_or_zero,
     reading_values,
@@ -30,12 +32,13 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
+    GRAVITY_M_S2,
+    first_failure_state,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
+    utilisation_state,
 )
 
 SURFACE_TYPES = (
@@ -88,13 +91,14 @@ def register_layer(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        laid_on,
         surface_type=require_choice(surface_type, "surface_type", SURFACE_TYPES),
         area_m2=require_positive(area_m2, "area_m2", max_value=1_000_000.0),
         thickness_mm=require_positive(thickness_mm, "thickness_mm", max_value=500.0),
         design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
         required_skid=require_finite_range(required_skid, "required_skid", 20.0, 80.0),
-        laid_on=parse_date(laid_on, "laid_on").isoformat(),
+        dated_key="laid_on",
     )
     return store.create_on_bridge(
         "surfacing_layers", values, actor, "surfacing_layer", label="surfacing layer"
@@ -140,20 +144,9 @@ def transition_layer(store: Store, *, actor: str, layer_id: int, status: str) ->
     return transition_register(store, _SPEC, layer_id, actor, status)
 
 
-_LATEST_SURVEY_SQL = """
-SELECT l.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.skid_resistance AS skid_resistance,
-       r.rut_depth_mm AS rut_depth_mm, r.delamination_pct AS delamination_pct
-FROM surfacing_layers l
-JOIN bridges b ON b.id = l.bridge_id
-LEFT JOIN surfacing_readings r ON r.id = (
-    SELECT r2.id FROM surfacing_readings r2
-    WHERE r2.layer_id = l.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_SURVEY_SQL = latest_reading_sql(
+    _SPEC, "layer_id", ("skid_resistance", "rut_depth_mm", "delamination_pct")
 )
-WHERE l.status = 'in_service' AND (? IS NULL OR l.id = ?)
-ORDER BY b.code, l.code
-"""
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -163,20 +156,15 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     skid = row["skid_resistance"]
     rut = float(row["rut_depth_mm"]) if row["rut_depth_mm"] is not None else None
     delamination = float(row["delamination_pct"]) if row["delamination_pct"] is not None else None
-    if skid is not None and float(skid) < required:
-        state = "skid_deficient"
-    elif rut is not None and rut > RUT_ALERT_MM:
-        state = "rutting_alert"
-    elif delamination is not None and delamination > DELAMINATION_ALERT_PCT:
-        state = "delamination_alert"
-    elif age_years > design_life:
-        state = "life_expired"
-    elif skid is None:
-        state = "no_reading"
-    elif float(skid) < required + SKID_WATCH_MARGIN:
-        state = "polishing_watch"
-    else:
-        state = "sound"
+    state = first_failure_state(
+        (skid is not None and float(skid) < required, "skid_deficient"),
+        (rut is not None and rut > RUT_ALERT_MM, "rutting_alert"),
+        (delamination is not None and delamination > DELAMINATION_ALERT_PCT, "delamination_alert"),
+        (age_years > design_life, "life_expired"),
+        (skid is None, "no_reading"),
+        (skid is not None and float(skid) < required + SKID_WATCH_MARGIN, "polishing_watch"),
+        ok_state="sound",
+    )
     assessed = assessed_identity(row, "layer_id", "surface_type")
     assessed.update(
         {
@@ -199,8 +187,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def layer_assessment(store: Store, layer_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(store, "surfacing_layers", layer_id, _LATEST_SURVEY_SQL, "surfacing layer")
-    return _assess(row, as_of)
+    return assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, layer_id, as_of)
 
 
 def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -245,3 +232,71 @@ def resurfacing_programme(store: Store, *, as_of: str, horizon_years: int = 10) 
         id_key="layer_id",
         summary_key="layers_due",
     )
+
+
+def wet_braking_distance_m(*, speed_kmh: float, skid_resistance: float) -> float:
+    """Wet braking distance implied by a skid resistance value.
+
+    Skid resistance is a friction coefficient in hundredths;
+    braking distance is speed squared over twice the friction
+    deceleration. The same surface that feels adequate at
+    urban speed is a long slide at highway speed, which is
+    why required skid rises with site category.
+    """
+    skid = require_finite_range(skid_resistance, "skid_resistance", 1.0, 100.0)
+    return braking_distance_m(speed_kmh, GRAVITY_M_S2 * skid / 100.0)
+
+
+def skid_life_assessment(
+    *,
+    current_skid: float,
+    required_skid: float,
+    polishing_per_year: float,
+    speed_kmh: float,
+) -> dict[str, Any]:
+    """Years until polishing takes skid below the required value."""
+    current = require_finite_range(current_skid, "current_skid", 0.0, 100.0)
+    required = require_finite_range(required_skid, "required_skid", 20.0, 80.0)
+    polishing = require_positive(polishing_per_year, "polishing_per_year", max_value=20.0)
+    years = max((current - required) / polishing, 0.0)
+    return {
+        "current_skid": current,
+        "required_skid": required,
+        "years_to_required": round(years, 2),
+        "wet_braking_distance_m": wet_braking_distance_m(
+            speed_kmh=speed_kmh, skid_resistance=max(current, 1.0)
+        ),
+        "state": "skid_deficient" if current < required else "acceptable",
+    }
+
+
+def aquaplaning_speed_kmh(*, tyre_pressure_kpa: float, water_depth_mm: float) -> float:
+    """Speed at which a tyre rides up on standing water.
+
+    Dynamic aquaplaning speed grows with tyre pressure and
+    falls as water deepens; texture depth and drainage decide
+    whether that water is there to ride on.
+    """
+    pressure = require_positive(tyre_pressure_kpa, "tyre_pressure_kpa", max_value=1_000.0)
+    depth = require_finite_range(water_depth_mm, "water_depth_mm", 0.0, 100.0)
+    base = 63.0 * float((pressure / 220.0) ** 0.5)
+    return round(base / (1.0 + 0.15 * depth), 2)
+
+
+def aquaplaning_assessment(
+    *,
+    speed_kmh: float,
+    tyre_pressure_kpa: float,
+    water_depth_mm: float,
+) -> dict[str, Any]:
+    """Screen traffic speed against aquaplaning onset."""
+    speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 200.0)
+    onset = aquaplaning_speed_kmh(
+        tyre_pressure_kpa=tyre_pressure_kpa, water_depth_mm=water_depth_mm
+    )
+    state = utilisation_state(speed / onset, over_state="aquaplaning_risk", alert=0.85)
+    return {
+        "speed_kmh": speed,
+        "aquaplaning_speed_kmh": onset,
+        "state": state,
+    }

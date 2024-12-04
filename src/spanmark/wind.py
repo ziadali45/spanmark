@@ -14,7 +14,14 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.errors import ValidationError
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    utilisation_state,
+)
 
 AIR_DENSITY_KG_M3 = 1.225
 # Strouhal number for a bluff deck section: shedding frequency is
@@ -116,7 +123,7 @@ def vehicle_overturning_ratio(
     track = require_positive(track_width_m, "track_width_m", max_value=4.0)
     side_force_n = dynamic_pressure_pa(wind_speed_m_s) * height * length
     overturning = side_force_n * height / 2.0
-    restoring = mass * 9.81 * track / 2.0
+    restoring = mass * GRAVITY_M_S2 * track / 2.0
     return round(overturning / restoring, 3)
 
 
@@ -145,14 +152,11 @@ def wind_assessment(
     margin = flutter / design if design > 0 else math.inf
     lock_in = lock_in_speed_m_s(natural_frequency_hz, deck_depth_m)
     scruton = scruton_number(mass_per_m_kg, log_decrement, deck_width_m)
-    if margin < FLUTTER_MARGIN_ALERT:
-        state = "flutter_margin_low"
-    elif lock_in <= design and scruton < SCRUTON_ALERT:
-        state = "vortex_lock_in_risk"
-    elif lock_in <= design:
-        state = "vortex_lock_in_damped"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (margin < FLUTTER_MARGIN_ALERT, "flutter_margin_low"),
+        (lock_in <= design and scruton < SCRUTON_ALERT, "vortex_lock_in_risk"),
+        (lock_in <= design, "vortex_lock_in_damped"),
+    )
     return {
         "dynamic_pressure_pa": dynamic_pressure_pa(design),
         "deck_load_kn_per_m": deck_wind_load_kn_per_m(design, deck_depth_m, drag_coefficient),
@@ -162,3 +166,72 @@ def wind_assessment(
         "flutter_margin": round(margin, 3) if math.isfinite(margin) else None,
         "state": state,
     }
+
+
+def turbulence_intensity(*, mean_speed_m_s: float, gust_speed_m_s_value: float) -> float:
+    """Gustiness of the wind climate at deck level.
+
+    The share by which gusts exceed the mean; open water and
+    hill crests gust harder than sheltered valleys, and the
+    buffeting load follows the gusts, not the mean.
+    """
+    mean = require_positive(mean_speed_m_s, "mean_speed_m_s", max_value=100.0)
+    gust = require_positive(gust_speed_m_s_value, "gust_speed_m_s", max_value=150.0)
+    if gust < mean:
+        raise ValidationError("gust_speed_m_s must not be below mean_speed_m_s")
+    return round((gust - mean) / mean, 4)
+
+
+def buffeting_assessment(
+    *,
+    mean_speed_m_s: float,
+    gust_speed_m_s_value: float,
+    deck_depth_m: float,
+    drag_coefficient: float,
+    design_load_kn_per_m: float,
+) -> dict[str, Any]:
+    """Screen gust buffeting load against the design wind load.
+
+    Load follows speed squared, so a gust factor of 1.4 is a
+    load factor near 2; screening on mean speed alone halves
+    the real demand on the parapets and hangers.
+    """
+    intensity = turbulence_intensity(
+        mean_speed_m_s=mean_speed_m_s, gust_speed_m_s_value=gust_speed_m_s_value
+    )
+    design = require_positive(design_load_kn_per_m, "design_load_kn_per_m", max_value=10_000.0)
+    gust_load = deck_wind_load_kn_per_m(gust_speed_m_s_value, deck_depth_m, drag_coefficient)
+    utilisation = gust_load / design
+    state = utilisation_state(
+        utilisation, over_state="gust_load_exceeds_design", low_margin_state="gust_margin_low"
+    )
+    return {
+        "turbulence_intensity": intensity,
+        "gust_load_kn_per_m": gust_load,
+        "design_load_kn_per_m": design,
+        "utilisation": round(utilisation, 4),
+        "state": state,
+    }
+
+
+# Gust speed bands for traffic restriction on exposed decks,
+# metres per second: high-sided vehicles first, then all.
+RESTRICT_HIGH_SIDED_M_S = 20.0
+CLOSE_ALL_M_S = 30.0
+
+
+def traffic_restriction_assessment(*, gust_speed_m_s: float) -> dict[str, Any]:
+    """Screen gust speed against deck traffic restrictions.
+
+    Restrictions are set on gusts, not means, because the
+    vehicle that overturns meets the gust, not the average
+    of the hour it crossed in.
+    """
+    gust = require_finite_range(gust_speed_m_s, "gust_speed_m_s", 0.0, 100.0)
+    if gust >= CLOSE_ALL_M_S:
+        state = "close_all_traffic"
+    elif gust >= RESTRICT_HIGH_SIDED_M_S:
+        state = "restrict_high_sided"
+    else:
+        state = "open"
+    return {"gust_speed_m_s": gust, "state": state}

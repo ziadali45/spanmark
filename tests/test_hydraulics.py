@@ -101,3 +101,19 @@ def test_pier_drag_and_froude_number() -> None:
     assert hydraulics.pier_drag_kn(3.0, 2.0, 4.0, 1.5) == 54.0
     assert hydraulics.froude_number(3.0, 4.0) == pytest.approx(0.479, abs=0.001)
     assert hydraulics.froude_number(8.0, 2.0) > 1.0
+
+
+def test_manning_channel_capacity() -> None:
+    # Area 200, radius 4, slope 0.001, n 0.03: about 531 m3/s.
+    capacity = hydraulics.manning_discharge_m3_s(
+        channel_area_m2=200.0, hydraulic_radius_m=4.0, slope_m_per_m=0.001, roughness_n=0.03
+    )
+    assert capacity == pytest.approx(531.0, abs=5.0)
+    overgrown = hydraulics.channel_capacity_assessment(
+        design_flood_m3_s=500.0,
+        channel_area_m2=200.0,
+        hydraulic_radius_m=4.0,
+        slope_m_per_m=0.001,
+        roughness_n=0.06,
+    )
+    assert overgrown["state"] == "channel_undersized"

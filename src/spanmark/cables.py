@@ -11,6 +11,7 @@ away across the whole fan.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.registers import (
@@ -23,12 +24,14 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
+    deviation_state,
+    first_failure_state,
     require_choice,
+    require_finite_range,
     require_int_range,
     require_positive,
-    require_text,
 )
+from spanmark.wind import scruton_number as _scruton_number
 
 CABLE_PLANES = ("single_central", "double_edge", "double_inclined", "hanger")
 # Measured tension may drift this far from design before the cable
@@ -59,13 +62,14 @@ def register_cable(
         bridge_id,
         code,
         condition,
+        anchor_location,
+        installed_on,
         plane=require_choice(plane, "plane", CABLE_PLANES),
-        anchor_location=require_text(anchor_location, "anchor_location"),
         strand_count=require_int_range(strand_count, "strand_count", 1, 500),
         design_tension_kn=require_positive(
             design_tension_kn, "design_tension_kn", max_value=100_000.0
         ),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
+        place_key="anchor_location",
     )
     return store.create_on_bridge("stay_cables", values, actor, "stay_cable", label="cable")
 
@@ -143,16 +147,17 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
     measured = float(latest["tension_kn"])
     deviation = tension_deviation_pct(design, measured)
     broken = int(latest["broken_wires"])
+    state = deviation_state(
+        deviation,
+        tolerance_pct=TENSION_TOLERANCE_PCT,
+        low_state="under_tensioned",
+        high_state="over_tensioned",
+        ok_state="within_tolerance",
+    )
     if broken >= BROKEN_WIRE_ALERT:
         state = "wire_breaks"
-    elif deviation > TENSION_TOLERANCE_PCT:
-        state = "over_tensioned"
-    elif deviation < -TENSION_TOLERANCE_PCT:
-        state = "under_tensioned"
-    elif broken > 0:
+    elif broken > 0 and state == "within_tolerance":
         state = "monitor"
-    else:
-        state = "within_tolerance"
     result.update(
         {
             "state": state,
@@ -266,4 +271,86 @@ def fan_summary(store: Store, bridge_id: int) -> dict[str, Any]:
         "states": states,
         "planes": [planes[name] for name in sorted(planes)],
         "worst_deviation": worst,
+    }
+
+
+def fundamental_frequency_hz(
+    *,
+    tension_kn: float,
+    length_m: float,
+    mass_per_m_kg: float,
+) -> float:
+    """First vibration frequency of a taut stay cable.
+
+    The taut-string relation is how cable tension is measured
+    in the field without touching the anchorage: pluck or
+    record the cable, read the frequency, and the tension
+    follows from length and mass.
+    """
+    tension = require_positive(tension_kn, "tension_kn", max_value=100_000.0)
+    length = require_positive(length_m, "length_m", max_value=2_000.0)
+    mass = require_positive(mass_per_m_kg, "mass_per_m_kg", max_value=1_000.0)
+    return round(math.sqrt(tension * 1000.0 / mass) / (2.0 * length), 4)
+
+
+def tension_from_frequency_kn(
+    *,
+    frequency_hz: float,
+    length_m: float,
+    mass_per_m_kg: float,
+) -> float:
+    """Cable tension implied by a measured vibration frequency.
+
+    The inverse of the taut-string relation, and the number
+    that gets compared with design tension after a frequency
+    survey of the fan.
+    """
+    frequency = require_positive(frequency_hz, "frequency_hz", max_value=100.0)
+    length = require_positive(length_m, "length_m", max_value=2_000.0)
+    mass = require_positive(mass_per_m_kg, "mass_per_m_kg", max_value=1_000.0)
+    return round(mass * (2.0 * length * frequency) ** 2 / 1000.0, 2)
+
+
+# Scruton number below which rain-wind vibration of a stay is
+# expected without dampers or surface treatment.
+CABLE_SCRUTON_ALERT = 10.0
+
+
+def cable_scruton_number(
+    *,
+    mass_per_m_kg: float,
+    log_decrement: float,
+    diameter_m: float,
+) -> float:
+    """Mass-damping parameter for stay cable vibration.
+
+    Light, smooth, lightly damped stays are the ones that
+    dance in rain and wind; the Scruton number combines the
+    three properties that decide it into one screening figure.
+    """
+    require_positive(mass_per_m_kg, "mass_per_m_kg", max_value=1_000.0)
+    require_finite_range(log_decrement, "log_decrement", 0.0, 1.0)
+    require_positive(diameter_m, "diameter_m", max_value=2.0)
+    return _scruton_number(mass_per_m_kg, log_decrement, diameter_m)
+
+
+def vibration_assessment(
+    *,
+    mass_per_m_kg: float,
+    log_decrement: float,
+    diameter_m: float,
+    has_damper: bool,
+) -> dict[str, Any]:
+    """Screen a stay for rain-wind vibration susceptibility."""
+    scruton = cable_scruton_number(
+        mass_per_m_kg=mass_per_m_kg, log_decrement=log_decrement, diameter_m=diameter_m
+    )
+    state = first_failure_state(
+        (scruton < CABLE_SCRUTON_ALERT and has_damper, "damper_required_and_fitted"),
+        (scruton < CABLE_SCRUTON_ALERT, "vibration_susceptible"),
+    )
+    return {
+        "scruton_number": scruton,
+        "has_damper": has_damper,
+        "state": state,
     }

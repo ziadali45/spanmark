@@ -250,6 +250,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
     assert result["sensors_needing_attention"] == 0
     assert result["lighting_needing_attention"] == 0
     assert result["dehumidification_needing_attention"] == 0
+    assert result["access_needing_attention"] == 0
     assert result["bridges_affected"] == 1
     assert result["bridges"] == [
         {
@@ -271,6 +272,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "sensors": 0,
             "lighting": 0,
             "dehumidification": 0,
+            "access": 0,
             "total": 11,
         }
     ]
@@ -281,11 +283,24 @@ def test_renewal_cashflow_combines_registers(store: Store) -> None:
     result = components.renewal_cashflow(store, as_of="2026-01-01", horizon_years=10)
     assert result["bearings_due"] == 1
     assert result["zones_due"] == 1
-    assert result["total_cents"] == 3_400_000 + 250 * 9_800
-    assert result["by_year"] == {
-        "2025": {
-            "bearings_cents": 3_400_000,
-            "coatings_cents": 250 * 9_800,
-            "total_cents": 3_400_000 + 250 * 9_800,
-        }
-    }
+    assert result["surfacing_due"] == 1
+    assert result["lighting_due"] == 0
+    assert result["dehumidification_due"] == 0
+    assert result["cathodic_due"] == 0
+    assert result["access_due"] == 0
+    assert result["total_cents"] == 24_810_000
+    assert result["by_year"]["2025"]["bearings_cents"] == 3_400_000
+    assert result["by_year"]["2025"]["coatings_cents"] == 250 * 9_800
+    assert sum(entry["total_cents"] for entry in result["by_year"].values()) == 24_810_000
+
+
+def test_bridge_component_risk_weights_severity(store: Store) -> None:
+    bridge_id = _seed(store)
+    result = components.bridge_component_risk(store, as_of="2026-01-01")
+    assert result["bridges_at_risk"] == 1
+    entry = result["bridges"][0]
+    assert entry["bridge_id"] == bridge_id
+    assert entry["urgent_components"] >= 5
+    assert entry["heaviest_weight"] >= 20
+    assert result["total_risk_score"] == entry["risk_score"]
+    assert entry["registers_affected"] == sorted(entry["registers_affected"])

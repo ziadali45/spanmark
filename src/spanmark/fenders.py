@@ -19,18 +19,13 @@ from spanmark.registers import (
     assessed_identity,
     component_values,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
 )
 from spanmark.store import Store
-from spanmark.validation import (
-    parse_date,
-    require_choice,
-    require_finite_range,
-    require_positive,
-    require_text,
-)
+from spanmark.validation import require_choice, require_finite_range, require_positive
 
 FENDER_TYPES = ("cone", "cell", "arch", "cylindrical", "pneumatic", "foam_filled")
 # Deflection beyond this share of the rating leaves too little
@@ -64,7 +59,8 @@ def register_fender(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         fender_type=require_choice(fender_type, "fender_type", FENDER_TYPES),
         rated_energy_kj=require_positive(rated_energy_kj, "rated_energy_kj", max_value=100_000.0),
         rated_reaction_kn=require_positive(
@@ -76,7 +72,6 @@ def register_fender(
         design_vessel_tonnes=require_positive(
             design_vessel_tonnes, "design_vessel_tonnes", max_value=1_000_000.0
         ),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
     return store.create_on_bridge("fenders", values, actor, "fender", label="fender")
 
@@ -144,21 +139,9 @@ def berthing_energy_kj(
     return round(0.5 * tonnes * velocity**2 * eccentricity * added_mass * softness, 2)
 
 
-_LATEST_DEFLECTION_SQL = """
-SELECT f.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.deflection_mm AS deflection_mm,
-       r.permanent_set_mm AS permanent_set_mm,
-       r.panel_damage_pct AS panel_damage_pct
-FROM fenders f
-JOIN bridges b ON b.id = f.bridge_id
-LEFT JOIN fender_readings r ON r.id = (
-    SELECT r2.id FROM fender_readings r2
-    WHERE r2.fender_id = f.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_DEFLECTION_SQL = latest_reading_sql(
+    _SPEC, "fender_id", ("deflection_mm", "permanent_set_mm", "panel_damage_pct")
 )
-WHERE f.status = 'in_service' AND (? IS NULL OR f.id = ?)
-ORDER BY b.code, f.code
-"""
 
 
 def _assess(row: dict[str, Any]) -> dict[str, Any]:
@@ -225,3 +208,55 @@ def fender_attention(store: Store) -> dict[str, Any]:
         healthy_states=("sound", "no_reading"),
         sort_key=lambda row: (-float(row["utilisation"] or 0.0), int(row["fender_id"])),
     )
+
+
+# Abnormal berthing factor: design energy is normal berthing
+# energy scaled for the approach that goes wrong, by vessel
+# size and exposure. Screening values, stated plainly.
+ABNORMAL_FACTOR = {"small": 1.25, "medium": 1.5, "large": 2.0}
+
+
+def design_berthing_energy_kj(
+    *,
+    vessel_tonnes: float,
+    approach_velocity_m_s: float,
+    eccentricity_factor: float,
+    added_mass_factor: float,
+    softness_factor: float,
+    vessel_class: str,
+) -> dict[str, Any]:
+    """Normal and abnormal berthing energy for fender selection.
+
+    Fenders are chosen on abnormal energy, not the textbook
+    approach: the factor covers the gust, the current, and the
+    master having a bad day, and it grows with vessel size
+    because the consequences do.
+    """
+    require_choice(vessel_class, "vessel_class", ABNORMAL_FACTOR)
+    normal = berthing_energy_kj(
+        vessel_tonnes=vessel_tonnes,
+        approach_velocity_m_s=approach_velocity_m_s,
+        eccentricity_factor=eccentricity_factor,
+        added_mass_factor=added_mass_factor,
+        softness_factor=softness_factor,
+    )
+    factor = ABNORMAL_FACTOR[vessel_class]
+    return {
+        "normal_energy_kj": normal,
+        "abnormal_factor": factor,
+        "design_energy_kj": round(normal * factor, 2),
+    }
+
+
+def fenders_required(*, design_energy_kj: float, rated_energy_kj: float) -> int:
+    """Fenders that must share one berthing to absorb its energy.
+
+    Energy divides between fenders only when the hull contacts
+    them together; the count is a floor, and spacing that
+    guarantees shared contact is a layout question this
+    arithmetic cannot answer.
+    """
+    design = require_positive(design_energy_kj, "design_energy_kj", max_value=1_000_000.0)
+    rated = require_positive(rated_energy_kj, "rated_energy_kj", max_value=100_000.0)
+    count = int(design / rated)
+    return count + 1 if design > count * rated else max(count, 1)

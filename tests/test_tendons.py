@@ -140,3 +140,25 @@ def test_duplicate_code_broken_overcount_and_retirement(store: Store) -> None:
     with pytest.raises(ValidationError, match="tendon is not in service"):
         tendons.tendon_assessment(store, tendon_id)
     assert [row["code"] for row in tendons.list_tendons(store, bridge_id)] == ["T1"]
+
+
+def test_jacking_elongation_check() -> None:
+    # 2000 kN over 30 m on 1500 mm2 at 195 GPa: 205.13 mm.
+    predicted = tendons.jacking_elongation_mm(
+        jacking_force_kn=2000.0, tendon_length_m=30.0, steel_area_mm2=1500.0
+    )
+    assert predicted == pytest.approx(205.13, abs=0.05)
+    short = tendons.elongation_assessment(
+        jacking_force_kn=2000.0,
+        tendon_length_m=30.0,
+        steel_area_mm2=1500.0,
+        measured_elongation_mm=170.0,
+    )
+    assert short["state"] == "short_extension"
+    good = tendons.elongation_assessment(
+        jacking_force_kn=2000.0,
+        tendon_length_m=30.0,
+        steel_area_mm2=1500.0,
+        measured_elongation_mm=205.0,
+    )
+    assert good["state"] == "acceptable"

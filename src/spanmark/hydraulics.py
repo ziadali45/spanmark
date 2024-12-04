@@ -14,9 +14,13 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    require_finite_range,
+    require_positive,
+    utilisation_state,
+)
 
-GRAVITY_M_S2 = 9.81
 # Freeboard below this at the design flood leaves no room for
 # debris rafts or wave action against the deck edge.
 MIN_FREEBOARD_M = 0.6
@@ -168,3 +172,53 @@ def froude_number(velocity_m_s: float, depth_m: float) -> float:
     velocity = require_finite_range(velocity_m_s, "velocity_m_s", 0.0, 30.0)
     depth = require_positive(depth_m, "depth_m", max_value=200.0)
     return round(velocity / math.sqrt(GRAVITY_M_S2 * depth), 3)
+
+
+def manning_discharge_m3_s(
+    *,
+    channel_area_m2: float,
+    hydraulic_radius_m: float,
+    slope_m_per_m: float,
+    roughness_n: float,
+) -> float:
+    """Open-channel discharge the waterway passes, Manning form.
+
+    Roughness is the vegetation and debris term: a channel
+    left to grow passes a flood at a higher level than the
+    same channel maintained, which is a maintenance finding
+    expressed as a discharge.
+    """
+    area = require_positive(channel_area_m2, "channel_area_m2", max_value=1_000_000.0)
+    radius = require_positive(hydraulic_radius_m, "hydraulic_radius_m", max_value=100.0)
+    slope = require_positive(slope_m_per_m, "slope_m_per_m", max_value=0.5)
+    roughness = require_finite_range(roughness_n, "roughness_n", 0.01, 0.2)
+    velocity = float(radius ** (2.0 / 3.0)) * math.sqrt(slope) / roughness
+    return round(area * velocity, 2)
+
+
+def channel_capacity_assessment(
+    *,
+    design_flood_m3_s: float,
+    channel_area_m2: float,
+    hydraulic_radius_m: float,
+    slope_m_per_m: float,
+    roughness_n: float,
+) -> dict[str, Any]:
+    """Screen channel capacity against the design flood."""
+    flood = require_positive(design_flood_m3_s, "design_flood_m3_s", max_value=1_000_000.0)
+    capacity = manning_discharge_m3_s(
+        channel_area_m2=channel_area_m2,
+        hydraulic_radius_m=hydraulic_radius_m,
+        slope_m_per_m=slope_m_per_m,
+        roughness_n=roughness_n,
+    )
+    utilisation = flood / capacity
+    state = utilisation_state(
+        utilisation, over_state="channel_undersized", low_margin_state="capacity_margin_low"
+    )
+    return {
+        "capacity_m3_s": capacity,
+        "design_flood_m3_s": flood,
+        "utilisation": round(utilisation, 4),
+        "state": state,
+    }

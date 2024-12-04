@@ -80,6 +80,8 @@ TABLES = frozenset(
         "lighting_readings",
         "dehumidification_systems",
         "dehumidification_readings",
+        "access_units",
+        "access_readings",
         "audit_log",
     }
 )
@@ -189,6 +191,15 @@ class Store:
     def fetch_all(self, sql: str, params: Sequence[Any] = ()) -> list[dict[str, Any]]:
         return [dict(row) for row in self.conn.execute(sql, params).fetchall()]
 
+    def execute(self, sql: str, params: Sequence[Any] = ()) -> None:
+        """Run one parameterised write through the store boundary.
+
+        Domain modules state the SQL; the connection itself
+        stays private to the store, so transaction and audit
+        discipline have exactly one home.
+        """
+        self.conn.execute(sql, params)
+
     def rows(
         self,
         table: str,
@@ -224,6 +235,9 @@ class Store:
         subquery lives once here. Identifiers come only from code
         constants: tables are allowlisted, columns must be plain
         names. The reading value arrives as ``latest_value``.
+        This is the scalar form, for trend and attention scans
+        that need one number per asset; registers.latest_reading_sql
+        is the joined form assessments use for the full reading.
         """
         _identifier(table, TABLES, "table")
         _identifier(readings, TABLES, "table")

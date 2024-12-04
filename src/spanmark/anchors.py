@@ -18,18 +18,20 @@ from spanmark.registers import (
     assessed_attention,
     assessed_identity,
     component_values,
+    create_component,
     in_service_row,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    parse_date,
+    cylindrical_area_m2,
+    first_failure_state,
     require_choice,
     require_finite_range,
     require_positive,
-    require_text,
 )
 
 ANCHOR_TYPES = ("strand", "bar", "removable_strand", "double_corrosion_protected")
@@ -64,17 +66,15 @@ def register_anchor(
         bridge_id,
         code,
         condition,
-        location=require_text(location, "location"),
+        location,
+        installed_on,
         anchor_type=require_choice(anchor_type, "anchor_type", ANCHOR_TYPES),
         design_load_kn=require_positive(design_load_kn, "design_load_kn", max_value=20_000.0),
         lock_off_load_kn=require_positive(lock_off_load_kn, "lock_off_load_kn", max_value=20_000.0),
         free_length_m=require_positive(free_length_m, "free_length_m", max_value=200.0),
         bonded_length_m=require_positive(bonded_length_m, "bonded_length_m", max_value=100.0),
-        installed_on=parse_date(installed_on, "installed_on").isoformat(),
     )
-    return store.create_on_bridge(
-        "ground_anchors", values, actor, "ground_anchor", label="ground anchor"
-    )
+    return create_component(store, _SPEC, values, actor)
 
 
 def record_lift_off(
@@ -118,21 +118,9 @@ def transition_anchor(store: Store, *, actor: str, anchor_id: int, status: str) 
     return transition_register(store, _SPEC, anchor_id, actor, status)
 
 
-_LATEST_LIFT_OFF_SQL = """
-SELECT a.*, b.code AS bridge_code,
-       r.measured_on AS reading_on, r.lift_off_load_kn AS lift_off_load_kn,
-       r.head_displacement_mm AS head_displacement_mm,
-       r.corrosion_pct AS corrosion_pct
-FROM ground_anchors a
-JOIN bridges b ON b.id = a.bridge_id
-LEFT JOIN anchor_readings r ON r.id = (
-    SELECT r2.id FROM anchor_readings r2
-    WHERE r2.anchor_id = a.id
-    ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
+_LATEST_LIFT_OFF_SQL = latest_reading_sql(
+    _SPEC, "anchor_id", ("lift_off_load_kn", "head_displacement_mm", "corrosion_pct")
 )
-WHERE a.status = 'in_service' AND (? IS NULL OR a.id = ?)
-ORDER BY b.code, a.code
-"""
 
 
 def _assess(row: dict[str, Any]) -> dict[str, Any]:
@@ -151,16 +139,13 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         design_utilisation = load / design if design > 0 else 0.0
         displacement = float(row["head_displacement_mm"])
         corrosion = float(row["corrosion_pct"])
-        if load > design:
-            state = "over_design_load"
-        elif load_loss_pct > LOAD_LOSS_ALERT_PCT:
-            state = "load_loss_alert"
-        elif corrosion > CORROSION_ALERT_PCT:
-            state = "corrosion_alert"
-        elif displacement > DISPLACEMENT_ALERT_MM:
-            state = "displacement_alert"
-        else:
-            state = "sound"
+        state = first_failure_state(
+            (load > design, "over_design_load"),
+            (load_loss_pct > LOAD_LOSS_ALERT_PCT, "load_loss_alert"),
+            (corrosion > CORROSION_ALERT_PCT, "corrosion_alert"),
+            (displacement > DISPLACEMENT_ALERT_MM, "displacement_alert"),
+            ok_state="sound",
+        )
     assessed = assessed_identity(row, "anchor_id", "anchor_type")
     assessed.update(
         {
@@ -197,3 +182,54 @@ def anchor_attention(store: Store) -> dict[str, Any]:
         healthy_states=("sound", "no_reading"),
         sort_key=lambda row: (-float(row["load_loss_pct"] or 0.0), int(row["anchor_id"])),
     )
+
+
+# Ultimate grout-ground bond stress by ground class, kPa, for
+# screening bonded length; proof testing remains the evidence.
+BOND_STRESS_KPA = {"rock": 800.0, "dense_sand": 250.0, "clay": 120.0, "weathered_rock": 400.0}
+# Factor on ultimate bond for a working anchor load.
+BOND_FACTOR = 2.0
+
+
+def _bond_stress_kpa(ground_class: str) -> float:
+    require_choice(ground_class, "ground_class", BOND_STRESS_KPA)
+    return BOND_STRESS_KPA[ground_class]
+
+
+def bond_capacity_kn(
+    *,
+    borehole_diameter_m: float,
+    bonded_length_m: float,
+    ground_class: str,
+) -> float:
+    """Working pull-out capacity of the grouted bonded length.
+
+    Capacity is bond stress over the borehole wall area,
+    factored down to a working load. Doubling bonded length
+    doubles capacity on paper; in weak ground the far end of
+    a long bond carries little, which is why proof loads, not
+    this arithmetic, accept an anchor.
+    """
+    diameter = require_positive(borehole_diameter_m, "borehole_diameter_m", max_value=1.0)
+    length = require_positive(bonded_length_m, "bonded_length_m", max_value=60.0)
+    ultimate = _bond_stress_kpa(ground_class) * cylindrical_area_m2(
+        diameter_m=diameter, length_m=length
+    )
+    return round(ultimate / BOND_FACTOR, 2)
+
+
+def required_bonded_length_m(
+    *,
+    working_load_kn: float,
+    borehole_diameter_m: float,
+    ground_class: str,
+) -> float:
+    """Bonded length a working load needs in the stated ground."""
+    load = require_positive(working_load_kn, "working_load_kn", max_value=100_000.0)
+    diameter = require_positive(borehole_diameter_m, "borehole_diameter_m", max_value=1.0)
+    per_metre = (
+        _bond_stress_kpa(ground_class)
+        * cylindrical_area_m2(diameter_m=diameter, length_m=1.0)
+        / BOND_FACTOR
+    )
+    return round(load / per_metre, 2)

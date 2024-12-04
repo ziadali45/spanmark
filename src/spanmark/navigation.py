@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.errors import ValidationError
+from spanmark.validation import first_failure_state, require_finite_range, require_positive
 
 # Clearance margin below this over the design vessel leaves no
 # room for tide prediction error, wave action, or a vessel
@@ -131,16 +132,12 @@ def navigation_assessment(
         eccentricity_factor=0.7,
     )
     force = impact_force_mn(energy, stopping_distance_m)
-    if clearance < 0:
-        state = "clearance_negative"
-    elif force > capacity:
-        state = "impact_exceeds_capacity"
-    elif clearance < CLEARANCE_MARGIN_ALERT_M:
-        state = "clearance_margin_low"
-    elif ratio < CHANNEL_BEAM_RATIO_ALERT:
-        state = "channel_narrow"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (clearance < 0, "clearance_negative"),
+        (force > capacity, "impact_exceeds_capacity"),
+        (clearance < CLEARANCE_MARGIN_ALERT_M, "clearance_margin_low"),
+        (ratio < CHANNEL_BEAM_RATIO_ALERT, "channel_narrow"),
+    )
     return {
         "air_draft_clearance_m": clearance,
         "channel_beam_ratio": ratio,
@@ -148,5 +145,57 @@ def navigation_assessment(
         "impact_force_mn": force,
         "pier_capacity_mn": capacity,
         "capacity_utilisation": round(force / capacity, 3),
+        "state": state,
+    }
+
+
+def vessel_squat_m(
+    *,
+    block_coefficient: float,
+    speed_knots: float,
+    channel_depth_m: float,
+    draft_m: float,
+) -> float:
+    """How much a moving vessel sinks and trims in shallow water.
+
+    Squat grows with the square of speed and as the channel
+    shallows toward the draft; a vessel that clears the bed
+    at rest can touch it at transit speed, under the bridge
+    where the channel is narrowest.
+    """
+    block = require_finite_range(block_coefficient, "block_coefficient", 0.3, 1.0)
+    speed = require_finite_range(speed_knots, "speed_knots", 0.0, 30.0)
+    depth = require_positive(channel_depth_m, "channel_depth_m", max_value=100.0)
+    draft = require_positive(draft_m, "draft_m", max_value=50.0)
+    depth_ratio = depth / draft
+    if depth_ratio <= 1.0:
+        raise ValidationError("channel_depth_m must exceed draft_m")
+    return round(block * speed**2 / (100.0 * depth_ratio), 3)
+
+
+def under_keel_assessment(
+    *,
+    channel_depth_m: float,
+    draft_m: float,
+    block_coefficient: float,
+    speed_knots: float,
+) -> dict[str, Any]:
+    """Screen under-keel clearance including squat at speed."""
+    depth = require_positive(channel_depth_m, "channel_depth_m", max_value=100.0)
+    draft = require_positive(draft_m, "draft_m", max_value=50.0)
+    squat = vessel_squat_m(
+        block_coefficient=block_coefficient,
+        speed_knots=speed_knots,
+        channel_depth_m=depth,
+        draft_m=draft,
+    )
+    clearance = depth - draft - squat
+    state = first_failure_state(
+        (clearance < 0, "grounding_risk"),
+        (clearance < 0.5, "margin_insufficient"),
+    )
+    return {
+        "squat_m": squat,
+        "under_keel_clearance_m": round(clearance, 3),
         "state": state,
     }

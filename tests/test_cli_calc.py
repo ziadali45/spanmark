@@ -14,10 +14,16 @@ def _calc(db: Path, *argv: str) -> int:
     return main(["--db", str(db), "--json", "calc", *argv])
 
 
+def _calc_answer(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> dict:
+    assert _calc(db, *argv) == 0
+    return json.loads(capsys.readouterr().out)
+
+
 def test_calc_wind_acceptable_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "wind",
         "--design-wind-speed-m-s",
         "25",
@@ -36,8 +42,6 @@ def test_calc_wind_acceptable_deck(tmp_path: Path, capsys: pytest.CaptureFixture
         "--critical-flutter-speed-m-s",
         "80",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["state"] == "acceptable"
     assert answer["flutter_margin"] == pytest.approx(3.2)
     assert answer["lock_in_speed_m_s"] == pytest.approx(40.0)
@@ -73,8 +77,9 @@ def test_calc_wind_refuses_impossible_input(
 
 def test_calc_thermal_joint_travel(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "thermal",
         "--material",
         "steel",
@@ -93,8 +98,6 @@ def test_calc_thermal_joint_travel(tmp_path: Path, capsys: pytest.CaptureFixture
         "--elastic-modulus-gpa",
         "200",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     # 12e-6 per degree over 120 m and a 45-degree swing is 64.8 mm.
     assert answer["movement_range_mm"] == pytest.approx(64.8)
     assert answer["state"] == "acceptable"
@@ -104,8 +107,9 @@ def test_calc_ice_thrust_against_capacity(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "ice",
         "--pier-width-m",
         "3",
@@ -122,8 +126,6 @@ def test_calc_ice_thrust_against_capacity(
         "--water-level-range-m",
         "1.5",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     # 1500 kPa over 3 m by 0.6 m at half pressure for the nose.
     assert answer["crushing_thrust_kn"] == pytest.approx(1350.0)
     assert answer["state"] == "acceptable"
@@ -131,8 +133,9 @@ def test_calc_ice_thrust_against_capacity(
 
 def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "navigation",
         "--soffit-elevation-m",
         "18",
@@ -153,8 +156,6 @@ def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture
         "--stopping-distance-m",
         "2",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["air_draft_clearance_m"] == pytest.approx(2.0)
     assert answer["channel_beam_ratio"] == pytest.approx(6.0)
     assert answer["state"] == "acceptable"
@@ -162,8 +163,9 @@ def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture
 
 def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "pedestrian",
         "--vertical-frequency-hz",
         "5.5",
@@ -176,8 +178,6 @@ def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixtur
         "--damping-ratio",
         "0.01",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["in_walking_band"] is False
     assert answer["modal_mass_kg"] == pytest.approx(90_000.0)
     assert answer["state"] == "acceptable"
@@ -185,8 +185,9 @@ def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "seismic",
         "--peak-ground-acceleration-g",
         "0.2",
@@ -201,8 +202,6 @@ def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFix
         "--seat-width-mm",
         "400",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     # Plateau spectrum: 2.5 times 0.2 g times the 1.2 soil factor.
     assert answer["spectral_acceleration_g"] == pytest.approx(0.6)
     assert answer["base_shear_kn"] == pytest.approx(24_000.0)
@@ -211,8 +210,9 @@ def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFix
 
 def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "freeboard",
         "--soffit-elevation-m",
         "14",
@@ -227,8 +227,6 @@ def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFix
         "--waterway-area-m2",
         "240",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     assert answer["nominal_freeboard_m"] == pytest.approx(3.0)
     assert answer["blockage_pct"] == pytest.approx(10.0)
     assert answer["effective_freeboard_m"] < answer["nominal_freeboard_m"]
@@ -237,8 +235,9 @@ def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFix
 
 def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    answer = _calc_answer(
         db,
+        capsys,
         "durability",
         "--cover-mm",
         "45",
@@ -251,10 +250,472 @@ def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFi
         "--diffusion-mm2-year",
         "30",
     )
-    assert code == 0
-    answer = json.loads(capsys.readouterr().out)
     # Carbonation front grows with root age: 12 mm at 25 years
     # reaches 45 mm cover at (45/12)^2 * 25 = 351.6 years.
     assert answer["carbonation_arrival_age_years"] == pytest.approx(351.56, abs=0.1)
     assert answer["governing_route"] in ("carbonation", "chloride")
     assert answer["remaining_years"] > 0
+
+
+def test_calc_prestress_loss_ledger(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "prestress",
+        "--jacking-stress-mpa",
+        "1400",
+        "--distance-m",
+        "30",
+        "--angle-change-rad",
+        "0",
+        "--slip-mm",
+        "6",
+        "--concrete-stress-mpa",
+        "10",
+        "--concrete-modulus-gpa",
+        "39",
+        "--creep-coefficient",
+        "2",
+        "--shrinkage-microstrain",
+        "300",
+        "--relaxation-pct",
+        "2.5",
+    )
+    assert answer["anchorage_slip_loss_mpa"] == 39.0
+    assert answer["effective_stress_mpa"] < 1400.0
+    assert answer["state"] == "losses_excessive"
+
+
+def test_calc_geometry_sight_and_curve(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "geometry",
+        "--speed-kmh",
+        "72",
+        "--grade-pct",
+        "0",
+        "--crest-length-m",
+        "200",
+        "--grade-change-pct",
+        "4",
+        "--curve-radius-available-m",
+        "500",
+        "--superelevation-pct",
+        "6",
+        "--friction",
+        "0.15",
+    )
+    assert answer["required_sight_m"] == pytest.approx(108.82, abs=0.05)
+    assert answer["state"] == "acceptable"
+
+
+def test_calc_lightning_earthing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "lightning",
+        "--length-m",
+        "500",
+        "--width-m",
+        "20",
+        "--height-m",
+        "80",
+        "--ground-flash-density-per-km2",
+        "4",
+        "--soil-resistivity-ohm-m",
+        "100",
+        "--rod-length-m",
+        "3",
+        "--rod-diameter-m",
+        "0.02",
+        "--rod-count",
+        "1",
+    )
+    assert answer["earth_resistance_ohm"] == pytest.approx(32.31, abs=0.05)
+    assert answer["state"] == "earthing_inadequate"
+
+
+def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "collision",
+        "--vehicle-mass-kg",
+        "1500",
+        "--speed-kmh",
+        "72",
+        "--angle-deg",
+        "20",
+        "--installed-containment",
+        "N2",
+        "--pier-capacity-kn",
+        "500",
+        "--crush-distance-m",
+        "0.5",
+    )
+    assert answer["required_containment"] == "N1"
+    assert answer["state"] == "pier_deficient"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "corrosion",
+        "--original-thickness-mm",
+        "20",
+        "--minimum-thickness-mm",
+        "18",
+        "--environment",
+        "coastal",
+        "--years-exposed",
+        "10",
+        "--faces-exposed",
+        "2",
+    )
+    assert answer["state"] == "acceptable"
+    assert answer["remaining_thickness_mm"] == pytest.approx(18.93, abs=0.02)
+
+
+def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "concrete",
+        "--characteristic-strength-mpa",
+        "40",
+        "--required-strength-mpa",
+        "25",
+        "--temperature-c",
+        "20",
+        "--days-cured",
+        "7",
+    )
+    assert answer["state"] == "ready"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "snow",
+        "--snow-depth-m",
+        "0.3",
+        "--deck-area-m2",
+        "1000",
+        "--ice-thickness-mm",
+        "1",
+        "--temperature-c",
+        "0",
+        "--salt-stock-kg",
+        "50",
+    )
+    assert answer["state"] == "salt_shortage"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "spectrum",
+        "--period-s",
+        "1",
+        "--peak-ground-g",
+        "0.2",
+        "--pier-mass-t",
+        "1000",
+        "--seat-width-mm",
+        "500",
+    )
+    assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "waterproofing",
+        "--membrane-class",
+        "spray_applied",
+        "--age-years",
+        "10",
+        "--lap-defects-per-100m",
+        "0",
+    )
+    assert answer["remaining_life_years"] == 20.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "rating",
+        "--capacity-knm",
+        "900",
+        "--dead-load-knm",
+        "400",
+        "--live-load-knm",
+        "250",
+        "--vehicle-weight-t",
+        "40",
+    )
+    assert answer["state"] == "posting_required"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "slab",
+        "--wheel-load-kn",
+        "100",
+        "--slab-thickness-mm",
+        "200",
+        "--concrete-strength-mpa",
+        "36",
+        "--contact-width-mm",
+        "400",
+        "--contact-length-mm",
+        "400",
+    )
+    assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "arch",
+        "--span-m",
+        "100",
+        "--rise-m",
+        "20",
+        "--uniform-load-kn-per-m",
+        "80",
+        "--abutment-resistance-kn",
+        "8000",
+    )
+    assert answer["thrust_kn"] == 5000.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "suspension",
+        "--span-m",
+        "1000",
+        "--sag-m",
+        "100",
+        "--uniform-load-kn-per-m",
+        "200",
+        "--breaking-strength-kn",
+        "800000",
+    )
+    assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "foundation",
+        "--vertical-load-kn",
+        "10000",
+        "--footing-length-m",
+        "10",
+        "--footing-width-m",
+        "5",
+        "--allowable-pressure-kpa",
+        "250",
+        "--eccentricity-m",
+        "0",
+    )
+    assert answer["peak_pressure_kpa"] == 200.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "scour",
+        "--pier-width-m",
+        "2",
+        "--flow-depth-m",
+        "4",
+        "--velocity-m-s",
+        "3",
+        "--foundation-depth-m",
+        "8",
+    )
+    assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "retaining",
+        "--wall-height-m",
+        "6",
+        "--soil-unit-weight-kn-m3",
+        "19",
+        "--friction-angle-deg",
+        "30",
+        "--wall-weight-kn-per-m",
+        "600",
+        "--base-width-m",
+        "4",
+        "--base-friction-coefficient",
+        "0.5",
+        "--surcharge-kpa",
+        "0",
+    )
+    assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "approach",
+        "--fill-settlement-mm",
+        "30",
+        "--slab-length-m",
+        "6",
+        "--speed-kmh",
+        "80",
+    )
+    assert answer["state"] == "step_alert"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "expansion",
+        "--deck-length-m",
+        "100",
+        "--temperature-range-c",
+        "50",
+        "--shrinkage-microstrain",
+        "300",
+        "--creep-microstrain",
+        "200",
+        "--joint-capacity-mm",
+        "160",
+    )
+    assert answer["total_movement_mm"] == 110.0
+    assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "grout",
+        "--duct-diameter-mm",
+        "100",
+        "--duct-length-m",
+        "50",
+        "--strand-area-mm2",
+        "1500",
+        "--grout-pumped-litres",
+        "320",
+    )
+    assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "anchorage",
+        "--cable-force-kn",
+        "2000",
+        "--plate-area-mm2",
+        "100000",
+        "--plate-width-mm",
+        "400",
+        "--section-width-mm",
+        "1000",
+        "--concrete-strength-mpa",
+        "40",
+    )
+    assert answer["bursting_force_kn"] == 300.0
+    assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "parapet",
+        "--use",
+        "cycle",
+        "--height-m",
+        "1.4",
+        "--largest-opening-mm",
+        "90",
+        "--horizontal-rails",
+        "1",
+    )
+    assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "crack",
+        "--exposure",
+        "humid",
+        "--steel-stress-mpa",
+        "200",
+        "--cover-mm",
+        "40",
+        "--bar-spacing-mm",
+        "150",
+        "--bar-diameter-mm",
+        "16",
+    )
+    assert answer["limit_mm"] == 0.3
+    answer = _calc_answer(
+        db,
+        capsys,
+        "shear",
+        "--shear-kn",
+        "400",
+        "--width-mm",
+        "400",
+        "--effective-depth-mm",
+        "900",
+        "--concrete-strength-mpa",
+        "40",
+        "--link-area-mm2",
+        "157",
+        "--link-spacing-mm",
+        "150",
+    )
+    assert answer["total_capacity_kn"] > 400.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "flexure",
+        "--moment-knm",
+        "800",
+        "--steel-area-mm2",
+        "3000",
+        "--steel-yield-mpa",
+        "500",
+        "--effective-depth-mm",
+        "900",
+        "--width-mm",
+        "400",
+        "--concrete-strength-mpa",
+        "40",
+    )
+    assert answer["moment_capacity_knm"] > 800.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "column",
+        "--axial-load-kn",
+        "50000",
+        "--concrete-area-mm2",
+        "3000000",
+        "--concrete-strength-mpa",
+        "40",
+        "--steel-area-mm2",
+        "30000",
+        "--effective-length-m",
+        "15",
+        "--radius-of-gyration-m",
+        "0.5",
+    )
+    assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "deflection",
+        "--load-kn-per-m",
+        "10",
+        "--span-m",
+        "20",
+        "--modulus-gpa",
+        "35",
+        "--second-moment-m4",
+        "0.5",
+    )
+    assert answer["limit_mm"] == 25.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "distribution",
+        "--axle-load-kn",
+        "200",
+        "--girder-spacing-m",
+        "3",
+        "--span-m",
+        "30",
+        "--lanes-loaded",
+        "2",
+        "--girder-capacity-kn",
+        "500",
+    )
+    assert answer["girder_load_kn"] < 200.0

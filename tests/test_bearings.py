@@ -84,3 +84,75 @@ def test_bearing_validation_and_conflicts(store: Store) -> None:
             measured_by="sam",
         )
     assert [row["code"] for row in bearings.list_bearings(store, int(bridge["id"]))] == ["B-1"]
+
+
+def test_movement_demand_and_assessment() -> None:
+    # Steel 100 m over 40 C: 48 mm, plus 200 microstrain: 20 mm.
+    demand = bearings.movement_demand_mm(
+        expansion_length_m=100.0,
+        material="steel",
+        temperature_range_c=40.0,
+        shrinkage_microstrain=200.0,
+    )
+    assert demand == 68.0
+    result = bearings.movement_assessment(
+        expansion_length_m=100.0,
+        material="steel",
+        temperature_range_c=40.0,
+        movement_capacity_mm=80.0,
+        shrinkage_microstrain=200.0,
+    )
+    assert result["usable_capacity_mm"] == 64.0
+    assert result["state"] == "reserve_consumed"
+
+
+def test_jacking_assessment() -> None:
+    result = bearings.jacking_assessment(
+        bearing_reaction_kn=4000.0,
+        jack_count=4,
+        jack_capacity_kn=1500.0,
+        lift_mm=25.0,
+        plinth_gap_mm=10.0,
+    )
+    assert result["load_per_jack_kn"] == 1000.0
+    assert result["required_jack_capacity_kn"] == 1250.0
+    assert result["clearance_mm"] == 15.0
+    assert result["state"] == "acceptable"
+    weak = bearings.jacking_assessment(
+        bearing_reaction_kn=4000.0,
+        jack_count=4,
+        jack_capacity_kn=1100.0,
+        lift_mm=25.0,
+        plinth_gap_mm=10.0,
+    )
+    assert weak["state"] == "jacks_undersized"
+
+
+def test_elastomeric_shear_strain() -> None:
+    result = bearings.elastomeric_assessment(
+        movement_mm=35.0,
+        rubber_thickness_mm=70.0,
+        vertical_load_kn=2000.0,
+        plan_area_mm2=200_000.0,
+    )
+    assert result["shear_strain"] == 0.5
+    assert result["compressive_stress_mpa"] == 10.0
+    assert result["state"] == "acceptable"
+    strained = bearings.elastomeric_assessment(
+        movement_mm=60.0,
+        rubber_thickness_mm=70.0,
+        vertical_load_kn=2000.0,
+        plan_area_mm2=200_000.0,
+    )
+    assert strained["state"] == "shear_strain_exceeded"
+
+
+def test_pot_bearing_rotation() -> None:
+    result = bearings.pot_bearing_rotation_assessment(
+        rotation_rad=0.01,
+        rotation_capacity_rad=0.02,
+        vertical_load_kn=5000.0,
+        pot_diameter_mm=800.0,
+    )
+    assert result["contact_pressure_mpa"] == pytest.approx(9.95, abs=0.05)
+    assert result["state"] == "acceptable"

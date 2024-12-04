@@ -93,3 +93,11 @@ def test_barrier_attention_and_conflicts(store: Store) -> None:
             damaged_length_m=999.0,
             reported_by="sam",
         )
+
+
+def test_working_width_clearance() -> None:
+    result = barriers.working_width_assessment(working_width_class="W4", clearance_behind_m=2.0)
+    assert result["working_width_m"] == 1.3
+    assert result["state"] == "acceptable"
+    tight = barriers.working_width_assessment(working_width_class="W6", clearance_behind_m=1.0)
+    assert tight["state"] == "working_width_exceeds_clearance"
