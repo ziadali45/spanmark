@@ -24,6 +24,7 @@ from spanmark import (
     deflection,
     distribution,
     durability,
+    earthworks,
     expansion,
     flexure,
     foundation,
@@ -402,6 +403,18 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "distribution",
         distribution.distribution_assessment,
         ("axle_load_kn", "girder_spacing_m", "span_m", "lanes_loaded", "girder_capacity_kn"),
+    ),
+    (
+        "earthworks",
+        earthworks.embankment_assessment,
+        (
+            "slope_angle_deg",
+            "friction_angle_deg",
+            "cohesion_kpa",
+            "unit_weight_kn_m3",
+            "slip_depth_m",
+            "settlement_rate_mm_year",
+        ),
     ),
 )
 

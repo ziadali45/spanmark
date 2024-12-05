@@ -58,9 +58,9 @@ conflict, invalid state), 2 unusable input or environment.
   collision, corrosion, concrete, snow, spectrum, waterproofing,
   rating, slab, arch, suspension, foundation, scour, retaining,
   approach, expansion, grout, anchorage, parapet, crack,
-  shear, flexure, column, deflection, and distribution.
-  Each states its factors and names the binding failure
-  mode; calculations never mutate the registers they screen.
+  shear, flexure, column, deflection, distribution, and
+  earthworks. Each states its factors and names the binding
+  failure mode; calculations never mutate registers.
 
 ## Component registers
 

@@ -719,3 +719,21 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "500",
     )
     assert answer["girder_load_kn"] < 200.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "earthworks",
+        "--slope-angle-deg",
+        "25",
+        "--friction-angle-deg",
+        "35",
+        "--cohesion-kpa",
+        "5",
+        "--unit-weight-kn-m3",
+        "19",
+        "--slip-depth-m",
+        "2",
+        "--settlement-rate-mm-year",
+        "5",
+    )
+    assert answer["factor_of_safety"] > 1.0
