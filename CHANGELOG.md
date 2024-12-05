@@ -5,6 +5,11 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Earthworks slope and compaction screening, and
+  groundwater uplift, flotation, and drawdown screening.
+
 ## [0.8.0] - 2024-12-27
 
 ### Added
