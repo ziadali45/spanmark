@@ -29,6 +29,7 @@ from spanmark import (
     flexure,
     foundation,
     geometry,
+    groundwater,
     grout,
     hydraulics,
     ice,
@@ -415,6 +416,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "slip_depth_m",
             "settlement_rate_mm_year",
         ),
+    ),
+    (
+        "groundwater",
+        groundwater.buoyancy_assessment,
+        ("structure_weight_kn", "displaced_volume_m3", "water_head_m", "plan_area_m2"),
     ),
 )
 

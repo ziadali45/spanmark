@@ -737,3 +737,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "5",
     )
     assert answer["factor_of_safety"] > 1.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "groundwater",
+        "--structure-weight-kn",
+        "50000",
+        "--displaced-volume-m3",
+        "2000",
+        "--water-head-m",
+        "3",
+        "--plan-area-m2",
+        "500",
+    )
+    assert answer["state"] == "acceptable"
