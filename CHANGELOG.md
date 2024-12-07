@@ -7,8 +7,9 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ### Added
 
-- Earthworks slope and compaction screening, and
-  groundwater uplift, flotation, and drawdown screening.
+- Earthworks slope and compaction, groundwater uplift,
+  flotation and drawdown, rockfall catch-fence, and erosion
+  degradation and riprap screening calculations.
 
 ## [0.8.0] - 2024-12-27
 
