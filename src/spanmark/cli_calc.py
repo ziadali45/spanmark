@@ -25,6 +25,7 @@ from spanmark import (
     distribution,
     durability,
     earthworks,
+    erosion,
     expansion,
     flexure,
     foundation,
@@ -432,6 +433,16 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
             "fence_capacity_kj",
             "fence_height_m",
             "bounce_height_m",
+        ),
+    ),
+    (
+        "erosion",
+        erosion.degradation_assessment,
+        (
+            "bed_degradation_m",
+            "foundation_embedment_m",
+            "design_life_years",
+            "degradation_rate_m_year",
         ),
     ),
 )
