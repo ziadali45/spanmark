@@ -41,6 +41,7 @@ from spanmark import (
     rating_factor,
     response,
     retaining,
+    rockfall,
     scour,
     shear,
     slab,
@@ -421,6 +422,17 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "groundwater",
         groundwater.buoyancy_assessment,
         ("structure_weight_kn", "displaced_volume_m3", "water_head_m", "plan_area_m2"),
+    ),
+    (
+        "rockfall",
+        rockfall.fence_assessment,
+        (
+            "block_mass_kg",
+            "fall_height_m",
+            "fence_capacity_kj",
+            "fence_height_m",
+            "bounce_height_m",
+        ),
     ),
 )
 

@@ -751,3 +751,19 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "500",
     )
     assert answer["state"] == "acceptable"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "rockfall",
+        "--block-mass-kg",
+        "1000",
+        "--fall-height-m",
+        "10",
+        "--fence-capacity-kj",
+        "500",
+        "--fence-height-m",
+        "4",
+        "--bounce-height-m",
+        "2",
+    )
+    assert answer["block_energy_kj"] == 98.1
