@@ -767,3 +767,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "2",
     )
     assert answer["block_energy_kj"] == 98.1
+    answer = _calc_answer(
+        db,
+        capsys,
+        "erosion",
+        "--bed-degradation-m",
+        "1",
+        "--foundation-embedment-m",
+        "12",
+        "--design-life-years",
+        "100",
+        "--degradation-rate-m-year",
+        "0.02",
+    )
+    assert answer["remaining_embedment_m"] == 9.0
