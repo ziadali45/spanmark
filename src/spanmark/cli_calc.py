@@ -8,6 +8,7 @@ domain modules, so the same screening runs from code or shell.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 from typing import Any
 
@@ -63,76 +64,31 @@ from spanmark.cli import (
     forward_calc,
 )
 
+
+def _fields(function: Callable[..., Any], *also_required: str) -> tuple[str, ...]:
+    """Input fields of an assessment, from its own signature.
+
+    Required parameters become required flags in signature
+    order; a defaulted parameter joins them only when named
+    in also_required, where the CLI has always asked for it
+    explicitly. The signature is the single statement of the
+    inputs, so parser and forward cannot drift apart.
+    """
+    return tuple(
+        parameter.name
+        for parameter in inspect.signature(function).parameters.values()
+        if parameter.default is inspect.Parameter.empty or parameter.name in also_required
+    )
+
+
 # Leaf name, assessment, input fields in order; flags are the
-# field names dashed, with material/crowd_count handled below.
+# field names dashed, with choice/int fields handled below.
 _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
-    (
-        "wind",
-        wind.wind_assessment,
-        (
-            "design_wind_speed_m_s",
-            "deck_depth_m",
-            "deck_width_m",
-            "drag_coefficient",
-            "natural_frequency_hz",
-            "mass_per_m_kg",
-            "log_decrement",
-            "critical_flutter_speed_m_s",
-        ),
-    ),
-    (
-        "thermal",
-        thermal.thermal_assessment,
-        (
-            "material",
-            "length_m",
-            "min_temperature_c",
-            "max_temperature_c",
-            "installed_at_c",
-            "joint_capacity_mm",
-            "gradient_c",
-            "elastic_modulus_gpa",
-        ),
-    ),
-    (
-        "ice",
-        ice.ice_assessment,
-        (
-            "pier_width_m",
-            "ice_thickness_m",
-            "nose_factor",
-            "pier_capacity_kn",
-            "abrasion_depth_mm",
-            "concrete_strength_mpa",
-            "water_level_range_m",
-        ),
-    ),
-    (
-        "navigation",
-        navigation.navigation_assessment,
-        (
-            "soffit_elevation_m",
-            "highest_water_level_m",
-            "vessel_air_draft_m",
-            "channel_width_m",
-            "vessel_beam_m",
-            "vessel_tonnes",
-            "transit_speed_m_s",
-            "pier_capacity_mn",
-            "stopping_distance_m",
-        ),
-    ),
-    (
-        "pedestrian",
-        pedestrian.pedestrian_assessment,
-        (
-            "vertical_frequency_hz",
-            "lateral_frequency_hz",
-            "deck_mass_kg",
-            "crowd_count",
-            "damping_ratio",
-        ),
-    ),
+    ("wind", wind.wind_assessment, _fields(wind.wind_assessment)),
+    ("thermal", thermal.thermal_assessment, _fields(thermal.thermal_assessment)),
+    ("ice", ice.ice_assessment, _fields(ice.ice_assessment)),
+    ("navigation", navigation.navigation_assessment, _fields(navigation.navigation_assessment)),
+    ("pedestrian", pedestrian.pedestrian_assessment, _fields(pedestrian.pedestrian_assessment)),
     (
         "seismic",
         response.seismic_assessment,
@@ -475,5 +431,5 @@ def add_calc_commands(subparsers: Subparsers) -> None:
                 _required_float(leaf, flag)
 
 
-for _name, _function, _fields in _SPECS:
-    forward_calc(f"calc_{_name}", _function, *_fields)
+for _name, _function, _spec_fields in _SPECS:
+    forward_calc(f"calc_{_name}", _function, *_spec_fields)
