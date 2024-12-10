@@ -22,6 +22,7 @@ from spanmark import (
     concrete,
     corrosion,
     crack,
+    culvert,
     deflection,
     distribution,
     durability,
@@ -151,6 +152,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("groundwater", groundwater.buoyancy_assessment, _fields(groundwater.buoyancy_assessment)),
     ("rockfall", rockfall.fence_assessment, _fields(rockfall.fence_assessment)),
     ("erosion", erosion.degradation_assessment, _fields(erosion.degradation_assessment)),
+    ("culvert", culvert.culvert_assessment, _fields(culvert.culvert_assessment)),
 )
 
 

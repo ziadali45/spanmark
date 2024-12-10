@@ -781,3 +781,21 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "0.02",
     )
     assert answer["remaining_embedment_m"] == 9.0
+    answer = _calc_answer(
+        db,
+        capsys,
+        "culvert",
+        "--diameter-m",
+        "2",
+        "--design-flow-m3-s",
+        "6",
+        "--headwater-m",
+        "1",
+        "--slope-m-per-m",
+        "0.01",
+        "--roughness-n",
+        "0.013",
+        "--blockage-pct",
+        "0",
+    )
+    assert answer["state"] == "adequate"
