@@ -22,6 +22,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     life_due_on,
     parse_date,
     require_choice,
@@ -205,12 +206,11 @@ def dry_film_statistics(readings_um: list[float], specified_um: float) -> dict[s
     summary = reading_summary(readings)
     below = sum(1 for reading in readings if reading < specified)
     below_floor = sum(1 for reading in readings if reading < DFT_MINIMUM_SHARE * specified)
-    if summary["mean"] < specified or below_floor:
-        state = "reject"
-    elif below / len(readings) > DFT_BELOW_SPEC_SHARE:
-        state = "marginal"
-    else:
-        state = "accept"
+    state = first_failure_state(
+        (summary["mean"] < specified or bool(below_floor), "reject"),
+        (below / len(readings) > DFT_BELOW_SPEC_SHARE, "marginal"),
+        ok_state="accept",
+    )
     return {
         "readings": summary["readings"],
         "specified_um": specified,
