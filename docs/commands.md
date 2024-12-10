@@ -59,8 +59,8 @@ conflict, invalid state), 2 unusable input or environment.
   rating, slab, arch, suspension, foundation, scour, retaining,
   approach, expansion, grout, anchorage, parapet, crack,
   shear, flexure, column, deflection, distribution,
-  earthworks, groundwater, rockfall, and erosion. Each
-  states its factors and names the binding failure mode.
+  earthworks, groundwater, rockfall, erosion, and culvert.
+  Each states its factors and names the binding failure mode.
 
 ## Component registers
 
