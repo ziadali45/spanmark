@@ -145,14 +145,12 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     due = replacement_due_on(str(row["installed_on"]), int(row["design_life_years"]))
     remaining = (parse_date(due, "due_on") - parse_date(as_of, "as_of")).days
     offset = float(row["offset_mm"]) if row["offset_mm"] is not None else None
-    if remaining < 0:
-        state = "overdue"
-    elif offset is not None and abs(offset) >= OFFSET_ALERT_MM:
-        state = "offset_alert"
-    elif remaining <= DUE_SOON_DAYS:
-        state = "due_soon"
-    else:
-        state = "in_life"
+    state = first_failure_state(
+        (remaining < 0, "overdue"),
+        (offset is not None and abs(offset) >= OFFSET_ALERT_MM, "offset_alert"),
+        (remaining <= DUE_SOON_DAYS, "due_soon"),
+        ok_state="in_life",
+    )
     assessed = assessed_identity(row, "bearing_id", "bearing_type")
     assessed.update(
         {
