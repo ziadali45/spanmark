@@ -126,14 +126,12 @@ def recoat_due_on(applied_on: str, expected_life_years: int) -> str:
 def _assess(coating: dict[str, Any], latest_pct: float | None, as_of: str) -> dict[str, Any]:
     due = recoat_due_on(str(coating["applied_on"]), int(coating["expected_life_years"]))
     remaining = (parse_date(due, "due_on") - parse_date(as_of, "as_of")).days
-    if latest_pct is not None and latest_pct >= BREAKDOWN_ALERT_PCT:
-        state = "breakdown_alert"
-    elif remaining < 0:
-        state = "overdue"
-    elif remaining <= RECOAT_SOON_DAYS:
-        state = "recoat_soon"
-    else:
-        state = "in_life"
+    state = first_failure_state(
+        (latest_pct is not None and latest_pct >= BREAKDOWN_ALERT_PCT, "breakdown_alert"),
+        (remaining < 0, "overdue"),
+        (remaining <= RECOAT_SOON_DAYS, "recoat_soon"),
+        ok_state="in_life",
+    )
     rate = RECOAT_CENTS_PER_M2[str(coating["system"])]
     return {
         "coating_id": coating["id"],
