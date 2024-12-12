@@ -799,3 +799,26 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         "0",
     )
     assert answer["state"] == "adequate"
+    answer = _calc_answer(
+        db,
+        capsys,
+        "elastomeric",
+        "--length-mm",
+        "400",
+        "--width-mm",
+        "300",
+        "--layer-mm",
+        "12",
+        "--rubber-mm",
+        "60",
+        "--vertical-load-kn",
+        "900",
+        "--displacement-mm",
+        "20",
+        "--shear-modulus-mpa",
+        "1",
+        "--friction-coefficient",
+        "0.2",
+    )
+    assert answer["shear_strain"] == 0.3333
+    assert answer["state"] == "acceptable"

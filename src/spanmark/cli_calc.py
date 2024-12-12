@@ -27,6 +27,7 @@ from spanmark import (
     distribution,
     durability,
     earthworks,
+    elastomeric,
     erosion,
     expansion,
     flexure,
@@ -153,6 +154,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("rockfall", rockfall.fence_assessment, _fields(rockfall.fence_assessment)),
     ("erosion", erosion.degradation_assessment, _fields(erosion.degradation_assessment)),
     ("culvert", culvert.culvert_assessment, _fields(culvert.culvert_assessment)),
+    (
+        "elastomeric",
+        elastomeric.elastomeric_assessment,
+        _fields(elastomeric.elastomeric_assessment),
+    ),
 )
 
 
