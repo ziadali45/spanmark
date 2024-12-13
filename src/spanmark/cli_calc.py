@@ -47,6 +47,7 @@ from spanmark import (
     retaining,
     rockfall,
     scour,
+    seat,
     shear,
     slab,
     snow,
@@ -159,6 +160,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         elastomeric.elastomeric_assessment,
         _fields(elastomeric.elastomeric_assessment),
     ),
+    ("seat", seat.seat_assessment, _fields(seat.seat_assessment)),
 )
 
 
