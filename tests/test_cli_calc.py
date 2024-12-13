@@ -19,28 +19,28 @@ def _calc_answer(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> di
     return json.loads(capsys.readouterr().out)
 
 
+def _calc_fields(db: Path, capsys: pytest.CaptureFixture[str], name: str, **fields: object) -> dict:
+    """Calc answer from named inputs; flags are the dashed field names."""
+    argv = [name]
+    for field, value in fields.items():
+        argv += ["--" + field.replace("_", "-"), str(value)]
+    return _calc_answer(db, capsys, *argv)
+
+
 def test_calc_wind_acceptable_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "wind",
-        "--design-wind-speed-m-s",
-        "25",
-        "--deck-depth-m",
-        "3",
-        "--deck-width-m",
-        "12",
-        "--drag-coefficient",
-        "1.3",
-        "--natural-frequency-hz",
-        "2",
-        "--mass-per-m-kg",
-        "20000",
-        "--log-decrement",
-        "0.05",
-        "--critical-flutter-speed-m-s",
-        "80",
+        design_wind_speed_m_s=25,
+        deck_depth_m=3,
+        deck_width_m=12,
+        drag_coefficient=1.3,
+        natural_frequency_hz=2,
+        mass_per_m_kg=20000,
+        log_decrement=0.05,
+        critical_flutter_speed_m_s=80,
     )
     assert answer["state"] == "acceptable"
     assert answer["flutter_margin"] == pytest.approx(3.2)
@@ -77,26 +77,18 @@ def test_calc_wind_refuses_impossible_input(
 
 def test_calc_thermal_joint_travel(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "thermal",
-        "--material",
-        "steel",
-        "--length-m",
-        "120",
-        "--min-temperature-c",
-        "-10",
-        "--max-temperature-c",
-        "35",
-        "--installed-at-c",
-        "15",
-        "--joint-capacity-mm",
-        "80",
-        "--gradient-c",
-        "10",
-        "--elastic-modulus-gpa",
-        "200",
+        material="steel",
+        length_m=120,
+        min_temperature_c=-10,
+        max_temperature_c=35,
+        installed_at_c=15,
+        joint_capacity_mm=80,
+        gradient_c=10,
+        elastic_modulus_gpa=200,
     )
     # 12e-6 per degree over 120 m and a 45-degree swing is 64.8 mm.
     assert answer["movement_range_mm"] == pytest.approx(64.8)
@@ -107,24 +99,17 @@ def test_calc_ice_thrust_against_capacity(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "ice",
-        "--pier-width-m",
-        "3",
-        "--ice-thickness-m",
-        "0.6",
-        "--nose-factor",
-        "0.5",
-        "--pier-capacity-kn",
-        "2000",
-        "--abrasion-depth-mm",
-        "10",
-        "--concrete-strength-mpa",
-        "40",
-        "--water-level-range-m",
-        "1.5",
+        pier_width_m=3,
+        ice_thickness_m=0.6,
+        nose_factor=0.5,
+        pier_capacity_kn=2000,
+        abrasion_depth_mm=10,
+        concrete_strength_mpa=40,
+        water_level_range_m=1.5,
     )
     # 1500 kPa over 3 m by 0.6 m at half pressure for the nose.
     assert answer["crushing_thrust_kn"] == pytest.approx(1350.0)
