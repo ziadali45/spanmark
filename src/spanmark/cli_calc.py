@@ -30,6 +30,7 @@ from spanmark import (
     elastomeric,
     erosion,
     expansion,
+    falsework,
     flexure,
     foundation,
     geometry,
@@ -161,6 +162,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(elastomeric.elastomeric_assessment),
     ),
     ("seat", seat.seat_assessment, _fields(seat.seat_assessment)),
+    ("falsework", falsework.falsework_assessment, _fields(falsework.falsework_assessment)),
 )
 
 
@@ -174,7 +176,14 @@ _CHOICE_FIELDS = {
     "use": tuple(parapet.MINIMUM_HEIGHT_M),
     "exposure": tuple(crack.CRACK_LIMIT_MM),
 }
-_INT_FIELDS = ("crowd_count", "rod_count", "faces_exposed", "horizontal_rails", "lanes_loaded")
+_INT_FIELDS = (
+    "crowd_count",
+    "rod_count",
+    "faces_exposed",
+    "horizontal_rails",
+    "lanes_loaded",
+    "leg_count",
+)
 
 
 def add_calc_commands(subparsers: Subparsers) -> None:

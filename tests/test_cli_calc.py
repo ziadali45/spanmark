@@ -830,3 +830,19 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["remaining_bearing_mm"] == 337.87
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "falsework",
+        total_load_kn=4000,
+        leg_count=20,
+        eccentricity_factor=1.25,
+        leg_capacity_kn=400,
+        modulus_gpa=200,
+        inertia_mm4=2_000_000,
+        effective_length_mm=3000,
+        radius_of_gyration_mm=40,
+        sole_plate_area_m2=2,
+    )
+    assert answer["worst_leg_load_kn"] == 250.0
+    assert answer["state"] == "acceptable"
