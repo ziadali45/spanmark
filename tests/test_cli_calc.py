@@ -118,28 +118,19 @@ def test_calc_ice_thrust_against_capacity(
 
 def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "navigation",
-        "--soffit-elevation-m",
-        "18",
-        "--highest-water-level-m",
-        "4",
-        "--vessel-air-draft-m",
-        "12",
-        "--channel-width-m",
-        "90",
-        "--vessel-beam-m",
-        "15",
-        "--vessel-tonnes",
-        "20000",
-        "--transit-speed-m-s",
-        "2",
-        "--pier-capacity-mn",
-        "80",
-        "--stopping-distance-m",
-        "2",
+        soffit_elevation_m=18,
+        highest_water_level_m=4,
+        vessel_air_draft_m=12,
+        channel_width_m=90,
+        vessel_beam_m=15,
+        vessel_tonnes=20000,
+        transit_speed_m_s=2,
+        pier_capacity_mn=80,
+        stopping_distance_m=2,
     )
     assert answer["air_draft_clearance_m"] == pytest.approx(2.0)
     assert answer["channel_beam_ratio"] == pytest.approx(6.0)
@@ -148,20 +139,15 @@ def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture
 
 def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "pedestrian",
-        "--vertical-frequency-hz",
-        "5.5",
-        "--lateral-frequency-hz",
-        "2.5",
-        "--deck-mass-kg",
-        "180000",
-        "--crowd-count",
-        "120",
-        "--damping-ratio",
-        "0.01",
+        vertical_frequency_hz=5.5,
+        lateral_frequency_hz=2.5,
+        deck_mass_kg=180000,
+        crowd_count=120,
+        damping_ratio=0.01,
     )
     assert answer["in_walking_band"] is False
     assert answer["modal_mass_kg"] == pytest.approx(90_000.0)
@@ -170,22 +156,16 @@ def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "seismic",
-        "--peak-ground-acceleration-g",
-        "0.2",
-        "--period-s",
-        "0.5",
-        "--soil-factor",
-        "1.2",
-        "--seismic-weight-kn",
-        "40000",
-        "--yield-displacement-mm",
-        "25",
-        "--seat-width-mm",
-        "400",
+        peak_ground_acceleration_g=0.2,
+        period_s=0.5,
+        soil_factor=1.2,
+        seismic_weight_kn=40000,
+        yield_displacement_mm=25,
+        seat_width_mm=400,
     )
     # Plateau spectrum: 2.5 times 0.2 g times the 1.2 soil factor.
     assert answer["spectral_acceleration_g"] == pytest.approx(0.6)
@@ -195,22 +175,16 @@ def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFix
 
 def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "freeboard",
-        "--soffit-elevation-m",
-        "14",
-        "--design-flood-elevation-m",
-        "11",
-        "--approach-velocity-m-s",
-        "2",
-        "--pier-area-m2",
-        "18",
-        "--debris-area-m2",
-        "6",
-        "--waterway-area-m2",
-        "240",
+        soffit_elevation_m=14,
+        design_flood_elevation_m=11,
+        approach_velocity_m_s=2,
+        pier_area_m2=18,
+        debris_area_m2=6,
+        waterway_area_m2=240,
     )
     assert answer["nominal_freeboard_m"] == pytest.approx(3.0)
     assert answer["blockage_pct"] == pytest.approx(10.0)
@@ -220,20 +194,15 @@ def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFix
 
 def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "durability",
-        "--cover-mm",
-        "45",
-        "--carbonation-depth-mm",
-        "12",
-        "--age-years",
-        "25",
-        "--surface-chloride-pct",
-        "0.8",
-        "--diffusion-mm2-year",
-        "30",
+        cover_mm=45,
+        carbonation_depth_mm=12,
+        age_years=25,
+        surface_chloride_pct=0.8,
+        diffusion_mm2_year=30,
     )
     # Carbonation front grows with root age: 12 mm at 25 years
     # reaches 45 mm cover at (45/12)^2 * 25 = 351.6 years.
