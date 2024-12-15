@@ -38,6 +38,7 @@ from spanmark import (
     grout,
     hydraulics,
     ice,
+    jacking,
     lightning,
     navigation,
     parapet,
@@ -163,6 +164,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ),
     ("seat", seat.seat_assessment, _fields(seat.seat_assessment)),
     ("falsework", falsework.falsework_assessment, _fields(falsework.falsework_assessment)),
+    ("jacking", jacking.jacking_assessment, _fields(jacking.jacking_assessment)),
 )
 
 
@@ -183,6 +185,7 @@ _INT_FIELDS = (
     "horizontal_rails",
     "lanes_loaded",
     "leg_count",
+    "jack_count",
 )
 
 

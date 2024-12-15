@@ -815,3 +815,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["worst_leg_load_kn"] == 250.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "jacking",
+        span_weight_kn=8000,
+        jack_count=8,
+        load_factor=1.2,
+        jack_capacity_kn=1500,
+        lift_mm=15,
+        differential_lift_mm=1,
+        piston_area_cm2=200,
+        support_area_m2=0.25,
+    )
+    assert answer["jack_utilisation"] == 0.8
+    assert answer["state"] == "acceptable"
