@@ -17,6 +17,7 @@ from spanmark import (
     approach,
     arch,
     barriers,
+    camber,
     collision,
     column,
     concrete,
@@ -165,6 +166,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("seat", seat.seat_assessment, _fields(seat.seat_assessment)),
     ("falsework", falsework.falsework_assessment, _fields(falsework.falsework_assessment)),
     ("jacking", jacking.jacking_assessment, _fields(jacking.jacking_assessment)),
+    ("camber", camber.camber_assessment, _fields(camber.camber_assessment)),
 )
 
 
