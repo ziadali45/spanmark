@@ -213,28 +213,19 @@ def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFi
 
 def test_calc_prestress_loss_ledger(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "prestress",
-        "--jacking-stress-mpa",
-        "1400",
-        "--distance-m",
-        "30",
-        "--angle-change-rad",
-        "0",
-        "--slip-mm",
-        "6",
-        "--concrete-stress-mpa",
-        "10",
-        "--concrete-modulus-gpa",
-        "39",
-        "--creep-coefficient",
-        "2",
-        "--shrinkage-microstrain",
-        "300",
-        "--relaxation-pct",
-        "2.5",
+        jacking_stress_mpa=1400,
+        distance_m=30,
+        angle_change_rad=0,
+        slip_mm=6,
+        concrete_stress_mpa=10,
+        concrete_modulus_gpa=39,
+        creep_coefficient=2,
+        shrinkage_microstrain=300,
+        relaxation_pct=2.5,
     )
     assert answer["anchorage_slip_loss_mpa"] == 39.0
     assert answer["effective_stress_mpa"] < 1400.0
@@ -243,24 +234,17 @@ def test_calc_prestress_loss_ledger(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 def test_calc_geometry_sight_and_curve(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "geometry",
-        "--speed-kmh",
-        "72",
-        "--grade-pct",
-        "0",
-        "--crest-length-m",
-        "200",
-        "--grade-change-pct",
-        "4",
-        "--curve-radius-available-m",
-        "500",
-        "--superelevation-pct",
-        "6",
-        "--friction",
-        "0.15",
+        speed_kmh=72,
+        grade_pct=0,
+        crest_length_m=200,
+        grade_change_pct=4,
+        curve_radius_available_m=500,
+        superelevation_pct=6,
+        friction=0.15,
     )
     assert answer["required_sight_m"] == pytest.approx(108.82, abs=0.05)
     assert answer["state"] == "acceptable"
@@ -268,26 +252,18 @@ def test_calc_geometry_sight_and_curve(tmp_path: Path, capsys: pytest.CaptureFix
 
 def test_calc_lightning_earthing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "lightning",
-        "--length-m",
-        "500",
-        "--width-m",
-        "20",
-        "--height-m",
-        "80",
-        "--ground-flash-density-per-km2",
-        "4",
-        "--soil-resistivity-ohm-m",
-        "100",
-        "--rod-length-m",
-        "3",
-        "--rod-diameter-m",
-        "0.02",
-        "--rod-count",
-        "1",
+        length_m=500,
+        width_m=20,
+        height_m=80,
+        ground_flash_density_per_km2=4,
+        soil_resistivity_ohm_m=100,
+        rod_length_m=3,
+        rod_diameter_m=0.02,
+        rod_count=1,
     )
     assert answer["earth_resistance_ohm"] == pytest.approx(32.31, abs=0.05)
     assert answer["state"] == "earthing_inadequate"
@@ -295,39 +271,28 @@ def test_calc_lightning_earthing(tmp_path: Path, capsys: pytest.CaptureFixture[s
 
 def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "collision",
-        "--vehicle-mass-kg",
-        "1500",
-        "--speed-kmh",
-        "72",
-        "--angle-deg",
-        "20",
-        "--installed-containment",
-        "N2",
-        "--pier-capacity-kn",
-        "500",
-        "--crush-distance-m",
-        "0.5",
+        vehicle_mass_kg=1500,
+        speed_kmh=72,
+        angle_deg=20,
+        installed_containment="N2",
+        pier_capacity_kn=500,
+        crush_distance_m=0.5,
     )
     assert answer["required_containment"] == "N1"
     assert answer["state"] == "pier_deficient"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "corrosion",
-        "--original-thickness-mm",
-        "20",
-        "--minimum-thickness-mm",
-        "18",
-        "--environment",
-        "coastal",
-        "--years-exposed",
-        "10",
-        "--faces-exposed",
-        "2",
+        original_thickness_mm=20,
+        minimum_thickness_mm=18,
+        environment="coastal",
+        years_exposed=10,
+        faces_exposed=2,
     )
     assert answer["state"] == "acceptable"
     assert answer["remaining_thickness_mm"] == pytest.approx(18.93, abs=0.02)
