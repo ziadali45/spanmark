@@ -60,7 +60,7 @@ conflict, invalid state), 2 unusable input or environment.
   approach, expansion, grout, anchorage, parapet, crack,
   shear, flexure, column, deflection, distribution,
   earthworks, groundwater, rockfall, erosion, culvert,
-  elastomeric, seat, falsework, and jacking.
+  elastomeric, seat, falsework, jacking, and camber.
   Each states its factors and names the binding failure mode.
 
 ## Component registers
