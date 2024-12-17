@@ -375,128 +375,74 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         breaking_strength_kn=800000,
     )
     assert answer["state"] == "acceptable"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "foundation",
-        "--vertical-load-kn",
-        "10000",
-        "--footing-length-m",
-        "10",
-        "--footing-width-m",
-        "5",
-        "--allowable-pressure-kpa",
-        "250",
-        "--eccentricity-m",
-        "0",
+        vertical_load_kn=10000,
+        footing_length_m=10,
+        footing_width_m=5,
+        allowable_pressure_kpa=250,
+        eccentricity_m=0,
     )
     assert answer["peak_pressure_kpa"] == 200.0
-    answer = _calc_answer(
-        db,
-        capsys,
-        "scour",
-        "--pier-width-m",
-        "2",
-        "--flow-depth-m",
-        "4",
-        "--velocity-m-s",
-        "3",
-        "--foundation-depth-m",
-        "8",
+    answer = _calc_fields(
+        db, capsys, "scour", pier_width_m=2, flow_depth_m=4, velocity_m_s=3, foundation_depth_m=8
     )
     assert answer["state"] == "acceptable"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "retaining",
-        "--wall-height-m",
-        "6",
-        "--soil-unit-weight-kn-m3",
-        "19",
-        "--friction-angle-deg",
-        "30",
-        "--wall-weight-kn-per-m",
-        "600",
-        "--base-width-m",
-        "4",
-        "--base-friction-coefficient",
-        "0.5",
-        "--surcharge-kpa",
-        "0",
+        wall_height_m=6,
+        soil_unit_weight_kn_m3=19,
+        friction_angle_deg=30,
+        wall_weight_kn_per_m=600,
+        base_width_m=4,
+        base_friction_coefficient=0.5,
+        surcharge_kpa=0,
     )
     assert answer["state"] == "acceptable"
-    answer = _calc_answer(
-        db,
-        capsys,
-        "approach",
-        "--fill-settlement-mm",
-        "30",
-        "--slab-length-m",
-        "6",
-        "--speed-kmh",
-        "80",
+    answer = _calc_fields(
+        db, capsys, "approach", fill_settlement_mm=30, slab_length_m=6, speed_kmh=80
     )
     assert answer["state"] == "step_alert"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "expansion",
-        "--deck-length-m",
-        "100",
-        "--temperature-range-c",
-        "50",
-        "--shrinkage-microstrain",
-        "300",
-        "--creep-microstrain",
-        "200",
-        "--joint-capacity-mm",
-        "160",
+        deck_length_m=100,
+        temperature_range_c=50,
+        shrinkage_microstrain=300,
+        creep_microstrain=200,
+        joint_capacity_mm=160,
     )
     assert answer["total_movement_mm"] == 110.0
     assert answer["state"] == "acceptable"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "grout",
-        "--duct-diameter-mm",
-        "100",
-        "--duct-length-m",
-        "50",
-        "--strand-area-mm2",
-        "1500",
-        "--grout-pumped-litres",
-        "320",
+        duct_diameter_mm=100,
+        duct_length_m=50,
+        strand_area_mm2=1500,
+        grout_pumped_litres=320,
     )
     assert answer["state"] == "acceptable"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "anchorage",
-        "--cable-force-kn",
-        "2000",
-        "--plate-area-mm2",
-        "100000",
-        "--plate-width-mm",
-        "400",
-        "--section-width-mm",
-        "1000",
-        "--concrete-strength-mpa",
-        "40",
+        cable_force_kn=2000,
+        plate_area_mm2=100000,
+        plate_width_mm=400,
+        section_width_mm=1000,
+        concrete_strength_mpa=40,
     )
     assert answer["bursting_force_kn"] == 300.0
     assert answer["state"] == "acceptable"
-    answer = _calc_answer(
-        db,
-        capsys,
-        "parapet",
-        "--use",
-        "cycle",
-        "--height-m",
-        "1.4",
-        "--largest-opening-mm",
-        "90",
-        "--horizontal-rails",
-        "1",
+    answer = _calc_fields(
+        db, capsys, "parapet", use="cycle", height_m=1.4, largest_opening_mm=90, horizontal_rails=1
     )
     assert answer["state"] == "acceptable"
     answer = _calc_answer(
