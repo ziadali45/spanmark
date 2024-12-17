@@ -40,6 +40,7 @@ from spanmark import (
     hydraulics,
     ice,
     jacking,
+    launching,
     lightning,
     navigation,
     parapet,
@@ -167,6 +168,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("falsework", falsework.falsework_assessment, _fields(falsework.falsework_assessment)),
     ("jacking", jacking.jacking_assessment, _fields(jacking.jacking_assessment)),
     ("camber", camber.camber_assessment, _fields(camber.camber_assessment)),
+    ("launching", launching.launching_assessment, _fields(launching.launching_assessment)),
 )
 
 

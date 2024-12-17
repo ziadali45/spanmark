@@ -772,3 +772,19 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["long_term_camber_mm"] == 40.379
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "launching",
+        deck_weight_kn=60000,
+        friction_coefficient=0.03,
+        grade_pct=1,
+        jack_capacity_kn=4000,
+        nose_weight_kn_per_m=8,
+        cantilever_m=35,
+        nose_moment_capacity_knm=8000,
+        pier_reaction_kn=12000,
+        bearing_area_m2=1.2,
+    )
+    assert answer["launch_force_kn"] == 2400.0
+    assert answer["state"] == "acceptable"
