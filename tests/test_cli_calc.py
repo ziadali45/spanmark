@@ -300,118 +300,79 @@ def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixt
 
 def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "concrete",
-        "--characteristic-strength-mpa",
-        "40",
-        "--required-strength-mpa",
-        "25",
-        "--temperature-c",
-        "20",
-        "--days-cured",
-        "7",
+        characteristic_strength_mpa=40,
+        required_strength_mpa=25,
+        temperature_c=20,
+        days_cured=7,
     )
     assert answer["state"] == "ready"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "snow",
-        "--snow-depth-m",
-        "0.3",
-        "--deck-area-m2",
-        "1000",
-        "--ice-thickness-mm",
-        "1",
-        "--temperature-c",
-        "0",
-        "--salt-stock-kg",
-        "50",
+        snow_depth_m=0.3,
+        deck_area_m2=1000,
+        ice_thickness_mm=1,
+        temperature_c=0,
+        salt_stock_kg=50,
     )
     assert answer["state"] == "salt_shortage"
-    answer = _calc_answer(
-        db,
-        capsys,
-        "spectrum",
-        "--period-s",
-        "1",
-        "--peak-ground-g",
-        "0.2",
-        "--pier-mass-t",
-        "1000",
-        "--seat-width-mm",
-        "500",
+    answer = _calc_fields(
+        db, capsys, "spectrum", period_s=1, peak_ground_g=0.2, pier_mass_t=1000, seat_width_mm=500
     )
     assert answer["state"] == "acceptable"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "waterproofing",
-        "--membrane-class",
-        "spray_applied",
-        "--age-years",
-        "10",
-        "--lap-defects-per-100m",
-        "0",
+        membrane_class="spray_applied",
+        age_years=10,
+        lap_defects_per_100m=0,
     )
     assert answer["remaining_life_years"] == 20.0
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "rating",
-        "--capacity-knm",
-        "900",
-        "--dead-load-knm",
-        "400",
-        "--live-load-knm",
-        "250",
-        "--vehicle-weight-t",
-        "40",
+        capacity_knm=900,
+        dead_load_knm=400,
+        live_load_knm=250,
+        vehicle_weight_t=40,
     )
     assert answer["state"] == "posting_required"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "slab",
-        "--wheel-load-kn",
-        "100",
-        "--slab-thickness-mm",
-        "200",
-        "--concrete-strength-mpa",
-        "36",
-        "--contact-width-mm",
-        "400",
-        "--contact-length-mm",
-        "400",
+        wheel_load_kn=100,
+        slab_thickness_mm=200,
+        concrete_strength_mpa=36,
+        contact_width_mm=400,
+        contact_length_mm=400,
     )
     assert answer["state"] == "acceptable"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "arch",
-        "--span-m",
-        "100",
-        "--rise-m",
-        "20",
-        "--uniform-load-kn-per-m",
-        "80",
-        "--abutment-resistance-kn",
-        "8000",
+        span_m=100,
+        rise_m=20,
+        uniform_load_kn_per_m=80,
+        abutment_resistance_kn=8000,
     )
     assert answer["thrust_kn"] == 5000.0
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "suspension",
-        "--span-m",
-        "1000",
-        "--sag-m",
-        "100",
-        "--uniform-load-kn-per-m",
-        "200",
-        "--breaking-strength-kn",
-        "800000",
+        span_m=1000,
+        sag_m=100,
+        uniform_load_kn_per_m=200,
+        breaking_strength_kn=800000,
     )
     assert answer["state"] == "acceptable"
     answer = _calc_answer(
