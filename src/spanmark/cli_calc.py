@@ -27,6 +27,7 @@ from spanmark import (
     culvert,
     deflection,
     distribution,
+    downdrag,
     durability,
     earthworks,
     elastomeric,
@@ -171,6 +172,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("camber", camber.camber_assessment, _fields(camber.camber_assessment)),
     ("launching", launching.launching_assessment, _fields(launching.launching_assessment)),
     ("cofferdam", cofferdam.cofferdam_assessment, _fields(cofferdam.cofferdam_assessment)),
+    ("downdrag", downdrag.downdrag_assessment, _fields(downdrag.downdrag_assessment)),
 )
 
 
