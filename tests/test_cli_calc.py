@@ -734,3 +734,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["launch_force_kn"] == 2400.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "cofferdam",
+        head_difference_m=6,
+        toe_embedment_m=6,
+        saturated_unit_weight_kn_m3=19.62,
+        permeability_m_s=0.0001,
+        flow_area_m2=500,
+        pump_capacity_l_s=50,
+        excavation_depth_m=8,
+    )
+    assert answer["piping_factor"] == 2.0
+    assert answer["state"] == "acceptable"
