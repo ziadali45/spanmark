@@ -445,136 +445,88 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         db, capsys, "parapet", use="cycle", height_m=1.4, largest_opening_mm=90, horizontal_rails=1
     )
     assert answer["state"] == "acceptable"
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "crack",
-        "--exposure",
-        "humid",
-        "--steel-stress-mpa",
-        "200",
-        "--cover-mm",
-        "40",
-        "--bar-spacing-mm",
-        "150",
-        "--bar-diameter-mm",
-        "16",
+        exposure="humid",
+        steel_stress_mpa=200,
+        cover_mm=40,
+        bar_spacing_mm=150,
+        bar_diameter_mm=16,
     )
     assert answer["limit_mm"] == 0.3
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "shear",
-        "--shear-kn",
-        "400",
-        "--width-mm",
-        "400",
-        "--effective-depth-mm",
-        "900",
-        "--concrete-strength-mpa",
-        "40",
-        "--link-area-mm2",
-        "157",
-        "--link-spacing-mm",
-        "150",
+        shear_kn=400,
+        width_mm=400,
+        effective_depth_mm=900,
+        concrete_strength_mpa=40,
+        link_area_mm2=157,
+        link_spacing_mm=150,
     )
     assert answer["total_capacity_kn"] > 400.0
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "flexure",
-        "--moment-knm",
-        "800",
-        "--steel-area-mm2",
-        "3000",
-        "--steel-yield-mpa",
-        "500",
-        "--effective-depth-mm",
-        "900",
-        "--width-mm",
-        "400",
-        "--concrete-strength-mpa",
-        "40",
+        moment_knm=800,
+        steel_area_mm2=3000,
+        steel_yield_mpa=500,
+        effective_depth_mm=900,
+        width_mm=400,
+        concrete_strength_mpa=40,
     )
     assert answer["moment_capacity_knm"] > 800.0
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "column",
-        "--axial-load-kn",
-        "50000",
-        "--concrete-area-mm2",
-        "3000000",
-        "--concrete-strength-mpa",
-        "40",
-        "--steel-area-mm2",
-        "30000",
-        "--effective-length-m",
-        "15",
-        "--radius-of-gyration-m",
-        "0.5",
+        axial_load_kn=50000,
+        concrete_area_mm2=3000000,
+        concrete_strength_mpa=40,
+        steel_area_mm2=30000,
+        effective_length_m=15,
+        radius_of_gyration_m=0.5,
     )
     assert answer["state"] == "acceptable"
-    answer = _calc_answer(
-        db,
-        capsys,
-        "deflection",
-        "--load-kn-per-m",
-        "10",
-        "--span-m",
-        "20",
-        "--modulus-gpa",
-        "35",
-        "--second-moment-m4",
-        "0.5",
+    answer = _calc_fields(
+        db, capsys, "deflection", load_kn_per_m=10, span_m=20, modulus_gpa=35, second_moment_m4=0.5
     )
     assert answer["limit_mm"] == 25.0
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "distribution",
-        "--axle-load-kn",
-        "200",
-        "--girder-spacing-m",
-        "3",
-        "--span-m",
-        "30",
-        "--lanes-loaded",
-        "2",
-        "--girder-capacity-kn",
-        "500",
+        axle_load_kn=200,
+        girder_spacing_m=3,
+        span_m=30,
+        lanes_loaded=2,
+        girder_capacity_kn=500,
     )
     assert answer["girder_load_kn"] < 200.0
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "earthworks",
-        "--slope-angle-deg",
-        "25",
-        "--friction-angle-deg",
-        "35",
-        "--cohesion-kpa",
-        "5",
-        "--unit-weight-kn-m3",
-        "19",
-        "--slip-depth-m",
-        "2",
-        "--settlement-rate-mm-year",
-        "5",
+        slope_angle_deg=25,
+        friction_angle_deg=35,
+        cohesion_kpa=5,
+        unit_weight_kn_m3=19,
+        slip_depth_m=2,
+        settlement_rate_mm_year=5,
     )
     assert answer["factor_of_safety"] > 1.0
-    answer = _calc_answer(
+    answer = _calc_fields(
         db,
         capsys,
         "groundwater",
-        "--structure-weight-kn",
-        "50000",
-        "--displaced-volume-m3",
-        "2000",
-        "--water-head-m",
-        "3",
-        "--plan-area-m2",
-        "500",
+        structure_weight_kn=50000,
+        displaced_volume_m3=2000,
+        water_head_m=3,
+        plan_area_m2=500,
     )
     assert answer["state"] == "acceptable"
     answer = _calc_answer(
