@@ -700,3 +700,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["piping_factor"] == 2.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "downdrag",
+        diameter_m=0.9,
+        settling_depth_m=8,
+        unit_weight_kn_m3=18,
+        beta=0.25,
+        pile_length_m=25,
+        toe_stiffness_ratio=0.8,
+        working_load_kn=2000,
+        pile_capacity_kn=4000,
+    )
+    assert answer["drag_load_kn"] == 407.15
+    assert answer["state"] == "acceptable"
