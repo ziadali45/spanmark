@@ -61,7 +61,7 @@ conflict, invalid state), 2 unusable input or environment.
   shear, flexure, column, deflection, distribution,
   earthworks, groundwater, rockfall, erosion, culvert,
   elastomeric, seat, falsework, jacking, camber,
-  launching, cofferdam, and downdrag.
+  launching, cofferdam, downdrag, and stay-vibration.
   Each states its factors and names the binding failure mode.
 
 ## Component registers

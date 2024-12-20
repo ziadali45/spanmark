@@ -684,3 +684,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["drag_load_kn"] == 407.15
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "stay-vibration",
+        mass_per_m_kg=80,
+        log_decrement=0.02,
+        air_density_kg_m3=1.25,
+        diameter_m=0.2,
+        frequency_hz=2,
+        strouhal=0.2,
+        design_wind_m_s=25,
+        observed_amplitude_m=0.05,
+    )
+    assert answer["scruton_number"] == 32.0
+    assert answer["state"] == "acceptable"
