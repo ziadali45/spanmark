@@ -58,6 +58,7 @@ from spanmark import (
     slab,
     snow,
     spectrum,
+    stay_vibration,
     suspension,
     thermal,
     waterproofing,
@@ -173,6 +174,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("launching", launching.launching_assessment, _fields(launching.launching_assessment)),
     ("cofferdam", cofferdam.cofferdam_assessment, _fields(cofferdam.cofferdam_assessment)),
     ("downdrag", downdrag.downdrag_assessment, _fields(downdrag.downdrag_assessment)),
+    (
+        "stay-vibration",
+        stay_vibration.stay_vibration_assessment,
+        _fields(stay_vibration.stay_vibration_assessment),
+    ),
 )
 
 
