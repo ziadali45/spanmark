@@ -699,3 +699,22 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["scruton_number"] == 32.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "pile-test",
+        diameter_mm=900,
+        working_load_kn=2000,
+        test_load_kn=4000,
+        settlement_at_working_mm=5,
+        settlement_at_test_mm=15,
+        creep_start_mm=13,
+        creep_end_mm=14,
+        creep_time_ratio=10,
+        residual_settlement_mm=5,
+        length_m=25,
+        area_mm2=636000,
+        modulus_gpa=35,
+    )
+    assert answer["proof_ratio"] == 2.0
+    assert answer["state"] == "acceptable"
