@@ -47,6 +47,7 @@ from spanmark import (
     navigation,
     parapet,
     pedestrian,
+    pile_test,
     prestress,
     rating_factor,
     response,
@@ -179,6 +180,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         stay_vibration.stay_vibration_assessment,
         _fields(stay_vibration.stay_vibration_assessment),
     ),
+    ("pile-test", pile_test.pile_test_assessment, _fields(pile_test.pile_test_assessment)),
 )
 
 
