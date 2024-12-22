@@ -718,3 +718,19 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["proof_ratio"] == 2.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "integral",
+        deck_length_m=120,
+        temperature_range_c=40,
+        expansion_per_c=0.000012,
+        soil_unit_weight_kn_m3=19,
+        wall_height_m=4,
+        friction_angle_deg=30,
+        wall_capacity_kpa=300,
+        pile_diameter_mm=600,
+        pile_flexible_length_m=6,
+    )
+    assert answer["abutment_movement_mm"] == 28.8
+    assert answer["state"] == "acceptable"

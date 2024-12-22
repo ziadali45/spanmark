@@ -41,6 +41,7 @@ from spanmark import (
     grout,
     hydraulics,
     ice,
+    integral,
     jacking,
     launching,
     lightning,
@@ -181,6 +182,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(stay_vibration.stay_vibration_assessment),
     ),
     ("pile-test", pile_test.pile_test_assessment, _fields(pile_test.pile_test_assessment)),
+    ("integral", integral.integral_assessment, _fields(integral.integral_assessment)),
 )
 
 
