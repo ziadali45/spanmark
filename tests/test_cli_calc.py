@@ -19,12 +19,21 @@ def _calc_answer(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> di
     return json.loads(capsys.readouterr().out)
 
 
-def _calc_fields(db: Path, capsys: pytest.CaptureFixture[str], name: str, **fields: object) -> dict:
-    """Calc answer from named inputs; flags are the dashed field names."""
+def _field_argv(name: str, fields: dict[str, object]) -> list[str]:
     argv = [name]
     for field, value in fields.items():
         argv += ["--" + field.replace("_", "-"), str(value)]
-    return _calc_answer(db, capsys, *argv)
+    return argv
+
+
+def _calc_fields(db: Path, capsys: pytest.CaptureFixture[str], name: str, **fields: object) -> dict:
+    """Calc answer from named inputs; flags are the dashed field names."""
+    return _calc_answer(db, capsys, *_field_argv(name, fields))
+
+
+def _calc_fields_code(db: Path, name: str, **fields: object) -> int:
+    """Exit code for named inputs, for refusal cases."""
+    return _calc(db, *_field_argv(name, fields))
 
 
 def test_calc_wind_acceptable_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -51,25 +60,17 @@ def test_calc_wind_refuses_impossible_input(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     db = tmp_path / "spanmark.db"
-    code = _calc(
+    code = _calc_fields_code(
         db,
         "wind",
-        "--design-wind-speed-m-s",
-        "25",
-        "--deck-depth-m",
-        "-3",
-        "--deck-width-m",
-        "12",
-        "--drag-coefficient",
-        "1.3",
-        "--natural-frequency-hz",
-        "2",
-        "--mass-per-m-kg",
-        "20000",
-        "--log-decrement",
-        "0.05",
-        "--critical-flutter-speed-m-s",
-        "80",
+        design_wind_speed_m_s=25,
+        deck_depth_m=-3,
+        deck_width_m=12,
+        drag_coefficient=1.3,
+        natural_frequency_hz=2,
+        mass_per_m_kg=20000,
+        log_decrement=0.05,
+        critical_flutter_speed_m_s=80,
     )
     assert code == 2
     assert "deck_depth_m" in capsys.readouterr().err
