@@ -62,7 +62,7 @@ conflict, invalid state), 2 unusable input or environment.
   earthworks, groundwater, rockfall, erosion, culvert,
   elastomeric, seat, falsework, jacking, camber,
   launching, cofferdam, downdrag, stay-vibration,
-  pile-test, integral, riprap, and frp.
+  pile-test, integral, riprap, frp, and noise.
   Each states its factors and names the binding failure mode.
 
 ## Component registers

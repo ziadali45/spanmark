@@ -47,6 +47,7 @@ from spanmark import (
     launching,
     lightning,
     navigation,
+    noise,
     parapet,
     pedestrian,
     pile_test,
@@ -187,6 +188,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("integral", integral.integral_assessment, _fields(integral.integral_assessment)),
     ("riprap", riprap.riprap_assessment, _fields(riprap.riprap_assessment)),
     ("frp", frp.frp_assessment, _fields(frp.frp_assessment)),
+    ("noise", noise.noise_assessment, _fields(noise.noise_assessment)),
 )
 
 
