@@ -764,3 +764,19 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["debonding_strain"] == 0.005528
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "noise",
+        source_height_m=0.5,
+        barrier_height_m=4,
+        receiver_height_m=1.5,
+        source_distance_m=10,
+        receiver_distance_m=30,
+        frequency_hz=500,
+        panel_mass_kg_m2=25,
+        gap_share=0.002,
+        required_loss_db=10,
+    )
+    assert answer["achieved_loss_db"] == 16.336
+    assert answer["state"] == "acceptable"
