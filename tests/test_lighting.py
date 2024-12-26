@@ -124,77 +124,59 @@ def test_lighting_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[s
     def run(*argv: str) -> int:
         return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
 
+    def run_fields(*argv: str, **fields: object) -> int:
+        flags: list[str] = []
+        for field, value in fields.items():
+            flags += ["--" + field.replace("_", "-"), str(value)]
+        return run(*argv, *flags)
+
     assert (
-        run(
+        run_fields(
             "bridge",
             "add",
-            "--code",
-            "BR-001",
-            "--name",
-            "River",
-            "--route",
-            "R9",
-            "--crossing",
-            "River A",
-            "--year-built",
-            "1985",
-            "--length-m",
-            "120",
-            "--width-m",
-            "11",
-            "--lanes",
-            "2",
-            "--owner",
-            "County",
+            code="BR-001",
+            name="River",
+            route="R9",
+            crossing="River A",
+            year_built=1985,
+            length_m=120,
+            width_m=11,
+            lanes=2,
+            owner="County",
         )
         == 0
     )
     capsys.readouterr()
     assert (
-        run(
+        run_fields(
             "lighting",
             "add",
             "1",
-            "--code",
-            "L-1",
-            "--location",
-            "deck",
-            "--type",
-            "led",
-            "--column-height-m",
-            "10",
-            "--wattage-w",
-            "120",
-            "--required-lux",
-            "20",
-            "--design-life-years",
-            "15",
-            "--relamp-cost",
-            "450.00",
-            "--installed-on",
-            "2018-06-01",
-            "--condition",
-            "7",
+            code="L-1",
+            location="deck",
+            type="led",
+            column_height_m=10,
+            wattage_w=120,
+            required_lux=20,
+            design_life_years=15,
+            relamp_cost="450.00",
+            installed_on="2018-06-01",
+            condition=7,
         )
         == 0
     )
     created = json.loads(capsys.readouterr().out)
     assert created["relamp_cost_cents"] == 45_000
     assert (
-        run(
+        run_fields(
             "lighting",
             "reading",
             "1",
-            "--measured-on",
-            "2026-01-20",
-            "--measured-by",
-            "ivy",
-            "--average-lux",
-            "15",
-            "--minimum-lux",
-            "9",
-            "--outages",
-            "0",
+            measured_on="2026-01-20",
+            measured_by="ivy",
+            average_lux=15,
+            minimum_lux=9,
+            outages=0,
         )
         == 0
     )
