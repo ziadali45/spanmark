@@ -735,3 +735,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["abutment_movement_mm"] == 28.8
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "riprap",
+        velocity_m_s=3,
+        stone_density_kg_m3=2650,
+        water_density_kg_m3=1000,
+        placed_stone_mm=500,
+        layer_thickness_mm=1000,
+        filter_stone_mm=150,
+        apron_width_m=12,
+        scour_depth_m=4,
+    )
+    assert answer["required_stone_mm"] == 375.89
+    assert answer["state"] == "acceptable"
