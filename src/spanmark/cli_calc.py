@@ -36,6 +36,7 @@ from spanmark import (
     falsework,
     flexure,
     foundation,
+    frp,
     geometry,
     groundwater,
     grout,
@@ -185,6 +186,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("pile-test", pile_test.pile_test_assessment, _fields(pile_test.pile_test_assessment)),
     ("integral", integral.integral_assessment, _fields(integral.integral_assessment)),
     ("riprap", riprap.riprap_assessment, _fields(riprap.riprap_assessment)),
+    ("frp", frp.frp_assessment, _fields(frp.frp_assessment)),
 )
 
 

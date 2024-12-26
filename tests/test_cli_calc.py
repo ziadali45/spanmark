@@ -750,3 +750,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["required_stone_mm"] == 375.89
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "frp",
+        concrete_strength_mpa=36,
+        fibre_modulus_gpa=165,
+        fibre_thickness_mm=1.2,
+        fibre_width_mm=300,
+        design_strain=0.004,
+        anchorage_length_mm=300,
+        pull_off_strength_mpa=2,
+    )
+    assert answer["debonding_strain"] == 0.005528
+    assert answer["state"] == "acceptable"
