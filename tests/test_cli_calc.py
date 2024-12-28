@@ -780,3 +780,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["achieved_loss_db"] == 16.336
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "overlay",
+        shrinkage_microstrain=200,
+        modulus_gpa=20,
+        restraint_factor=0.1,
+        expansion_difference_per_c=0.0000005,
+        temperature_swing_c=30,
+        pull_off_strength_mpa=2,
+        thickness_mm=50,
+        delaminated_share=0.02,
+    )
+    assert answer["shear_share"] == 0.35
+    assert answer["state"] == "acceptable"
