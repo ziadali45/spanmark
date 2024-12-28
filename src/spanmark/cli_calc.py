@@ -48,6 +48,7 @@ from spanmark import (
     lightning,
     navigation,
     noise,
+    overlay,
     parapet,
     pedestrian,
     pile_test,
@@ -189,6 +190,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("riprap", riprap.riprap_assessment, _fields(riprap.riprap_assessment)),
     ("frp", frp.frp_assessment, _fields(frp.frp_assessment)),
     ("noise", noise.noise_assessment, _fields(noise.noise_assessment)),
+    ("overlay", overlay.overlay_assessment, _fields(overlay.overlay_assessment)),
 )
 
 
