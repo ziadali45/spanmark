@@ -138,75 +138,58 @@ def test_dehumidification_cli_round_trip(
     def run(*argv: str) -> int:
         return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
 
+    def run_fields(*argv: str, **fields: object) -> int:
+        flags: list[str] = []
+        for field, value in fields.items():
+            flags += ["--" + field.replace("_", "-"), str(value)]
+        return run(*argv, *flags)
+
     assert (
-        run(
+        run_fields(
             "bridge",
             "add",
-            "--code",
-            "BR-001",
-            "--name",
-            "River",
-            "--route",
-            "R9",
-            "--crossing",
-            "River A",
-            "--year-built",
-            "1985",
-            "--length-m",
-            "120",
-            "--width-m",
-            "11",
-            "--lanes",
-            "2",
-            "--owner",
-            "County",
+            code="BR-001",
+            name="River",
+            route="R9",
+            crossing="River A",
+            year_built=1985,
+            length_m=120,
+            width_m=11,
+            lanes=2,
+            owner="County",
         )
         == 0
     )
     capsys.readouterr()
     assert (
-        run(
+        run_fields(
             "dehumidification",
             "add",
             "1",
-            "--code",
-            "DH-1",
-            "--location",
-            "box girder cell 3",
-            "--space",
-            "box_girder",
-            "--capacity-kg-day",
-            "120",
-            "--target-rh-pct",
-            "40",
-            "--design-life-years",
-            "15",
-            "--renewal-cost",
-            "8500.00",
-            "--installed-on",
-            "2020-01-01",
-            "--condition",
-            "8",
+            code="DH-1",
+            location="box girder cell 3",
+            space="box_girder",
+            capacity_kg_day=120,
+            target_rh_pct=40,
+            design_life_years=15,
+            renewal_cost="8500.00",
+            installed_on="2020-01-01",
+            condition=8,
         )
         == 0
     )
     created = json.loads(capsys.readouterr().out)
     assert created["renewal_cost_cents"] == 850_000
     assert (
-        run(
+        run_fields(
             "dehumidification",
             "reading",
             "1",
-            "--measured-on",
-            "2026-01-20",
-            "--measured-by",
-            "ivy",
-            "--relative-humidity-pct",
-            "65",
-            "--temperature-c",
-            "12",
-            "--downtime-hours",
-            "4",
+            measured_on="2026-01-20",
+            measured_by="ivy",
+            relative_humidity_pct=65,
+            temperature_c=12,
+            downtime_hours=4,
         )
         == 0
     )
