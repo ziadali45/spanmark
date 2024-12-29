@@ -40,6 +40,7 @@ from spanmark import (
     geometry,
     groundwater,
     grout,
+    gusset,
     hydraulics,
     ice,
     integral,
@@ -191,6 +192,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("frp", frp.frp_assessment, _fields(frp.frp_assessment)),
     ("noise", noise.noise_assessment, _fields(noise.noise_assessment)),
     ("overlay", overlay.overlay_assessment, _fields(overlay.overlay_assessment)),
+    ("gusset", gusset.gusset_assessment, _fields(gusset.gusset_assessment)),
 )
 
 

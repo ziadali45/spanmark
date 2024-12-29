@@ -795,3 +795,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["shear_share"] == 0.35
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "gusset",
+        diagonal_force_kn=4000,
+        connection_length_mm=600,
+        last_row_width_mm=300,
+        thickness_mm=25,
+        original_thickness_mm=25,
+        modulus_gpa=200,
+        unbraced_length_mm=500,
+        yield_strength_mpa=355,
+    )
+    assert answer["plate_stress_mpa"] == 161.157
+    assert answer["state"] == "acceptable"
