@@ -62,6 +62,7 @@ from spanmark import (
     scour,
     seat,
     shear,
+    shuttle,
     slab,
     snow,
     spectrum,
@@ -193,6 +194,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("noise", noise.noise_assessment, _fields(noise.noise_assessment)),
     ("overlay", overlay.overlay_assessment, _fields(overlay.overlay_assessment)),
     ("gusset", gusset.gusset_assessment, _fields(gusset.gusset_assessment)),
+    ("shuttle", shuttle.shuttle_assessment, _fields(shuttle.shuttle_assessment)),
 )
 
 
