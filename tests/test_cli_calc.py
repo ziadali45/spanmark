@@ -824,3 +824,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["capacity_veh_h"] == 600.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "inlet",
+        rainfall_mm_h=100,
+        catchment_m2=1000,
+        runoff_coefficient=0.9,
+        inlet_capacity_l_s=30,
+        crossfall_pct=2.5,
+        grade_pct=1,
+        roughness_n=0.016,
+        lane_width_m=3.65,
+    )
+    assert answer["spread_width_m"] == 1.8254
+    assert answer["state"] == "acceptable"
