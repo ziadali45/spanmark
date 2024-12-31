@@ -63,7 +63,7 @@ conflict, invalid state), 2 unusable input or environment.
   elastomeric, seat, falsework, jacking, camber,
   launching, cofferdam, downdrag, stay-vibration,
   pile-test, integral, riprap, frp, noise, overlay,
-  gusset, and shuttle.
+  gusset, shuttle, and inlet.
   Each states its factors and names the binding failure mode.
 
 ## Component registers

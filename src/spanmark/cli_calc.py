@@ -43,6 +43,7 @@ from spanmark import (
     gusset,
     hydraulics,
     ice,
+    inlet,
     integral,
     jacking,
     launching,
@@ -195,6 +196,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("overlay", overlay.overlay_assessment, _fields(overlay.overlay_assessment)),
     ("gusset", gusset.gusset_assessment, _fields(gusset.gusset_assessment)),
     ("shuttle", shuttle.shuttle_assessment, _fields(shuttle.shuttle_assessment)),
+    ("inlet", inlet.inlet_assessment, _fields(inlet.inlet_assessment)),
 )
 
 
