@@ -45,6 +45,7 @@ from spanmark import (
     ice,
     inlet,
     integral,
+    isolation,
     jacking,
     launching,
     lightning,
@@ -203,6 +204,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         modular_joint.modular_joint_assessment,
         _fields(modular_joint.modular_joint_assessment),
     ),
+    ("isolation", isolation.isolation_assessment, _fields(isolation.isolation_assessment)),
 )
 
 
