@@ -839,3 +839,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["spread_width_m"] == 1.8254
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "modular-joint",
+        total_movement_mm=240,
+        gap_count=4,
+        unevenness_factor=1.2,
+        installed_gap_mm=30,
+        gland_free_width_mm=120,
+        centre_beam_span_m=3,
+        wheel_load_kn=100,
+        beam_capacity_kn=100,
+    )
+    assert answer["maximum_gap_opening_mm"] == 66.0
+    assert answer["state"] == "acceptable"
