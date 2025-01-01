@@ -48,6 +48,7 @@ from spanmark import (
     jacking,
     launching,
     lightning,
+    modular_joint,
     navigation,
     noise,
     overlay,
@@ -197,6 +198,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("gusset", gusset.gusset_assessment, _fields(gusset.gusset_assessment)),
     ("shuttle", shuttle.shuttle_assessment, _fields(shuttle.shuttle_assessment)),
     ("inlet", inlet.inlet_assessment, _fields(inlet.inlet_assessment)),
+    (
+        "modular-joint",
+        modular_joint.modular_joint_assessment,
+        _fields(modular_joint.modular_joint_assessment),
+    ),
 )
 
 
@@ -218,6 +224,7 @@ _INT_FIELDS = (
     "lanes_loaded",
     "leg_count",
     "jack_count",
+    "gap_count",
 )
 
 
