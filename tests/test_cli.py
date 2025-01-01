@@ -12,35 +12,29 @@ def _run(db: Path, *argv: str) -> int:
     return main(["--db", str(db), "--actor", "alice", *argv])
 
 
+def _run_fields(db: Path, *argv: str, **fields: object) -> int:
+    flags: list[str] = []
+    for field, value in fields.items():
+        flags += ["--" + field.replace("_", "-"), str(value)]
+    return _run(db, *argv, *flags)
+
+
+_BRIDGE_FIELDS = {
+    "code": "BR-001",
+    "name": "River",
+    "route": "R9",
+    "crossing": "River A",
+    "year_built": 1985,
+    "length_m": 120,
+    "width_m": 11,
+    "lanes": 2,
+    "owner": "County",
+}
+
+
 def test_cli_end_to_end_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    assert (
-        _run(
-            db,
-            "--json",
-            "bridge",
-            "add",
-            "--code",
-            "BR-001",
-            "--name",
-            "River",
-            "--route",
-            "R9",
-            "--crossing",
-            "River A",
-            "--year-built",
-            "1985",
-            "--length-m",
-            "120",
-            "--width-m",
-            "11",
-            "--lanes",
-            "2",
-            "--owner",
-            "County",
-        )
-        == 0
-    )
+    assert _run_fields(db, "--json", "bridge", "add", **_BRIDGE_FIELDS) == 0
     created = json.loads(capsys.readouterr().out)
     assert created["code"] == "BR-001"
     assert created["id"] == 1
@@ -58,32 +52,7 @@ def test_cli_negative_answer_exit_1(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 def test_cli_unusable_input_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    assert (
-        _run(
-            db,
-            "bridge",
-            "add",
-            "--code",
-            "bad code",
-            "--name",
-            "River",
-            "--route",
-            "R9",
-            "--crossing",
-            "River A",
-            "--year-built",
-            "1985",
-            "--length-m",
-            "120",
-            "--width-m",
-            "11",
-            "--lanes",
-            "2",
-            "--owner",
-            "County",
-        )
-        == 2
-    )
+    assert _run_fields(db, "bridge", "add", **{**_BRIDGE_FIELDS, "code": "bad code"}) == 2
     assert "validation_error" in capsys.readouterr().err
 
 
@@ -92,16 +61,8 @@ def test_cli_money_fractional_cents_refused(
 ) -> None:
     db = tmp_path / "spanmark.db"
     assert (
-        _run(
-            db,
-            "budget",
-            "create",
-            "--fiscal-year",
-            "2026",
-            "--category",
-            "emergency",
-            "--allocated",
-            "10.001",
+        _run_fields(
+            db, "budget", "create", fiscal_year=2026, category="emergency", allocated="10.001"
         )
         == 2
     )
