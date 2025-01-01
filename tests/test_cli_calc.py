@@ -854,3 +854,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["maximum_gap_opening_mm"] == 66.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "isolation",
+        mass_t=5000,
+        stiffness_kn_per_m=20000,
+        damping_ratio=0.2,
+        spectral_acceleration_g=0.3,
+        moat_clearance_mm=400,
+        bearing_displacement_capacity_mm=500,
+    )
+    assert answer["isolated_period_s"] == 3.1416
+    assert answer["state"] == "acceptable"
