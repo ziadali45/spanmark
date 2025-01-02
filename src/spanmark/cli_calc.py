@@ -17,6 +17,7 @@ from spanmark import (
     approach,
     arch,
     barriers,
+    berthing,
     camber,
     cofferdam,
     collision,
@@ -205,6 +206,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(modular_joint.modular_joint_assessment),
     ),
     ("isolation", isolation.isolation_assessment, _fields(isolation.isolation_assessment)),
+    ("berthing", berthing.berthing_assessment, _fields(berthing.berthing_assessment)),
 )
 
 
