@@ -867,3 +867,20 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["isolated_period_s"] == 3.1416
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "berthing",
+        displacement_t=20000,
+        approach_velocity_m_s=0.15,
+        added_mass_factor=1.8,
+        eccentricity_factor=0.7,
+        abnormal_factor=1.75,
+        fender_capacity_kj=800,
+        fender_deflection_mm=600,
+        rated_deflection_mm=1000,
+        reaction_kn=1200,
+        pier_capacity_kn=2000,
+    )
+    assert answer["design_energy_kj"] == 496.125
+    assert answer["state"] == "acceptable"
