@@ -46,7 +46,7 @@ def spread_width_m(
     grade = require_positive(grade_pct, "grade_pct", max_value=20.0)
     roughness = require_positive(roughness_n, "roughness_n", max_value=0.2)
     flow_m3_s = flow / 1_000.0
-    spread = (
+    spread: float = (
         flow_m3_s
         * roughness
         / (0.376 * (crossfall / 100.0) ** (5.0 / 3.0) * (grade / 100.0) ** 0.5)
