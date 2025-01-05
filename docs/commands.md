@@ -64,7 +64,7 @@ conflict, invalid state), 2 unusable input or environment.
   launching, cofferdam, downdrag, stay-vibration,
   pile-test, integral, riprap, frp, noise, overlay,
   gusset, shuttle, inlet, modular-joint, isolation, and
-  berthing, and crane-lift.
+  berthing, crane-lift, and cantilever.
   Each states its factors and names the binding failure mode.
 
 ## Component registers

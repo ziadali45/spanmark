@@ -19,6 +19,7 @@ from spanmark import (
     barriers,
     berthing,
     camber,
+    cantilever,
     cofferdam,
     collision,
     column,
@@ -209,6 +210,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("isolation", isolation.isolation_assessment, _fields(isolation.isolation_assessment)),
     ("berthing", berthing.berthing_assessment, _fields(berthing.berthing_assessment)),
     ("crane-lift", crane_lift.crane_lift_assessment, _fields(crane_lift.crane_lift_assessment)),
+    ("cantilever", cantilever.cantilever_assessment, _fields(cantilever.cantilever_assessment)),
 )
 
 
