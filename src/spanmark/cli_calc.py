@@ -25,6 +25,7 @@ from spanmark import (
     concrete,
     corrosion,
     crack,
+    crane_lift,
     culvert,
     deflection,
     distribution,
@@ -207,6 +208,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ),
     ("isolation", isolation.isolation_assessment, _fields(isolation.isolation_assessment)),
     ("berthing", berthing.berthing_assessment, _fields(berthing.berthing_assessment)),
+    ("crane-lift", crane_lift.crane_lift_assessment, _fields(crane_lift.crane_lift_assessment)),
 )
 
 
