@@ -900,3 +900,19 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["worst_outrigger_kn"] == 400.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "cantilever",
+        segment_weight_kn=800,
+        arm_length_m=60,
+        traveller_weight_kn=600,
+        wind_pressure_kpa=0.8,
+        deck_width_m=12,
+        gust_factor=1.4,
+        pier_moment_capacity_knm=200000,
+        tip_deflection_mm=80,
+        closure_tolerance_mm=100,
+    )
+    assert answer["moment_share"] == 0.541
+    assert answer["state"] == "acceptable"
