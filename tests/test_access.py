@@ -10,7 +10,7 @@ from spanmark import access
 from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from tests.conftest import ACTOR, make_bridge
+from tests.conftest import ACTOR, make_bridge, run_cli_fields
 
 
 def _unit(store: Store, bridge_id: int, **overrides: Any) -> dict[str, Any]:
@@ -119,14 +119,9 @@ def test_access_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str
     def run(*argv: str) -> int:
         return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
 
-    def run_fields(*argv: str, **fields: object) -> int:
-        flags: list[str] = []
-        for field, value in fields.items():
-            flags += ["--" + field.replace("_", "-"), str(value)]
-        return run(*argv, *flags)
-
     assert (
-        run_fields(
+        run_cli_fields(
+            db,
             "bridge",
             "add",
             code="BR-001",
@@ -143,7 +138,8 @@ def test_access_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str
     )
     capsys.readouterr()
     assert (
-        run_fields(
+        run_cli_fields(
+            db,
             "access",
             "add",
             "1",
@@ -161,7 +157,8 @@ def test_access_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str
     )
     capsys.readouterr()
     assert (
-        run_fields(
+        run_cli_fields(
+            db,
             "access",
             "reading",
             "1",
