@@ -12,7 +12,7 @@ from spanmark import lighting, trends
 from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from tests.conftest import ACTOR, make_bridge
+from tests.conftest import ACTOR, make_bridge, run_cli_fields
 
 
 def _unit(store: Store, bridge_id: int, code: str = "L-1", **overrides: Any) -> dict[str, Any]:
@@ -124,14 +124,9 @@ def test_lighting_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[s
     def run(*argv: str) -> int:
         return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
 
-    def run_fields(*argv: str, **fields: object) -> int:
-        flags: list[str] = []
-        for field, value in fields.items():
-            flags += ["--" + field.replace("_", "-"), str(value)]
-        return run(*argv, *flags)
-
     assert (
-        run_fields(
+        run_cli_fields(
+            db,
             "bridge",
             "add",
             code="BR-001",
@@ -148,7 +143,8 @@ def test_lighting_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[s
     )
     capsys.readouterr()
     assert (
-        run_fields(
+        run_cli_fields(
+            db,
             "lighting",
             "add",
             "1",
@@ -168,7 +164,8 @@ def test_lighting_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[s
     created = json.loads(capsys.readouterr().out)
     assert created["relamp_cost_cents"] == 45_000
     assert (
-        run_fields(
+        run_cli_fields(
+            db,
             "lighting",
             "reading",
             "1",

@@ -1,14 +1,24 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from spanmark import bridges, structure
+from spanmark.cli import main
 from spanmark.store import Store
 
 ACTOR = "alice"
+
+
+def run_cli_fields(db: Path, *argv: str, **fields: object) -> int:
+    """Run the CLI with named inputs; flags are dashed field names."""
+    flags: list[str] = []
+    for field, value in fields.items():
+        flags += ["--" + field.replace("_", "-"), str(value)]
+    return main(["--db", str(db), "--actor", ACTOR, "--json", *argv, *flags])
 
 
 @pytest.fixture()
