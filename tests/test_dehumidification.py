@@ -12,7 +12,7 @@ from spanmark import dehumidification, trends
 from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from tests.conftest import ACTOR, make_bridge
+from tests.conftest import ACTOR, make_bridge, run_cli_fields
 
 
 def _system(store: Store, bridge_id: int, code: str = "DH-1", **overrides: Any) -> dict[str, Any]:
@@ -138,14 +138,9 @@ def test_dehumidification_cli_round_trip(
     def run(*argv: str) -> int:
         return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
 
-    def run_fields(*argv: str, **fields: object) -> int:
-        flags: list[str] = []
-        for field, value in fields.items():
-            flags += ["--" + field.replace("_", "-"), str(value)]
-        return run(*argv, *flags)
-
     assert (
-        run_fields(
+        run_cli_fields(
+            db,
             "bridge",
             "add",
             code="BR-001",
@@ -162,7 +157,8 @@ def test_dehumidification_cli_round_trip(
     )
     capsys.readouterr()
     assert (
-        run_fields(
+        run_cli_fields(
+            db,
             "dehumidification",
             "add",
             "1",
@@ -181,7 +177,8 @@ def test_dehumidification_cli_round_trip(
     created = json.loads(capsys.readouterr().out)
     assert created["renewal_cost_cents"] == 850_000
     assert (
-        run_fields(
+        run_cli_fields(
+            db,
             "dehumidification",
             "reading",
             "1",
