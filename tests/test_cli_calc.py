@@ -916,3 +916,20 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["moment_share"] == 0.541
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "anchor-test",
+        working_load_kn=1000,
+        proof_load_kn=1250,
+        borehole_diameter_mm=150,
+        bonded_length_m=8,
+        ultimate_bond_kpa=600,
+        creep_mm_per_cycle=1,
+        head_displacement_mm=100,
+        free_length_m=12,
+        strand_area_mm2=840,
+        modulus_gpa=195,
+    )
+    assert answer["bond_stress_kpa"] == 331.573
+    assert answer["state"] == "acceptable"
