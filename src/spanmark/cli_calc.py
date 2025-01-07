@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from spanmark import (
+    anchor_test,
     anchorage,
     approach,
     arch,
@@ -211,6 +212,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("berthing", berthing.berthing_assessment, _fields(berthing.berthing_assessment)),
     ("crane-lift", crane_lift.crane_lift_assessment, _fields(crane_lift.crane_lift_assessment)),
     ("cantilever", cantilever.cantilever_assessment, _fields(cantilever.cantilever_assessment)),
+    (
+        "anchor-test",
+        anchor_test.anchor_test_assessment,
+        _fields(anchor_test.anchor_test_assessment),
+    ),
 )
 
 
