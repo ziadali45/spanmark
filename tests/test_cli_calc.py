@@ -933,3 +933,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["bond_stress_kpa"] == 331.573
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "deicing",
+        deck_area_m2=5000,
+        spread_rate_g_m2=20,
+        passes=2,
+        water_film_mm=0.5,
+        deck_temperature_c=-2,
+        salt_stock_kg=1000,
+        residual_share=0.25,
+    )
+    assert answer["freezing_point_c"] == -3.0
+    assert answer["state"] == "acceptable"
