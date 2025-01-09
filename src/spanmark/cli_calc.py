@@ -30,6 +30,7 @@ from spanmark import (
     crane_lift,
     culvert,
     deflection,
+    deicing,
     distribution,
     downdrag,
     durability,
@@ -217,6 +218,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         anchor_test.anchor_test_assessment,
         _fields(anchor_test.anchor_test_assessment),
     ),
+    ("deicing", deicing.deicing_assessment, _fields(deicing.deicing_assessment)),
 )
 
 
@@ -239,6 +241,7 @@ _INT_FIELDS = (
     "leg_count",
     "jack_count",
     "gap_count",
+    "passes",
 )
 
 
