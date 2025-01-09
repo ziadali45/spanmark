@@ -8,8 +8,21 @@ based on Keep a Changelog, and versions follow semantic versioning.
 ### Added
 
 - Earthworks slope and compaction, groundwater uplift,
-  flotation and drawdown, rockfall catch-fence, and erosion
-  degradation and riprap screening calculations.
+  flotation and drawdown, rockfall catch-fence, erosion
+  degradation, and culvert inlet/outlet screening
+  calculations.
+- Further screening calculations: elastomeric pad shear and
+  slip, bearing seat unseating, falsework leg buckling,
+  synchronous jacking, girder camber growth, incremental
+  launching, cofferdam piping, pile downdrag, stay cable
+  vibration, pile load test acceptance, integral abutment
+  movement, riprap armour, FRP debonding, noise barrier
+  diffraction, bonded overlay shear, gusset plate buckling,
+  shuttle working capacity, deck inlet interception,
+  modular joint glands, seismic isolation displacement,
+  vessel berthing energy, crane outrigger pressure,
+  balanced cantilever erection, ground anchor proof
+  loading, and deicing salt dose.
 
 ## [0.8.0] - 2026-12-27
 
