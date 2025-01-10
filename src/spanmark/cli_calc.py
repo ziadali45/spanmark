@@ -77,6 +77,7 @@ from spanmark import (
     stay_vibration,
     suspension,
     thermal,
+    utility_pipe,
     waterproofing,
     wind,
 )
@@ -219,6 +220,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(anchor_test.anchor_test_assessment),
     ),
     ("deicing", deicing.deicing_assessment, _fields(deicing.deicing_assessment)),
+    (
+        "utility-pipe",
+        utility_pipe.utility_pipe_assessment,
+        _fields(utility_pipe.utility_pipe_assessment),
+    ),
 )
 
 
