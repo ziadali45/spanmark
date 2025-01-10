@@ -947,3 +947,21 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["freezing_point_c"] == -3.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "utility-pipe",
+        pressure_kpa=1000,
+        diameter_mm=600,
+        bend_angle_deg=90,
+        thrust_capacity_kn=600,
+        pipe_weight_kn_per_m=3,
+        hanger_spacing_m=6,
+        hanger_capacity_kn=30,
+        length_m=200,
+        temperature_swing_c=40,
+        expansion_per_c=0.000012,
+        loop_capacity_mm=150,
+    )
+    assert answer["pressure_thrust_kn"] == 399.8595
+    assert answer["state"] == "acceptable"
