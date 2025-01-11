@@ -980,3 +980,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["barrel_velocity_m_s"] == 1.5
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "weigh-motion",
+        measured_kn=420,
+        reference_kn=400,
+        drift_share=0.03,
+        capture_share=0.98,
+        speed_kmh=80,
+        speed_limit_kmh=90,
+    )
+    assert answer["error_share"] == 0.05
+    assert answer["state"] == "acceptable"

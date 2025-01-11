@@ -80,6 +80,7 @@ from spanmark import (
     thermal,
     utility_pipe,
     waterproofing,
+    weigh_motion,
     wind,
 )
 from spanmark.cli import (
@@ -230,6 +231,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "fish-passage",
         fish_passage.fish_passage_assessment,
         _fields(fish_passage.fish_passage_assessment),
+    ),
+    (
+        "weigh-motion",
+        weigh_motion.weigh_motion_assessment,
+        _fields(weigh_motion.weigh_motion_assessment),
     ),
 )
 
