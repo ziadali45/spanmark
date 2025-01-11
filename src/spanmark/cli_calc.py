@@ -39,6 +39,7 @@ from spanmark import (
     erosion,
     expansion,
     falsework,
+    fish_passage,
     flexure,
     foundation,
     frp,
@@ -224,6 +225,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "utility-pipe",
         utility_pipe.utility_pipe_assessment,
         _fields(utility_pipe.utility_pipe_assessment),
+    ),
+    (
+        "fish-passage",
+        fish_passage.fish_passage_assessment,
+        _fields(fish_passage.fish_passage_assessment),
     ),
 )
 
