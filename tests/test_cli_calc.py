@@ -965,3 +965,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["pressure_thrust_kn"] == 399.8595
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "fish-passage",
+        flow_m3_s=1.2,
+        width_m=2,
+        depth_m=0.4,
+        swim_speed_m_s=2,
+        outlet_drop_m=0.1,
+        minimum_depth_m=0.3,
+        barrel_length_m=30,
+        resting_pool_spacing_m=10,
+    )
+    assert answer["barrel_velocity_m_s"] == 1.5
+    assert answer["state"] == "acceptable"
