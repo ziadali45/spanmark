@@ -993,3 +993,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["error_share"] == 0.05
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "crash-cushion",
+        mass_kg=2000,
+        speed_kmh=100,
+        stroke_m=6,
+        energy_capacity_kj=1000,
+        backup_width_m=2.4,
+        hazard_width_m=2,
+        redirective=1,
+    )
+    assert answer["average_deceleration_g"] == 6.5546
+    assert answer["state"] == "acceptable"

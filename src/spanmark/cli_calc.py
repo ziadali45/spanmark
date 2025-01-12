@@ -28,6 +28,7 @@ from spanmark import (
     corrosion,
     crack,
     crane_lift,
+    crash_cushion,
     culvert,
     deflection,
     deicing,
@@ -236,6 +237,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "weigh-motion",
         weigh_motion.weigh_motion_assessment,
         _fields(weigh_motion.weigh_motion_assessment),
+    ),
+    (
+        "crash-cushion",
+        crash_cushion.crash_cushion_assessment,
+        _fields(crash_cushion.crash_cushion_assessment),
     ),
 )
 
