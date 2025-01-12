@@ -9,7 +9,6 @@ from typing import Any
 import pytest
 
 from spanmark import lighting, trends
-from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge, run_cli_fields
@@ -120,10 +119,6 @@ def test_retired_unit_refuses_surveys(store: Store) -> None:
 
 def test_lighting_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-
-    def run(*argv: str) -> int:
-        return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
-
     assert (
         run_cli_fields(
             db,
@@ -178,9 +173,9 @@ def test_lighting_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[s
         == 0
     )
     capsys.readouterr()
-    assert run("lighting", "assess", "1", "--as-of", "2026-03-01") == 0
+    assert run_cli_fields(db, "lighting", "assess", "1", "--as-of", "2026-03-01") == 0
     assert json.loads(capsys.readouterr().out)["state"] == "under_lit"
-    assert run("lighting", "programme", "--as-of", "2026-03-01") == 0
+    assert run_cli_fields(db, "lighting", "programme", "--as-of", "2026-03-01") == 0
     assert json.loads(capsys.readouterr().out)["units_due"] == 1
 
 
