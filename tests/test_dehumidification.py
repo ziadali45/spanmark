@@ -9,7 +9,6 @@ from typing import Any
 import pytest
 
 from spanmark import dehumidification, trends
-from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge, run_cli_fields
@@ -134,10 +133,6 @@ def test_dehumidification_cli_round_trip(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     db = tmp_path / "spanmark.db"
-
-    def run(*argv: str) -> int:
-        return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
-
     assert (
         run_cli_fields(
             db,
@@ -191,9 +186,9 @@ def test_dehumidification_cli_round_trip(
         == 0
     )
     capsys.readouterr()
-    assert run("dehumidification", "assess", "1", "--as-of", "2026-01-01") == 0
+    assert run_cli_fields(db, "dehumidification", "assess", "1", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["state"] == "corrosion_risk"
-    assert run("dehumidification", "programme", "--as-of", "2026-01-01") == 0
+    assert run_cli_fields(db, "dehumidification", "programme", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["systems_due"] == 1
 
 

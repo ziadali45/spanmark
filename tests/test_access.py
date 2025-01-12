@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 
 from spanmark import access
-from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge, run_cli_fields
@@ -115,10 +114,6 @@ def test_register_validation_and_retirement(store: Store) -> None:
 
 def test_access_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-
-    def run(*argv: str) -> int:
-        return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
-
     assert (
         run_cli_fields(
             db,
@@ -171,9 +166,9 @@ def test_access_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str
         == 0
     )
     capsys.readouterr()
-    assert run("access", "assess", "1", "--as-of", "2026-01-01") == 0
+    assert run_cli_fields(db, "access", "assess", "1", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["state"] == "under_proved"
-    assert run("access", "programme", "--as-of", "2026-01-01") == 0
+    assert run_cli_fields(db, "access", "programme", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["units_due"] == 1
 
 
