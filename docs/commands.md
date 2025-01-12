@@ -65,7 +65,8 @@ conflict, invalid state), 2 unusable input or environment.
   pile-test, integral, riprap, frp, noise, overlay,
   gusset, shuttle, inlet, modular-joint, isolation, and
   berthing, crane-lift, cantilever, anchor-test, deicing,
-  utility-pipe, fish-passage, and weigh-motion.
+  utility-pipe, fish-passage, weigh-motion, and
+  crash-cushion.
   Each states its factors and names the binding failure mode.
 
 ## Component registers
