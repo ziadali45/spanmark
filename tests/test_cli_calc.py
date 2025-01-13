@@ -1007,3 +1007,19 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["average_deceleration_g"] == 6.5546
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "work-zone",
+        speed_kmh=80,
+        lane_width_m=3.6,
+        taper_provided_m=160,
+        buffer_provided_m=150,
+        reaction_s=2.5,
+        deceleration_m_s2=3.4,
+        sign_spacing_m=200,
+        queue_length_m=300,
+        advance_warning_m=800,
+    )
+    assert answer["taper_length_m"] == 148.6452
+    assert answer["state"] == "acceptable"

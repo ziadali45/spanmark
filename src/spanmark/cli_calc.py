@@ -83,6 +83,7 @@ from spanmark import (
     waterproofing,
     weigh_motion,
     wind,
+    work_zone,
 )
 from spanmark.cli import (
     Subparsers,
@@ -243,6 +244,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         crash_cushion.crash_cushion_assessment,
         _fields(crash_cushion.crash_cushion_assessment),
     ),
+    ("work-zone", work_zone.work_zone_assessment, _fields(work_zone.work_zone_assessment)),
 )
 
 
