@@ -1023,3 +1023,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["taper_length_m"] == 148.6452
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "pump-station",
+        wet_well_volume_m3=30,
+        inflow_m3_s=0.1,
+        pump_rate_m3_s=0.3,
+        standby_rate_m3_s=0.3,
+        design_inflow_m3_s=0.25,
+        storage_minutes=120,
+        outage_minutes=60,
+    )
+    assert answer["starts_per_hour"] == 8.0
+    assert answer["state"] == "acceptable"

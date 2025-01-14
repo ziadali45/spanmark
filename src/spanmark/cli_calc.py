@@ -64,6 +64,7 @@ from spanmark import (
     pedestrian,
     pile_test,
     prestress,
+    pump_station,
     rating_factor,
     response,
     retaining,
@@ -245,6 +246,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(crash_cushion.crash_cushion_assessment),
     ),
     ("work-zone", work_zone.work_zone_assessment, _fields(work_zone.work_zone_assessment)),
+    (
+        "pump-station",
+        pump_station.pump_station_assessment,
+        _fields(pump_station.pump_station_assessment),
+    ),
 )
 
 
