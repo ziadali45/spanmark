@@ -42,6 +42,7 @@ from spanmark import (
     falsework,
     fish_passage,
     flexure,
+    formwork,
     foundation,
     frp,
     geometry,
@@ -251,6 +252,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         pump_station.pump_station_assessment,
         _fields(pump_station.pump_station_assessment),
     ),
+    ("formwork", formwork.formwork_assessment, _fields(formwork.formwork_assessment)),
 )
 
 

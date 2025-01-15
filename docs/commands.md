@@ -66,7 +66,7 @@ conflict, invalid state), 2 unusable input or environment.
   gusset, shuttle, inlet, modular-joint, isolation, and
   berthing, crane-lift, cantilever, anchor-test, deicing,
   utility-pipe, fish-passage, weigh-motion, crash-cushion,
-  work-zone, and pump-station.
+  work-zone, pump-station, and formwork.
   Each states its factors and names the binding failure mode.
 
 ## Component registers
