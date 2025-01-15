@@ -1037,3 +1037,19 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["starts_per_hour"] == 8.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "formwork",
+        concrete_density_kn_m3=24,
+        pour_rate_m_h=1,
+        setting_time_h=3,
+        member_height_m=6,
+        tie_spacing_x_m=0.6,
+        tie_spacing_y_m=0.6,
+        tie_capacity_kn=60,
+        deflection_mm=2,
+        deflection_limit_mm=3,
+    )
+    assert answer["pressure_kpa"] == 72.0
+    assert answer["state"] == "acceptable"
