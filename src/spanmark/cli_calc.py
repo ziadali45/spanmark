@@ -45,6 +45,7 @@ from spanmark import (
     formwork,
     foundation,
     frp,
+    gabion,
     geometry,
     groundwater,
     grout,
@@ -253,6 +254,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(pump_station.pump_station_assessment),
     ),
     ("formwork", formwork.formwork_assessment, _fields(formwork.formwork_assessment)),
+    ("gabion", gabion.gabion_assessment, _fields(gabion.gabion_assessment)),
 )
 
 

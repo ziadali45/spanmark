@@ -1053,3 +1053,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["pressure_kpa"] == 72.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "gabion",
+        height_m=4,
+        base_width_m=3,
+        stone_density_kn_m3=26,
+        void_share=0.35,
+        earth_thrust_kn_per_m=60,
+        thrust_height_m=1.33,
+        base_friction=0.6,
+        bearing_capacity_kpa=150,
+    )
+    assert answer["sliding_factor"] == 2.028
+    assert answer["state"] == "acceptable"
