@@ -1068,3 +1068,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["sliding_factor"] == 2.028
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "geotextile",
+        fabric_opening_mm=0.15,
+        soil_d85_mm=0.3,
+        fabric_permeability_m_s=0.01,
+        soil_permeability_m_s=0.0001,
+        gradient_ratio=1.5,
+        tensile_strength_kn_m=20,
+        installation_load_kn_m=8,
+    )
+    assert answer["retention_ratio"] == 0.5
+    assert answer["state"] == "acceptable"
