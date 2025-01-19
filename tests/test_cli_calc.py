@@ -1082,3 +1082,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["retention_ratio"] == 0.5
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "liquefaction",
+        peak_acceleration_g=0.3,
+        total_stress_kpa=120,
+        effective_stress_kpa=70,
+        cyclic_resistance_ratio=0.45,
+        fines_share=0.1,
+        saturation_share=1,
+        layer_depth_m=6,
+    )
+    assert answer["factor_of_safety"] == 1.3461
+    assert answer["state"] == "acceptable"

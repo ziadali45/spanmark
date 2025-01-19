@@ -59,6 +59,7 @@ from spanmark import (
     jacking,
     launching,
     lightning,
+    liquefaction,
     modular_joint,
     navigation,
     noise,
@@ -260,6 +261,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "geotextile",
         geotextile.geotextile_assessment,
         _fields(geotextile.geotextile_assessment),
+    ),
+    (
+        "liquefaction",
+        liquefaction.liquefaction_assessment,
+        _fields(liquefaction.liquefaction_assessment),
     ),
 )
 
