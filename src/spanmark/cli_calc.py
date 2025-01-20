@@ -71,6 +71,7 @@ from spanmark import (
     pump_station,
     rating_factor,
     response,
+    restrainer,
     retaining,
     riprap,
     rockfall,
@@ -266,6 +267,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "liquefaction",
         liquefaction.liquefaction_assessment,
         _fields(liquefaction.liquefaction_assessment),
+    ),
+    (
+        "restrainer",
+        restrainer.restrainer_assessment,
+        _fields(restrainer.restrainer_assessment),
     ),
 )
 
