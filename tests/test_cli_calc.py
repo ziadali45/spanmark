@@ -1096,3 +1096,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["factor_of_safety"] == 1.3461
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "restrainer",
+        displacement_mm=250,
+        slack_mm=50,
+        cable_length_mm=8000,
+        ultimate_strain=0.04,
+        cable_capacity_kn=900,
+        anchor_capacity_kn=1100,
+        thermal_movement_mm=40,
+    )
+    assert answer["cable_strain"] == 0.025
+    assert answer["state"] == "acceptable"
