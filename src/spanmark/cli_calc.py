@@ -58,6 +58,7 @@ from spanmark import (
     isolation,
     jacking,
     launching,
+    liftoff,
     lightning,
     liquefaction,
     modular_joint,
@@ -279,6 +280,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         stud_fatigue.stud_fatigue_assessment,
         _fields(stud_fatigue.stud_fatigue_assessment),
     ),
+    ("liftoff", liftoff.liftoff_assessment, _fields(liftoff.liftoff_assessment)),
 )
 
 
