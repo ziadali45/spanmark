@@ -1110,3 +1110,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["cable_strain"] == 0.025
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "stud-fatigue",
+        shear_flow_range_kn_m=400,
+        stud_spacing_m=0.3,
+        studs_per_section=3,
+        fatigue_strength_kn=60,
+        cycles_per_year=200000,
+        design_cycles=20000000,
+        age_years=20,
+        design_life_years=100,
+    )
+    assert answer["shear_range_kn"] == 40.0
+    assert answer["state"] == "acceptable"
