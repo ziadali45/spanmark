@@ -83,6 +83,7 @@ from spanmark import (
     snow,
     spectrum,
     stay_vibration,
+    stud_fatigue,
     suspension,
     thermal,
     utility_pipe,
@@ -273,6 +274,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         restrainer.restrainer_assessment,
         _fields(restrainer.restrainer_assessment),
     ),
+    (
+        "stud-fatigue",
+        stud_fatigue.stud_fatigue_assessment,
+        _fields(stud_fatigue.stud_fatigue_assessment),
+    ),
 )
 
 
@@ -296,6 +302,7 @@ _INT_FIELDS = (
     "jack_count",
     "gap_count",
     "passes",
+    "studs_per_section",
 )
 
 
