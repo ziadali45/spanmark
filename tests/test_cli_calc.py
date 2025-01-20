@@ -1125,3 +1125,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["shear_range_kn"] == 40.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "liftoff",
+        measured_force_kn=3000,
+        design_force_kn=3200,
+        measured_elongation_mm=220,
+        length_m=40,
+        area_mm2=2850,
+        modulus_gpa=195,
+        wedge_seating_mm=4,
+    )
+    assert answer["force_share"] == 0.9375
+    assert answer["state"] == "acceptable"
