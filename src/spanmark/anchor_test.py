@@ -12,7 +12,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    elastic_extension_mm,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+)
 
 # Creep rate ceiling at proof load, millimetres per log
 # cycle, before bond failure is judged progressive.
@@ -33,22 +38,6 @@ def bond_stress_kpa(
     length = require_positive(bonded_length_m, "bonded_length_m", max_value=100.0)
     area_m2 = math.pi * diameter / 1_000.0 * length
     return round(load / area_m2, 3)
-
-
-def elastic_extension_mm(
-    *, load_kn: float, free_length_m: float, strand_area_mm2: float, modulus_gpa: float
-) -> float:
-    """Free-length stretch the head displacement must explain.
-
-    Head movement beyond elastic extension plus seating
-    is bond slip; movement below it means load never
-    reached the bonded length at all.
-    """
-    load = require_positive(load_kn, "load_kn", max_value=100_000.0)
-    length = require_positive(free_length_m, "free_length_m", max_value=200.0)
-    area = require_positive(strand_area_mm2, "strand_area_mm2", max_value=100_000.0)
-    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
-    return round(load * 1_000.0 * length * 1_000.0 / (area * modulus * 1_000.0), 4)
 
 
 def anchor_test_assessment(
@@ -73,10 +62,12 @@ def anchor_test_assessment(
     stress = bond_stress_kpa(
         load_kn=proof, borehole_diameter_mm=borehole_diameter_mm, bonded_length_m=bonded_length_m
     )
+    # Head movement beyond elastic extension plus seating is
+    # bond slip; below it, load never reached the bond.
     extension = elastic_extension_mm(
-        load_kn=proof,
-        free_length_m=free_length_m,
-        strand_area_mm2=strand_area_mm2,
+        force_kn=proof,
+        length_m=free_length_m,
+        area_mm2=strand_area_mm2,
         modulus_gpa=modulus_gpa,
     )
     state = first_failure_state(

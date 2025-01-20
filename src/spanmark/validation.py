@@ -262,6 +262,22 @@ def circle_area(diameter: float) -> float:
     return math.pi * diameter**2 / 4.0
 
 
+def elastic_extension_mm(
+    *, force_kn: float, length_m: float, area_mm2: float, modulus_gpa: float
+) -> float:
+    """Axial elastic stretch of a bar, strand, or tendon.
+
+    Anchor free lengths and prestressing tendons obey the
+    same Hooke's-law arithmetic; one definition so proof
+    tests and lift-off checks measure stretch alike.
+    """
+    force = require_positive(force_kn, "force_kn", max_value=100_000.0)
+    length = require_positive(length_m, "length_m", max_value=500.0)
+    area = require_positive(area_mm2, "area_mm2", max_value=100_000.0)
+    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+    return round(force * 1_000.0 * length * 1_000.0 / (area * modulus * 1_000.0), 4)
+
+
 def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:
     """First failing check's state, else the ok state.
 
