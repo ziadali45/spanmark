@@ -31,7 +31,7 @@ def test_bond_stress_and_elastic_extension() -> None:
     )
     assert stress == 331.573
     extension = anchor_test.elastic_extension_mm(
-        load_kn=1_250.0, free_length_m=12.0, strand_area_mm2=840.0, modulus_gpa=195.0
+        force_kn=1_250.0, length_m=12.0, area_mm2=840.0, modulus_gpa=195.0
     )
     assert extension == 91.5751
 

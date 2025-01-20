@@ -23,7 +23,7 @@ def _assess(**overrides: float) -> dict[str, object]:
 
 
 def test_expected_elongation() -> None:
-    elongation = liftoff.expected_elongation_mm(
+    elongation = liftoff.elastic_extension_mm(
         force_kn=3_000.0, length_m=40.0, area_mm2=2_850.0, modulus_gpa=195.0
     )
     assert elongation == 215.9244
