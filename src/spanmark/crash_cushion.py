@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    kmh_to_m_s,
+    require_finite_range,
+    require_positive,
+)
 
 GRAVITY_M_S2 = 9.81
 
@@ -25,7 +30,7 @@ def kinetic_energy_kj(*, mass_kg: float, speed_kmh: float) -> float:
     """Vehicle kinetic energy the cushion must absorb."""
     mass = require_positive(mass_kg, "mass_kg", max_value=100_000.0)
     speed = require_positive(speed_kmh, "speed_kmh", max_value=200.0)
-    velocity = speed / 3.6
+    velocity = kmh_to_m_s(speed)
     return round(0.5 * mass * velocity * velocity / 1_000.0, 4)
 
 
@@ -38,7 +43,7 @@ def average_deceleration_g(*, speed_kmh: float, stroke_m: float) -> float:
     """
     speed = require_positive(speed_kmh, "speed_kmh", max_value=200.0)
     stroke = require_positive(stroke_m, "stroke_m", max_value=50.0)
-    velocity = speed / 3.6
+    velocity = kmh_to_m_s(speed)
     return round(velocity * velocity / (2.0 * stroke) / GRAVITY_M_S2, 4)
 
 
