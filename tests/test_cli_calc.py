@@ -1152,3 +1152,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["required_gap_mm"] == 150.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "geofoam",
+        applied_stress_kpa=20,
+        compressive_resistance_kpa=100,
+        block_width_m=10,
+        submerged_depth_m=1.5,
+        foam_density_kn_m3=0.2,
+        ballast_kn_per_m=200,
+        cover_depth_m=0.8,
+    )
+    assert answer["uplift_kn_per_m"] == 144.15
+    assert answer["state"] == "acceptable"
