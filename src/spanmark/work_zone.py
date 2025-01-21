@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    kmh_to_m_s,
+    require_finite_range,
+    require_positive,
+)
 
 # Advance warning signs closer than this at highway speed
 # arrive faster than drivers can read and react.
@@ -41,7 +46,7 @@ def stopping_distance_m(*, speed_kmh: float, reaction_s: float, deceleration_m_s
     speed = require_positive(speed_kmh, "speed_kmh", max_value=200.0)
     reaction = require_positive(reaction_s, "reaction_s", max_value=10.0)
     deceleration = require_positive(deceleration_m_s2, "deceleration_m_s2", max_value=10.0)
-    velocity = speed / 3.6
+    velocity = kmh_to_m_s(speed)
     return round(velocity * reaction + velocity * velocity / (2.0 * deceleration), 4)
 
 

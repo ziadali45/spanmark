@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_positive
+from spanmark.validation import first_failure_state, kmh_to_m_s, require_positive
 
 # Degree of saturation beyond this, queues stop clearing
 # between cycles and delay stops being predictable.
@@ -28,7 +28,7 @@ def clearance_time_s(*, shuttle_length_m: float, speed_kmh: float) -> float:
     """
     length = require_positive(shuttle_length_m, "shuttle_length_m", max_value=10_000.0)
     speed = require_positive(speed_kmh, "speed_kmh", max_value=120.0)
-    return round(length / (speed / 3.6), 3)
+    return round(length / kmh_to_m_s(speed), 3)
 
 
 def cycle_capacity_veh_h(*, green_s: float, cycle_s: float, saturation_flow_veh_h: float) -> float:
