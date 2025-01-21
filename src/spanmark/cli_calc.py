@@ -68,6 +68,7 @@ from spanmark import (
     parapet,
     pedestrian,
     pile_test,
+    pounding,
     prestress,
     pump_station,
     rating_factor,
@@ -281,6 +282,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(stud_fatigue.stud_fatigue_assessment),
     ),
     ("liftoff", liftoff.liftoff_assessment, _fields(liftoff.liftoff_assessment)),
+    ("pounding", pounding.pounding_assessment, _fields(pounding.pounding_assessment)),
 )
 
 
