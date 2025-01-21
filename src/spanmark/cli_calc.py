@@ -46,6 +46,7 @@ from spanmark import (
     foundation,
     frp,
     gabion,
+    geofoam,
     geometry,
     geotextile,
     groundwater,
@@ -283,6 +284,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ),
     ("liftoff", liftoff.liftoff_assessment, _fields(liftoff.liftoff_assessment)),
     ("pounding", pounding.pounding_assessment, _fields(pounding.pounding_assessment)),
+    ("geofoam", geofoam.geofoam_assessment, _fields(geofoam.geofoam_assessment)),
 )
 
 
