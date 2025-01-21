@@ -1139,3 +1139,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["force_share"] == 0.9375
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "pounding",
+        displacement_a_mm=120,
+        displacement_b_mm=90,
+        correlation=0,
+        provided_gap_mm=200,
+        thermal_closure_mm=30,
+        seat_width_mm=300,
+    )
+    assert answer["required_gap_mm"] == 150.0
+    assert answer["state"] == "acceptable"
