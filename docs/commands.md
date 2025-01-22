@@ -68,7 +68,7 @@ conflict, invalid state), 2 unusable input or environment.
   utility-pipe, fish-passage, weigh-motion, crash-cushion,
   work-zone, pump-station, formwork, gabion, geotextile,
   liquefaction, restrainer, stud-fatigue, liftoff,
-  pounding, and geofoam.
+  pounding, geofoam, and wildlife.
   Each states its factors and names the binding failure mode.
 
 ## Component registers

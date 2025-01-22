@@ -1166,3 +1166,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["uplift_kn_per_m"] == 144.15
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "wildlife",
+        width_m=12,
+        height_m=5,
+        length_m=40,
+        dry_path_width_m=3,
+        flood_depth_m=0.5,
+        fence_share=0.95,
+        cover_share=0.6,
+    )
+    assert answer["openness_ratio"] == 1.5
+    assert answer["state"] == "acceptable"
