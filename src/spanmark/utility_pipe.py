@@ -13,7 +13,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    circle_area,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+)
 
 # Hanger load beyond this share of bracket capacity leaves
 # no room for the ice and debris the pipe collects.
@@ -30,7 +35,7 @@ def pressure_thrust_kn(*, pressure_kpa: float, diameter_mm: float, bend_angle_de
     pressure = require_positive(pressure_kpa, "pressure_kpa", max_value=10_000.0)
     diameter = require_positive(diameter_mm, "diameter_mm", max_value=3_000.0)
     angle = require_finite_range(bend_angle_deg, "bend_angle_deg", 0.0, 180.0)
-    area_m2 = math.pi * (diameter / 1_000.0) ** 2 / 4.0
+    area_m2 = circle_area(diameter / 1_000.0)
     return round(2.0 * pressure * area_m2 * math.sin(math.radians(angle / 2.0)), 4)
 
 

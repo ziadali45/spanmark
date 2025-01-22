@@ -17,6 +17,7 @@ from typing import Any
 from spanmark.hydraulics import manning_discharge_m3_s
 from spanmark.validation import (
     GRAVITY_M_S2,
+    circle_area,
     first_failure_state,
     require_finite_range,
     require_positive,
@@ -33,7 +34,7 @@ OUTLET_VELOCITY_LIMIT_M_S = 4.5
 def barrel_area_m2(diameter_m: float) -> float:
     """Full-bore cross-section of a circular barrel."""
     diameter = require_positive(diameter_m, "diameter_m", max_value=10.0)
-    return round(math.pi * diameter**2 / 4.0, 4)
+    return round(circle_area(diameter), 4)
 
 
 def inlet_capacity_m3_s(*, diameter_m: float, headwater_m: float) -> float:
