@@ -13,13 +13,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    GRAVITY_M_S2,
     first_failure_state,
     kmh_to_m_s,
     require_finite_range,
     require_positive,
 )
-
-GRAVITY_M_S2 = 9.81
 
 # Average deceleration ceiling in g for a survivable
 # ride-down; peaks run higher than the average.
