@@ -91,6 +91,7 @@ from spanmark import (
     suspension,
     thermal,
     utility_pipe,
+    vibration,
     waterproofing,
     weigh_motion,
     wildlife,
@@ -289,6 +290,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("geofoam", geofoam.geofoam_assessment, _fields(geofoam.geofoam_assessment)),
     ("wildlife", wildlife.wildlife_assessment, _fields(wildlife.wildlife_assessment)),
     ("earthing", earthing.earthing_assessment, _fields(earthing.earthing_assessment)),
+    ("vibration", vibration.vibration_assessment, _fields(vibration.vibration_assessment)),
 )
 
 
