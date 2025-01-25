@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    natural_period_s,
+    require_finite_range,
+    require_positive,
+)
 
 # Ductility demand beyond this on ordinary reinforced concrete
 # columns consumes the confinement detailing faster than it can
@@ -75,12 +80,10 @@ def ductility_demand(displacement_mm: float, yield_displacement_mm: float) -> fl
 
 def isolated_period_s(*, mass_tonnes: float, isolator_stiffness_kn_per_m: float) -> float:
     """Period of a deck floating on isolation bearings, in seconds."""
-    mass = require_positive(mass_tonnes, "mass_tonnes", max_value=1_000_000.0)
-    stiffness = require_positive(
-        isolator_stiffness_kn_per_m, "isolator_stiffness_kn_per_m", max_value=10_000_000.0
+    period = natural_period_s(
+        mass_tonnes=mass_tonnes, stiffness_kn_per_m=isolator_stiffness_kn_per_m
     )
-    # Tonnes and kN/m cancel to seconds directly.
-    return round(2.0 * math.pi * math.sqrt(mass / stiffness), 3)
+    return round(period, 3)
 
 
 def seismic_assessment(
