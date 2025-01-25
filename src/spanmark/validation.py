@@ -262,6 +262,18 @@ def circle_area(diameter: float) -> float:
     return math.pi * diameter**2 / 4.0
 
 
+def natural_period_s(*, mass_tonnes: float, stiffness_kn_per_m: float) -> float:
+    """Period of a mass on a spring, tonnes and kN/m cancelling.
+
+    Isolation bearings and seismic response share the same
+    oscillator; one definition so both screens agree on
+    the period they are arguing about.
+    """
+    mass = require_positive(mass_tonnes, "mass_tonnes", max_value=1_000_000.0)
+    stiffness = require_positive(stiffness_kn_per_m, "stiffness_kn_per_m", max_value=10_000_000.0)
+    return 2.0 * math.pi * math.sqrt(mass / stiffness)
+
+
 def elastic_extension_mm(
     *, force_kn: float, length_m: float, area_mm2: float, modulus_gpa: float
 ) -> float:

@@ -16,6 +16,7 @@ from typing import Any
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
+    natural_period_s,
     require_finite_range,
     require_positive,
 )
@@ -32,9 +33,8 @@ def isolated_period_s(*, mass_t: float, stiffness_kn_per_m: float) -> float:
     displacement, not initial stiffness; lead-rubber
     bearings are far softer once the lead yields.
     """
-    mass = require_positive(mass_t, "mass_t", max_value=1_000_000.0)
-    stiffness = require_positive(stiffness_kn_per_m, "stiffness_kn_per_m", max_value=10_000_000.0)
-    return round(2.0 * math.pi * math.sqrt(mass * 1_000.0 / (stiffness * 1_000.0)), 4)
+    period = natural_period_s(mass_tonnes=mass_t, stiffness_kn_per_m=stiffness_kn_per_m)
+    return round(period, 4)
 
 
 def damping_reduction(*, damping_ratio: float) -> float:
