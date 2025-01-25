@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
 
 
 def bank_retreat_years(
@@ -77,7 +77,7 @@ def riprap_stability(
     velocity = require_finite_range(flow_velocity_m_s, "flow_velocity_m_s", 0.0, 30.0)
     density = require_positive(stone_density_kg_m3, "stone_density_kg_m3", max_value=4_000.0)
     specific = density / 1000.0 - 1.0
-    required = round(velocity**2 / (2.0 * 9.81 * specific * 0.86**2), 3)
+    required = round(velocity**2 / (2.0 * GRAVITY_M_S2 * specific * 0.86**2), 3)
     state = "stone_undersized" if diameter < required else "acceptable"
     if diameter >= required and diameter < 1.25 * required:
         state = "stone_marginal"

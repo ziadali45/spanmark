@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+)
 
 # Sustained stress beyond this share of compressive
 # resistance creeps measurably over the design life.
@@ -31,7 +36,7 @@ def uplift_kn_per_m(
     width = require_positive(block_width_m, "block_width_m", max_value=50.0)
     depth = require_finite_range(submerged_depth_m, "submerged_depth_m", 0.0, 20.0)
     density = require_positive(foam_density_kn_m3, "foam_density_kn_m3", max_value=5.0)
-    return round(width * depth * (9.81 - density), 4)
+    return round(width * depth * (GRAVITY_M_S2 - density), 4)
 
 
 def geofoam_assessment(
