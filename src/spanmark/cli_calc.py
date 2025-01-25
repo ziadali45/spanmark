@@ -35,6 +35,7 @@ from spanmark import (
     distribution,
     downdrag,
     durability,
+    earthing,
     earthworks,
     elastomeric,
     erosion,
@@ -287,6 +288,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("pounding", pounding.pounding_assessment, _fields(pounding.pounding_assessment)),
     ("geofoam", geofoam.geofoam_assessment, _fields(geofoam.geofoam_assessment)),
     ("wildlife", wildlife.wildlife_assessment, _fields(wildlife.wildlife_assessment)),
+    ("earthing", earthing.earthing_assessment, _fields(earthing.earthing_assessment)),
 )
 
 
@@ -311,6 +313,7 @@ _INT_FIELDS = (
     "gap_count",
     "passes",
     "studs_per_section",
+    "rod_count",
 )
 
 
