@@ -1194,3 +1194,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["earth_resistance_ohm"] == 1.25
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "vibration",
+        source_energy_kj=100,
+        distance_m=50,
+        attenuation=1.5,
+        ppv_limit_mm_s=12.5,
+        frequency_hz=20,
+        monitor_distance_m=40,
+    )
+    assert answer["ppv_mm_s"] == 4.4721
+    assert answer["state"] == "acceptable"
