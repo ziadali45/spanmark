@@ -9,10 +9,10 @@ that are slowly pulling out of the hill.
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 from spanmark.validation import (
+    cylindrical_area_m2,
     elastic_extension_mm,
     first_failure_state,
     require_finite_range,
@@ -36,7 +36,7 @@ def bond_stress_kpa(
     load = require_positive(load_kn, "load_kn", max_value=100_000.0)
     diameter = require_positive(borehole_diameter_mm, "borehole_diameter_mm", max_value=1_000.0)
     length = require_positive(bonded_length_m, "bonded_length_m", max_value=100.0)
-    area_m2 = math.pi * diameter / 1_000.0 * length
+    area_m2 = cylindrical_area_m2(diameter_m=diameter / 1_000.0, length_m=length)
     return round(load / area_m2, 3)
 
 
