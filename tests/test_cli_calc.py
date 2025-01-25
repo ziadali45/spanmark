@@ -1180,3 +1180,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["openness_ratio"] == 1.5
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "earthing",
+        soil_resistivity_ohm_m=100,
+        rod_length_m=10,
+        rod_count=4,
+        fault_current_a=30,
+        stray_current_a=2,
+        steel_area_m2=500,
+        isolation_share=0.9,
+    )
+    assert answer["earth_resistance_ohm"] == 1.25
+    assert answer["state"] == "acceptable"
