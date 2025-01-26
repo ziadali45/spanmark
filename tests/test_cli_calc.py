@@ -1221,3 +1221,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["edge_load_kn"] == 1.6971
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "containment",
+        wind_speed_m_s=25,
+        drag_coefficient=1.2,
+        sheet_area_m2=800,
+        tie_capacity_kn=600,
+        exhaust_flow_m3_s=20,
+        enclosure_volume_m3=6000,
+        capture_share=0.98,
+    )
+    assert answer["wind_load_kn"] == 367.8
+    assert answer["state"] == "acceptable"
