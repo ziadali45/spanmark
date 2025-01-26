@@ -79,6 +79,7 @@ from spanmark import (
     retaining,
     riprap,
     rockfall,
+    rope_access,
     scour,
     seat,
     shear,
@@ -291,6 +292,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("wildlife", wildlife.wildlife_assessment, _fields(wildlife.wildlife_assessment)),
     ("earthing", earthing.earthing_assessment, _fields(earthing.earthing_assessment)),
     ("vibration", vibration.vibration_assessment, _fields(vibration.vibration_assessment)),
+    (
+        "rope-access",
+        rope_access.rope_access_assessment,
+        _fields(rope_access.rope_access_assessment),
+    ),
 )
 
 

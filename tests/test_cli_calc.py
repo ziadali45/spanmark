@@ -1207,3 +1207,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["ppv_mm_s"] == 4.4721
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "rope-access",
+        climber_load_kn=1.2,
+        rope_angle_deg=90,
+        working_anchor_kn=20,
+        backup_anchor_kn=20,
+        edge_capacity_kn=5,
+        rescue_minutes=20,
+        rescue_limit_minutes=30,
+    )
+    assert answer["edge_load_kn"] == 1.6971
+    assert answer["state"] == "acceptable"
