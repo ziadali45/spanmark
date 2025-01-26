@@ -25,6 +25,7 @@ from spanmark import (
     collision,
     column,
     concrete,
+    containment,
     corrosion,
     crack,
     crane_lift,
@@ -296,6 +297,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "rope-access",
         rope_access.rope_access_assessment,
         _fields(rope_access.rope_access_assessment),
+    ),
+    (
+        "containment",
+        containment.containment_assessment,
+        _fields(containment.containment_assessment),
     ),
 )
 
