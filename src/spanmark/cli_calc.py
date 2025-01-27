@@ -54,6 +54,7 @@ from spanmark import (
     groundwater,
     grout,
     gusset,
+    hanger,
     hydraulics,
     ice,
     inlet,
@@ -303,6 +304,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         containment.containment_assessment,
         _fields(containment.containment_assessment),
     ),
+    ("hanger", hanger.hanger_assessment, _fields(hanger.hanger_assessment)),
 )
 
 
@@ -328,6 +330,7 @@ _INT_FIELDS = (
     "passes",
     "studs_per_section",
     "rod_count",
+    "neighbour_count",
 )
 
 
