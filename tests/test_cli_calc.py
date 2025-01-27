@@ -1250,3 +1250,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["transferred_load_kn"] == 150.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "drivability",
+        hammer_energy_kj=60,
+        efficiency=0.8,
+        soil_resistance_kn=2400,
+        driving_stress_mpa=180,
+        stress_limit_mpa=250,
+        pile_length_m=30,
+        driven_depth_m=30,
+    )
+    assert answer["blow_count_per_m"] == 50.0
+    assert answer["state"] == "acceptable"
