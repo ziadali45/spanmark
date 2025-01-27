@@ -11,18 +11,16 @@ based on Keep a Changelog, and versions follow semantic versioning.
   flotation and drawdown, rockfall catch-fence, erosion
   degradation, and culvert inlet/outlet screening
   calculations.
-- Further screening calculations: elastomeric pad shear and
-  slip, bearing seat unseating, falsework leg buckling,
-  synchronous jacking, girder camber growth, incremental
-  launching, cofferdam piping, pile downdrag, stay cable
-  vibration, pile load test acceptance, integral abutment
-  movement, riprap armour, FRP debonding, noise barrier
-  diffraction, bonded overlay shear, gusset plate buckling,
-  shuttle working capacity, deck inlet interception,
-  modular joint glands, seismic isolation displacement,
-  vessel berthing energy, crane outrigger pressure,
-  balanced cantilever erection, ground anchor proof
-  loading, and deicing salt dose.
+- Further screening calculations across erection, seismic,
+  foundations, hydraulics, and operations: elastomeric pads,
+  falsework, jacking, launching, cofferdams, downdrag, stay
+  vibration, pile and anchor testing, isolation, berthing,
+  crane lifts, cantilever erection, deicing, utility pipes,
+  fish passage, weigh-in-motion, crash cushions, work zones,
+  pump stations, formwork, gabions, geotextiles,
+  liquefaction, restrainers, stud fatigue, tendon lift-off,
+  pounding, geofoam, wildlife crossings, earthing,
+  construction vibration, rope access, and containment.
 
 ## [0.8.0] - 2024-12-27
 
