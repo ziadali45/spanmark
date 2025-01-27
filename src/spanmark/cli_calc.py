@@ -35,6 +35,7 @@ from spanmark import (
     deicing,
     distribution,
     downdrag,
+    drivability,
     durability,
     earthing,
     earthworks,
@@ -305,6 +306,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(containment.containment_assessment),
     ),
     ("hanger", hanger.hanger_assessment, _fields(hanger.hanger_assessment)),
+    (
+        "drivability",
+        drivability.drivability_assessment,
+        _fields(drivability.drivability_assessment),
+    ),
 )
 
 
