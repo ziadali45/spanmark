@@ -1264,3 +1264,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["blow_count_per_m"] == 50.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "approach-slab",
+        settlement_mm=40,
+        slab_length_m=8,
+        void_depth_mm=50,
+        slab_thickness_mm=300,
+        axle_load_kn=115,
+        impact_factor=1.3,
+        joint_capacity_kn=200,
+    )
+    assert answer["rotation"] == 0.005
+    assert answer["state"] == "acceptable"

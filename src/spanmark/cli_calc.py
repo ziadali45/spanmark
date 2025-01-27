@@ -16,6 +16,7 @@ from spanmark import (
     anchor_test,
     anchorage,
     approach,
+    approach_slab,
     arch,
     barriers,
     berthing,
@@ -310,6 +311,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         "drivability",
         drivability.drivability_assessment,
         _fields(drivability.drivability_assessment),
+    ),
+    (
+        "approach-slab",
+        approach_slab.approach_slab_assessment,
+        _fields(approach_slab.approach_slab_assessment),
     ),
 )
 
