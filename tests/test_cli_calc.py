@@ -1306,3 +1306,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["bearing_pressure_mpa"] == 8.3333
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "saddle",
+        cable_tension_kn=50000,
+        friction_coefficient=0.15,
+        wrap_angle_deg=40,
+        unbalanced_load_kn=2000,
+        contact_pressure_mpa=80,
+        pressure_limit_mpa=120,
+    )
+    assert answer["slip_factor"] == 2.76
+    assert answer["state"] == "acceptable"
