@@ -1291,3 +1291,18 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["required_volume_m3_per_m"] == 5.3666
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "plinth",
+        load_kn=4000,
+        length_mm=800,
+        width_mm=600,
+        grout_strength_mpa=40,
+        plinth_height_mm=200,
+        edge_distance_mm=300,
+        level_error_mm=1,
+        level_tolerance_mm=3,
+    )
+    assert answer["bearing_pressure_mpa"] == 8.3333
+    assert answer["state"] == "acceptable"
