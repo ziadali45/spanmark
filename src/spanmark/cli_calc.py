@@ -86,6 +86,7 @@ from spanmark import (
     riprap,
     rockfall,
     rope_access,
+    saddle,
     scour,
     seat,
     shear,
@@ -321,6 +322,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ),
     ("apron", apron.apron_assessment, _fields(apron.apron_assessment)),
     ("plinth", plinth.plinth_assessment, _fields(plinth.plinth_assessment)),
+    ("saddle", saddle.saddle_assessment, _fields(saddle.saddle_assessment)),
 )
 
 
