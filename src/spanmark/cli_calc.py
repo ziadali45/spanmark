@@ -75,6 +75,7 @@ from spanmark import (
     parapet,
     pedestrian,
     pile_test,
+    plinth,
     pounding,
     prestress,
     pump_station,
@@ -319,6 +320,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(approach_slab.approach_slab_assessment),
     ),
     ("apron", apron.apron_assessment, _fields(apron.apron_assessment)),
+    ("plinth", plinth.plinth_assessment, _fields(plinth.plinth_assessment)),
 )
 
 
