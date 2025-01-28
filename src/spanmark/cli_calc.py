@@ -17,6 +17,7 @@ from spanmark import (
     anchorage,
     approach,
     approach_slab,
+    apron,
     arch,
     barriers,
     berthing,
@@ -317,6 +318,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         approach_slab.approach_slab_assessment,
         _fields(approach_slab.approach_slab_assessment),
     ),
+    ("apron", apron.apron_assessment, _fields(apron.apron_assessment)),
 )
 
 
