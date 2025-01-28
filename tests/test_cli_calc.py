@@ -1278,3 +1278,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["rotation"] == 0.005
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "apron",
+        scour_depth_m=3,
+        stone_thickness_m=0.8,
+        apron_volume_m3_per_m=6,
+        apron_width_m=8,
+        stone_size_mm=600,
+        required_stone_mm=500,
+    )
+    assert answer["required_volume_m3_per_m"] == 5.3666
+    assert answer["state"] == "acceptable"
