@@ -1319,3 +1319,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["slip_factor"] == 2.76
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "ratcheting",
+        at_rest_kpa=60,
+        cycles=1000,
+        growth_per_cycle=0.0005,
+        passive_capacity_kpa=300,
+        displacement_mm=30,
+        relief_share=0.4,
+    )
+    assert answer["ratcheted_pressure_kpa"] == 98.9109
+    assert answer["state"] == "acceptable"
