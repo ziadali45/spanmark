@@ -79,6 +79,7 @@ from spanmark import (
     pounding,
     prestress,
     pump_station,
+    ratcheting,
     rating_factor,
     response,
     restrainer,
@@ -323,6 +324,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("apron", apron.apron_assessment, _fields(apron.apron_assessment)),
     ("plinth", plinth.plinth_assessment, _fields(plinth.plinth_assessment)),
     ("saddle", saddle.saddle_assessment, _fields(saddle.saddle_assessment)),
+    (
+        "ratcheting",
+        ratcheting.ratcheting_assessment,
+        _fields(ratcheting.ratcheting_assessment),
+    ),
 )
 
 
@@ -349,6 +355,7 @@ _INT_FIELDS = (
     "studs_per_section",
     "rod_count",
     "neighbour_count",
+    "cycles",
 )
 
 
