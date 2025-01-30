@@ -31,6 +31,7 @@ from spanmark import (
     corrosion,
     crack,
     crane_lift,
+    crane_tie,
     crash_cushion,
     culvert,
     deflection,
@@ -329,6 +330,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         ratcheting.ratcheting_assessment,
         _fields(ratcheting.ratcheting_assessment),
     ),
+    ("crane-tie", crane_tie.crane_tie_assessment, _fields(crane_tie.crane_tie_assessment)),
 )
 
 

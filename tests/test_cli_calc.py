@@ -1332,3 +1332,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["ratcheted_pressure_kpa"] == 98.9109
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "crane-tie",
+        overturning_moment_knm=4000,
+        tie_spacing_m=20,
+        wind_share=0.25,
+        anchor_capacity_kn=400,
+        free_height_m=30,
+        free_height_limit_m=40,
+    )
+    assert answer["tie_force_kn"] == 250.0
+    assert answer["state"] == "acceptable"
