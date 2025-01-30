@@ -262,6 +262,16 @@ def circle_area(diameter: float) -> float:
     return math.pi * diameter**2 / 4.0
 
 
+def bend_resultant(force: float, angle_deg: float) -> float:
+    """Resultant of two equal forces meeting at a bend angle.
+
+    Pressure thrust at a pipe bend and rope load over an
+    edge are the same vector sum; one definition so both
+    screens resolve the angle alike.
+    """
+    return 2.0 * force * math.sin(math.radians(angle_deg / 2.0))
+
+
 def natural_period_s(*, mass_tonnes: float, stiffness_kn_per_m: float) -> float:
     """Period of a mass on a spring, tonnes and kN/m cancelling.
 

@@ -11,10 +11,14 @@ or a hope.
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    bend_resultant,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+)
 
 # Anchor capacity floor per line for rope access work,
 # kilonewtons, before any sharing is credited.
@@ -30,7 +34,7 @@ def edge_load_kn(*, climber_load_kn: float, rope_angle_deg: float) -> float:
     """
     load = require_positive(climber_load_kn, "climber_load_kn", max_value=10.0)
     angle = require_finite_range(rope_angle_deg, "rope_angle_deg", 0.0, 180.0)
-    return round(2.0 * load * math.sin(math.radians(angle / 2.0)), 4)
+    return round(bend_resultant(load, angle), 4)
 
 
 def rope_access_assessment(

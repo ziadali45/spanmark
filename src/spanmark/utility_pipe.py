@@ -10,10 +10,10 @@ an uninvited structural member.
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 from spanmark.validation import (
+    bend_resultant,
     circle_area,
     first_failure_state,
     require_finite_range,
@@ -36,7 +36,7 @@ def pressure_thrust_kn(*, pressure_kpa: float, diameter_mm: float, bend_angle_de
     diameter = require_positive(diameter_mm, "diameter_mm", max_value=3_000.0)
     angle = require_finite_range(bend_angle_deg, "bend_angle_deg", 0.0, 180.0)
     area_m2 = circle_area(diameter / 1_000.0)
-    return round(2.0 * pressure * area_m2 * math.sin(math.radians(angle / 2.0)), 4)
+    return round(bend_resultant(pressure * area_m2, angle), 4)
 
 
 def thermal_expansion_mm(
