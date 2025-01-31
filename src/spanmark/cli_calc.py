@@ -58,6 +58,7 @@ from spanmark import (
     geotextile,
     groundwater,
     grout,
+    guide,
     gusset,
     hanger,
     hydraulics,
@@ -333,6 +334,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ),
     ("crane-tie", crane_tie.crane_tie_assessment, _fields(crane_tie.crane_tie_assessment)),
     ("anode", anode.anode_assessment, _fields(anode.anode_assessment)),
+    ("guide", guide.guide_assessment, _fields(guide.guide_assessment)),
 )
 
 
@@ -361,6 +363,7 @@ _INT_FIELDS = (
     "neighbour_count",
     "cycles",
     "anode_count",
+    "guide_count",
 )
 
 
