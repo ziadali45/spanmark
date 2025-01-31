@@ -1345,3 +1345,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["tie_force_kn"] == 250.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "anode",
+        current_demand_a=12,
+        design_life_years=25,
+        capacity_ah_kg=1100,
+        utilisation=0.85,
+        installed_mass_kg=3000,
+        anode_count=20,
+        output_per_anode_a=1,
+    )
+    assert answer["required_mass_kg"] == 2812.6203
+    assert answer["state"] == "acceptable"
