@@ -15,6 +15,7 @@ from typing import Any
 from spanmark import (
     anchor_test,
     anchorage,
+    anode,
     approach,
     approach_slab,
     apron,
@@ -331,6 +332,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(ratcheting.ratcheting_assessment),
     ),
     ("crane-tie", crane_tie.crane_tie_assessment, _fields(crane_tie.crane_tie_assessment)),
+    ("anode", anode.anode_assessment, _fields(anode.anode_assessment)),
 )
 
 
@@ -358,6 +360,7 @@ _INT_FIELDS = (
     "rod_count",
     "neighbour_count",
     "cycles",
+    "anode_count",
 )
 
 
