@@ -18,7 +18,7 @@ from typing import Any
 from spanmark import joints
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_choice
+from spanmark.validation import DAYS_PER_YEAR, parse_date, require_choice
 
 # Reading series per register: parent table, readings table, the
 # foreign key, the measured column, and the alert threshold the
@@ -186,7 +186,7 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
     latest_fit = intercept + slope * xy[-1][0]
     result.update(
         {
-            "slope_per_year": round(slope * 365.25, 4),
+            "slope_per_year": round(slope * DAYS_PER_YEAR, 4),
             "rmse": round(rmse, 4),
             "r_squared": round(fit_r_squared(xy, slope, intercept), 4),
             "fitted_latest": round(latest_fit, 4),

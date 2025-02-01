@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    HOURS_PER_YEAR,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+)
 
 # Anode utilisation beyond this share means the shape
 # that remains cannot deliver rated current.
@@ -36,7 +41,7 @@ def required_mass_kg(
     life = require_positive(design_life_years, "design_life_years", max_value=200.0)
     capacity = require_positive(capacity_ah_kg, "capacity_ah_kg", max_value=10_000.0)
     util = require_finite_range(utilisation, "utilisation", 0.0, 1.0)
-    charge_ah = current * life * 365.25 * 24.0
+    charge_ah = current * life * HOURS_PER_YEAR
     return round(charge_ah / (capacity * util), 4) if util else 999999.0
 
 

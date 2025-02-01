@@ -34,6 +34,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    HOURS_PER_YEAR,
     first_failure_state,
     life_due_on,
     parse_date,
@@ -258,7 +259,7 @@ def anode_life_years(*, anode_mass_kg: float, current_a: float) -> float:
     """
     mass = require_positive(anode_mass_kg, "anode_mass_kg", max_value=100_000.0)
     current = require_positive(current_a, "current_a", max_value=10_000.0)
-    return round(mass * ZINC_CAPACITY_AH_KG / (current * 24.0 * 365.25), 2)
+    return round(mass * ZINC_CAPACITY_AH_KG / (current * HOURS_PER_YEAR), 2)
 
 
 def anode_count_assessment(
