@@ -14,6 +14,7 @@ from spanmark.errors import ValidationError
 from spanmark.hydraulics import froude_number
 from spanmark.store import Store
 from spanmark.validation import (
+    DAYS_PER_YEAR,
     GRAVITY_M_S2,
     first_failure_state,
     parse_date,
@@ -76,7 +77,7 @@ def pier_trend(store: Store, bridge_id: int, pier_ref: str) -> dict[str, Any]:
         years = (
             parse_date(str(latest["measured_on"]), "measured_on")
             - parse_date(str(first["measured_on"]), "measured_on")
-        ).days / 365.25
+        ).days / DAYS_PER_YEAR
         if years > 0:
             rate = (float(latest["depth_m"]) - float(first["depth_m"])) / years
             result["deepening_m_per_year"] = round(rate, 3)
