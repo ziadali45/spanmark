@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Touch voltage ceiling for publicly accessible steelwork
 # under fault conditions.
@@ -32,7 +37,7 @@ def earth_resistance_ohm(
         soil_resistivity_ohm_m, "soil_resistivity_ohm_m", max_value=100_000.0
     )
     length = require_positive(rod_length_m, "rod_length_m", max_value=100.0)
-    count = require_finite_range(float(rod_count), "rod_count", 1.0, 1_000.0)
+    count = require_count(rod_count, "rod_count", max_count=1_000)
     single = resistivity / (2.0 * length)
     return round(single / count, 4)
 

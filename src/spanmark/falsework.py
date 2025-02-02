@@ -10,7 +10,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Slenderness beyond this, a scaffold leg's capacity is
 # governed by imperfections no site inspection measures.
@@ -23,7 +28,7 @@ BEARING_PRESSURE_LIMIT_KPA = 150.0
 def leg_load_kn(*, total_load_kn: float, leg_count: int, eccentricity_factor: float) -> float:
     """Worst leg load; the factor states expected unevenness."""
     total = require_positive(total_load_kn, "total_load_kn", max_value=1_000_000.0)
-    legs = require_finite_range(float(leg_count), "leg_count", 1.0, 10_000.0)
+    legs = require_count(leg_count, "leg_count", max_count=10_000)
     uneven = require_finite_range(eccentricity_factor, "eccentricity_factor", 1.0, 3.0)
     return round(total / legs * uneven, 3)
 

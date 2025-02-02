@@ -78,6 +78,15 @@ def require_int_range(value: int, field: str, low: int, high: int) -> int:
     return value
 
 
+def require_count(value: int, field: str, *, max_count: int, min_count: int = 1) -> int:
+    """A whole-unit count: legs, rods, passes, cycles.
+
+    Fractional counts are caller errors, not measurements;
+    one definition so every screening rejects them alike.
+    """
+    return require_int_range(value, field, min_count, max_count)
+
+
 def require_positive(value: float, field: str, *, max_value: float = 1_000_000.0) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValidationError(f"{field} must be a number")

@@ -13,7 +13,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Spread rate beyond this wastes salt to traffic throw-off
 # faster than it depresses the freezing point.
@@ -37,7 +42,7 @@ def salt_required_kg(*, deck_area_m2: float, spread_rate_g_m2: float, passes: in
     """Salt tonnage for a treatment run over the deck."""
     area = require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
     rate = require_positive(spread_rate_g_m2, "spread_rate_g_m2", max_value=200.0)
-    runs = require_finite_range(float(passes), "passes", 1.0, 100.0)
+    runs = require_count(passes, "passes", max_count=100)
     return round(area * rate * runs / 1_000.0, 3)
 
 
