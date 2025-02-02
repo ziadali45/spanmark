@@ -338,8 +338,9 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
 )
 
 
-# Fields whose value is a choice from a domain table, and
-# fields counted in whole units; everything else is a float.
+# Fields whose value is a choice from a domain table;
+# whole-unit fields are read from the assessment's own
+# int annotations, and everything else is a float.
 _CHOICE_FIELDS = {
     "material": tuple(thermal.EXPANSION_PER_C),
     "installed_containment": barriers.CONTAINMENT,
@@ -348,34 +349,27 @@ _CHOICE_FIELDS = {
     "use": tuple(parapet.MINIMUM_HEIGHT_M),
     "exposure": tuple(crack.CRACK_LIMIT_MM),
 }
-_INT_FIELDS = (
-    "crowd_count",
-    "rod_count",
-    "faces_exposed",
-    "horizontal_rails",
-    "lanes_loaded",
-    "leg_count",
-    "jack_count",
-    "gap_count",
-    "passes",
-    "studs_per_section",
-    "rod_count",
-    "neighbour_count",
-    "cycles",
-    "anode_count",
-    "guide_count",
-)
+
+
+def _int_fields(function: Callable[..., Any]) -> frozenset[str]:
+    """Parameters the assessment itself counts in whole units."""
+    return frozenset(
+        parameter.name
+        for parameter in inspect.signature(function).parameters.values()
+        if parameter.annotation == "int"
+    )
 
 
 def add_calc_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "calc")
-    for name, _function, fields in _SPECS:
+    for name, function, fields in _SPECS:
         leaf = _leaf(group, name, f"calc_{name}")
+        int_fields = _int_fields(function)
         for field in fields:
             flag = "--" + field.replace("_", "-")
             if field in _CHOICE_FIELDS:
                 _choice(leaf, flag, _CHOICE_FIELDS[field], required=True)
-            elif field in _INT_FIELDS:
+            elif field in int_fields:
                 _required_int(leaf, flag)
             else:
                 _required_float(leaf, flag)
