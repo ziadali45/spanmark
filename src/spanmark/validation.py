@@ -123,12 +123,6 @@ def require_cents(value: int, field: str, *, allow_zero: bool = True) -> int:
     return value
 
 
-def format_cents(cents: int) -> str:
-    sign = "-" if cents < 0 else ""
-    absolute = abs(cents)
-    return f"{sign}{absolute // 100}.{absolute % 100:02d}"
-
-
 def add_months(start: date, months: int) -> date:
     """Add calendar months, clamping the day to the target month's end."""
     total = (start.year * 12 + (start.month - 1)) + months
