@@ -15,6 +15,7 @@ from typing import Any
 from spanmark.validation import (
     HOURS_PER_YEAR,
     first_failure_state,
+    require_count,
     require_finite_range,
     require_positive,
 )
@@ -57,7 +58,7 @@ def anode_assessment(
 ) -> dict[str, Any]:
     """Screen installed mass and current output."""
     installed = require_positive(installed_mass_kg, "installed_mass_kg", max_value=1_000_000.0)
-    count = require_finite_range(float(anode_count), "anode_count", 1.0, 10_000.0)
+    count = require_count(anode_count, "anode_count", max_count=10_000)
     output = require_positive(output_per_anode_a, "output_per_anode_a", max_value=1_000.0)
     required = required_mass_kg(
         current_demand_a=current_demand_a,

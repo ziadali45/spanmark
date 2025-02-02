@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Guide gap beyond this lets lateral impact build before
 # the restraint engages under gusts.
@@ -28,7 +33,7 @@ def guide_force_kn(*, wind_load_kn: float, centrifugal_kn: float, guide_count: i
     """
     wind = require_positive(wind_load_kn, "wind_load_kn", max_value=1_000_000.0)
     centrifugal = require_finite_range(centrifugal_kn, "centrifugal_kn", 0.0, 1_000_000.0)
-    count = require_finite_range(float(guide_count), "guide_count", 1.0, 1_000.0)
+    count = require_count(guide_count, "guide_count", max_count=1_000)
     return round((wind + centrifugal) / count, 4)
 
 
