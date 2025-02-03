@@ -40,3 +40,28 @@ def test_acceptable_and_failure_states() -> None:
 def test_plinth_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(level_error_mm=-1.0)
+
+
+_BOLTS = {
+    "uplift_kn": 600.0,
+    "bolt_count": 4,
+    "bolt_capacity_kn": 250.0,
+    "embedment_mm": 400.0,
+    "bolt_diameter_mm": 36.0,
+    "prying_factor": 1.25,
+}
+
+
+def _bolts(**overrides: float) -> dict[str, object]:
+    return plinth.anchor_bolt_assessment(**{**_BOLTS, **overrides})  # type: ignore[arg-type]
+
+
+def test_anchor_bolt_states() -> None:
+    answer = _bolts()
+    assert answer["bolt_load_kn"] == 187.5
+    assert answer["state"] == "acceptable"
+    assert _bolts(bolt_capacity_kn=150.0)["state"] == "bolt_capacity_exceeded"
+    assert _bolts(embedment_mm=200.0)["state"] == "embedment_insufficient"
+    assert _bolts(bolt_capacity_kn=220.0)["state"] == "bolt_load_share_high"
+    with pytest.raises(ValidationError):
+        _bolts(bolt_count=0)
