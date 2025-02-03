@@ -13,7 +13,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Differential lift beyond this across one bearing line
 # starts cracking deck surfacing and twisting girders.
@@ -31,7 +36,7 @@ def jack_load_kn(*, span_weight_kn: float, jack_count: int, load_factor: float) 
     stiffness; the factor covers all three honestly.
     """
     weight = require_positive(span_weight_kn, "span_weight_kn", max_value=1_000_000.0)
-    jacks = require_finite_range(float(jack_count), "jack_count", 1.0, 1_000.0)
+    jacks = require_count(jack_count, "jack_count", max_count=1_000)
     factor = require_finite_range(load_factor, "load_factor", 1.0, 2.0)
     return round(weight / jacks * factor, 3)
 
@@ -45,7 +50,7 @@ def lift_volume_litres(*, piston_area_cm2: float, lift_mm: float, jack_count: in
     """
     piston = require_positive(piston_area_cm2, "piston_area_cm2", max_value=10_000.0)
     travel = require_positive(lift_mm, "lift_mm", max_value=1_000.0)
-    jacks = require_finite_range(float(jack_count), "jack_count", 1.0, 1_000.0)
+    jacks = require_count(jack_count, "jack_count", max_count=1_000)
     return round(piston * travel / 10.0 * jacks / 1_000.0, 4)
 
 
