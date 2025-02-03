@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Remaining life below this horizon puts stud fatigue on
 # the renewal programme rather than the watch list.
@@ -31,7 +36,7 @@ def shear_range_kn(
     """
     flow = require_positive(shear_flow_range_kn_m, "shear_flow_range_kn_m", max_value=100_000.0)
     spacing = require_positive(stud_spacing_m, "stud_spacing_m", max_value=5.0)
-    count = require_finite_range(float(studs_per_section), "studs_per_section", 1.0, 100.0)
+    count = require_count(studs_per_section, "studs_per_section", max_count=100)
     return round(flow * spacing / count, 4)
 
 

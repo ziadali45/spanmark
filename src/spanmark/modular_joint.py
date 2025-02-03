@@ -13,7 +13,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Gland strain beyond this at full opening tears the
 # rubber from its edge beams in cold weather.
@@ -33,7 +38,7 @@ def movement_per_gap_mm(
     was never moulded to survive.
     """
     total = require_positive(total_movement_mm, "total_movement_mm", max_value=2_000.0)
-    gaps = require_finite_range(float(gap_count), "gap_count", 1.0, 20.0)
+    gaps = require_count(gap_count, "gap_count", max_count=20)
     uneven = require_finite_range(unevenness_factor, "unevenness_factor", 1.0, 3.0)
     return round(total / gaps * uneven, 4)
 

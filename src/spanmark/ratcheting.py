@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Ratcheted pressure beyond this multiple of at-rest
 # pressure threatens approach slab and wing walls.
@@ -27,7 +32,7 @@ def ratcheted_pressure_kpa(*, at_rest_kpa: float, cycles: int, growth_per_cycle:
     or something else gives way first.
     """
     pressure = require_positive(at_rest_kpa, "at_rest_kpa", max_value=10_000.0)
-    count = require_finite_range(float(cycles), "cycles", 0.0, 1_000_000.0)
+    count = require_count(cycles, "cycles", max_count=1_000_000, min_count=0)
     growth = require_finite_range(growth_per_cycle, "growth_per_cycle", 0.0, 0.1)
     return round(pressure * (1.0 + growth) ** count, 4)
 

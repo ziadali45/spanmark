@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Neighbour overload beyond this share of capacity turns
 # one replacement into the next failure.
@@ -30,7 +35,7 @@ def transferred_load_kn(
     """
     load = require_positive(hanger_load_kn, "hanger_load_kn", max_value=100_000.0)
     share = require_finite_range(temporary_share, "temporary_share", 0.0, 1.0)
-    count = require_finite_range(float(neighbour_count), "neighbour_count", 1.0, 100.0)
+    count = require_count(neighbour_count, "neighbour_count", max_count=100)
     return round(load * (1.0 - share) / count, 4)
 
 
