@@ -335,6 +335,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("crane-tie", crane_tie.crane_tie_assessment, _fields(crane_tie.crane_tie_assessment)),
     ("anode", anode.anode_assessment, _fields(anode.anode_assessment)),
     ("guide", guide.guide_assessment, _fields(guide.guide_assessment)),
+    (
+        "anchor-bolt",
+        plinth.anchor_bolt_assessment,
+        _fields(plinth.anchor_bolt_assessment),
+    ),
 )
 
 
