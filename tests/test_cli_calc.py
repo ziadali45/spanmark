@@ -1373,3 +1373,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["guide_force_kn"] == 300.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "anchor-bolt",
+        uplift_kn=600,
+        bolt_count=4,
+        bolt_capacity_kn=250,
+        embedment_mm=400,
+        bolt_diameter_mm=36,
+        prying_factor=1.25,
+    )
+    assert answer["bolt_load_kn"] == 187.5
+    assert answer["state"] == "acceptable"
