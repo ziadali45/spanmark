@@ -39,3 +39,28 @@ def test_acceptable_and_failure_states() -> None:
 def test_guide_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(guide_count=0)
+
+
+_STOP = {
+    "deck_mass_tonnes": 2_000.0,
+    "acceleration_g": 0.2,
+    "stop_capacity_kn": 6_000.0,
+    "stop_gap_mm": 80.0,
+    "thermal_movement_mm": 50.0,
+    "bumper_stiffness_kn_mm": 20.0,
+}
+
+
+def _stop(**overrides: float) -> dict[str, object]:
+    return guide.seismic_stop_assessment(**{**_STOP, **overrides})  # type: ignore[arg-type]
+
+
+def test_seismic_stop_states() -> None:
+    answer = _stop()
+    assert answer["seismic_force_kn"] == 3_924.0
+    assert answer["state"] == "acceptable"
+    assert _stop(stop_gap_mm=30.0)["state"] == "stop_gap_below_thermal"
+    assert _stop(stop_capacity_kn=3_000.0)["state"] == "stop_capacity_exceeded"
+    assert _stop(bumper_stiffness_kn_mm=300.0)["state"] == "bumper_impact_exceeded"
+    with pytest.raises(ValidationError):
+        _stop(acceleration_g=3.0)
