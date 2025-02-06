@@ -350,6 +350,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         apron.filter_layer_assessment,
         _fields(apron.filter_layer_assessment),
     ),
+    ("deviator", saddle.deviator_assessment, _fields(saddle.deviator_assessment)),
 )
 
 
