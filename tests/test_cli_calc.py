@@ -1386,3 +1386,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["bolt_load_kn"] == 187.5
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "seismic-stop",
+        deck_mass_tonnes=2000,
+        acceleration_g=0.2,
+        stop_capacity_kn=6000,
+        stop_gap_mm=80,
+        thermal_movement_mm=50,
+        bumper_stiffness_kn_mm=20,
+    )
+    assert answer["seismic_force_kn"] == 3924.0
+    assert answer["state"] == "acceptable"
