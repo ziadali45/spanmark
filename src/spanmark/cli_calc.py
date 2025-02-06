@@ -345,6 +345,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         guide.seismic_stop_assessment,
         _fields(guide.seismic_stop_assessment),
     ),
+    (
+        "filter-layer",
+        apron.filter_layer_assessment,
+        _fields(apron.filter_layer_assessment),
+    ),
 )
 
 
