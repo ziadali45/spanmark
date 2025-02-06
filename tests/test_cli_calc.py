@@ -1399,3 +1399,15 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["seismic_force_kn"] == 3924.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "filter-layer",
+        stone_d15_mm=300,
+        filter_d85_mm=40,
+        base_d85_mm=10,
+        filter_thickness_mm=600,
+        stone_size_mm=500,
+    )
+    assert answer["retention_ratio"] == 4.0
+    assert answer["state"] == "acceptable"
