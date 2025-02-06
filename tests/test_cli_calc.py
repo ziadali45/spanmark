@@ -1411,3 +1411,15 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["retention_ratio"] == 4.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "deviator",
+        tendon_force_kn=4000,
+        deviation_angle_deg=12,
+        deviator_capacity_kn=1200,
+        saddle_radius_m=3,
+        tendon_diameter_mm=100,
+    )
+    assert answer["radial_force_kn"] == 836.2277
+    assert answer["state"] == "acceptable"
