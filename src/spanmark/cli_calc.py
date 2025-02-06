@@ -340,6 +340,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         plinth.anchor_bolt_assessment,
         _fields(plinth.anchor_bolt_assessment),
     ),
+    (
+        "seismic-stop",
+        guide.seismic_stop_assessment,
+        _fields(guide.seismic_stop_assessment),
+    ),
 )
 
 
