@@ -98,7 +98,7 @@ spanmark --db bridges.db report health 1
 | `lighting` | deck lighting lux surveys, uniformity, outages, relamp programme |
 | `dehumidification` | enclosed-space humidity against target, corrosion risk, plant renewal |
 | `access` | underbridge unit proof load, deflection, corrosion grounding, renewal |
-| `calc` | screening calculations over stated inputs, each naming its binding failure mode; see `docs/commands.md` for the full list |
+| `calc` | screening calculations over stated inputs, each naming its binding failure mode; run `calc --help` for the leaf list |
 
 Run `spanmark <group> <command> --help` for exact flags.
 
