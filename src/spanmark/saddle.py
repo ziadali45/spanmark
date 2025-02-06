@@ -12,7 +12,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    bend_resultant,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+)
 
 # Slip margin below this factor invites cable movement
 # under the first asymmetric traffic jam.
@@ -62,5 +67,40 @@ def saddle_assessment(
     return {
         "friction_capacity_kn": capacity,
         "slip_factor": round(factor, 4),
+        "state": state,
+    }
+
+
+def deviator_assessment(
+    *,
+    tendon_force_kn: float,
+    deviation_angle_deg: float,
+    deviator_capacity_kn: float,
+    saddle_radius_m: float,
+    tendon_diameter_mm: float,
+) -> dict[str, Any]:
+    """Screen external tendon deviators inside box girders.
+
+    Deviators bend tendons to follow the moment diagram;
+    the radial force they collect must enter the web
+    without bursting it, and the bend radius must not
+    kink strands against the saddle.
+    """
+    force = require_positive(tendon_force_kn, "tendon_force_kn", max_value=1_000_000.0)
+    angle = require_finite_range(deviation_angle_deg, "deviation_angle_deg", 0.0, 90.0)
+    capacity = require_positive(deviator_capacity_kn, "deviator_capacity_kn", max_value=1_000_000.0)
+    radius = require_positive(saddle_radius_m, "saddle_radius_m", max_value=100.0)
+    diameter = require_positive(tendon_diameter_mm, "tendon_diameter_mm", max_value=1_000.0)
+    radial = bend_resultant(force, angle)
+    radius_ratio = radius * 1_000.0 / diameter
+    state = first_failure_state(
+        (radial > capacity, "deviator_capacity_exceeded"),
+        (radius_ratio < 20.0, "bend_radius_too_tight"),
+        (radial / capacity > 0.85, "deviator_share_high"),
+        ok_state="acceptable",
+    )
+    return {
+        "radial_force_kn": round(radial, 4),
+        "radius_ratio": round(radius_ratio, 4),
         "state": state,
     }

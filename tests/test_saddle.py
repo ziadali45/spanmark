@@ -40,3 +40,27 @@ def test_acceptable_and_failure_states() -> None:
 def test_saddle_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(wrap_angle_deg=270.0)
+
+
+_DEVIATOR = {
+    "tendon_force_kn": 4_000.0,
+    "deviation_angle_deg": 12.0,
+    "deviator_capacity_kn": 1_200.0,
+    "saddle_radius_m": 3.0,
+    "tendon_diameter_mm": 100.0,
+}
+
+
+def _deviator(**overrides: float) -> dict[str, object]:
+    return saddle.deviator_assessment(**{**_DEVIATOR, **overrides})  # type: ignore[arg-type]
+
+
+def test_deviator_states() -> None:
+    answer = _deviator()
+    assert answer["radial_force_kn"] == 836.2277
+    assert answer["state"] == "acceptable"
+    assert _deviator(deviator_capacity_kn=700.0)["state"] == "deviator_capacity_exceeded"
+    assert _deviator(saddle_radius_m=1.5)["state"] == "bend_radius_too_tight"
+    assert _deviator(deviator_capacity_kn=900.0)["state"] == "deviator_share_high"
+    with pytest.raises(ValidationError):
+        _deviator(deviation_angle_deg=120.0)
