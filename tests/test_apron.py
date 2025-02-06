@@ -38,3 +38,27 @@ def test_acceptable_and_failure_states() -> None:
 def test_apron_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(scour_depth_m=0.0)
+
+
+_FILTER = {
+    "stone_d15_mm": 300.0,
+    "filter_d85_mm": 40.0,
+    "base_d85_mm": 10.0,
+    "filter_thickness_mm": 600.0,
+    "stone_size_mm": 500.0,
+}
+
+
+def _filter(**overrides: float) -> dict[str, object]:
+    return apron.filter_layer_assessment(**{**_FILTER, **overrides})  # type: ignore[arg-type]
+
+
+def test_filter_layer_states() -> None:
+    answer = _filter()
+    assert answer["retention_ratio"] == 4.0
+    assert answer["state"] == "acceptable"
+    assert _filter(filter_d85_mm=80.0)["state"] == "filter_retention_failed"
+    assert _filter(stone_d15_mm=100.0)["state"] == "filter_permeability_low"
+    assert _filter(filter_thickness_mm=300.0)["state"] == "filter_thickness_insufficient"
+    with pytest.raises(ValidationError):
+        _filter(base_d85_mm=0.0)

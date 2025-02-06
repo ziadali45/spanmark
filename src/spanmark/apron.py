@@ -56,3 +56,38 @@ def apron_assessment(
         ok_state="acceptable",
     )
     return {"required_volume_m3_per_m": required, "state": state}
+
+
+def filter_layer_assessment(
+    *,
+    stone_d15_mm: float,
+    filter_d85_mm: float,
+    base_d85_mm: float,
+    filter_thickness_mm: float,
+    stone_size_mm: float,
+) -> dict[str, Any]:
+    """Screen the granular filter beneath launched stone.
+
+    Without a filter, flow winnows bed material up
+    through the riprap voids and the apron sinks into
+    its own scour hole; the filter must retain the base
+    while draining faster than the base delivers water.
+    """
+    stone = require_positive(stone_d15_mm, "stone_d15_mm", max_value=5_000.0)
+    filter_d85 = require_positive(filter_d85_mm, "filter_d85_mm", max_value=5_000.0)
+    base = require_positive(base_d85_mm, "base_d85_mm", max_value=5_000.0)
+    thickness = require_positive(filter_thickness_mm, "filter_thickness_mm", max_value=5_000.0)
+    size = require_positive(stone_size_mm, "stone_size_mm", max_value=5_000.0)
+    retention = filter_d85 / base
+    permeability = stone / filter_d85
+    state = first_failure_state(
+        (retention > 5.0, "filter_retention_failed"),
+        (permeability < 4.0, "filter_permeability_low"),
+        (thickness < size, "filter_thickness_insufficient"),
+        ok_state="acceptable",
+    )
+    return {
+        "retention_ratio": round(retention, 4),
+        "permeability_ratio": round(permeability, 4),
+        "state": state,
+    }
