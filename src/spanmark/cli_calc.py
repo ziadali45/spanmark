@@ -351,6 +351,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         _fields(apron.filter_layer_assessment),
     ),
     ("deviator", saddle.deviator_assessment, _fields(saddle.deviator_assessment)),
+    (
+        "down-conductor",
+        earthing.down_conductor_assessment,
+        _fields(earthing.down_conductor_assessment),
+    ),
 )
 
 

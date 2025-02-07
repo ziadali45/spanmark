@@ -1423,3 +1423,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["radial_force_kn"] == 836.2277
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "down-conductor",
+        strike_current_ka=100,
+        conductor_count=4,
+        conductor_capacity_ka=40,
+        separation_m=1.2,
+        required_separation_m=0.9,
+        bend_radius_mm=300,
+    )
+    assert answer["current_per_conductor_ka"] == 25.0
+    assert answer["state"] == "acceptable"
