@@ -43,3 +43,28 @@ def test_acceptable_and_failure_states() -> None:
 def test_earthing_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(rod_count=0)
+
+
+_CONDUCTOR = {
+    "strike_current_ka": 100.0,
+    "conductor_count": 4,
+    "conductor_capacity_ka": 40.0,
+    "separation_m": 1.2,
+    "required_separation_m": 0.9,
+    "bend_radius_mm": 300.0,
+}
+
+
+def _conductor(**overrides: float) -> dict[str, object]:
+    return earthing.down_conductor_assessment(**{**_CONDUCTOR, **overrides})  # type: ignore[arg-type]
+
+
+def test_down_conductor_states() -> None:
+    answer = _conductor()
+    assert answer["current_per_conductor_ka"] == 25.0
+    assert answer["state"] == "acceptable"
+    assert _conductor(conductor_capacity_ka=20.0)["state"] == "conductor_capacity_exceeded"
+    assert _conductor(separation_m=0.5)["state"] == "separation_distance_insufficient"
+    assert _conductor(bend_radius_mm=100.0)["state"] == "bend_radius_too_tight"
+    with pytest.raises(ValidationError):
+        _conductor(conductor_count=0)
