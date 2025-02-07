@@ -40,3 +40,30 @@ def test_acceptable_and_failure_states() -> None:
 def test_vibration_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(attenuation=0.1)
+
+
+_FRESH = {
+    "ppv_mm_s_value": 3.0,
+    "concrete_age_hours": 6.0,
+    "initial_set_hours": 4.0,
+    "final_set_hours": 10.0,
+    "pour_distance_m": 20.0,
+}
+
+
+def _fresh(**overrides: float) -> dict[str, object]:
+    return vibration.fresh_concrete_assessment(**{**_FRESH, **overrides})  # type: ignore[arg-type]
+
+
+def test_fresh_concrete_states() -> None:
+    answer = _fresh()
+    assert answer["vulnerable_window"] is True
+    assert answer["state"] == "acceptable"
+    assert _fresh(initial_set_hours=12.0)["state"] == "set_times_inverted"
+    assert _fresh(ppv_mm_s_value=8.0)["state"] == "vibration_during_setting"
+    early = _fresh(concrete_age_hours=2.0, ppv_mm_s_value=30.0)
+    assert early["state"] == "vibration_before_set_high"
+    close = _fresh(concrete_age_hours=20.0, ppv_mm_s_value=15.0, pour_distance_m=3.0)
+    assert close["state"] == "source_too_close"
+    with pytest.raises(ValidationError):
+        _fresh(ppv_mm_s_value=-1.0)
