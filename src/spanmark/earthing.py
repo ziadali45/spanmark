@@ -76,3 +76,35 @@ def earthing_assessment(
         "stray_density_a_m2": round(density, 6),
         "state": state,
     }
+
+
+def down_conductor_assessment(
+    *,
+    strike_current_ka: float,
+    conductor_count: int,
+    conductor_capacity_ka: float,
+    separation_m: float,
+    required_separation_m: float,
+    bend_radius_mm: float,
+) -> dict[str, Any]:
+    """Screen lightning down conductors on towers and masts.
+
+    Strike current shares between conductors only if
+    their paths are symmetric; side flashes jump gaps
+    narrower than the separation distance, and tight
+    bends invite the flash to leave the conductor.
+    """
+    strike = require_positive(strike_current_ka, "strike_current_ka", max_value=1_000.0)
+    count = require_count(conductor_count, "conductor_count", max_count=1_000)
+    capacity = require_positive(conductor_capacity_ka, "conductor_capacity_ka", max_value=1_000.0)
+    separation = require_positive(separation_m, "separation_m", max_value=100.0)
+    required = require_positive(required_separation_m, "required_separation_m", max_value=100.0)
+    bend = require_positive(bend_radius_mm, "bend_radius_mm", max_value=10_000.0)
+    per_conductor = strike / count
+    state = first_failure_state(
+        (per_conductor > capacity, "conductor_capacity_exceeded"),
+        (separation < required, "separation_distance_insufficient"),
+        (bend < 200.0, "bend_radius_too_tight"),
+        ok_state="acceptable",
+    )
+    return {"current_per_conductor_ka": round(per_conductor, 4), "state": state}
