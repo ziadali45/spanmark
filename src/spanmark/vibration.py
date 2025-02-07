@@ -57,3 +57,34 @@ def vibration_assessment(
         ok_state="acceptable",
     )
     return {"ppv_mm_s": ppv, "state": state}
+
+
+def fresh_concrete_assessment(
+    *,
+    ppv_mm_s_value: float,
+    concrete_age_hours: float,
+    initial_set_hours: float,
+    final_set_hours: float,
+    pour_distance_m: float,
+) -> dict[str, Any]:
+    """Screen vibration beside freshly placed concrete.
+
+    Concrete between initial and final set is weakest:
+    vibration then breaks bond that never reforms, while
+    the same PPV before initial set merely re-liquefies
+    and after final set is a fatigue question instead.
+    """
+    ppv = require_finite_range(ppv_mm_s_value, "ppv_mm_s_value", 0.0, 500.0)
+    age = require_finite_range(concrete_age_hours, "concrete_age_hours", 0.0, 1_000.0)
+    initial = require_positive(initial_set_hours, "initial_set_hours", max_value=100.0)
+    final = require_positive(final_set_hours, "final_set_hours", max_value=200.0)
+    distance = require_positive(pour_distance_m, "pour_distance_m", max_value=10_000.0)
+    vulnerable = initial <= age <= final
+    state = first_failure_state(
+        (final <= initial, "set_times_inverted"),
+        (vulnerable and ppv > 5.0, "vibration_during_setting"),
+        (age < initial and ppv > 25.0, "vibration_before_set_high"),
+        (distance < 5.0 and ppv > 12.5, "source_too_close"),
+        ok_state="acceptable",
+    )
+    return {"vulnerable_window": vulnerable, "state": state}
