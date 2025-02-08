@@ -361,6 +361,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         vibration.fresh_concrete_assessment,
         _fields(vibration.fresh_concrete_assessment),
     ),
+    (
+        "blast-vent",
+        containment.blast_vent_assessment,
+        _fields(containment.blast_vent_assessment),
+    ),
 )
 
 

@@ -1448,3 +1448,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["vulnerable_window"] is True
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "blast-vent",
+        enclosure_volume_m3=1000,
+        vent_area_m2=30,
+        required_vent_ratio=0.2,
+        panel_release_kpa=5,
+        structure_capacity_kpa=10,
+        vent_direction_clear=1,
+    )
+    assert answer["vent_ratio"] == 0.3
+    assert answer["state"] == "acceptable"
