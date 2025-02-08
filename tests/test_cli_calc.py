@@ -1436,3 +1436,15 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["current_per_conductor_ka"] == 25.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "fresh-concrete",
+        ppv_mm_s_value=3,
+        concrete_age_hours=6,
+        initial_set_hours=4,
+        final_set_hours=10,
+        pour_distance_m=20,
+    )
+    assert answer["vulnerable_window"] is True
+    assert answer["state"] == "acceptable"
