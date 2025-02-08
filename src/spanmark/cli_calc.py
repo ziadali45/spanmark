@@ -356,6 +356,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         earthing.down_conductor_assessment,
         _fields(earthing.down_conductor_assessment),
     ),
+    (
+        "fresh-concrete",
+        vibration.fresh_concrete_assessment,
+        _fields(vibration.fresh_concrete_assessment),
+    ),
 )
 
 
