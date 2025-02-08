@@ -63,3 +63,35 @@ def containment_assessment(
         "air_changes_per_hour": round(air_changes, 4),
         "state": state,
     }
+
+
+def blast_vent_assessment(
+    *,
+    enclosure_volume_m3: float,
+    vent_area_m2: float,
+    required_vent_ratio: float,
+    panel_release_kpa: float,
+    structure_capacity_kpa: float,
+    vent_direction_clear: float,
+) -> dict[str, Any]:
+    """Screen explosion venting for enclosed work spaces.
+
+    Vents must open below the pressure the structure
+    survives and discharge somewhere people are not;
+    a vent panel stronger than its frame is decoration
+    on a pressure vessel.
+    """
+    volume = require_positive(enclosure_volume_m3, "enclosure_volume_m3", max_value=1_000_000.0)
+    vent = require_positive(vent_area_m2, "vent_area_m2", max_value=100_000.0)
+    ratio = require_positive(required_vent_ratio, "required_vent_ratio", max_value=1.0)
+    release = require_positive(panel_release_kpa, "panel_release_kpa", max_value=1_000.0)
+    capacity = require_positive(structure_capacity_kpa, "structure_capacity_kpa", max_value=1_000.0)
+    clear = require_finite_range(vent_direction_clear, "vent_direction_clear", 0.0, 1.0)
+    vent_ratio = vent / volume ** (2.0 / 3.0)
+    state = first_failure_state(
+        (release > capacity, "panel_stronger_than_structure"),
+        (vent_ratio < ratio, "vent_area_insufficient"),
+        (clear < 1.0, "vent_discharge_obstructed"),
+        ok_state="acceptable",
+    )
+    return {"vent_ratio": round(vent_ratio, 4), "state": state}
