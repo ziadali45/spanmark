@@ -371,6 +371,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         rope_access.clearance_assessment,
         _fields(rope_access.clearance_assessment),
     ),
+    ("fence", wildlife.fence_assessment, _fields(wildlife.fence_assessment)),
 )
 
 
