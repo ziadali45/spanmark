@@ -62,3 +62,37 @@ def rope_access_assessment(
         ok_state="acceptable",
     )
     return {"edge_load_kn": load, "state": state}
+
+
+def clearance_assessment(
+    *,
+    rope_length_m: float,
+    rope_stretch_share: float,
+    fall_distance_m: float,
+    clearance_below_m: float,
+    swing_radius_m: float,
+    obstruction_distance_m: float,
+) -> dict[str, Any]:
+    """Screen fall clearance and swing under a bridge deck.
+
+    A fall arrested late still strikes water or steel
+    below: rope stretch, harness elongation, and body
+    height consume clearance, and pendulum swing carries
+    the climber into piers the vertical drop misses.
+    """
+    length = require_positive(rope_length_m, "rope_length_m", max_value=1_000.0)
+    stretch = require_finite_range(rope_stretch_share, "rope_stretch_share", 0.0, 0.5)
+    fall = require_finite_range(fall_distance_m, "fall_distance_m", 0.0, 100.0)
+    clearance = require_positive(clearance_below_m, "clearance_below_m", max_value=1_000.0)
+    swing = require_finite_range(swing_radius_m, "swing_radius_m", 0.0, 1_000.0)
+    obstruction = require_positive(
+        obstruction_distance_m, "obstruction_distance_m", max_value=1_000.0
+    )
+    required = fall + length * stretch + 1.8
+    state = first_failure_state(
+        (required > clearance, "clearance_insufficient"),
+        (swing > obstruction, "swing_strike_expected"),
+        (required / clearance > 0.85, "clearance_margin_low"),
+        ok_state="acceptable",
+    )
+    return {"required_clearance_m": round(required, 4), "state": state}
