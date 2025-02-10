@@ -40,3 +40,28 @@ def test_acceptable_and_failure_states() -> None:
 def test_rope_access_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(rope_angle_deg=270.0)
+
+
+_CLEARANCE = {
+    "rope_length_m": 40.0,
+    "rope_stretch_share": 0.05,
+    "fall_distance_m": 2.0,
+    "clearance_below_m": 15.0,
+    "swing_radius_m": 6.0,
+    "obstruction_distance_m": 10.0,
+}
+
+
+def _clearance(**overrides: float) -> dict[str, object]:
+    return rope_access.clearance_assessment(**{**_CLEARANCE, **overrides})  # type: ignore[arg-type]
+
+
+def test_clearance_states() -> None:
+    answer = _clearance()
+    assert answer["required_clearance_m"] == 5.8
+    assert answer["state"] == "acceptable"
+    assert _clearance(clearance_below_m=5.0)["state"] == "clearance_insufficient"
+    assert _clearance(swing_radius_m=14.0)["state"] == "swing_strike_expected"
+    assert _clearance(clearance_below_m=6.5)["state"] == "clearance_margin_low"
+    with pytest.raises(ValidationError):
+        _clearance(rope_stretch_share=0.9)
