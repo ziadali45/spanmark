@@ -1474,3 +1474,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["required_clearance_m"] == 5.8
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "fence",
+        fence_height_m=2.4,
+        required_height_m=2.1,
+        mesh_aperture_mm=50,
+        max_aperture_mm=60,
+        buried_depth_m=0.4,
+        gap_length_m=5,
+        fence_length_m=2000,
+    )
+    assert answer["completeness_share"] == 0.9975
+    assert answer["state"] == "acceptable"
