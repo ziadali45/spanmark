@@ -20,7 +20,10 @@ based on Keep a Changelog, and versions follow semantic versioning.
   pump stations, formwork, gabions, geotextiles,
   liquefaction, restrainers, stud fatigue, tendon lift-off,
   pounding, geofoam, wildlife crossings, earthing,
-  construction vibration, rope access, and containment.
+  construction vibration, rope access, containment, bearing
+  anchor bolts, seismic stops, apron filter layers, tendon
+  deviators, lightning down conductors, fresh-concrete
+  vibration, and blast venting.
 
 ## [0.8.0] - 2026-12-27
 
