@@ -58,3 +58,38 @@ def wildlife_assessment(
         ok_state="acceptable",
     )
     return {"openness_ratio": openness, "state": state}
+
+
+def fence_assessment(
+    *,
+    fence_height_m: float,
+    required_height_m: float,
+    mesh_aperture_mm: float,
+    max_aperture_mm: float,
+    buried_depth_m: float,
+    gap_length_m: float,
+    fence_length_m: float,
+) -> dict[str, Any]:
+    """Screen wildlife exclusion fencing at bridge approaches.
+
+    Fencing fails at its weakest metre: one gap at a
+    gate, shallow burial where animals dig, or mesh a
+    juvenile squeezes through undoes kilometres of
+    correct fence.
+    """
+    height = require_positive(fence_height_m, "fence_height_m", max_value=10.0)
+    required = require_positive(required_height_m, "required_height_m", max_value=10.0)
+    aperture = require_positive(mesh_aperture_mm, "mesh_aperture_mm", max_value=1_000.0)
+    max_aperture = require_positive(max_aperture_mm, "max_aperture_mm", max_value=1_000.0)
+    buried = require_finite_range(buried_depth_m, "buried_depth_m", 0.0, 5.0)
+    gap = require_finite_range(gap_length_m, "gap_length_m", 0.0, 100_000.0)
+    length = require_positive(fence_length_m, "fence_length_m", max_value=1_000_000.0)
+    completeness = 1.0 - gap / length
+    state = first_failure_state(
+        (height < required, "fence_height_insufficient"),
+        (aperture > max_aperture, "mesh_aperture_too_wide"),
+        (buried < 0.3, "burial_depth_insufficient"),
+        (completeness < 0.99, "fence_gaps_excessive"),
+        ok_state="acceptable",
+    )
+    return {"completeness_share": round(completeness, 4), "state": state}
