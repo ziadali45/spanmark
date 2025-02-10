@@ -1461,3 +1461,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["vent_ratio"] == 0.3
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "clearance",
+        rope_length_m=40,
+        rope_stretch_share=0.05,
+        fall_distance_m=2,
+        clearance_below_m=15,
+        swing_radius_m=6,
+        obstruction_distance_m=10,
+    )
+    assert answer["required_clearance_m"] == 5.8
+    assert answer["state"] == "acceptable"

@@ -366,6 +366,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
         containment.blast_vent_assessment,
         _fields(containment.blast_vent_assessment),
     ),
+    (
+        "clearance",
+        rope_access.clearance_assessment,
+        _fields(rope_access.clearance_assessment),
+    ),
 )
 
 
