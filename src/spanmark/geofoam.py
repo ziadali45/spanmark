@@ -73,3 +73,37 @@ def geofoam_assessment(
         "uplift_kn_per_m": uplift,
         "state": state,
     }
+
+
+def sliding_assessment(
+    *,
+    horizontal_load_kn: float,
+    vertical_load_kn: float,
+    interface_friction: float,
+    membrane_present: float,
+    slope_deg: float,
+    key_depth_mm: float,
+) -> dict[str, Any]:
+    """Screen geofoam block sliding on its bedding layer.
+
+    Braking and seismic loads push the embankment
+    sideways; a waterproof membrane under the blocks
+    halves interface friction, and unkeyed layers on a
+    slope creep downhill season by season.
+    """
+    horizontal = require_finite_range(horizontal_load_kn, "horizontal_load_kn", 0.0, 1_000_000.0)
+    vertical = require_positive(vertical_load_kn, "vertical_load_kn", max_value=1_000_000.0)
+    friction = require_finite_range(interface_friction, "interface_friction", 0.0, 2.0)
+    membrane = require_finite_range(membrane_present, "membrane_present", 0.0, 1.0)
+    slope = require_finite_range(slope_deg, "slope_deg", 0.0, 45.0)
+    key = require_finite_range(key_depth_mm, "key_depth_mm", 0.0, 2_000.0)
+    effective = friction * (0.5 if membrane >= 1.0 else 1.0)
+    resistance = vertical * effective
+    factor = resistance / horizontal if horizontal > 0 else 999.0
+    state = first_failure_state(
+        (factor < 1.0, "sliding_expected"),
+        (slope > 5.0 and key < 100.0, "slope_unkeyed"),
+        (factor < 1.5, "sliding_factor_low"),
+        ok_state="acceptable",
+    )
+    return {"sliding_factor": round(factor, 4), "state": state}
