@@ -42,3 +42,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_geofoam_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(cover_depth_m=-0.1)
+
+
+_SLIDING = {
+    "horizontal_load_kn": 300.0,
+    "vertical_load_kn": 2_000.0,
+    "interface_friction": 0.6,
+    "membrane_present": 0.0,
+    "slope_deg": 2.0,
+    "key_depth_mm": 150.0,
+}
+
+
+def _sliding(**overrides: float) -> dict[str, object]:
+    return geofoam.sliding_assessment(**{**_SLIDING, **overrides})  # type: ignore[arg-type]
+
+
+def test_sliding_states() -> None:
+    answer = _sliding()
+    assert answer["sliding_factor"] == 4.0
+    assert answer["state"] == "acceptable"
+    assert _sliding(horizontal_load_kn=1_500.0)["state"] == "sliding_expected"
+    assert _sliding(slope_deg=8.0, key_depth_mm=0.0)["state"] == "slope_unkeyed"
+    low = _sliding(membrane_present=1.0, horizontal_load_kn=500.0)
+    assert low["state"] == "sliding_factor_low"
+    with pytest.raises(ValidationError):
+        _sliding(interface_friction=3.0)
