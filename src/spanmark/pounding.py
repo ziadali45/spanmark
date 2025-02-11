@@ -66,3 +66,44 @@ def pounding_assessment(
         "available_gap_mm": round(available, 4),
         "state": state,
     }
+
+
+def bumper_assessment(
+    *,
+    impact_velocity_m_s: float,
+    deck_mass_tonnes: float,
+    bumper_stiffness_kn_mm: float,
+    bumper_capacity_kn: float,
+    bumper_travel_mm: float,
+) -> dict[str, Any]:
+    """Screen sacrificial bumper pads between deck ends.
+
+    Where the gap cannot grow, bumpers trade impact
+    force for travel: too stiff and the deck end
+    spalls, too soft and the pad bottoms out into the
+    pounding it was meant to prevent.
+    """
+    velocity = require_positive(impact_velocity_m_s, "impact_velocity_m_s", max_value=10.0)
+    mass = require_positive(deck_mass_tonnes, "deck_mass_tonnes", max_value=1_000_000.0)
+    stiffness = require_positive(
+        bumper_stiffness_kn_mm, "bumper_stiffness_kn_mm", max_value=10_000.0
+    )
+    capacity = require_positive(bumper_capacity_kn, "bumper_capacity_kn", max_value=1_000_000.0)
+    travel = require_positive(bumper_travel_mm, "bumper_travel_mm", max_value=5_000.0)
+    energy_kj = 0.5 * mass * velocity**2
+    # Stiffness is per millimetre, so energy enters as
+    # kilonewton-millimetres: a kilojoule is a thousand.
+    compression = (2.0 * energy_kj * 1_000.0 / stiffness) ** 0.5
+    peak_force = stiffness * compression
+    state = first_failure_state(
+        (compression > travel, "bumper_bottoms_out"),
+        (peak_force > capacity, "bumper_capacity_exceeded"),
+        (peak_force / capacity > 0.85, "bumper_share_high"),
+        ok_state="acceptable",
+    )
+    return {
+        "impact_energy_kj": round(energy_kj, 4),
+        "compression_mm": round(compression, 4),
+        "peak_force_kn": round(peak_force, 4),
+        "state": state,
+    }
