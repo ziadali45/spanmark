@@ -1488,3 +1488,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["completeness_share"] == 0.9975
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "sliding",
+        horizontal_load_kn=300,
+        vertical_load_kn=2000,
+        interface_friction=0.6,
+        membrane_present=0,
+        slope_deg=2,
+        key_depth_mm=150,
+    )
+    assert answer["sliding_factor"] == 4.0
+    assert answer["state"] == "acceptable"
