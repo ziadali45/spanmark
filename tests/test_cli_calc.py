@@ -1501,3 +1501,15 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["sliding_factor"] == 4.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "bumper",
+        impact_velocity_m_s=0.5,
+        deck_mass_tonnes=2000,
+        bumper_stiffness_kn_mm=50,
+        bumper_capacity_kn=8000,
+        bumper_travel_mm=150,
+    )
+    assert answer["peak_force_kn"] == 5000.0
+    assert answer["state"] == "acceptable"
