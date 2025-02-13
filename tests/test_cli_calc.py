@@ -1513,3 +1513,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["peak_force_kn"] == 5000.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "restress",
+        current_force_kn=1800,
+        target_force_kn=2200,
+        strand_yield_kn=3000,
+        jack_capacity_kn=3000,
+        tail_length_mm=400,
+        grip_length_mm=250,
+    )
+    assert answer["force_deficit_kn"] == 400.0
+    assert answer["state"] == "acceptable"
