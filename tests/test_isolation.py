@@ -41,3 +41,28 @@ def test_acceptable_and_failure_states() -> None:
 def test_isolation_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(damping_ratio=0.9)
+
+
+_RECENTER = {
+    "characteristic_strength_kn": 800.0,
+    "post_yield_stiffness_kn_m": 4_000.0,
+    "displacement_mm": 300.0,
+    "weight_kn": 20_000.0,
+    "residual_limit_mm": 50.0,
+}
+
+
+def _recenter(**overrides: float) -> dict[str, object]:
+    return isolation.recentering_assessment(**{**_RECENTER, **overrides})  # type: ignore[arg-type]
+
+
+def test_recentering_states() -> None:
+    answer = _recenter()
+    assert answer["recentering_ratio"] == 1.5
+    assert answer["state"] == "acceptable"
+    assert _recenter(characteristic_strength_kn=4_000.0)["state"] == (
+        "characteristic_strength_high"
+    )
+    assert _recenter(post_yield_stiffness_kn_m=1_000.0)["state"] == ("recentering_insufficient")
+    with pytest.raises(ValidationError):
+        _recenter(displacement_mm=0.0)
