@@ -375,6 +375,11 @@ _SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
     ("sliding", geofoam.sliding_assessment, _fields(geofoam.sliding_assessment)),
     ("bumper", pounding.bumper_assessment, _fields(pounding.bumper_assessment)),
     ("restress", liftoff.restress_assessment, _fields(liftoff.restress_assessment)),
+    (
+        "recentering",
+        isolation.recentering_assessment,
+        _fields(isolation.recentering_assessment),
+    ),
 )
 
 
