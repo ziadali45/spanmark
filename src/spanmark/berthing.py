@@ -78,3 +78,37 @@ def berthing_assessment(
         "deflection_share": round(deflection / rated, 4),
         "state": state,
     }
+
+
+def fender_panel_assessment(
+    *,
+    reaction_kn: float,
+    panel_area_m2: float,
+    hull_pressure_limit_kpa: float,
+    panel_thickness_mm: float,
+    corrosion_loss_mm: float,
+    chain_capacity_kn: float,
+) -> dict[str, Any]:
+    """Screen fender frontal panels and their chains.
+
+    The panel spreads fender reaction over the hull;
+    corroded plate and undersized chains turn a soft
+    berthing into a punctured bow or a panel on the
+    riverbed.
+    """
+    reaction = require_positive(reaction_kn, "reaction_kn", max_value=1_000_000.0)
+    area = require_positive(panel_area_m2, "panel_area_m2", max_value=10_000.0)
+    limit = require_positive(hull_pressure_limit_kpa, "hull_pressure_limit_kpa", max_value=10_000.0)
+    thickness = require_positive(panel_thickness_mm, "panel_thickness_mm", max_value=1_000.0)
+    loss = require_finite_range(corrosion_loss_mm, "corrosion_loss_mm", 0.0, 1_000.0)
+    chain = require_positive(chain_capacity_kn, "chain_capacity_kn", max_value=1_000_000.0)
+    pressure = reaction / area
+    remaining = thickness - loss
+    state = first_failure_state(
+        (remaining <= 0, "panel_corroded_through"),
+        (pressure > limit, "hull_pressure_exceeded"),
+        (reaction * 0.5 > chain, "chain_capacity_exceeded"),
+        (remaining / thickness < 0.5, "panel_section_loss_high"),
+        ok_state="acceptable",
+    )
+    return {"hull_pressure_kpa": round(pressure, 4), "state": state}

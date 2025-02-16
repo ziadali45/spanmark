@@ -47,3 +47,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_berthing_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(eccentricity_factor=2.0)
+
+
+_PANEL = {
+    "reaction_kn": 2_000.0,
+    "panel_area_m2": 10.0,
+    "hull_pressure_limit_kpa": 300.0,
+    "panel_thickness_mm": 40.0,
+    "corrosion_loss_mm": 5.0,
+    "chain_capacity_kn": 1_500.0,
+}
+
+
+def _panel(**overrides: float) -> dict[str, object]:
+    return berthing.fender_panel_assessment(**{**_PANEL, **overrides})  # type: ignore[arg-type]
+
+
+def test_fender_panel_states() -> None:
+    answer = _panel()
+    assert answer["hull_pressure_kpa"] == 200.0
+    assert answer["state"] == "acceptable"
+    assert _panel(corrosion_loss_mm=45.0)["state"] == "panel_corroded_through"
+    assert _panel(panel_area_m2=5.0)["state"] == "hull_pressure_exceeded"
+    assert _panel(chain_capacity_kn=800.0)["state"] == "chain_capacity_exceeded"
+    assert _panel(corrosion_loss_mm=25.0)["state"] == "panel_section_loss_high"
+    with pytest.raises(ValidationError):
+        _panel(corrosion_loss_mm=-1.0)
