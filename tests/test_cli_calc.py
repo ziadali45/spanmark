@@ -1538,3 +1538,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["recentering_ratio"] == 1.5
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "fender-panel",
+        reaction_kn=2000,
+        panel_area_m2=10,
+        hull_pressure_limit_kpa=300,
+        panel_thickness_mm=40,
+        corrosion_loss_mm=5,
+        chain_capacity_kn=1500,
+    )
+    assert answer["hull_pressure_kpa"] == 200.0
+    assert answer["state"] == "acceptable"
