@@ -44,3 +44,27 @@ def test_acceptable_and_failure_states() -> None:
 def test_crane_lift_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(wind_speed_m_s=-1.0)
+
+
+_TANDEM = {
+    "load_kn": 2_000.0,
+    "centre_offset_share": 0.6,
+    "crane_a_capacity_kn": 1_800.0,
+    "crane_b_capacity_kn": 1_400.0,
+    "synchronisation_error_share": 0.1,
+}
+
+
+def _tandem(**overrides: float) -> dict[str, object]:
+    return crane_lift.tandem_lift_assessment(**{**_TANDEM, **overrides})  # type: ignore[arg-type]
+
+
+def test_tandem_lift_states() -> None:
+    answer = _tandem()
+    assert answer["crane_a_load_kn"] == 1_320.0
+    assert answer["state"] == "acceptable"
+    assert _tandem(crane_a_capacity_kn=1_200.0)["state"] == "crane_a_capacity_exceeded"
+    assert _tandem(crane_b_capacity_kn=800.0)["state"] == "crane_b_capacity_exceeded"
+    assert _tandem(crane_a_capacity_kn=1_500.0)["state"] == "tandem_utilisation_high"
+    with pytest.raises(ValidationError):
+        _tandem(centre_offset_share=1.5)

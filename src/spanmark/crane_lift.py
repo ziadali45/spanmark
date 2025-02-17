@@ -75,3 +75,40 @@ def crane_lift_assessment(
         "chart_utilisation": round(utilisation, 4),
         "state": state,
     }
+
+
+def tandem_lift_assessment(
+    *,
+    load_kn: float,
+    centre_offset_share: float,
+    crane_a_capacity_kn: float,
+    crane_b_capacity_kn: float,
+    synchronisation_error_share: float,
+) -> dict[str, Any]:
+    """Screen two-crane tandem lifts of one girder.
+
+    Load shares follow the centre of gravity, not the
+    plan; hoisting out of synchronisation shifts share
+    to the faster crane, so each chart is checked at
+    its worst credible share, not its nominal one.
+    """
+    load = require_positive(load_kn, "load_kn", max_value=1_000_000.0)
+    offset = require_finite_range(centre_offset_share, "centre_offset_share", 0.0, 1.0)
+    capacity_a = require_positive(crane_a_capacity_kn, "crane_a_capacity_kn", max_value=1_000_000.0)
+    capacity_b = require_positive(crane_b_capacity_kn, "crane_b_capacity_kn", max_value=1_000_000.0)
+    error = require_finite_range(
+        synchronisation_error_share, "synchronisation_error_share", 0.0, 0.5
+    )
+    share_a = load * offset * (1.0 + error)
+    share_b = load * (1.0 - offset) * (1.0 + error)
+    state = first_failure_state(
+        (share_a > capacity_a, "crane_a_capacity_exceeded"),
+        (share_b > capacity_b, "crane_b_capacity_exceeded"),
+        (max(share_a / capacity_a, share_b / capacity_b) > 0.85, "tandem_utilisation_high"),
+        ok_state="acceptable",
+    )
+    return {
+        "crane_a_load_kn": round(share_a, 4),
+        "crane_b_load_kn": round(share_b, 4),
+        "state": state,
+    }
