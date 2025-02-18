@@ -88,3 +88,41 @@ def cantilever_assessment(
         "moment_share": round(total / capacity, 4),
         "state": state,
     }
+
+
+def closure_assessment(
+    *,
+    cantilever_length_m: float,
+    temperature_swing_c: float,
+    expansion_per_c: float,
+    jack_capacity_kn: float,
+    alignment_error_mm: float,
+    alignment_tolerance_mm: float,
+    pour_window_hours: float,
+    pour_duration_hours: float,
+) -> dict[str, Any]:
+    """Screen the closure pour between cantilever tips.
+
+    Closure concrete must set before temperature swing
+    moves the tips apart; jacks hold alignment through
+    the pour, and a pour outlasting the stable-temperature
+    window cracks at its youngest section.
+    """
+    arm = require_positive(cantilever_length_m, "cantilever_length_m", max_value=1_000.0)
+    swing = require_finite_range(temperature_swing_c, "temperature_swing_c", 0.0, 60.0)
+    expansion = require_positive(expansion_per_c, "expansion_per_c", max_value=0.001)
+    jack = require_positive(jack_capacity_kn, "jack_capacity_kn", max_value=1_000_000.0)
+    error = require_finite_range(alignment_error_mm, "alignment_error_mm", 0.0, 5_000.0)
+    tolerance = require_positive(
+        alignment_tolerance_mm, "alignment_tolerance_mm", max_value=1_000.0
+    )
+    window = require_positive(pour_window_hours, "pour_window_hours", max_value=48.0)
+    duration = require_positive(pour_duration_hours, "pour_duration_hours", max_value=48.0)
+    movement_mm = arm * 1_000.0 * expansion * swing
+    state = first_failure_state(
+        (error > tolerance, "alignment_out_of_tolerance"),
+        (duration > window, "pour_outlasts_window"),
+        (movement_mm > 20.0 and jack < 500.0, "thermal_movement_unrestrained"),
+        ok_state="acceptable",
+    )
+    return {"thermal_movement_mm": round(movement_mm, 4), "state": state}

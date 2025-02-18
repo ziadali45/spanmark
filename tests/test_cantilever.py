@@ -47,3 +47,31 @@ def test_acceptable_and_failure_states() -> None:
 def test_cantilever_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(gust_factor=0.5)
+
+
+_CLOSURE = {
+    "cantilever_length_m": 80.0,
+    "temperature_swing_c": 10.0,
+    "expansion_per_c": 0.000012,
+    "jack_capacity_kn": 800.0,
+    "alignment_error_mm": 15.0,
+    "alignment_tolerance_mm": 25.0,
+    "pour_window_hours": 6.0,
+    "pour_duration_hours": 4.0,
+}
+
+
+def _closure(**overrides: float) -> dict[str, object]:
+    return cantilever.closure_assessment(**{**_CLOSURE, **overrides})  # type: ignore[arg-type]
+
+
+def test_closure_states() -> None:
+    answer = _closure()
+    assert answer["thermal_movement_mm"] == 9.6
+    assert answer["state"] == "acceptable"
+    assert _closure(alignment_error_mm=40.0)["state"] == "alignment_out_of_tolerance"
+    assert _closure(pour_duration_hours=9.0)["state"] == "pour_outlasts_window"
+    hot = _closure(temperature_swing_c=25.0, jack_capacity_kn=300.0)
+    assert hot["state"] == "thermal_movement_unrestrained"
+    with pytest.raises(ValidationError):
+        _closure(expansion_per_c=0.0)
