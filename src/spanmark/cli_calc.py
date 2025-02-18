@@ -252,6 +252,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("restress", liftoff.restress_assessment),
     ("recentering", isolation.recentering_assessment),
     ("fender-panel", berthing.fender_panel_assessment),
+    ("tandem-lift", crane_lift.tandem_lift_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

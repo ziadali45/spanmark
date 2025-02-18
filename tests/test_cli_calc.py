@@ -1551,3 +1551,15 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["hull_pressure_kpa"] == 200.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "tandem-lift",
+        load_kn=2000,
+        centre_offset_share=0.6,
+        crane_a_capacity_kn=1800,
+        crane_b_capacity_kn=1400,
+        synchronisation_error_share=0.1,
+    )
+    assert answer["crane_a_load_kn"] == 1320.0
+    assert answer["state"] == "acceptable"
