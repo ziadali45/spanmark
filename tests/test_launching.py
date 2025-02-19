@@ -47,3 +47,28 @@ def test_acceptable_and_failure_states() -> None:
 def test_launching_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(friction_coefficient=0.9)
+
+
+_GUIDE = {
+    "wind_load_kn": 400.0,
+    "guide_capacity_kn": 800.0,
+    "lateral_offset_mm": 30.0,
+    "offset_tolerance_mm": 50.0,
+    "skew_angle_deg": 1.0,
+    "deck_length_m": 200.0,
+}
+
+
+def _guide(**overrides: float) -> dict[str, object]:
+    return launching.lateral_guide_assessment(**{**_GUIDE, **overrides})  # type: ignore[arg-type]
+
+
+def test_lateral_guide_states() -> None:
+    answer = _guide()
+    assert answer["skew_drift_mm"] == 34.9101
+    assert answer["state"] == "acceptable"
+    assert _guide(wind_load_kn=1_000.0)["state"] == "guide_capacity_exceeded"
+    assert _guide(lateral_offset_mm=80.0)["state"] == "lateral_offset_excessive"
+    assert _guide(skew_angle_deg=5.0)["state"] == "skew_drift_excessive"
+    with pytest.raises(ValidationError):
+        _guide(skew_angle_deg=120.0)

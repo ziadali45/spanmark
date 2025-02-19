@@ -11,6 +11,7 @@ whether the push is routine or a recovery operation.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.validation import first_failure_state, require_finite_range, require_positive
@@ -89,3 +90,34 @@ def launching_assessment(
         "bearing_pressure_mpa": round(pressure, 3),
         "state": state,
     }
+
+
+def lateral_guide_assessment(
+    *,
+    wind_load_kn: float,
+    guide_capacity_kn: float,
+    lateral_offset_mm: float,
+    offset_tolerance_mm: float,
+    skew_angle_deg: float,
+    deck_length_m: float,
+) -> dict[str, Any]:
+    """Screen lateral guides during incremental launching.
+
+    Wind and skew walk the deck sideways off its
+    bearings; guides at each pier must react the drift
+    before the nose misses the next bearing line.
+    """
+    wind = require_finite_range(wind_load_kn, "wind_load_kn", 0.0, 1_000_000.0)
+    capacity = require_positive(guide_capacity_kn, "guide_capacity_kn", max_value=1_000_000.0)
+    offset = require_finite_range(lateral_offset_mm, "lateral_offset_mm", 0.0, 5_000.0)
+    tolerance = require_positive(offset_tolerance_mm, "offset_tolerance_mm", max_value=5_000.0)
+    skew = require_finite_range(skew_angle_deg, "skew_angle_deg", 0.0, 90.0)
+    length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+    drift_mm = length * 1_000.0 * math.tan(math.radians(skew)) * 0.01
+    state = first_failure_state(
+        (wind > capacity, "guide_capacity_exceeded"),
+        (offset > tolerance, "lateral_offset_excessive"),
+        (drift_mm > tolerance, "skew_drift_excessive"),
+        ok_state="acceptable",
+    )
+    return {"skew_drift_mm": round(drift_mm, 4), "state": state}
