@@ -1578,3 +1578,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["thermal_movement_mm"] == 9.6
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "lateral-guide",
+        wind_load_kn=400,
+        guide_capacity_kn=800,
+        lateral_offset_mm=30,
+        offset_tolerance_mm=50,
+        skew_angle_deg=1,
+        deck_length_m=200,
+    )
+    assert answer["skew_drift_mm"] == 34.9101
+    assert answer["state"] == "acceptable"
