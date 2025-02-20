@@ -13,7 +13,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import GRAVITY_M_S2, first_failure_state, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+)
 
 # Factor against piping below this leaves no room for the
 # soil variability a single borehole never sampled.
@@ -94,3 +99,35 @@ def cofferdam_assessment(
         "seepage_inflow_l_s": inflow,
         "state": state,
     }
+
+
+def dewatering_assessment(
+    *,
+    inflow_l_s: float,
+    pump_capacity_l_s: float,
+    standby_capacity_l_s: float,
+    flood_rise_m_per_hour: float,
+    freeboard_m: float,
+    response_hours: float,
+) -> dict[str, Any]:
+    """Screen dewatering resilience inside the cofferdam.
+
+    Pumps fail and rivers rise faster than crews
+    mobilise; standby capacity must carry inflow alone,
+    and freeboard must outlast the response time at
+    the forecast rise rate.
+    """
+    inflow = require_positive(inflow_l_s, "inflow_l_s", max_value=100_000.0)
+    pumps = require_positive(pump_capacity_l_s, "pump_capacity_l_s", max_value=100_000.0)
+    standby = require_finite_range(standby_capacity_l_s, "standby_capacity_l_s", 0.0, 100_000.0)
+    rise = require_finite_range(flood_rise_m_per_hour, "flood_rise_m_per_hour", 0.0, 10.0)
+    freeboard = require_positive(freeboard_m, "freeboard_m", max_value=30.0)
+    response = require_positive(response_hours, "response_hours", max_value=168.0)
+    hours_to_overtop = freeboard / rise if rise > 0 else 999.0
+    state = first_failure_state(
+        (inflow > pumps, "pump_capacity_exceeded"),
+        (standby < inflow, "standby_capacity_insufficient"),
+        (hours_to_overtop < response, "flood_outruns_response"),
+        ok_state="acceptable",
+    )
+    return {"hours_to_overtop": round(hours_to_overtop, 4), "state": state}
