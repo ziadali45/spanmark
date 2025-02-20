@@ -42,3 +42,28 @@ def test_acceptable_and_failure_states() -> None:
 def test_cofferdam_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         cofferdam.critical_gradient(saturated_unit_weight_kn_m3=9.0)
+
+
+_DEWATER = {
+    "inflow_l_s": 50.0,
+    "pump_capacity_l_s": 80.0,
+    "standby_capacity_l_s": 60.0,
+    "flood_rise_m_per_hour": 0.2,
+    "freeboard_m": 1.5,
+    "response_hours": 4.0,
+}
+
+
+def _dewater(**overrides: float) -> dict[str, object]:
+    return cofferdam.dewatering_assessment(**{**_DEWATER, **overrides})  # type: ignore[arg-type]
+
+
+def test_dewatering_states() -> None:
+    answer = _dewater()
+    assert answer["hours_to_overtop"] == 7.5
+    assert answer["state"] == "acceptable"
+    assert _dewater(inflow_l_s=90.0)["state"] == "pump_capacity_exceeded"
+    assert _dewater(standby_capacity_l_s=30.0)["state"] == "standby_capacity_insufficient"
+    assert _dewater(flood_rise_m_per_hour=0.5)["state"] == "flood_outruns_response"
+    with pytest.raises(ValidationError):
+        _dewater(standby_capacity_l_s=-1.0)
