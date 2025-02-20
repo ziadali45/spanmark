@@ -23,7 +23,11 @@ based on Keep a Changelog, and versions follow semantic versioning.
   construction vibration, rope access, containment, bearing
   anchor bolts, seismic stops, apron filter layers, tendon
   deviators, lightning down conductors, fresh-concrete
-  vibration, and blast venting.
+  vibration, blast venting, fall clearance, wildlife
+  fencing, geofoam sliding, pounding bumpers, tendon
+  re-stressing, isolator recentering, fender panels,
+  tandem lifts, closure pours, launch guides, and
+  cofferdam dewatering.
 
 ## [0.8.0] - 2026-12-27
 

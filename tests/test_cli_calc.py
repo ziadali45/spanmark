@@ -1591,3 +1591,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["skew_drift_mm"] == 34.9101
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "dewatering",
+        inflow_l_s=50,
+        pump_capacity_l_s=80,
+        standby_capacity_l_s=60,
+        flood_rise_m_per_hour=0.2,
+        freeboard_m=1.5,
+        response_hours=4,
+    )
+    assert answer["hours_to_overtop"] == 7.5
+    assert answer["state"] == "acceptable"
