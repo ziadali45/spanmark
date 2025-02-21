@@ -1604,3 +1604,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["hours_to_overtop"] == 7.5
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "slip-layer",
+        drag_load_kn=800,
+        residual_share=0.15,
+        coating_thickness_mm=2,
+        soil_temperature_c=12,
+        design_life_years=75,
+        coating_life_years=90,
+    )
+    assert answer["effective_drag_kn"] == 120.0
+    assert answer["state"] == "acceptable"
