@@ -49,3 +49,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_downdrag_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(beta=2.0)
+
+
+_SLIP = {
+    "drag_load_kn": 800.0,
+    "residual_share": 0.15,
+    "coating_thickness_mm": 2.0,
+    "soil_temperature_c": 12.0,
+    "design_life_years": 75.0,
+    "coating_life_years": 90.0,
+}
+
+
+def _slip(**overrides: float) -> dict[str, object]:
+    return downdrag.slip_layer_assessment(**{**_SLIP, **overrides})  # type: ignore[arg-type]
+
+
+def test_slip_layer_states() -> None:
+    answer = _slip()
+    assert answer["effective_drag_kn"] == 120.0
+    assert answer["state"] == "acceptable"
+    assert _slip(coating_life_years=40.0)["state"] == "coating_life_short"
+    assert _slip(soil_temperature_c=0.0)["state"] == "coating_stiffened_cold"
+    assert _slip(coating_thickness_mm=0.5)["state"] == "coating_too_thin"
+    assert _slip(residual_share=0.5)["state"] == "residual_drag_high"
+    with pytest.raises(ValidationError):
+        _slip(residual_share=1.5)

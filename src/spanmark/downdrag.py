@@ -91,3 +91,36 @@ def downdrag_assessment(
         ),
         "state": state,
     }
+
+
+def slip_layer_assessment(
+    *,
+    drag_load_kn: float,
+    residual_share: float,
+    coating_thickness_mm: float,
+    soil_temperature_c: float,
+    design_life_years: float,
+    coating_life_years: float,
+) -> dict[str, Any]:
+    """Screen bitumen slip layers against downdrag.
+
+    The coating shears instead of gripping settling
+    soil, but only while it stays soft and intact;
+    cold ground stiffens it and ageing cracks it back
+    to full drag.
+    """
+    drag = require_positive(drag_load_kn, "drag_load_kn", max_value=1_000_000.0)
+    residual = require_finite_range(residual_share, "residual_share", 0.0, 1.0)
+    thickness = require_positive(coating_thickness_mm, "coating_thickness_mm", max_value=100.0)
+    temperature = require_finite_range(soil_temperature_c, "soil_temperature_c", -20.0, 60.0)
+    design = require_positive(design_life_years, "design_life_years", max_value=200.0)
+    coating = require_positive(coating_life_years, "coating_life_years", max_value=200.0)
+    effective = drag * residual
+    state = first_failure_state(
+        (coating < design, "coating_life_short"),
+        (temperature < 5.0, "coating_stiffened_cold"),
+        (thickness < 1.0, "coating_too_thin"),
+        (residual > 0.3, "residual_drag_high"),
+        ok_state="acceptable",
+    )
+    return {"effective_drag_kn": round(effective, 4), "state": state}
