@@ -1617,3 +1617,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["effective_drag_kn"] == 120.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "damper",
+        cable_length_m=200,
+        damper_distance_m=8,
+        inherent_log_decrement=0.01,
+        damper_log_decrement=0.04,
+        required_log_decrement=0.03,
+        damper_stroke_mm=100,
+        expected_amplitude_mm=60,
+    )
+    assert answer["total_log_decrement"] == 0.05
+    assert answer["state"] == "acceptable"
