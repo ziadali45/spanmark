@@ -87,3 +87,36 @@ def stay_vibration_assessment(
         "amplitude_ratio": round(amplitude_ratio, 4),
         "state": state,
     }
+
+
+def damper_assessment(
+    *,
+    cable_length_m: float,
+    damper_distance_m: float,
+    inherent_log_decrement: float,
+    damper_log_decrement: float,
+    required_log_decrement: float,
+    damper_stroke_mm: float,
+    expected_amplitude_mm: float,
+) -> dict[str, Any]:
+    """Screen external viscous dampers on stay cables.
+
+    A damper too close to the anchorage moves too
+    little to dissipate; one with short stroke bottoms
+    out and becomes a strut that fatigues its bracket.
+    """
+    length = require_positive(cable_length_m, "cable_length_m", max_value=2_000.0)
+    distance = require_positive(damper_distance_m, "damper_distance_m", max_value=2_000.0)
+    inherent = require_finite_range(inherent_log_decrement, "inherent_log_decrement", 0.0, 1.0)
+    added = require_finite_range(damper_log_decrement, "damper_log_decrement", 0.0, 1.0)
+    required = require_positive(required_log_decrement, "required_log_decrement", max_value=1.0)
+    stroke = require_positive(damper_stroke_mm, "damper_stroke_mm", max_value=5_000.0)
+    amplitude = require_finite_range(expected_amplitude_mm, "expected_amplitude_mm", 0.0, 5_000.0)
+    total = inherent + added
+    state = first_failure_state(
+        (distance / length < 0.02, "damper_too_close_to_anchor"),
+        (amplitude > stroke, "damper_stroke_insufficient"),
+        (total < required, "damping_still_inadequate"),
+        ok_state="acceptable",
+    )
+    return {"total_log_decrement": round(total, 4), "state": state}

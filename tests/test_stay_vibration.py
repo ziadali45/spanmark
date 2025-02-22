@@ -43,3 +43,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_stay_vibration_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(strouhal=0.9)
+
+
+_DAMPER = {
+    "cable_length_m": 200.0,
+    "damper_distance_m": 8.0,
+    "inherent_log_decrement": 0.01,
+    "damper_log_decrement": 0.04,
+    "required_log_decrement": 0.03,
+    "damper_stroke_mm": 100.0,
+    "expected_amplitude_mm": 60.0,
+}
+
+
+def _damper(**overrides: float) -> dict[str, object]:
+    return stay_vibration.damper_assessment(**{**_DAMPER, **overrides})  # type: ignore[arg-type]
+
+
+def test_damper_states() -> None:
+    answer = _damper()
+    assert answer["total_log_decrement"] == 0.05
+    assert answer["state"] == "acceptable"
+    assert _damper(damper_distance_m=2.0)["state"] == "damper_too_close_to_anchor"
+    assert _damper(expected_amplitude_mm=150.0)["state"] == "damper_stroke_insufficient"
+    assert _damper(damper_log_decrement=0.01)["state"] == "damping_still_inadequate"
+    with pytest.raises(ValidationError):
+        _damper(inherent_log_decrement=2.0)
