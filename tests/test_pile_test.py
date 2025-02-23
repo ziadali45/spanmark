@@ -52,3 +52,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_pile_test_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(diameter_mm=0.0)
+
+
+_INTEGRITY = {
+    "pile_length_m": 30.0,
+    "reflection_depth_m": 30.0,
+    "wave_speed_m_s": 4_000.0,
+    "expected_wave_speed_m_s": 4_100.0,
+    "impedance_change_share": 0.1,
+}
+
+
+def _integrity(**overrides: float) -> dict[str, object]:
+    return pile_test.integrity_assessment(**{**_INTEGRITY, **overrides})  # type: ignore[arg-type]
+
+
+def test_integrity_states() -> None:
+    answer = _integrity()
+    assert answer["depth_share"] == 1.0
+    assert answer["state"] == "acceptable"
+    assert _integrity(reflection_depth_m=35.0)["state"] == "reflection_beyond_toe"
+    assert _integrity(wave_speed_m_s=3_000.0)["state"] == "wave_speed_low"
+    necked = _integrity(reflection_depth_m=12.0, impedance_change_share=-0.5)
+    assert necked["state"] == "section_loss_suspected"
+    assert _integrity(impedance_change_share=0.7)["state"] == "bulge_suspected"
+    with pytest.raises(ValidationError):
+        _integrity(impedance_change_share=2.0)

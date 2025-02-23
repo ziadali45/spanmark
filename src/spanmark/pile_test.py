@@ -100,3 +100,35 @@ def pile_test_assessment(
         "soil_movement_mm": round(at_test - shortening, 4),
         "state": state,
     }
+
+
+def integrity_assessment(
+    *,
+    pile_length_m: float,
+    reflection_depth_m: float,
+    wave_speed_m_s: float,
+    expected_wave_speed_m_s: float,
+    impedance_change_share: float,
+) -> dict[str, Any]:
+    """Screen low-strain integrity reflections in piles.
+
+    A reflection above the toe means necking, a crack,
+    or soil inclusion; its depth comes from wave travel
+    time, and a slow wave means concrete weaker than
+    the mix design promised.
+    """
+    length = require_positive(pile_length_m, "pile_length_m", max_value=200.0)
+    depth = require_finite_range(reflection_depth_m, "reflection_depth_m", 0.0, 200.0)
+    speed = require_positive(wave_speed_m_s, "wave_speed_m_s", max_value=10_000.0)
+    expected = require_positive(
+        expected_wave_speed_m_s, "expected_wave_speed_m_s", max_value=10_000.0
+    )
+    change = require_finite_range(impedance_change_share, "impedance_change_share", -1.0, 1.0)
+    state = first_failure_state(
+        (depth > length, "reflection_beyond_toe"),
+        (speed < 0.85 * expected, "wave_speed_low"),
+        (change < -0.3 and depth < length, "section_loss_suspected"),
+        (change > 0.5, "bulge_suspected"),
+        ok_state="acceptable",
+    )
+    return {"depth_share": round(depth / length, 4), "state": state}
