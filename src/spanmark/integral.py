@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Abutment movement beyond this needs compressible
 # inclusion behind the wall, not hope and granular fill.
@@ -91,3 +96,35 @@ def integral_assessment(
         "pile_bending_strain": round(pile_strain, 6),
         "state": state,
     }
+
+
+def ratcheting_soil_assessment(
+    *,
+    cycles: int,
+    movement_per_cycle_mm: float,
+    densification_share: float,
+    void_depth_mm: float,
+    slab_length_m: float,
+    settlement_limit_mm: float,
+) -> dict[str, Any]:
+    """Screen soil ratcheting behind integral abutments.
+
+    Each thermal cycle pushes soil denser against the
+    wall and leaves a void as it retreats; the approach
+    slab bridges a growing hollow until it cracks over
+    the bump it was built to hide.
+    """
+    count = require_count(cycles, "cycles", max_count=100_000, min_count=0)
+    movement = require_positive(movement_per_cycle_mm, "movement_per_cycle_mm", max_value=500.0)
+    share = require_finite_range(densification_share, "densification_share", 0.0, 1.0)
+    void = require_finite_range(void_depth_mm, "void_depth_mm", 0.0, 5_000.0)
+    slab = require_positive(slab_length_m, "slab_length_m", max_value=100.0)
+    limit = require_positive(settlement_limit_mm, "settlement_limit_mm", max_value=5_000.0)
+    accumulated = count * movement * share
+    state = first_failure_state(
+        (void > limit, "void_settlement_excessive"),
+        (accumulated > slab * 100.0, "ratcheting_accumulation_high"),
+        (share > 0.5, "densification_share_high"),
+        ok_state="acceptable",
+    )
+    return {"accumulated_movement_mm": round(accumulated, 4), "state": state}
