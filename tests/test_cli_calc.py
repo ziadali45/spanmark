@@ -1631,3 +1631,15 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["total_log_decrement"] == 0.05
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "integrity",
+        pile_length_m=30,
+        reflection_depth_m=30,
+        wave_speed_m_s=4000,
+        expected_wave_speed_m_s=4100,
+        impedance_change_share=0.1,
+    )
+    assert answer["depth_share"] == 1.0
+    assert answer["state"] == "acceptable"
