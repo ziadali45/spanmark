@@ -47,3 +47,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_integral_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(friction_angle_deg=80.0)
+
+
+_RATCHET = {
+    "cycles": 50,
+    "movement_per_cycle_mm": 20.0,
+    "densification_share": 0.2,
+    "void_depth_mm": 30.0,
+    "slab_length_m": 6.0,
+    "settlement_limit_mm": 50.0,
+}
+
+
+def _ratchet(**overrides: float) -> dict[str, object]:
+    return integral.ratcheting_soil_assessment(**{**_RATCHET, **overrides})  # type: ignore[arg-type]
+
+
+def test_ratcheting_soil_states() -> None:
+    answer = _ratchet()
+    assert answer["accumulated_movement_mm"] == 200.0
+    assert answer["state"] == "acceptable"
+    assert _ratchet(void_depth_mm=80.0)["state"] == "void_settlement_excessive"
+    assert _ratchet(cycles=500)["state"] == "ratcheting_accumulation_high"
+    dense = _ratchet(densification_share=0.7, cycles=5)
+    assert dense["state"] == "densification_share_high"
+    with pytest.raises(ValidationError):
+        _ratchet(cycles=-1)
