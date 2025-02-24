@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import GRAVITY_M_S2, first_failure_state, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+)
 
 # Layer thinner than this many stone diameters leaves
 # gaps no placement accuracy on a barge can close.
@@ -79,3 +84,36 @@ def riprap_assessment(
         "filter_ratio": round(placed / filter_stone, 3),
         "state": state,
     }
+
+
+def grouted_assessment(
+    *,
+    grout_coverage_share: float,
+    panel_area_m2: float,
+    uplift_pressure_kpa: float,
+    panel_weight_kpa: float,
+    joint_spacing_m: float,
+    drainage_share: float,
+) -> dict[str, Any]:
+    """Screen grouted riprap panels against uplift.
+
+    Grout locks stone into a slab that flood pressure
+    can lift whole; drainage relieves it, joints let
+    panels articulate, and partial grout is worse than
+    none because it traps pressure under a rigid skin.
+    """
+    coverage = require_finite_range(grout_coverage_share, "grout_coverage_share", 0.0, 1.0)
+    area = require_positive(panel_area_m2, "panel_area_m2", max_value=100_000.0)
+    uplift = require_positive(uplift_pressure_kpa, "uplift_pressure_kpa", max_value=1_000.0)
+    weight = require_positive(panel_weight_kpa, "panel_weight_kpa", max_value=1_000.0)
+    spacing = require_positive(joint_spacing_m, "joint_spacing_m", max_value=100.0)
+    drainage = require_finite_range(drainage_share, "drainage_share", 0.0, 1.0)
+    net = uplift * (1.0 - drainage)
+    state = first_failure_state(
+        (0.2 < coverage < 0.8, "partial_grout_traps_pressure"),
+        (net > weight, "panel_uplift_expected"),
+        (spacing > 10.0, "joint_spacing_excessive"),
+        (area > 500.0 and drainage < 0.5, "large_panel_undrained"),
+        ok_state="acceptable",
+    )
+    return {"net_uplift_kpa": round(net, 4), "state": state}
