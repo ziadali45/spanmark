@@ -1643,3 +1643,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["depth_share"] == 1.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "ratcheting-soil",
+        cycles=50,
+        movement_per_cycle_mm=20,
+        densification_share=0.2,
+        void_depth_mm=30,
+        slab_length_m=6,
+        settlement_limit_mm=50,
+    )
+    assert answer["accumulated_movement_mm"] == 200.0
+    assert answer["state"] == "acceptable"
