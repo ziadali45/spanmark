@@ -44,3 +44,31 @@ def test_acceptable_and_failure_states() -> None:
 def test_riprap_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(velocity_m_s=0.0)
+
+
+_GROUTED = {
+    "grout_coverage_share": 0.9,
+    "panel_area_m2": 200.0,
+    "uplift_pressure_kpa": 8.0,
+    "panel_weight_kpa": 12.0,
+    "joint_spacing_m": 6.0,
+    "drainage_share": 0.6,
+}
+
+
+def _grouted(**overrides: float) -> dict[str, object]:
+    return riprap.grouted_assessment(**{**_GROUTED, **overrides})  # type: ignore[arg-type]
+
+
+def test_grouted_states() -> None:
+    answer = _grouted()
+    assert answer["net_uplift_kpa"] == 3.2
+    assert answer["state"] == "acceptable"
+    assert _grouted(grout_coverage_share=0.5)["state"] == "partial_grout_traps_pressure"
+    lifted = _grouted(drainage_share=0.0, uplift_pressure_kpa=20.0)
+    assert lifted["state"] == "panel_uplift_expected"
+    assert _grouted(joint_spacing_m=15.0)["state"] == "joint_spacing_excessive"
+    large = _grouted(panel_area_m2=800.0, drainage_share=0.4, uplift_pressure_kpa=5.0)
+    assert large["state"] == "large_panel_undrained"
+    with pytest.raises(ValidationError):
+        _grouted(drainage_share=1.5)
