@@ -1656,3 +1656,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["accumulated_movement_mm"] == 200.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "grouted",
+        grout_coverage_share=0.9,
+        panel_area_m2=200,
+        uplift_pressure_kpa=8,
+        panel_weight_kpa=12,
+        joint_spacing_m=6,
+        drainage_share=0.6,
+    )
+    assert answer["net_uplift_kpa"] == 3.2
+    assert answer["state"] == "acceptable"
