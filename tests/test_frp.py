@@ -45,3 +45,28 @@ def test_acceptable_and_failure_states() -> None:
 def test_frp_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(design_strain=0.5)
+
+
+_FIRE = {
+    "glass_transition_c": 80.0,
+    "service_temperature_c": 45.0,
+    "protection_thickness_mm": 25.0,
+    "fire_duration_minutes": 60.0,
+    "protection_rating_minutes": 90.0,
+    "uv_exposure_share": 0.8,
+}
+
+
+def _fire(**overrides: float) -> dict[str, object]:
+    return frp.fire_assessment(**{**_FIRE, **overrides})  # type: ignore[arg-type]
+
+
+def test_fire_states() -> None:
+    answer = _fire()
+    assert answer["temperature_margin_c"] == 35.0
+    assert answer["state"] == "acceptable"
+    assert _fire(service_temperature_c=70.0)["state"] == "glass_transition_margin_low"
+    assert _fire(protection_rating_minutes=30.0)["state"] == "fire_protection_insufficient"
+    assert _fire(protection_thickness_mm=2.0)["state"] == "uv_protection_insufficient"
+    with pytest.raises(ValidationError):
+        _fire(uv_exposure_share=1.5)

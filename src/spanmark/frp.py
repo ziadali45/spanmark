@@ -88,3 +88,36 @@ def frp_assessment(
         "fibre_force_kn": round(force_kn, 3),
         "state": state,
     }
+
+
+def fire_assessment(
+    *,
+    glass_transition_c: float,
+    service_temperature_c: float,
+    protection_thickness_mm: float,
+    fire_duration_minutes: float,
+    protection_rating_minutes: float,
+    uv_exposure_share: float,
+) -> dict[str, Any]:
+    """Screen FRP strengthening against heat and sunlight.
+
+    Epoxy softens at its glass transition long before
+    fibres burn; unprotected strengthening in a vehicle
+    fire or summer sun loses bond the design counted on.
+    """
+    transition = require_positive(glass_transition_c, "glass_transition_c", max_value=300.0)
+    service = require_finite_range(service_temperature_c, "service_temperature_c", -40.0, 120.0)
+    thickness = require_finite_range(protection_thickness_mm, "protection_thickness_mm", 0.0, 500.0)
+    duration = require_positive(fire_duration_minutes, "fire_duration_minutes", max_value=600.0)
+    rating = require_finite_range(
+        protection_rating_minutes, "protection_rating_minutes", 0.0, 600.0
+    )
+    uv = require_finite_range(uv_exposure_share, "uv_exposure_share", 0.0, 1.0)
+    margin = transition - service
+    state = first_failure_state(
+        (margin < 20.0, "glass_transition_margin_low"),
+        (rating < duration, "fire_protection_insufficient"),
+        (uv > 0.5 and thickness < 5.0, "uv_protection_insufficient"),
+        ok_state="acceptable",
+    )
+    return {"temperature_margin_c": round(margin, 4), "state": state}
