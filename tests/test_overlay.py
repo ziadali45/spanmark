@@ -46,3 +46,30 @@ def test_acceptable_and_failure_states() -> None:
 def test_overlay_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(restraint_factor=2.0)
+
+
+_PREP = {
+    "removal_depth_mm": 60.0,
+    "chloride_depth_mm": 45.0,
+    "cover_mm": 50.0,
+    "roughness_mm": 6.0,
+    "moisture_share": 0.8,
+    "laitance_share": 0.01,
+}
+
+
+def _prep(**overrides: float) -> dict[str, object]:
+    return overlay.preparation_assessment(**{**_PREP, **overrides})  # type: ignore[arg-type]
+
+
+def test_preparation_states() -> None:
+    answer = _prep()
+    assert answer["removal_margin_mm"] == 15.0
+    assert answer["state"] == "acceptable"
+    assert _prep(removal_depth_mm=30.0)["state"] == "chloride_left_in_place"
+    assert _prep(removal_depth_mm=90.0)["state"] == "reinforcement_exposed_excessively"
+    assert _prep(roughness_mm=1.0)["state"] == "surface_too_smooth"
+    assert _prep(moisture_share=0.2)["state"] == "surface_moisture_wrong"
+    assert _prep(laitance_share=0.2)["state"] == "laitance_remaining"
+    with pytest.raises(ValidationError):
+        _prep(moisture_share=1.5)

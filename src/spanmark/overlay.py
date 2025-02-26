@@ -88,3 +88,36 @@ def overlay_assessment(
         "shear_share": round(demand / pull_off, 4),
         "state": state,
     }
+
+
+def preparation_assessment(
+    *,
+    removal_depth_mm: float,
+    chloride_depth_mm: float,
+    cover_mm: float,
+    roughness_mm: float,
+    moisture_share: float,
+    laitance_share: float,
+) -> dict[str, Any]:
+    """Screen deck preparation before overlay placement.
+
+    Overlay bonds to whatever preparation leaves:
+    chloride-contaminated concrete below, laitance on
+    top, or a bone-dry surface drinking mix water all
+    fail at the interface within winters.
+    """
+    removal = require_positive(removal_depth_mm, "removal_depth_mm", max_value=500.0)
+    chloride = require_finite_range(chloride_depth_mm, "chloride_depth_mm", 0.0, 500.0)
+    cover = require_positive(cover_mm, "cover_mm", max_value=500.0)
+    roughness = require_finite_range(roughness_mm, "roughness_mm", 0.0, 50.0)
+    moisture = require_finite_range(moisture_share, "moisture_share", 0.0, 1.0)
+    laitance = require_finite_range(laitance_share, "laitance_share", 0.0, 1.0)
+    state = first_failure_state(
+        (removal < chloride, "chloride_left_in_place"),
+        (removal > cover + 20.0, "reinforcement_exposed_excessively"),
+        (roughness < 3.0, "surface_too_smooth"),
+        (moisture < 0.5 or moisture > 0.95, "surface_moisture_wrong"),
+        (laitance > 0.05, "laitance_remaining"),
+        ok_state="acceptable",
+    )
+    return {"removal_margin_mm": round(removal - chloride, 4), "state": state}
