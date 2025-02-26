@@ -106,3 +106,34 @@ def noise_assessment(
         "achieved_loss_db": round(achieved, 3),
         "state": state,
     }
+
+
+def barrier_wind_assessment(
+    *,
+    barrier_height_m: float,
+    post_spacing_m: float,
+    wind_pressure_kpa: float,
+    post_capacity_knm: float,
+    panel_capacity_kpa: float,
+    vehicle_pressure_kpa: float,
+) -> dict[str, Any]:
+    """Screen noise barrier posts against wind and traffic.
+
+    Tall light panels sail in crosswind and pulse with
+    passing trucks; posts sized for acoustics alone
+    fatigue at the base plate.
+    """
+    height = require_positive(barrier_height_m, "barrier_height_m", max_value=20.0)
+    spacing = require_positive(post_spacing_m, "post_spacing_m", max_value=20.0)
+    wind = require_positive(wind_pressure_kpa, "wind_pressure_kpa", max_value=10.0)
+    post = require_positive(post_capacity_knm, "post_capacity_knm", max_value=10_000.0)
+    panel = require_positive(panel_capacity_kpa, "panel_capacity_kpa", max_value=10.0)
+    vehicle = require_finite_range(vehicle_pressure_kpa, "vehicle_pressure_kpa", 0.0, 10.0)
+    moment = (wind + vehicle) * height * spacing * height / 2.0
+    state = first_failure_state(
+        (moment > post, "post_moment_exceeded"),
+        (wind + vehicle > panel, "panel_pressure_exceeded"),
+        (moment / post > 0.85, "post_share_high"),
+        ok_state="acceptable",
+    )
+    return {"post_moment_knm": round(moment, 4), "state": state}

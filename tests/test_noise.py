@@ -49,3 +49,28 @@ def test_acceptable_and_failure_states() -> None:
 def test_noise_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(gap_share=2.0)
+
+
+_BARRIER = {
+    "barrier_height_m": 4.0,
+    "post_spacing_m": 3.0,
+    "wind_pressure_kpa": 1.2,
+    "post_capacity_knm": 60.0,
+    "panel_capacity_kpa": 2.5,
+    "vehicle_pressure_kpa": 0.4,
+}
+
+
+def _barrier(**overrides: float) -> dict[str, object]:
+    return noise.barrier_wind_assessment(**{**_BARRIER, **overrides})  # type: ignore[arg-type]
+
+
+def test_barrier_wind_states() -> None:
+    answer = _barrier()
+    assert answer["post_moment_knm"] == 38.4
+    assert answer["state"] == "acceptable"
+    assert _barrier(post_capacity_knm=30.0)["state"] == "post_moment_exceeded"
+    assert _barrier(panel_capacity_kpa=1.0)["state"] == "panel_pressure_exceeded"
+    assert _barrier(post_capacity_knm=45.0)["state"] == "post_share_high"
+    with pytest.raises(ValidationError):
+        _barrier(vehicle_pressure_kpa=-1.0)
