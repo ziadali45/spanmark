@@ -261,6 +261,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("integrity", pile_test.integrity_assessment),
     ("ratcheting-soil", integral.ratcheting_soil_assessment),
     ("grouted", riprap.grouted_assessment),
+    ("frp-fire", frp.fire_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
