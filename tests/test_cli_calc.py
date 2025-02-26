@@ -1669,3 +1669,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["net_uplift_kpa"] == 3.2
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "frp-fire",
+        glass_transition_c=80,
+        service_temperature_c=45,
+        protection_thickness_mm=25,
+        fire_duration_minutes=60,
+        protection_rating_minutes=90,
+        uv_exposure_share=0.8,
+    )
+    assert answer["temperature_margin_c"] == 35.0
+    assert answer["state"] == "acceptable"
