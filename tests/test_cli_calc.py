@@ -1682,3 +1682,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["temperature_margin_c"] == 35.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "barrier-wind",
+        barrier_height_m=4,
+        post_spacing_m=3,
+        wind_pressure_kpa=1.2,
+        post_capacity_knm=60,
+        panel_capacity_kpa=2.5,
+        vehicle_pressure_kpa=0.4,
+    )
+    assert answer["post_moment_knm"] == 38.4
+    assert answer["state"] == "acceptable"
