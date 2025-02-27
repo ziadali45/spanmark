@@ -85,3 +85,36 @@ def gusset_assessment(
         "thickness_share": round(thickness / original, 4),
         "state": state,
     }
+
+
+def block_shear_assessment(
+    *,
+    tension_area_mm2: float,
+    shear_area_mm2: float,
+    ultimate_strength_mpa: float,
+    yield_strength_mpa: float,
+    applied_force_kn: float,
+    edge_distance_mm: float,
+    bolt_diameter_mm: float,
+) -> dict[str, Any]:
+    """Screen block shear tear-out at gusset connections.
+
+    A block of plate tears along shear planes and
+    ruptures across the tension plane; short edge
+    distances start the tear at the first bolt hole.
+    """
+    tension = require_positive(tension_area_mm2, "tension_area_mm2", max_value=1_000_000.0)
+    shear = require_positive(shear_area_mm2, "shear_area_mm2", max_value=1_000_000.0)
+    ultimate = require_positive(ultimate_strength_mpa, "ultimate_strength_mpa", max_value=1_000.0)
+    yielding = require_positive(yield_strength_mpa, "yield_strength_mpa", max_value=1_000.0)
+    applied = require_positive(applied_force_kn, "applied_force_kn", max_value=200_000.0)
+    edge = require_positive(edge_distance_mm, "edge_distance_mm", max_value=1_000.0)
+    bolt = require_positive(bolt_diameter_mm, "bolt_diameter_mm", max_value=200.0)
+    capacity = (ultimate * tension + 0.6 * yielding * shear) / 1_000.0
+    state = first_failure_state(
+        (applied > capacity, "block_shear_capacity_exceeded"),
+        (edge < 1.5 * bolt, "edge_distance_insufficient"),
+        (applied / capacity > 0.85, "block_shear_share_high"),
+        ok_state="acceptable",
+    )
+    return {"block_shear_capacity_kn": round(capacity, 4), "state": state}
