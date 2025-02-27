@@ -45,3 +45,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_gusset_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(thickness_mm=0.0)
+
+
+_BLOCK = {
+    "tension_area_mm2": 2_000.0,
+    "shear_area_mm2": 6_000.0,
+    "ultimate_strength_mpa": 490.0,
+    "yield_strength_mpa": 355.0,
+    "applied_force_kn": 1_500.0,
+    "edge_distance_mm": 50.0,
+    "bolt_diameter_mm": 24.0,
+}
+
+
+def _block(**overrides: float) -> dict[str, object]:
+    return gusset.block_shear_assessment(**{**_BLOCK, **overrides})  # type: ignore[arg-type]
+
+
+def test_block_shear_states() -> None:
+    answer = _block()
+    assert answer["block_shear_capacity_kn"] == 2_258.0
+    assert answer["state"] == "acceptable"
+    assert _block(applied_force_kn=2_500.0)["state"] == "block_shear_capacity_exceeded"
+    assert _block(edge_distance_mm=30.0)["state"] == "edge_distance_insufficient"
+    assert _block(applied_force_kn=2_000.0)["state"] == "block_shear_share_high"
+    with pytest.raises(ValidationError):
+        _block(bolt_diameter_mm=0.0)
