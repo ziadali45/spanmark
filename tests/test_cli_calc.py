@@ -1708,3 +1708,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["removal_margin_mm"] == 15.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "block-shear",
+        tension_area_mm2=2000,
+        shear_area_mm2=6000,
+        ultimate_strength_mpa=490,
+        yield_strength_mpa=355,
+        applied_force_kn=1500,
+        edge_distance_mm=50,
+        bolt_diameter_mm=24,
+    )
+    assert answer["block_shear_capacity_kn"] == 2258.0
+    assert answer["state"] == "acceptable"
