@@ -1695,3 +1695,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["post_moment_knm"] == 38.4
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "preparation",
+        removal_depth_mm=60,
+        chloride_depth_mm=45,
+        cover_mm=50,
+        roughness_mm=6,
+        moisture_share=0.8,
+        laitance_share=0.01,
+    )
+    assert answer["removal_margin_mm"] == 15.0
+    assert answer["state"] == "acceptable"
