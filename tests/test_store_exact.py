@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import sqlite3
+from pathlib import Path
+
 import pytest
 
 from spanmark import bridges
@@ -31,6 +34,32 @@ def test_nested_transaction_joins_outer(store: Store) -> None:
                 store, actor=ACTOR, bridge_id=bridge["id"], status="restricted"
             )
     assert bridges.get_bridge(store, bridge["id"])["status"] == "restricted"
+
+
+def test_write_transaction_excludes_second_writer(tmp_path: Path) -> None:
+    """BEGIN IMMEDIATE: a second writer cannot interleave.
+
+    Check-then-write rules re-read inside the transaction;
+    that only holds if no other writer commits between
+    the check and the write.
+    """
+    path = tmp_path / "shared.db"
+    first = Store(path)
+    second = Store(path)
+    second.conn.execute("PRAGMA busy_timeout = 50")
+    try:
+        with first.transaction():
+            make_bridge(first)
+            with pytest.raises(sqlite3.OperationalError), second.transaction():
+                make_bridge(second, code="BR-002")
+        # Once the first writer commits, the second proceeds
+        # and sees the committed row.
+        with second.transaction():
+            make_bridge(second, code="BR-002")
+        assert [row["code"] for row in bridges.list_bridges(second)] == ["BR-001", "BR-002"]
+    finally:
+        first.close()
+        second.close()
 
 
 def test_blank_actor_rolls_back_mutation(store: Store) -> None:
