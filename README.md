@@ -8,7 +8,10 @@ One SQLite database, one CLI, no server to run.
 
 ## Install
 
-Requires Python 3.10 or newer.
+Requires Python 3.10 or newer; CI tests 3.10, 3.12, and
+3.13, and `uv.lock` is resolved against that range, so
+`pip install -e .` reproduces the tested dependency set
+on any of them.
 
 ```bash
 pip install -e .
