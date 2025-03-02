@@ -5,6 +5,8 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
 ### Added
 
 - Earthworks slope and compaction, groundwater uplift,
