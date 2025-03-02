@@ -10,6 +10,7 @@ for the flood that needs it.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.validation import first_failure_state, require_positive
@@ -28,7 +29,7 @@ def required_apron_volume_m3_per_m(*, scour_depth_m: float, stone_thickness_m: f
     """
     depth = require_positive(scour_depth_m, "scour_depth_m", max_value=30.0)
     thickness = require_positive(stone_thickness_m, "stone_thickness_m", max_value=5.0)
-    slope_length = depth * (1.0 + LAUNCH_SLOPE**2) ** 0.5
+    slope_length = depth * math.sqrt(1.0 + LAUNCH_SLOPE**2)
     return round(slope_length * thickness, 4)
 
 

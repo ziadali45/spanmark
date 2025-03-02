@@ -31,7 +31,7 @@ def ppv_mm_s(*, source_energy_kj: float, distance_m: float, attenuation: float) 
     distance = require_positive(distance_m, "distance_m", max_value=10_000.0)
     exponent = require_finite_range(attenuation, "attenuation", 0.5, 3.0)
     scaled = distance / math.sqrt(energy)
-    return round(50.0 * scaled**-exponent, 4)
+    return round(50.0 * math.pow(scaled, -exponent), 4)
 
 
 def vibration_assessment(
