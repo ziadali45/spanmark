@@ -43,3 +43,30 @@ def test_acceptable_and_failure_states() -> None:
 def test_shuttle_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(speed_kmh=0.0)
+
+
+_CONVOY = {
+    "shuttle_length_m": 800.0,
+    "convoy_speed_kmh": 20.0,
+    "vehicles_per_convoy": 25,
+    "headway_s": 3.0,
+    "cycle_s": 600.0,
+    "demand_veh_h": 100.0,
+    "escort_count": 1,
+}
+
+
+def _convoy(**overrides: float) -> dict[str, object]:
+    return shuttle.convoy_assessment(**{**_CONVOY, **overrides})  # type: ignore[arg-type]
+
+
+def test_convoy_states() -> None:
+    answer = _convoy()
+    assert answer["capacity_veh_h"] == 150.0
+    assert answer["state"] == "acceptable"
+    assert _convoy(escort_count=0)["state"] == "no_escort_vehicle"
+    assert _convoy(vehicles_per_convoy=60)["state"] == "platoon_longer_than_shuttle"
+    assert _convoy(demand_veh_h=200.0)["state"] == "demand_exceeds_capacity"
+    assert _convoy(demand_veh_h=140.0)["state"] == "convoy_saturation_high"
+    with pytest.raises(ValidationError):
+        _convoy(vehicles_per_convoy=0)
