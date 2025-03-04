@@ -26,7 +26,8 @@ screening modules     wind, thermal, ice, navigation, pedestrian,
                       suspension, truss, foundation, retaining,
                       approach, composite, expansion, grout,
                       anchorage, parapet, crack, shear, flexure,
-                      column, deflection, distribution
+                      column, deflection, distribution,
+                      earthworks, groundwater, rockfall
 analysis modules      forecast, programme, prioritisation, quality,
                       performance, portfolio, planning, risk,
                       economics, analytics, scheduling, renewal,

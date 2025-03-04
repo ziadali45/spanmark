@@ -1,0 +1,44 @@
+"""Soil ratcheting pressure screening."""
+
+from __future__ import annotations
+
+import pytest
+
+from spanmark import ratcheting
+from spanmark.errors import ValidationError
+
+_BASE = {
+    "at_rest_kpa": 60.0,
+    "cycles": 1_000,
+    "growth_per_cycle": 0.0005,
+    "passive_capacity_kpa": 300.0,
+    "displacement_mm": 30.0,
+    "relief_share": 0.4,
+}
+
+
+def _assess(**overrides: float) -> dict[str, object]:
+    return ratcheting.ratcheting_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+
+
+def test_ratcheted_pressure() -> None:
+    pressure = ratcheting.ratcheted_pressure_kpa(
+        at_rest_kpa=60.0, cycles=1_000, growth_per_cycle=0.0005
+    )
+    assert pressure == 98.9109
+
+
+def test_acceptable_and_failure_states() -> None:
+    answer = _assess()
+    assert answer["effective_pressure_kpa"] == 59.3465
+    assert answer["state"] == "acceptable"
+    assert _assess(passive_capacity_kpa=50.0)["state"] == "passive_capacity_exceeded"
+    high = _assess(cycles=3_000, relief_share=0.0)
+    assert high["state"] == "pressure_ratcheted_high"
+    low = _assess(displacement_mm=80.0, relief_share=0.1)
+    assert low["state"] == "relief_provision_low"
+
+
+def test_ratcheting_rejects_bad_inputs() -> None:
+    with pytest.raises(ValidationError):
+        _assess(growth_per_cycle=0.5)

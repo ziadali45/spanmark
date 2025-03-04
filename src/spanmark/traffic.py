@@ -7,6 +7,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    DAYS_PER_YEAR,
     parse_date,
     require_choice,
     require_finite_range,
@@ -102,7 +103,7 @@ def count_growth(store: Store, bridge_id: int) -> dict[str, Any]:
     years = (
         parse_date(str(last["counted_on"]), "counted_on")
         - parse_date(str(first["counted_on"]), "counted_on")
-    ).days / 365.25
+    ).days / DAYS_PER_YEAR
     if years <= 0 or int(first["vehicles_per_day"]) == 0:
         return {"bridge_id": bridge_id, "counts": len(rows), "growth_pct": None}
     total = (

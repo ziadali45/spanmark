@@ -134,18 +134,17 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     proof_ratio = float(load) / rated if load is not None else None
     deflection_ratio = float(row["deflection_mm"]) / reach_mm if load is not None else None
     corrosion = float(row["corrosion_pct"]) if load is not None else None
-    if load is None:
-        state = "no_proof"
-    elif corrosion is not None and corrosion > CORROSION_GROUND_PCT:
-        state = "grounded_corrosion"
-    elif proof_ratio is not None and proof_ratio < PROOF_RATIO_MIN:
-        state = "under_proved"
-    elif deflection_ratio is not None and deflection_ratio > DEFLECTION_REACH_RATIO_MAX:
-        state = "excess_deflection"
-    elif age_years > design_life:
-        state = "end_of_life"
-    else:
-        state = "proved"
+    state = first_failure_state(
+        (load is None, "no_proof"),
+        (corrosion is not None and corrosion > CORROSION_GROUND_PCT, "grounded_corrosion"),
+        (proof_ratio is not None and proof_ratio < PROOF_RATIO_MIN, "under_proved"),
+        (
+            deflection_ratio is not None and deflection_ratio > DEFLECTION_REACH_RATIO_MAX,
+            "excess_deflection",
+        ),
+        (age_years > design_life, "end_of_life"),
+        ok_state="proved",
+    )
     assessed = assessed_identity(row, "unit_id", "unit_type")
     assessed.update(
         assessed_fields(

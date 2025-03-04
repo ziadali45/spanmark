@@ -1,0 +1,94 @@
+"""Riprap launch aprons at pier scour countermeasures.
+
+A launch apron stores extra stone at the edge of the
+protected bed so that when scour deepens, rock launches
+down the slope and armours it instead of leaving the
+pier exposed. Screening apron volume against scour
+depth and slope names whether enough stone is waiting
+for the flood that needs it.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from spanmark.validation import first_failure_state, require_positive
+
+# Launched slope the stone must cover, horizontal to
+# vertical, for stable riprap under flow.
+LAUNCH_SLOPE = 2.0
+
+
+def required_apron_volume_m3_per_m(*, scour_depth_m: float, stone_thickness_m: float) -> float:
+    """Stone volume to armour the launched slope per metre.
+
+    The apron must supply a full thickness layer over
+    the slope the scour hole will cut; volume short of
+    that launches thin and unravels from the toe.
+    """
+    depth = require_positive(scour_depth_m, "scour_depth_m", max_value=30.0)
+    thickness = require_positive(stone_thickness_m, "stone_thickness_m", max_value=5.0)
+    slope_length = depth * math.sqrt(1.0 + LAUNCH_SLOPE**2)
+    return round(slope_length * thickness, 4)
+
+
+def apron_assessment(
+    *,
+    scour_depth_m: float,
+    stone_thickness_m: float,
+    apron_volume_m3_per_m: float,
+    apron_width_m: float,
+    stone_size_mm: float,
+    required_stone_mm: float,
+) -> dict[str, Any]:
+    """Screen apron volume, width, and stone size."""
+    provided = require_positive(apron_volume_m3_per_m, "apron_volume_m3_per_m", max_value=1_000.0)
+    width = require_positive(apron_width_m, "apron_width_m", max_value=100.0)
+    stone = require_positive(stone_size_mm, "stone_size_mm", max_value=5_000.0)
+    required_stone = require_positive(required_stone_mm, "required_stone_mm", max_value=5_000.0)
+    required = required_apron_volume_m3_per_m(
+        scour_depth_m=scour_depth_m, stone_thickness_m=stone_thickness_m
+    )
+    state = first_failure_state(
+        (provided < required, "apron_volume_insufficient"),
+        (stone < required_stone, "stone_size_insufficient"),
+        (width < scour_depth_m * LAUNCH_SLOPE, "apron_width_insufficient"),
+        ok_state="acceptable",
+    )
+    return {"required_volume_m3_per_m": required, "state": state}
+
+
+def filter_layer_assessment(
+    *,
+    stone_d15_mm: float,
+    filter_d85_mm: float,
+    base_d85_mm: float,
+    filter_thickness_mm: float,
+    stone_size_mm: float,
+) -> dict[str, Any]:
+    """Screen the granular filter beneath launched stone.
+
+    Without a filter, flow winnows bed material up
+    through the riprap voids and the apron sinks into
+    its own scour hole; the filter must retain the base
+    while draining faster than the base delivers water.
+    """
+    stone = require_positive(stone_d15_mm, "stone_d15_mm", max_value=5_000.0)
+    filter_d85 = require_positive(filter_d85_mm, "filter_d85_mm", max_value=5_000.0)
+    base = require_positive(base_d85_mm, "base_d85_mm", max_value=5_000.0)
+    thickness = require_positive(filter_thickness_mm, "filter_thickness_mm", max_value=5_000.0)
+    size = require_positive(stone_size_mm, "stone_size_mm", max_value=5_000.0)
+    retention = filter_d85 / base
+    permeability = stone / filter_d85
+    state = first_failure_state(
+        (retention > 5.0, "filter_retention_failed"),
+        (permeability < 4.0, "filter_permeability_low"),
+        (thickness < size, "filter_thickness_insufficient"),
+        ok_state="acceptable",
+    )
+    return {
+        "retention_ratio": round(retention, 4),
+        "permeability_ratio": round(permeability, 4),
+        "state": state,
+    }
