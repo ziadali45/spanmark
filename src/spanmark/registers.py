@@ -19,6 +19,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    DAYS_PER_YEAR,
     parse_date,
     require_choice,
     require_code,
@@ -439,4 +440,4 @@ def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
     """
     start = parse_date(str(row[start_field]), start_field)
     day = parse_date(as_of, "as_of")
-    return (day - start).days / 365.25
+    return (day - start).days / DAYS_PER_YEAR

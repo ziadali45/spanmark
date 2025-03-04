@@ -89,29 +89,26 @@ def import_bridges(store: Store, *, actor: str, document: dict[str, Any]) -> int
     imported = 0
     with store.transaction():
         for index, row in enumerate(rows):
-            store.conn.execute("SAVEPOINT import_row")
             try:
-                bridges.create_bridge(
-                    store,
-                    actor=actor,
-                    code=row["code"],
-                    name=row["name"],
-                    route=row["route"],
-                    crossing=row["crossing"],
-                    year_built=row["year_built"],
-                    length_m=row["length_m"],
-                    width_m=row["width_m"],
-                    lanes=row["lanes"],
-                    owner=row["owner"],
-                )
+                with store.savepoint("import_row"):
+                    bridges.create_bridge(
+                        store,
+                        actor=actor,
+                        code=row["code"],
+                        name=row["name"],
+                        route=row["route"],
+                        crossing=row["crossing"],
+                        year_built=row["year_built"],
+                        length_m=row["length_m"],
+                        width_m=row["width_m"],
+                        lanes=row["lanes"],
+                        owner=row["owner"],
+                    )
             except SpanError as exc:
                 # Only domain refusals are re-labelled with the row
                 # position; a programming error propagates as itself
                 # instead of disguising itself as bad user input.
-                store.conn.execute("ROLLBACK TO import_row")
-                store.conn.execute("RELEASE import_row")
                 raise type(exc)(f"bridges[{index}]: {exc}") from None
-            store.conn.execute("RELEASE import_row")
             imported += 1
     return imported
 

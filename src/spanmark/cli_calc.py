@@ -8,46 +8,107 @@ domain modules, so the same screening runs from code or shell.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 from typing import Any
 
 from spanmark import (
+    anchor_test,
     anchorage,
+    anode,
     approach,
+    approach_slab,
+    apron,
     arch,
     barriers,
+    berthing,
+    camber,
+    cantilever,
+    cofferdam,
     collision,
     column,
     concrete,
+    containment,
     corrosion,
     crack,
+    crane_lift,
+    crane_tie,
+    crash_cushion,
+    culvert,
     deflection,
+    deicing,
     distribution,
+    downdrag,
+    drivability,
     durability,
+    earthing,
+    earthworks,
+    elastomeric,
+    erosion,
     expansion,
+    falsework,
+    fish_passage,
     flexure,
+    formwork,
     foundation,
+    frp,
+    gabion,
+    geofoam,
     geometry,
+    geotextile,
+    groundwater,
     grout,
+    guide,
+    gusset,
+    hanger,
     hydraulics,
     ice,
+    inlet,
+    integral,
+    isolation,
+    jacking,
+    launching,
+    liftoff,
     lightning,
+    liquefaction,
+    modular_joint,
     navigation,
+    noise,
+    overlay,
     parapet,
     pedestrian,
+    pile_test,
+    plinth,
+    pounding,
     prestress,
+    pump_station,
+    ratcheting,
     rating_factor,
     response,
+    restrainer,
     retaining,
+    riprap,
+    rockfall,
+    rope_access,
+    saddle,
     scour,
+    seat,
     shear,
+    shuttle,
     slab,
     snow,
     spectrum,
+    stay_vibration,
+    stud_fatigue,
     suspension,
     thermal,
+    utility_pipe,
+    vibration,
     waterproofing,
+    weigh_motion,
+    wildlife,
     wind,
+    work_zone,
 )
 from spanmark.cli import (
     Subparsers,
@@ -59,355 +120,163 @@ from spanmark.cli import (
     forward_calc,
 )
 
-# Leaf name, assessment, input fields in order; flags are the
-# field names dashed, with material/crowd_count handled below.
-_SPECS: tuple[tuple[str, Callable[..., Any], tuple[str, ...]], ...] = (
-    (
-        "wind",
-        wind.wind_assessment,
-        (
-            "design_wind_speed_m_s",
-            "deck_depth_m",
-            "deck_width_m",
-            "drag_coefficient",
-            "natural_frequency_hz",
-            "mass_per_m_kg",
-            "log_decrement",
-            "critical_flutter_speed_m_s",
-        ),
-    ),
-    (
-        "thermal",
-        thermal.thermal_assessment,
-        (
-            "material",
-            "length_m",
-            "min_temperature_c",
-            "max_temperature_c",
-            "installed_at_c",
-            "joint_capacity_mm",
-            "gradient_c",
-            "elastic_modulus_gpa",
-        ),
-    ),
-    (
-        "ice",
-        ice.ice_assessment,
-        (
-            "pier_width_m",
-            "ice_thickness_m",
-            "nose_factor",
-            "pier_capacity_kn",
-            "abrasion_depth_mm",
-            "concrete_strength_mpa",
-            "water_level_range_m",
-        ),
-    ),
-    (
-        "navigation",
-        navigation.navigation_assessment,
-        (
-            "soffit_elevation_m",
-            "highest_water_level_m",
-            "vessel_air_draft_m",
-            "channel_width_m",
-            "vessel_beam_m",
-            "vessel_tonnes",
-            "transit_speed_m_s",
-            "pier_capacity_mn",
-            "stopping_distance_m",
-        ),
-    ),
-    (
-        "pedestrian",
-        pedestrian.pedestrian_assessment,
-        (
-            "vertical_frequency_hz",
-            "lateral_frequency_hz",
-            "deck_mass_kg",
-            "crowd_count",
-            "damping_ratio",
-        ),
-    ),
-    (
-        "seismic",
-        response.seismic_assessment,
-        (
-            "peak_ground_acceleration_g",
-            "period_s",
-            "soil_factor",
-            "seismic_weight_kn",
-            "yield_displacement_mm",
-            "seat_width_mm",
-        ),
-    ),
-    (
-        "freeboard",
-        hydraulics.freeboard_assessment,
-        (
-            "soffit_elevation_m",
-            "design_flood_elevation_m",
-            "approach_velocity_m_s",
-            "pier_area_m2",
-            "debris_area_m2",
-            "waterway_area_m2",
-        ),
-    ),
-    (
-        "durability",
-        durability.remaining_initiation_life,
-        (
-            "cover_mm",
-            "carbonation_depth_mm",
-            "age_years",
-            "surface_chloride_pct",
-            "diffusion_mm2_year",
-        ),
-    ),
-    (
-        "prestress",
-        prestress.prestress_assessment,
-        (
-            "jacking_stress_mpa",
-            "distance_m",
-            "angle_change_rad",
-            "slip_mm",
-            "concrete_stress_mpa",
-            "concrete_modulus_gpa",
-            "creep_coefficient",
-            "shrinkage_microstrain",
-            "relaxation_pct",
-        ),
-    ),
-    (
-        "geometry",
-        geometry.geometry_assessment,
-        (
-            "speed_kmh",
-            "grade_pct",
-            "crest_length_m",
-            "grade_change_pct",
-            "curve_radius_available_m",
-            "superelevation_pct",
-            "friction",
-        ),
-    ),
-    (
-        "lightning",
-        lightning.lightning_assessment,
-        (
-            "length_m",
-            "width_m",
-            "height_m",
-            "ground_flash_density_per_km2",
-            "soil_resistivity_ohm_m",
-            "rod_length_m",
-            "rod_diameter_m",
-            "rod_count",
-        ),
-    ),
-    (
-        "collision",
-        collision.collision_assessment,
-        (
-            "vehicle_mass_kg",
-            "speed_kmh",
-            "angle_deg",
-            "installed_containment",
-            "pier_capacity_kn",
-            "crush_distance_m",
-        ),
-    ),
-    (
-        "corrosion",
-        corrosion.corrosion_assessment,
-        (
-            "original_thickness_mm",
-            "minimum_thickness_mm",
-            "environment",
-            "years_exposed",
-            "faces_exposed",
-        ),
-    ),
-    (
-        "concrete",
-        concrete.striking_assessment,
-        (
-            "characteristic_strength_mpa",
-            "required_strength_mpa",
-            "temperature_c",
-            "days_cured",
-        ),
-    ),
-    (
-        "snow",
-        snow.winter_assessment,
-        (
-            "snow_depth_m",
-            "deck_area_m2",
-            "ice_thickness_mm",
-            "temperature_c",
-            "salt_stock_kg",
-        ),
-    ),
-    (
-        "spectrum",
-        spectrum.pier_demand_assessment,
-        ("period_s", "peak_ground_g", "pier_mass_t", "seat_width_mm"),
-    ),
-    (
-        "waterproofing",
-        waterproofing.membrane_remaining_life_years,
-        ("membrane_class", "age_years", "lap_defects_per_100m"),
-    ),
-    (
-        "rating",
-        rating_factor.posting_assessment,
-        ("capacity_knm", "dead_load_knm", "live_load_knm", "vehicle_weight_t"),
-    ),
-    (
-        "slab",
-        slab.wheel_load_assessment,
-        (
-            "wheel_load_kn",
-            "slab_thickness_mm",
-            "concrete_strength_mpa",
-            "contact_width_mm",
-            "contact_length_mm",
-        ),
-    ),
-    (
-        "arch",
-        arch.arch_assessment,
-        ("span_m", "rise_m", "uniform_load_kn_per_m", "abutment_resistance_kn"),
-    ),
-    (
-        "suspension",
-        suspension.cable_assessment,
-        ("span_m", "sag_m", "uniform_load_kn_per_m", "breaking_strength_kn"),
-    ),
-    (
-        "foundation",
-        foundation.foundation_assessment,
-        (
-            "vertical_load_kn",
-            "footing_length_m",
-            "footing_width_m",
-            "allowable_pressure_kpa",
-            "eccentricity_m",
-        ),
-    ),
-    (
-        "scour",
-        scour.foundation_scour_assessment,
-        ("pier_width_m", "flow_depth_m", "velocity_m_s", "foundation_depth_m"),
-    ),
-    (
-        "retaining",
-        retaining.wall_stability_assessment,
-        (
-            "wall_height_m",
-            "soil_unit_weight_kn_m3",
-            "friction_angle_deg",
-            "wall_weight_kn_per_m",
-            "base_width_m",
-            "base_friction_coefficient",
-            "surcharge_kpa",
-        ),
-    ),
-    (
-        "approach",
-        approach.approach_step_assessment,
-        ("fill_settlement_mm", "slab_length_m", "speed_kmh"),
-    ),
-    (
-        "expansion",
-        expansion.joint_capacity_assessment,
-        (
-            "deck_length_m",
-            "temperature_range_c",
-            "shrinkage_microstrain",
-            "creep_microstrain",
-            "joint_capacity_mm",
-        ),
-    ),
-    (
-        "grout",
-        grout.grout_take_assessment,
-        ("duct_diameter_mm", "duct_length_m", "strand_area_mm2", "grout_pumped_litres"),
-    ),
-    (
-        "anchorage",
-        anchorage.anchorage_assessment,
-        (
-            "cable_force_kn",
-            "plate_area_mm2",
-            "plate_width_mm",
-            "section_width_mm",
-            "concrete_strength_mpa",
-        ),
-    ),
-    (
-        "parapet",
-        parapet.parapet_assessment,
-        ("use", "height_m", "largest_opening_mm", "horizontal_rails"),
-    ),
-    (
-        "crack",
-        crack.crack_assessment,
-        ("exposure", "steel_stress_mpa", "cover_mm", "bar_spacing_mm", "bar_diameter_mm"),
-    ),
-    (
-        "shear",
-        shear.shear_assessment,
-        (
-            "shear_kn",
-            "width_mm",
-            "effective_depth_mm",
-            "concrete_strength_mpa",
-            "link_area_mm2",
-            "link_spacing_mm",
-        ),
-    ),
-    (
-        "flexure",
-        flexure.flexure_assessment,
-        (
-            "moment_knm",
-            "steel_area_mm2",
-            "steel_yield_mpa",
-            "effective_depth_mm",
-            "width_mm",
-            "concrete_strength_mpa",
-        ),
-    ),
-    (
-        "column",
-        column.column_assessment,
-        (
-            "axial_load_kn",
-            "concrete_area_mm2",
-            "concrete_strength_mpa",
-            "steel_area_mm2",
-            "effective_length_m",
-            "radius_of_gyration_m",
-        ),
-    ),
-    (
-        "deflection",
-        deflection.deflection_assessment,
-        ("load_kn_per_m", "span_m", "modulus_gpa", "second_moment_m4"),
-    ),
-    (
-        "distribution",
-        distribution.distribution_assessment,
-        ("axle_load_kn", "girder_spacing_m", "span_m", "lanes_loaded", "girder_capacity_kn"),
-    ),
+
+def _fields(function: Callable[..., Any], *also_required: str) -> tuple[str, ...]:
+    """Input fields of an assessment, from its own signature.
+
+    Required parameters become required flags in signature
+    order; a defaulted parameter joins them only when named
+    in also_required, where the CLI has always asked for it
+    explicitly. The signature is the single statement of the
+    inputs, so parser and forward cannot drift apart.
+    """
+    return tuple(
+        parameter.name
+        for parameter in inspect.signature(function).parameters.values()
+        if parameter.default is inspect.Parameter.empty or parameter.name in also_required
+    )
+
+
+# Leaf name and assessment; input fields derive from the
+# signature at registration, flags are the field names
+# dashed, with choice/int fields handled below. A defaulted
+# parameter the CLI has always asked for explicitly is
+# named in _ALSO_REQUIRED.
+_SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
+    ("wind", wind.wind_assessment),
+    ("thermal", thermal.thermal_assessment),
+    ("ice", ice.ice_assessment),
+    ("navigation", navigation.navigation_assessment),
+    ("pedestrian", pedestrian.pedestrian_assessment),
+    ("seismic", response.seismic_assessment),
+    ("freeboard", hydraulics.freeboard_assessment),
+    ("durability", durability.remaining_initiation_life),
+    ("prestress", prestress.prestress_assessment),
+    ("geometry", geometry.geometry_assessment),
+    ("lightning", lightning.lightning_assessment),
+    ("collision", collision.collision_assessment),
+    ("corrosion", corrosion.corrosion_assessment),
+    ("concrete", concrete.striking_assessment),
+    ("snow", snow.winter_assessment),
+    ("spectrum", spectrum.pier_demand_assessment),
+    ("waterproofing", waterproofing.membrane_remaining_life_years),
+    ("rating", rating_factor.posting_assessment),
+    ("slab", slab.wheel_load_assessment),
+    ("arch", arch.arch_assessment),
+    ("suspension", suspension.cable_assessment),
+    ("foundation", foundation.foundation_assessment),
+    ("scour", scour.foundation_scour_assessment),
+    ("retaining", retaining.wall_stability_assessment),
+    ("approach", approach.approach_step_assessment),
+    ("expansion", expansion.joint_capacity_assessment),
+    ("grout", grout.grout_take_assessment),
+    ("anchorage", anchorage.anchorage_assessment),
+    ("parapet", parapet.parapet_assessment),
+    ("crack", crack.crack_assessment),
+    ("shear", shear.shear_assessment),
+    ("flexure", flexure.flexure_assessment),
+    ("column", column.column_assessment),
+    ("deflection", deflection.deflection_assessment),
+    ("distribution", distribution.distribution_assessment),
+    ("earthworks", earthworks.embankment_assessment),
+    ("groundwater", groundwater.buoyancy_assessment),
+    ("rockfall", rockfall.fence_assessment),
+    ("erosion", erosion.degradation_assessment),
+    ("culvert", culvert.culvert_assessment),
+    ("elastomeric", elastomeric.elastomeric_assessment),
+    ("seat", seat.seat_assessment),
+    ("falsework", falsework.falsework_assessment),
+    ("jacking", jacking.jacking_assessment),
+    ("camber", camber.camber_assessment),
+    ("launching", launching.launching_assessment),
+    ("cofferdam", cofferdam.cofferdam_assessment),
+    ("downdrag", downdrag.downdrag_assessment),
+    ("stay-vibration", stay_vibration.stay_vibration_assessment),
+    ("pile-test", pile_test.pile_test_assessment),
+    ("integral", integral.integral_assessment),
+    ("riprap", riprap.riprap_assessment),
+    ("frp", frp.frp_assessment),
+    ("noise", noise.noise_assessment),
+    ("overlay", overlay.overlay_assessment),
+    ("gusset", gusset.gusset_assessment),
+    ("shuttle", shuttle.shuttle_assessment),
+    ("inlet", inlet.inlet_assessment),
+    ("modular-joint", modular_joint.modular_joint_assessment),
+    ("isolation", isolation.isolation_assessment),
+    ("berthing", berthing.berthing_assessment),
+    ("crane-lift", crane_lift.crane_lift_assessment),
+    ("cantilever", cantilever.cantilever_assessment),
+    ("anchor-test", anchor_test.anchor_test_assessment),
+    ("deicing", deicing.deicing_assessment),
+    ("utility-pipe", utility_pipe.utility_pipe_assessment),
+    ("fish-passage", fish_passage.fish_passage_assessment),
+    ("weigh-motion", weigh_motion.weigh_motion_assessment),
+    ("crash-cushion", crash_cushion.crash_cushion_assessment),
+    ("work-zone", work_zone.work_zone_assessment),
+    ("pump-station", pump_station.pump_station_assessment),
+    ("formwork", formwork.formwork_assessment),
+    ("gabion", gabion.gabion_assessment),
+    ("geotextile", geotextile.geotextile_assessment),
+    ("liquefaction", liquefaction.liquefaction_assessment),
+    ("restrainer", restrainer.restrainer_assessment),
+    ("stud-fatigue", stud_fatigue.stud_fatigue_assessment),
+    ("liftoff", liftoff.liftoff_assessment),
+    ("pounding", pounding.pounding_assessment),
+    ("geofoam", geofoam.geofoam_assessment),
+    ("wildlife", wildlife.wildlife_assessment),
+    ("earthing", earthing.earthing_assessment),
+    ("vibration", vibration.vibration_assessment),
+    ("rope-access", rope_access.rope_access_assessment),
+    ("containment", containment.containment_assessment),
+    ("hanger", hanger.hanger_assessment),
+    ("drivability", drivability.drivability_assessment),
+    ("approach-slab", approach_slab.approach_slab_assessment),
+    ("apron", apron.apron_assessment),
+    ("plinth", plinth.plinth_assessment),
+    ("saddle", saddle.saddle_assessment),
+    ("ratcheting", ratcheting.ratcheting_assessment),
+    ("crane-tie", crane_tie.crane_tie_assessment),
+    ("anode", anode.anode_assessment),
+    ("guide", guide.guide_assessment),
+    ("anchor-bolt", plinth.anchor_bolt_assessment),
+    ("seismic-stop", guide.seismic_stop_assessment),
+    ("filter-layer", apron.filter_layer_assessment),
+    ("deviator", saddle.deviator_assessment),
+    ("down-conductor", earthing.down_conductor_assessment),
+    ("fresh-concrete", vibration.fresh_concrete_assessment),
+    ("blast-vent", containment.blast_vent_assessment),
+    ("clearance", rope_access.clearance_assessment),
+    ("fence", wildlife.fence_assessment),
+    ("sliding", geofoam.sliding_assessment),
+    ("bumper", pounding.bumper_assessment),
+    ("restress", liftoff.restress_assessment),
+    ("recentering", isolation.recentering_assessment),
+    ("fender-panel", berthing.fender_panel_assessment),
+    ("tandem-lift", crane_lift.tandem_lift_assessment),
+    ("closure", cantilever.closure_assessment),
+    ("lateral-guide", launching.lateral_guide_assessment),
+    ("dewatering", cofferdam.dewatering_assessment),
+    ("slip-layer", downdrag.slip_layer_assessment),
+    ("damper", stay_vibration.damper_assessment),
+    ("integrity", pile_test.integrity_assessment),
+    ("ratcheting-soil", integral.ratcheting_soil_assessment),
+    ("grouted", riprap.grouted_assessment),
+    ("frp-fire", frp.fire_assessment),
+    ("barrier-wind", noise.barrier_wind_assessment),
+    ("preparation", overlay.preparation_assessment),
+    ("block-shear", gusset.block_shear_assessment),
 )
 
+_ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
+    "corrosion": ("faces_exposed",),
+    "foundation": ("eccentricity_m",),
+    "retaining": ("surcharge_kpa",),
+}
 
-# Fields whose value is a choice from a domain table, and
-# fields counted in whole units; everything else is a float.
+
+# Fields whose value is a choice from a domain table;
+# whole-unit fields are read from the assessment's own
+# int annotations, and everything else is a float.
 _CHOICE_FIELDS = {
     "material": tuple(thermal.EXPANSION_PER_C),
     "installed_containment": barriers.CONTAINMENT,
@@ -416,22 +285,31 @@ _CHOICE_FIELDS = {
     "use": tuple(parapet.MINIMUM_HEIGHT_M),
     "exposure": tuple(crack.CRACK_LIMIT_MM),
 }
-_INT_FIELDS = ("crowd_count", "rod_count", "faces_exposed", "horizontal_rails", "lanes_loaded")
+
+
+def _int_fields(function: Callable[..., Any]) -> frozenset[str]:
+    """Parameters the assessment itself counts in whole units."""
+    return frozenset(
+        parameter.name
+        for parameter in inspect.signature(function).parameters.values()
+        if parameter.annotation == "int"
+    )
 
 
 def add_calc_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "calc")
-    for name, _function, fields in _SPECS:
+    for name, function in _SPECS:
         leaf = _leaf(group, name, f"calc_{name}")
-        for field in fields:
+        int_fields = _int_fields(function)
+        for field in _fields(function, *_ALSO_REQUIRED.get(name, ())):
             flag = "--" + field.replace("_", "-")
             if field in _CHOICE_FIELDS:
                 _choice(leaf, flag, _CHOICE_FIELDS[field], required=True)
-            elif field in _INT_FIELDS:
+            elif field in int_fields:
                 _required_int(leaf, flag)
             else:
                 _required_float(leaf, flag)
 
 
-for _name, _function, _fields in _SPECS:
-    forward_calc(f"calc_{_name}", _function, *_fields)
+for _name, _function in _SPECS:
+    forward_calc(f"calc_{_name}", _function, *_fields(_function, *_ALSO_REQUIRED.get(_name, ())))

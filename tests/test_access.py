@@ -7,10 +7,9 @@ from typing import Any
 import pytest
 
 from spanmark import access
-from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from tests.conftest import ACTOR, make_bridge
+from tests.conftest import ACTOR, make_bridge, run_cli_fields
 
 
 def _unit(store: Store, bridge_id: int, **overrides: Any) -> dict[str, Any]:
@@ -115,79 +114,61 @@ def test_register_validation_and_retirement(store: Store) -> None:
 
 def test_access_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-
-    def run(*argv: str) -> int:
-        return main(["--db", str(db), "--actor", ACTOR, "--json", *argv])
-
-    bridge_argv = (
-        "bridge",
-        "add",
-        "--code",
-        "BR-001",
-        "--name",
-        "River",
-        "--route",
-        "R9",
-        "--crossing",
-        "River A",
-        "--year-built",
-        "1985",
-        "--length-m",
-        "120",
-        "--width-m",
-        "11",
-        "--lanes",
-        "2",
-        "--owner",
-        "County",
+    assert (
+        run_cli_fields(
+            db,
+            "bridge",
+            "add",
+            code="BR-001",
+            name="River",
+            route="R9",
+            crossing="River A",
+            year_built=1985,
+            length_m=120,
+            width_m=11,
+            lanes=2,
+            owner="County",
+        )
+        == 0
     )
-    assert run(*bridge_argv) == 0
     capsys.readouterr()
-    add_argv = (
-        "access",
-        "add",
-        "1",
-        "--code",
-        "AU-1",
-        "--location",
-        "north fascia rail",
-        "--unit-type",
-        "underbridge_unit",
-        "--rated-load-kg",
-        "500",
-        "--reach-m",
-        "20",
-        "--design-life-years",
-        "25",
-        "--renewal-cost",
-        "450000",
-        "--installed-on",
-        "2020-01-01",
-        "--condition",
-        "7",
+    assert (
+        run_cli_fields(
+            db,
+            "access",
+            "add",
+            "1",
+            code="AU-1",
+            location="north fascia rail",
+            unit_type="underbridge_unit",
+            rated_load_kg=500,
+            reach_m=20,
+            design_life_years=25,
+            renewal_cost=450000,
+            installed_on="2020-01-01",
+            condition=7,
+        )
+        == 0
     )
-    assert run(*add_argv) == 0
     capsys.readouterr()
-    reading_argv = (
-        "access",
-        "reading",
-        "1",
-        "--measured-on",
-        "2025-12-01",
-        "--load-test-kg",
-        "400",
-        "--deflection-mm",
-        "120",
-        "--corrosion-pct",
-        "3",
-        "--measured-by",
-        "sam",
+    assert (
+        run_cli_fields(
+            db,
+            "access",
+            "reading",
+            "1",
+            measured_on="2025-12-01",
+            load_test_kg=400,
+            deflection_mm=120,
+            corrosion_pct=3,
+            measured_by="sam",
+        )
+        == 0
     )
-    assert run(*reading_argv) == 0
     capsys.readouterr()
-    assert run("access", "assess", "1", "--as-of", "2026-01-01") == 0
+    assert run_cli_fields(db, "access", "assess", "1", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["state"] == "under_proved"
-    assert run("access", "programme", "--as-of", "2026-01-01") == 0
+    assert run_cli_fields(db, "access", "programme", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["units_due"] == 1
 
 

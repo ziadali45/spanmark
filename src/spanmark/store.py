@@ -170,6 +170,28 @@ class Store:
         finally:
             self._depth = 0
 
+    @contextmanager
+    def savepoint(self, name: str) -> Iterator[None]:
+        """One recoverable step inside a transaction.
+
+        Callers name the step; the SQL stays here so the
+        connection never leaks into domain modules. On a
+        domain refusal the step rolls back and the error
+        propagates for the caller to re-label.
+        """
+        if not _COLUMN.match(name):
+            raise ValidationError(f"unknown savepoint: {name}")
+        identifier = name
+        self.conn.execute(f"SAVEPOINT {identifier}")
+        try:
+            yield
+        except BaseException:
+            self.conn.execute(f"ROLLBACK TO {identifier}")
+            self.conn.execute(f"RELEASE {identifier}")
+            raise
+        else:
+            self.conn.execute(f"RELEASE {identifier}")
+
     def close(self) -> None:
         self.conn.close()
 

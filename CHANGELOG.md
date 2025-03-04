@@ -5,6 +5,32 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.9.0] - 2024-12-27
+
+### Added
+
+- Earthworks slope and compaction, groundwater uplift,
+  flotation and drawdown, rockfall catch-fence, erosion
+  degradation, and culvert inlet/outlet screening
+  calculations.
+- Further screening calculations across erection, seismic,
+  foundations, hydraulics, and operations: elastomeric pads,
+  falsework, jacking, launching, cofferdams, downdrag, stay
+  vibration, pile and anchor testing, isolation, berthing,
+  crane lifts, cantilever erection, deicing, utility pipes,
+  fish passage, weigh-in-motion, crash cushions, work zones,
+  pump stations, formwork, gabions, geotextiles,
+  liquefaction, restrainers, stud fatigue, tendon lift-off,
+  pounding, geofoam, wildlife crossings, earthing,
+  construction vibration, rope access, containment, bearing
+  anchor bolts, seismic stops, apron filter layers, tendon
+  deviators, lightning down conductors, fresh-concrete
+  vibration, blast venting, fall clearance, wildlife
+  fencing, geofoam sliding, pounding bumpers, tendon
+  re-stressing, isolator recentering, fender panels,
+  tandem lifts, closure pours, launch guides, and
+  cofferdam dewatering.
+
 ## [0.8.0] - 2024-12-27
 
 ### Added

@@ -25,6 +25,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    DAYS_PER_YEAR,
     first_failure_state,
     parse_date,
     require_choice,
@@ -166,7 +167,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         distortion = 1.0 / float(one_in_n) if one_in_n is not None else 0.0
         first_on = parse_date(str(row["first_on"]), "measured_on")
         latest_on = parse_date(str(row["reading_on"]), "measured_on")
-        years = (latest_on - first_on).days / 365.25
+        years = (latest_on - first_on).days / DAYS_PER_YEAR
         if years > 0:
             moved_mm = (float(row["first_elevation_m"]) - float(elevation)) * 1000.0
             rate_mm_year = moved_mm / years

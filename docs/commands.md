@@ -53,14 +53,10 @@ conflict, invalid state), 2 unusable input or environment.
 - `analytics recurrence|estimates|condition-trend|ageing|closure-impact`.
 - `report summary|condition|health|audit`.
 - `calc <name>` — screening calculations over stated inputs, not
-  stored rows: wind, thermal, ice, navigation, pedestrian,
-  seismic, freeboard, durability, prestress, geometry, lightning,
-  collision, corrosion, concrete, snow, spectrum, waterproofing,
-  rating, slab, arch, suspension, foundation, scour, retaining,
-  approach, expansion, grout, anchorage, parapet, crack,
-  shear, flexure, column, deflection, and distribution.
-  Each states its factors and names the binding failure
-  mode; calculations never mutate the registers they screen.
+  stored rows, grouped by structure, foundations, hydraulics,
+  seismic, erection, and operations. Run `calc --help` for the
+  current leaf list; each states its factors and names the
+  binding failure mode.
 
 ## Component registers
 

@@ -8,7 +8,10 @@ One SQLite database, one CLI, no server to run.
 
 ## Install
 
-Requires Python 3.10 or newer.
+Requires Python 3.10 or newer; CI tests 3.10, 3.11, and
+3.12, and `uv.lock` is resolved against that range, so
+`pip install -e .` reproduces the tested dependency set
+on any of them.
 
 ```bash
 pip install -e .
@@ -98,7 +101,7 @@ spanmark --db bridges.db report health 1
 | `lighting` | deck lighting lux surveys, uniformity, outages, relamp programme |
 | `dehumidification` | enclosed-space humidity against target, corrosion risk, plant renewal |
 | `access` | underbridge unit proof load, deflection, corrosion grounding, renewal |
-| `calc` | screening calculations: wind, thermal, ice, navigation, pedestrian, seismic, freeboard, durability, prestress, geometry, lightning, collision, corrosion, concrete, snow, spectrum, waterproofing, rating, slab, arch, suspension, foundation, scour, retaining, approach, expansion, grout, anchorage, parapet, crack, shear, flexure, column, deflection, distribution |
+| `calc` | screening calculations over stated inputs, each naming its binding failure mode; run `calc --help` for the leaf list |
 
 Run `spanmark <group> <command> --help` for exact flags.
 

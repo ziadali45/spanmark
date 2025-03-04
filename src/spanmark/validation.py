@@ -21,6 +21,11 @@ _CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 # wind, water, road, and seismic arithmetic cannot drift apart.
 GRAVITY_M_S2 = 9.81
 
+# Mean year length for life, rate, and ageing arithmetic;
+# one definition so every register ages at the same speed.
+DAYS_PER_YEAR = 365.25
+HOURS_PER_YEAR = DAYS_PER_YEAR * 24.0
+
 
 def require_text(value: str, field: str, *, max_length: int = 200) -> str:
     text = value.strip()
@@ -73,6 +78,15 @@ def require_int_range(value: int, field: str, low: int, high: int) -> int:
     return value
 
 
+def require_count(value: int, field: str, *, max_count: int, min_count: int = 1) -> int:
+    """A whole-unit count: legs, rods, passes, cycles.
+
+    Fractional counts are caller errors, not measurements;
+    one definition so every screening rejects them alike.
+    """
+    return require_int_range(value, field, min_count, max_count)
+
+
 def require_positive(value: float, field: str, *, max_value: float = 1_000_000.0) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValidationError(f"{field} must be a number")
@@ -116,12 +130,6 @@ def require_cents(value: int, field: str, *, allow_zero: bool = True) -> int:
         bound = "non-negative" if allow_zero else "positive"
         raise ValidationError(f"{field} must be {bound} integer cents")
     return value
-
-
-def format_cents(cents: int) -> str:
-    sign = "-" if cents < 0 else ""
-    absolute = abs(cents)
-    return f"{sign}{absolute // 100}.{absolute % 100:02d}"
 
 
 def add_months(start: date, months: int) -> date:
@@ -260,6 +268,44 @@ def kmh_to_m_s(speed_kmh: float) -> float:
 def circle_area(diameter: float) -> float:
     """Area of a circle from its diameter, in square units."""
     return math.pi * diameter**2 / 4.0
+
+
+def bend_resultant(force: float, angle_deg: float) -> float:
+    """Resultant of two equal forces meeting at a bend angle.
+
+    Pressure thrust at a pipe bend and rope load over an
+    edge are the same vector sum; one definition so both
+    screens resolve the angle alike.
+    """
+    return 2.0 * force * math.sin(math.radians(angle_deg / 2.0))
+
+
+def natural_period_s(*, mass_tonnes: float, stiffness_kn_per_m: float) -> float:
+    """Period of a mass on a spring, tonnes and kN/m cancelling.
+
+    Isolation bearings and seismic response share the same
+    oscillator; one definition so both screens agree on
+    the period they are arguing about.
+    """
+    mass = require_positive(mass_tonnes, "mass_tonnes", max_value=1_000_000.0)
+    stiffness = require_positive(stiffness_kn_per_m, "stiffness_kn_per_m", max_value=10_000_000.0)
+    return 2.0 * math.pi * math.sqrt(mass / stiffness)
+
+
+def elastic_extension_mm(
+    *, force_kn: float, length_m: float, area_mm2: float, modulus_gpa: float
+) -> float:
+    """Axial elastic stretch of a bar, strand, or tendon.
+
+    Anchor free lengths and prestressing tendons obey the
+    same Hooke's-law arithmetic; one definition so proof
+    tests and lift-off checks measure stretch alike.
+    """
+    force = require_positive(force_kn, "force_kn", max_value=100_000.0)
+    length = require_positive(length_m, "length_m", max_value=500.0)
+    area = require_positive(area_mm2, "area_mm2", max_value=100_000.0)
+    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+    return round(force * 1_000.0 * length * 1_000.0 / (area * modulus * 1_000.0), 4)
 
 
 def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:

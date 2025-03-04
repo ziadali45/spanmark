@@ -34,6 +34,7 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    DAYS_PER_YEAR,
     first_failure_state,
     parse_date,
     require_choice,
@@ -163,7 +164,7 @@ def _crack_growth(
     if points[-1][0] < trends.MIN_SPAN_DAYS:
         return None, None
     slope, intercept, _rmse = trends.least_squares(points)
-    growth_per_year = slope * 365.25
+    growth_per_year = slope * DAYS_PER_YEAR
     if growth_per_year <= 0:
         return round(growth_per_year, 4), None
     fitted_latest = intercept + slope * points[-1][0]
@@ -176,7 +177,7 @@ def _assess(detail: dict[str, Any], readings: list[dict[str, Any]], as_of: str) 
     stress = float(detail["stress_range_mpa"])
     cycles = int(detail["cycles_per_year"])
     installed = parse_date(str(detail["installed_on"]), "installed_on")
-    age_years = max((parse_date(as_of, "as_of") - installed).days, 0) / 365.25
+    age_years = max((parse_date(as_of, "as_of") - installed).days, 0) / DAYS_PER_YEAR
     allowable = allowable_cycles(category, stress)
     if allowable is None:
         damage = 0.0
