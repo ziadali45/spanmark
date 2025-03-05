@@ -94,3 +94,36 @@ def inlet_assessment(
         "spread_width_m": spread,
         "state": state,
     }
+
+
+def clogging_assessment(
+    *,
+    design_capacity_l_s: float,
+    blockage_share: float,
+    arriving_flow_l_s: float,
+    ponding_depth_mm: float,
+    kerb_height_mm: float,
+    cleaning_interval_months: float,
+) -> dict[str, Any]:
+    """Screen inlet clogging between cleaning visits.
+
+    Leaves and grit halve grate capacity long before
+    anyone notices; design that assumes a clean grate
+    ponds across the lane in the first autumn storm.
+    """
+    capacity = require_positive(design_capacity_l_s, "design_capacity_l_s", max_value=10_000.0)
+    blockage = require_finite_range(blockage_share, "blockage_share", 0.0, 1.0)
+    arriving = require_positive(arriving_flow_l_s, "arriving_flow_l_s", max_value=10_000.0)
+    ponding = require_finite_range(ponding_depth_mm, "ponding_depth_mm", 0.0, 1_000.0)
+    kerb = require_positive(kerb_height_mm, "kerb_height_mm", max_value=1_000.0)
+    interval = require_positive(
+        cleaning_interval_months, "cleaning_interval_months", max_value=120.0
+    )
+    effective = capacity * (1.0 - blockage)
+    state = first_failure_state(
+        (ponding > kerb, "ponding_overtops_kerb"),
+        (effective < arriving, "clogged_capacity_insufficient"),
+        (interval > 12.0 and blockage > 0.3, "cleaning_interval_excessive"),
+        ok_state="acceptable",
+    )
+    return {"effective_capacity_l_s": round(effective, 4), "state": state}
