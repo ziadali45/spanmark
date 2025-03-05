@@ -1722,3 +1722,17 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["block_shear_capacity_kn"] == 2258.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "convoy",
+        shuttle_length_m=800,
+        convoy_speed_kmh=20,
+        vehicles_per_convoy=25,
+        headway_s=3,
+        cycle_s=600,
+        demand_veh_h=100,
+        escort_count=1,
+    )
+    assert answer["capacity_veh_h"] == 150.0
+    assert answer["state"] == "acceptable"
