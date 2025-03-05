@@ -44,3 +44,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_inlet_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(runoff_coefficient=2.0)
+
+
+_CLOG = {
+    "design_capacity_l_s": 80.0,
+    "blockage_share": 0.25,
+    "arriving_flow_l_s": 50.0,
+    "ponding_depth_mm": 60.0,
+    "kerb_height_mm": 125.0,
+    "cleaning_interval_months": 6.0,
+}
+
+
+def _clog(**overrides: float) -> dict[str, object]:
+    return inlet.clogging_assessment(**{**_CLOG, **overrides})  # type: ignore[arg-type]
+
+
+def test_clogging_states() -> None:
+    answer = _clog()
+    assert answer["effective_capacity_l_s"] == 60.0
+    assert answer["state"] == "acceptable"
+    assert _clog(ponding_depth_mm=150.0)["state"] == "ponding_overtops_kerb"
+    assert _clog(blockage_share=0.5)["state"] == "clogged_capacity_insufficient"
+    stale = _clog(cleaning_interval_months=18.0, blockage_share=0.35, arriving_flow_l_s=40.0)
+    assert stale["state"] == "cleaning_interval_excessive"
+    with pytest.raises(ValidationError):
+        _clog(blockage_share=1.5)
