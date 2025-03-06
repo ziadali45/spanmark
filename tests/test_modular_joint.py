@@ -43,3 +43,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_modular_joint_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(gap_count=0)
+
+
+_PLOUGH = {
+    "beam_height_above_deck_mm": 3.0,
+    "plough_speed_kmh": 30.0,
+    "impact_capacity_kn": 200.0,
+    "blade_mass_kg": 400.0,
+    "spring_rate_kn_mm": 1.0,
+    "deflection_mm": 100.0,
+}
+
+
+def _plough(**overrides: float) -> dict[str, object]:
+    return modular_joint.plough_assessment(**{**_PLOUGH, **overrides})  # type: ignore[arg-type]
+
+
+def test_plough_states() -> None:
+    answer = _plough()
+    assert answer["trip_force_kn"] == 100.0
+    assert answer["state"] == "acceptable"
+    assert _plough(beam_height_above_deck_mm=25.0)["state"] == "beam_proud_of_deck"
+    assert _plough(spring_rate_kn_mm=3.0)["state"] == "trip_force_exceeds_capacity"
+    fast = _plough(plough_speed_kmh=80.0, blade_mass_kg=2_000.0)
+    assert fast["state"] == "impact_energy_excessive"
+    with pytest.raises(ValidationError):
+        _plough(beam_height_above_deck_mm=200.0)
