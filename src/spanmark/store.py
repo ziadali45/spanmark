@@ -192,6 +192,19 @@ class Store:
         else:
             self.conn.execute(f"RELEASE {identifier}")
 
+    def backup_to(self, target: Path) -> None:
+        """Copy the live database to a new file, atomically.
+
+        SQLite's online backup reads a consistent snapshot
+        even while WAL holds uncheckpointed pages; the
+        connection stays behind this boundary.
+        """
+        replica = sqlite3.connect(str(target))
+        try:
+            self.conn.backup(replica)
+        finally:
+            replica.close()
+
     def close(self) -> None:
         self.conn.close()
 
