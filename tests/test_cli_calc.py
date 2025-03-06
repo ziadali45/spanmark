@@ -1749,3 +1749,16 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     assert answer["effective_capacity_l_s"] == 60.0
     assert answer["state"] == "acceptable"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "plough",
+        beam_height_above_deck_mm=3,
+        plough_speed_kmh=30,
+        impact_capacity_kn=200,
+        blade_mass_kg=400,
+        spring_rate_kn_mm=1,
+        deflection_mm=100,
+    )
+    assert answer["trip_force_kn"] == 100.0
+    assert answer["state"] == "acceptable"
