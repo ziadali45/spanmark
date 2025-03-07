@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import overlay
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "shrinkage_microstrain": 200.0,
@@ -19,8 +20,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return overlay.overlay_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, overlay.overlay_assessment)
 
 
 def test_shrinkage_and_thermal_shear() -> None:
