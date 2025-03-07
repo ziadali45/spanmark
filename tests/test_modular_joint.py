@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import modular_joint
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "total_movement_mm": 240.0,
@@ -19,8 +20,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return modular_joint.modular_joint_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, modular_joint.modular_joint_assessment)
 
 
 def test_movement_per_gap_and_gland_strain() -> None:

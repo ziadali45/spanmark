@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import gusset
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "diagonal_force_kn": 4_000.0,
@@ -19,8 +20,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return gusset.gusset_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, gusset.gusset_assessment)
 
 
 def test_whitmore_width_and_buckling_stress() -> None:

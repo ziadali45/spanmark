@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import shuttle
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "shuttle_length_m": 200.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return shuttle.shuttle_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, shuttle.shuttle_assessment)
 
 
 def test_clearance_and_cycle_capacity() -> None:

@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import inlet
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "rainfall_mm_h": 100.0,
@@ -19,8 +20,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return inlet.inlet_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, inlet.inlet_assessment)
 
 
 def test_runoff_and_spread_width() -> None:
