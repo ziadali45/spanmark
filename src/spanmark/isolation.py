@@ -104,12 +104,8 @@ def recentering_assessment(
     a deck left offset closes joints on one side and
     overloads bearings on the other.
     """
-    strength = require_positive(
-        characteristic_strength_kn, "characteristic_strength_kn", max_value=1_000_000.0
-    )
-    stiffness = require_positive(
-        post_yield_stiffness_kn_m, "post_yield_stiffness_kn_m", max_value=1_000_000.0
-    )
+    strength = require_positive(characteristic_strength_kn, "characteristic_strength_kn")
+    stiffness = require_positive(post_yield_stiffness_kn_m, "post_yield_stiffness_kn_m")
     displacement = require_positive(displacement_mm, "displacement_mm", max_value=5_000.0)
     weight = require_positive(weight_kn, "weight_kn", max_value=10_000_000.0)
     limit = require_positive(residual_limit_mm, "residual_limit_mm", max_value=5_000.0)

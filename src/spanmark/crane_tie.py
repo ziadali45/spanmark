@@ -28,9 +28,7 @@ def tie_force_kn(
     the tie spacing; closer ties mean larger forces in
     each collar and anchor group.
     """
-    moment = require_positive(
-        overturning_moment_knm, "overturning_moment_knm", max_value=1_000_000.0
-    )
+    moment = require_positive(overturning_moment_knm, "overturning_moment_knm")
     spacing = require_positive(tie_spacing_m, "tie_spacing_m", max_value=100.0)
     share = require_finite_range(wind_share, "wind_share", 0.0, 1.0)
     return round(moment / spacing * (1.0 + share), 4)
