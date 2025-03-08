@@ -69,9 +69,7 @@ def register_fender(
         rated_deflection_mm=require_positive(
             rated_deflection_mm, "rated_deflection_mm", max_value=5_000.0
         ),
-        design_vessel_tonnes=require_positive(
-            design_vessel_tonnes, "design_vessel_tonnes", max_value=1_000_000.0
-        ),
+        design_vessel_tonnes=require_positive(design_vessel_tonnes, "design_vessel_tonnes"),
     )
     return store.create_on_bridge("fenders", values, actor, "fender", label="fender")
 
