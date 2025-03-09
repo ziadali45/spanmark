@@ -185,6 +185,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("culvert", culvert.culvert_assessment),
     ("elastomeric", elastomeric.elastomeric_assessment),
     ("seat", seat.seat_assessment),
+    ("extender", seat.extender_assessment),
     ("falsework", falsework.falsework_assessment),
     ("jacking", jacking.jacking_assessment),
     ("camber", camber.camber_assessment),
