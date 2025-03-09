@@ -72,6 +72,7 @@ from spanmark import (
     lightning,
     liquefaction,
     modular_joint,
+    movable,
     navigation,
     noise,
     overlay,
@@ -269,6 +270,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("convoy", shuttle.convoy_assessment),
     ("clogging", inlet.clogging_assessment),
     ("plough", modular_joint.plough_assessment),
+    ("bascule", movable.bascule_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
