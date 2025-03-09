@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import camber
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "prestress_force_kn": 6_000.0,
@@ -20,8 +21,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return camber.camber_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, camber.camber_assessment)
 
 
 def test_hog_and_sag_components() -> None:
