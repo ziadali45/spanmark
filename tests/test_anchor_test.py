@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import anchor_test
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "working_load_kn": 1_000.0,
@@ -21,8 +22,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return anchor_test.anchor_test_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, anchor_test.anchor_test_assessment)
 
 
 def test_bond_stress_and_elastic_extension() -> None:

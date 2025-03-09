@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import cantilever
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "segment_weight_kn": 800.0,
@@ -20,8 +21,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return cantilever.cantilever_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, cantilever.cantilever_assessment)
 
 
 def test_unbalanced_and_wind_moments() -> None:
