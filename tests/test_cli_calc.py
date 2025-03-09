@@ -1776,3 +1776,15 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         deflection_mm=100,
     )
     assert answer["trip_force_kn"] == 100.0
+    answer = _calc_fields(
+        db,
+        capsys,
+        "extender",
+        existing_seat_mm=300,
+        required_seat_mm=600,
+        extender_length_mm=400,
+        anchor_capacity_kn=3000,
+        girder_reaction_kn=1000,
+        drop_height_mm=25,
+    )
+    assert answer["total_seat_mm"] == 700.0
