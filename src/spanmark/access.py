@@ -29,13 +29,13 @@ from spanmark.registers import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    GRAVITY_M_S2,
     first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
+    weight_moment_knm,
 )
 from spanmark.wind import dynamic_pressure_pa as wind_dynamic_pressure_pa
 
@@ -241,7 +241,9 @@ def platform_wind_assessment(
     half_width = require_positive(base_half_width_m, "base_half_width_m", max_value=20.0)
     wind_force_n = wind_dynamic_pressure_pa(speed) * area
     overturning = wind_force_n * reach
-    restoring = mass * GRAVITY_M_S2 * half_width
+    restoring = (
+        weight_moment_knm(mass_tonnes=mass / 1_000.0, centre_distance_m=half_width) * 1_000.0
+    )
     margin = restoring / overturning if overturning else float("inf")
     state = first_failure_state(
         (speed >= WIND_STOP_M_S, "stop_work_wind"),
