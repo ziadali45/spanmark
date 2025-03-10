@@ -11,18 +11,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import GRAVITY_M_S2, first_failure_state, require_positive
+from spanmark.validation import first_failure_state, require_positive, weight_moment_knm
 
 # Beyond this share of leaf moment, the span is treated as
 # out of balance rather than merely heavy to drive.
 BALANCE_LIMIT_SHARE = 0.05
-
-
-def gravity_moment_knm(*, mass_tonnes: float, centre_distance_m: float) -> float:
-    """Moment of a mass about the trunnion, in kilonewton-metres."""
-    mass = require_positive(mass_tonnes, "mass_tonnes", max_value=100_000.0)
-    distance = require_positive(centre_distance_m, "centre_distance_m", max_value=200.0)
-    return round(mass * GRAVITY_M_S2 * distance, 4)
 
 
 def bascule_assessment(
@@ -41,8 +34,8 @@ def bascule_assessment(
     worse direction, so wind and friction add to its
     magnitude rather than cancelling against it.
     """
-    leaf = gravity_moment_knm(mass_tonnes=leaf_mass_tonnes, centre_distance_m=leaf_centre_m)
-    counter = gravity_moment_knm(
+    leaf = weight_moment_knm(mass_tonnes=leaf_mass_tonnes, centre_distance_m=leaf_centre_m)
+    counter = weight_moment_knm(
         mass_tonnes=counterweight_mass_tonnes,
         centre_distance_m=counterweight_centre_m,
     )

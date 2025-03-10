@@ -292,6 +292,18 @@ def natural_period_s(*, mass_tonnes: float, stiffness_kn_per_m: float) -> float:
     return 2.0 * math.pi * math.sqrt(mass / stiffness)
 
 
+def weight_moment_knm(*, mass_tonnes: float, centre_distance_m: float) -> float:
+    """Moment of a mass about a pivot, in kilonewton-metres.
+
+    Bascule leaves and access platforms resist overturning
+    with the same weight-times-lever arithmetic; one
+    definition so both screens balance alike.
+    """
+    mass = require_positive(mass_tonnes, "mass_tonnes", max_value=100_000.0)
+    distance = require_positive(centre_distance_m, "centre_distance_m", max_value=200.0)
+    return round(mass * GRAVITY_M_S2 * distance, 4)
+
+
 def elastic_extension_mm(
     *, force_kn: float, length_m: float, area_mm2: float, modulus_gpa: float
 ) -> float:

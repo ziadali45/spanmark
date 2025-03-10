@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import movable
 from spanmark.errors import ValidationError
+from spanmark.validation import weight_moment_knm
 
 _INPUTS = {
     "leaf_mass_tonnes": 400.0,
@@ -23,7 +24,7 @@ def _assess(**overrides: float) -> dict[str, object]:
 
 
 def test_gravity_moment_uses_shared_gravity() -> None:
-    moment = movable.gravity_moment_knm(mass_tonnes=400.0, centre_distance_m=10.0)
+    moment = weight_moment_knm(mass_tonnes=400.0, centre_distance_m=10.0)
     assert moment == 39_240.0
 
 
@@ -46,4 +47,4 @@ def test_bascule_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(leaf_mass_tonnes=0.0)
     with pytest.raises(ValidationError):
-        movable.gravity_moment_knm(mass_tonnes=10.0, centre_distance_m=-1.0)
+        weight_moment_knm(mass_tonnes=10.0, centre_distance_m=-1.0)
