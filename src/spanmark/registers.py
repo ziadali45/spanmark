@@ -431,6 +431,26 @@ def assessed_fields(
     return fields
 
 
+def assessed_result(
+    row: dict[str, Any],
+    id_key: str,
+    type_key: str,
+    age_years: float,
+    design_life_years: int,
+    state: str,
+    measured: dict[str, Any],
+) -> dict[str, Any]:
+    """Whole dated assessment: identity, measured fields, shared frame.
+
+    Registers differ only in their measured values and the
+    state those values earn; assembling identity and frame
+    around them is one judgement, made here once.
+    """
+    assessed = assessed_identity(row, id_key, type_key)
+    assessed.update(assessed_fields(row, age_years, design_life_years, state, measured))
+    return assessed
+
+
 def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
     """Age of one register entry on a stated day, in years.
 

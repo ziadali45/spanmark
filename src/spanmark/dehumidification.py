@@ -19,8 +19,7 @@ from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
-    assessed_fields,
-    assessed_identity,
+    assessed_result,
     assessment_on,
     component_values,
     dated_attention,
@@ -148,25 +147,23 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (age_years > design_life, "end_of_life"),
         ok_state="dry",
     )
-    assessed = assessed_identity(row, "system_id", "protected_space")
-    assessed.update(
-        assessed_fields(
-            row,
-            age_years,
-            design_life,
-            state,
-            {
-                "target_rh_pct": target,
-                "relative_humidity_pct": float(humidity) if humidity is not None else None,
-                "humidity_margin_pct": (
-                    round(target - float(humidity), 1) if humidity is not None else None
-                ),
-                "temperature_c": float(row["temperature_c"]) if humidity is not None else None,
-                "downtime_hours": downtime,
-            },
-        )
+    return assessed_result(
+        row,
+        "system_id",
+        "protected_space",
+        age_years,
+        design_life,
+        state,
+        {
+            "target_rh_pct": target,
+            "relative_humidity_pct": float(humidity) if humidity is not None else None,
+            "humidity_margin_pct": (
+                round(target - float(humidity), 1) if humidity is not None else None
+            ),
+            "temperature_c": float(row["temperature_c"]) if humidity is not None else None,
+            "downtime_hours": downtime,
+        },
     )
-    return assessed
 
 
 def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:
