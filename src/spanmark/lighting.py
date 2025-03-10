@@ -19,8 +19,7 @@ from spanmark.readings import reading_summary, validated_readings
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
-    assessed_fields,
-    assessed_identity,
+    assessed_result,
     assessment_on,
     attention_on,
     component_values,
@@ -148,24 +147,22 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (uniformity is not None and uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
         (age_years > design_life, "end_of_life"),
     )
-    assessed = assessed_identity(row, "unit_id", "lamp_type")
-    assessed.update(
-        assessed_fields(
-            row,
-            age_years,
-            design_life,
-            state,
-            {
-                "required_lux": required,
-                "average_lux": float(average) if average is not None else None,
-                "minimum_lux": float(row["minimum_lux"]) if average is not None else None,
-                "uniformity": uniformity,
-                "lux_margin": margin,
-                "outages": outages,
-            },
-        )
+    return assessed_result(
+        row,
+        "unit_id",
+        "lamp_type",
+        age_years,
+        design_life,
+        state,
+        {
+            "required_lux": required,
+            "average_lux": float(average) if average is not None else None,
+            "minimum_lux": float(row["minimum_lux"]) if average is not None else None,
+            "uniformity": uniformity,
+            "lux_margin": margin,
+            "outages": outages,
+        },
     )
-    return assessed
 
 
 def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
@@ -210,12 +207,6 @@ def relamp_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> di
         id_key="unit_id",
         summary_key="units_due",
     )
-
-
-# Uniformity below this ratio of minimum to average is where
-# the eye stops adapting and starts missing things in the dark
-# patches between lamps.
-UNIFORMITY_ALERT = 0.4
 
 
 def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[str, Any]:
