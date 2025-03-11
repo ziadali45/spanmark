@@ -17,9 +17,9 @@ from spanmark.errors import ValidationError
 from spanmark.prestress import STRAND_MODULUS_GPA
 from spanmark.registers import (
     RegisterSpec,
-    assessed_identity,
     attention_summary,
     component_values,
+    identity_result,
     in_service_row,
     latest_reading_sql,
     reading_values,
@@ -178,8 +178,10 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             (void > VOID_ALERT_PCT, "grout_voids"),
             ok_state="holding",
         )
-    assessed = assessed_identity(row, "tendon_id", "duct_type")
-    assessed.update(
+    return identity_result(
+        row,
+        "tendon_id",
+        "duct_type",
         {
             "location": row["location"],
             "strand_count": strands,
@@ -194,9 +196,8 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
                 round(surviving_capacity_kn, 1) if surviving_capacity_kn is not None else None
             ),
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def tendon_assessment(store: Store, tendon_id: int) -> dict[str, Any]:

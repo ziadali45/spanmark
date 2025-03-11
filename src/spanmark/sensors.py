@@ -16,9 +16,9 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
-    assessed_identity,
     attention_on,
     component_values,
+    identity_result,
     in_service_row,
     latest_reading_sql,
     reading_values,
@@ -151,8 +151,10 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (drift is not None and abs(drift) > DRIFT_ALERT_PCT, "drift_alert"),
         ok_state="healthy",
     )
-    assessed = assessed_identity(row, "sensor_id", "sensor_type")
-    assessed.update(
+    return identity_result(
+        row,
+        "sensor_id",
+        "sensor_type",
         {
             "location": row["location"],
             "sampling_hz": float(row["sampling_hz"]),
@@ -164,9 +166,8 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
             "drift_pct": drift,
             "reading_on": row["reading_on"],
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def sensor_assessment(store: Store, sensor_id: int, *, as_of: str) -> dict[str, Any]:
