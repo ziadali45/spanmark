@@ -22,10 +22,10 @@ from typing import Any
 from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
-    assessed_identity,
     attention_summary,
     component_values,
     create_component,
+    identity_result,
     in_service_row,
     latest_reading_sql,
     reading_values,
@@ -159,8 +159,10 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         ok_state="protected",
     )
     area = float(row["protected_area_m2"])
-    assessed = assessed_identity(row, "system_id", "system_type")
-    assessed.update(
+    return identity_result(
+        row,
+        "system_id",
+        "system_type",
         {
             "zone": row["zone"],
             "anode_due_on": due,
@@ -178,9 +180,8 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
             ),
             "state": state,
             "renewal_cents": RENEWAL_CENTS[str(row["system_type"])],
-        }
+        },
     )
-    return assessed
 
 
 def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:

@@ -15,8 +15,8 @@ from spanmark import planning
 from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
-    assessed_identity,
     component_values,
+    identity_result,
     in_service_row,
     reading_values,
     record_reading,
@@ -151,8 +151,10 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (remaining <= DUE_SOON_DAYS, "due_soon"),
         ok_state="in_life",
     )
-    assessed = assessed_identity(row, "bearing_id", "bearing_type")
-    assessed.update(
+    return identity_result(
+        row,
+        "bearing_id",
+        "bearing_type",
         {
             "installed_on": row["installed_on"],
             "replacement_due_on": due,
@@ -163,9 +165,8 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
                 float(row["rotation_mrad"]) if row["rotation_mrad"] is not None else None
             ),
             "replacement_cents": REPLACEMENT_CENTS[str(row["bearing_type"])],
-        }
+        },
     )
-    return assessed
 
 
 def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str, Any]:
