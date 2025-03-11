@@ -16,8 +16,8 @@ from typing import Any
 from spanmark.registers import (
     RegisterSpec,
     assessed_attention,
-    assessed_identity,
     component_values,
+    identity_result,
     in_service_row,
     latest_reading_sql,
     reading_values,
@@ -171,8 +171,10 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             state = "high_utilisation"
         else:
             state = "sound"
-    assessed = assessed_identity(row, "fender_id", "fender_type")
-    assessed.update(
+    return identity_result(
+        row,
+        "fender_id",
+        "fender_type",
         {
             "location": row["location"],
             "rated_energy_kj": float(row["rated_energy_kj"]),
@@ -187,9 +189,8 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             "panel_damage_pct": panel_damage,
             "reading_on": row["reading_on"],
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def fender_assessment(store: Store, fender_id: int) -> dict[str, Any]:

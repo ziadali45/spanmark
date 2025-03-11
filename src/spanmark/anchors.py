@@ -16,9 +16,9 @@ from typing import Any
 from spanmark.registers import (
     RegisterSpec,
     assessed_attention,
-    assessed_identity,
     component_values,
     create_component,
+    identity_result,
     in_service_row,
     latest_reading_sql,
     reading_values,
@@ -146,8 +146,10 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             (displacement > DISPLACEMENT_ALERT_MM, "displacement_alert"),
             ok_state="sound",
         )
-    assessed = assessed_identity(row, "anchor_id", "anchor_type")
-    assessed.update(
+    return identity_result(
+        row,
+        "anchor_id",
+        "anchor_type",
         {
             "location": row["location"],
             "design_load_kn": design,
@@ -163,9 +165,8 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             "corrosion_pct": corrosion,
             "reading_on": row["reading_on"],
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def anchor_assessment(store: Store, anchor_id: int) -> dict[str, Any]:

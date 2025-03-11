@@ -431,6 +431,15 @@ def assessed_fields(
     return fields
 
 
+def identity_result(
+    row: dict[str, Any], id_key: str, type_key: str, measured: dict[str, Any]
+) -> dict[str, Any]:
+    """Identity block plus the register's own measured fields."""
+    assessed = assessed_identity(row, id_key, type_key)
+    assessed.update(measured)
+    return assessed
+
+
 def assessed_result(
     row: dict[str, Any],
     id_key: str,
@@ -446,9 +455,8 @@ def assessed_result(
     state those values earn; assembling identity and frame
     around them is one judgement, made here once.
     """
-    assessed = assessed_identity(row, id_key, type_key)
-    assessed.update(assessed_fields(row, age_years, design_life_years, state, measured))
-    return assessed
+    measured_fields = assessed_fields(row, age_years, design_life_years, state, measured)
+    return identity_result(row, id_key, type_key, measured_fields)
 
 
 def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:

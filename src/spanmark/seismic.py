@@ -15,10 +15,10 @@ from typing import Any
 
 from spanmark.registers import (
     RegisterSpec,
-    assessed_identity,
     attention_summary,
     component_values,
     create_component,
+    identity_result,
     in_service_row,
     latest_reading_sql,
     reading_values,
@@ -135,8 +135,10 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             (abs(displacement) > float(row["gap_mm"]), "engaged"),
             ok_state="within_gap",
         )
-    assessed = assessed_identity(row, "device_id", "device_type")
-    assessed.update(
+    return identity_result(
+        row,
+        "device_id",
+        "device_type",
         {
             "location": row["location"],
             "design_displacement_mm": design,
@@ -149,9 +151,8 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
                 round(design - abs(displacement), 1) if displacement is not None else None
             ),
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def device_assessment(store: Store, device_id: int) -> dict[str, Any]:
