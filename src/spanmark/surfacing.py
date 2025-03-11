@@ -19,10 +19,10 @@ from spanmark.geometry import braking_distance_m
 from spanmark.registers import (
     RegisterSpec,
     age_years_on,
-    assessed_identity,
     assessment_on,
     attention_on,
     component_values,
+    identity_result,
     latest_reading_sql,
     life_fields,
     margin_or_zero,
@@ -165,8 +165,10 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (skid is not None and float(skid) < required + SKID_WATCH_MARGIN, "polishing_watch"),
         ok_state="sound",
     )
-    assessed = assessed_identity(row, "layer_id", "surface_type")
-    assessed.update(
+    return identity_result(
+        row,
+        "layer_id",
+        "surface_type",
         {
             "location": row["location"],
             "area_m2": float(row["area_m2"]),
@@ -181,9 +183,8 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
             "delamination_pct": delamination,
             "reading_on": row["reading_on"],
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def layer_assessment(store: Store, layer_id: int, *, as_of: str) -> dict[str, Any]:

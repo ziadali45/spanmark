@@ -15,9 +15,9 @@ from typing import Any
 
 from spanmark.registers import (
     RegisterSpec,
-    assessed_identity,
     attention_summary,
     component_values,
+    identity_result,
     in_service_row,
     reading_values,
     record_reading,
@@ -185,8 +185,10 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             state = "heaving"
         else:
             state = "stable"
-    assessed = assessed_identity(row, "point_id", "support_type")
-    assessed.update(
+    return identity_result(
+        row,
+        "point_id",
+        "support_type",
         {
             "support": row["support"],
             "baseline_elevation_m": baseline,
@@ -197,9 +199,8 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             "angular_distortion": round(distortion, 5) if distortion is not None else None,
             "tilt_mm_per_m": tilt,
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def point_assessment(store: Store, point_id: int) -> dict[str, Any]:
