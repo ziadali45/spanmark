@@ -49,7 +49,6 @@ _SPEC = RegisterSpec(
     "dehumidification_systems",
     "dehumidification_readings",
     "dehumidification system",
-    "dehumidification_system",
 )
 
 

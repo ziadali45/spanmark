@@ -37,7 +37,7 @@ PERMANENT_SET_ALERT = 0.10
 # Frontal panel damage beyond this share concentrates hull
 # pressure on the remaining panel and the rubber behind it.
 PANEL_DAMAGE_ALERT_PCT = 20.0
-_SPEC = RegisterSpec("fenders", "fender_readings", "fender", "fender")
+_SPEC = RegisterSpec("fenders", "fender_readings", "fender")
 
 
 def register_fender(

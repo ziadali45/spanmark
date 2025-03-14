@@ -56,7 +56,7 @@ DETAIL_CATEGORIES: dict[str, tuple[float, float]] = {
 # Remaining life below this many years needs retrofit planning now,
 # not at the next routine cycle.
 RETROFIT_HORIZON_YEARS = 10.0
-_SPEC = RegisterSpec("fatigue_details", "crack_readings", "fatigue detail", "fatigue_detail")
+_SPEC = RegisterSpec("fatigue_details", "crack_readings", "fatigue detail")
 
 
 def allowable_cycles(detail_category: str, stress_range_mpa: float) -> float | None:

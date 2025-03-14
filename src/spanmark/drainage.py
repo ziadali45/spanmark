@@ -36,7 +36,7 @@ DRAINAGE_KINDS = ("gully", "scupper", "carrier_pipe", "channel", "outfall")
 # 1-in-10-year short-duration storm for temperate lowland roads.
 DESIGN_STORM_MM_H = 50.0
 BLOCKAGE_ALERT_PCT = 40.0
-_SPEC = RegisterSpec("drainage_assets", "drainage_readings", "drainage asset", "drainage_asset")
+_SPEC = RegisterSpec("drainage_assets", "drainage_readings", "drainage asset")
 
 
 def register_drainage(

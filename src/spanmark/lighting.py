@@ -45,7 +45,7 @@ LAMP_TYPES = ("led", "sodium", "metal_halide", "fluorescent")
 # between columns; drivers adapt to the bright pool and lose the
 # dark one, so uniformity is judged beside the average itself.
 UNIFORMITY_ALERT = 0.4
-_SPEC = RegisterSpec("lighting_units", "lighting_readings", "lighting unit", "lighting_unit")
+_SPEC = RegisterSpec("lighting_units", "lighting_readings", "lighting unit")
 
 
 def register_unit(
