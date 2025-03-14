@@ -52,7 +52,7 @@ RECOAT_CENTS_PER_M2 = {
 }
 BREAKDOWN_ALERT_PCT = 5.0
 RECOAT_SOON_DAYS = 730
-_SPEC = RegisterSpec("coatings", "coating_readings", "coating", "coating")
+_SPEC = RegisterSpec("coatings", "coating_readings", "coating")
 
 
 def register_coating(

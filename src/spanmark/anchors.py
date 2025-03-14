@@ -44,7 +44,7 @@ DISPLACEMENT_ALERT_MM = 25.0
 # Section loss beyond this share at the head leaves too little
 # strand to trust the design load on the next lift-off.
 CORROSION_ALERT_PCT = 10.0
-_SPEC = RegisterSpec("ground_anchors", "anchor_readings", "ground anchor", "ground_anchor")
+_SPEC = RegisterSpec("ground_anchors", "anchor_readings", "ground anchor")
 
 
 def register_anchor(

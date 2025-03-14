@@ -42,7 +42,7 @@ TENSION_TOLERANCE_PCT = 10.0
 # of tension: wire breaks cluster, and each break sheds load onto
 # its neighbours in the same strand bundle.
 BROKEN_WIRE_ALERT = 3
-_SPEC = RegisterSpec("stay_cables", "cable_readings", "stay cable", "stay_cable")
+_SPEC = RegisterSpec("stay_cables", "cable_readings", "stay cable")
 
 
 def register_cable(

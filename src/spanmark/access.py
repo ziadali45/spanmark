@@ -48,7 +48,7 @@ DEFLECTION_REACH_RATIO_MAX = 0.01
 # Section corrosion beyond this share grounds the unit until the
 # lost steel is made good and re-proved.
 CORROSION_GROUND_PCT = 10.0
-_SPEC = RegisterSpec("access_units", "access_readings", "access unit", "access_unit")
+_SPEC = RegisterSpec("access_units", "access_readings", "access unit")
 
 
 def register_unit(

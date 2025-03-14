@@ -115,7 +115,10 @@ class RegisterSpec:
     table: str
     readings_table: str
     label: str
-    entity: str
+    # Audit entity defaults to the label underscored; only the
+    # two oldest registers, whose reading entity differs from
+    # their label, state it explicitly.
+    entity: str = ""
     # Most registers audit a reading as "reading"; the two oldest
     # audit it as a plain create against a reading entity, and
     # that history vocabulary is kept rather than rewritten.
@@ -123,6 +126,10 @@ class RegisterSpec:
     # Lifecycle moves audit against the parent entity, which for
     # those same two registers differs from the reading entity.
     transition_entity: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.entity:
+            object.__setattr__(self, "entity", self.label.replace(" ", "_"))
 
 
 def record_reading(

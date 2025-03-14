@@ -49,7 +49,7 @@ SYSTEM_TYPES = ("impressed_current", "galvanic", "hybrid")
 PROTECTION_POTENTIAL_MV = -850.0
 # Potential below which overprotection damage becomes the concern.
 OVERPROTECTION_POTENTIAL_MV = -1100.0
-_SPEC = RegisterSpec("cathodic_systems", "cathodic_readings", "cathodic system", "cathodic_system")
+_SPEC = RegisterSpec("cathodic_systems", "cathodic_readings", "cathodic system")
 # Anode renewal planning cost per system type, cents, including
 # access and recommissioning readings.
 RENEWAL_CENTS: dict[str, int] = {
