@@ -43,7 +43,7 @@ DEVICE_TYPES = (
 # Utilisation at or above which a device has used most of its
 # design travel or force and needs inspection before the next event.
 HIGH_UTILISATION = 0.8
-_SPEC = RegisterSpec("seismic_devices", "seismic_readings", "seismic device", "seismic_device")
+_SPEC = RegisterSpec("seismic_devices", "seismic_readings", "seismic device")
 
 
 def register_device(
