@@ -279,8 +279,7 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "installed_on TEXT NOT NULL",
         ),
         ("gap_mm REAL NOT NULL", "temperature_c REAL NOT NULL"),
-        "idx_joints_bridge",
-        "idx_joint_readings_joint",
+        bridge_index="idx_joints_bridge",
     ),
     component_migration(
         9,
@@ -295,8 +294,6 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "vertical_capacity_kn REAL NOT NULL",
         ),
         ("offset_mm REAL NOT NULL", "rotation_mrad REAL NOT NULL"),
-        "idx_bearings_bridge",
-        "idx_bearing_readings_bearing",
     ),
     component_migration(
         10,
@@ -312,8 +309,6 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "dry_film_um INTEGER NOT NULL",
         ),
         ("breakdown_pct REAL NOT NULL",),
-        "idx_coatings_bridge",
-        "idx_coating_readings_coating",
     ),
     component_migration(
         11,
@@ -329,8 +324,8 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "installed_on TEXT NOT NULL",
         ),
         ("blockage_pct REAL NOT NULL",),
-        "idx_drainage_bridge",
-        "idx_drainage_readings_asset",
+        bridge_index="idx_drainage_bridge",
+        readings_index="idx_drainage_readings_asset",
     ),
     (
         12,
@@ -375,8 +370,6 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "installed_on TEXT NOT NULL",
         ),
         ("tension_kn REAL NOT NULL", "broken_wires INTEGER NOT NULL"),
-        "idx_stay_cables_bridge",
-        "idx_cable_readings_cable",
     ),
     component_migration(
         14,
@@ -392,8 +385,6 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "installed_on TEXT NOT NULL",
         ),
         ("crack_length_mm REAL NOT NULL",),
-        "idx_fatigue_details_bridge",
-        "idx_crack_readings_detail",
     ),
     *COMPONENT_MIGRATIONS,
 )

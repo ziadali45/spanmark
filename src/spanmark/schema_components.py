@@ -28,8 +28,6 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "installed_on TEXT NOT NULL",
         ),
         ("potential_mv REAL NOT NULL", "current_a REAL NOT NULL"),
-        "idx_cathodic_systems_bridge",
-        "idx_cathodic_readings_system",
     ),
     _component_migration(
         16,
@@ -45,8 +43,6 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "installed_on TEXT NOT NULL",
         ),
         ("displacement_mm REAL NOT NULL", "force_kn REAL NOT NULL"),
-        "idx_seismic_devices_bridge",
-        "idx_seismic_readings_device",
     ),
     _component_migration(
         17,
@@ -68,8 +64,6 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "broken_strands INTEGER NOT NULL",
             "grout_void_pct REAL NOT NULL",
         ),
-        "idx_tendons_bridge",
-        "idx_tendon_readings_tendon",
     ),
     _component_migration(
         18,
@@ -85,8 +79,6 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "installed_on TEXT NOT NULL",
         ),
         ("elevation_m REAL NOT NULL", "tilt_mm_per_m REAL NOT NULL"),
-        "idx_settlement_points_bridge",
-        "idx_settlement_readings_point",
     ),
     _component_migration(
         19,
@@ -107,8 +99,6 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "rut_depth_mm REAL NOT NULL",
             "delamination_pct REAL NOT NULL",
         ),
-        "idx_surfacing_layers_bridge",
-        "idx_surfacing_readings_layer",
     ),
     _component_migration(
         20,
@@ -129,8 +119,6 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "permanent_set_mm REAL NOT NULL",
             "panel_damage_pct REAL NOT NULL",
         ),
-        "idx_fenders_bridge",
-        "idx_fender_readings_fender",
     ),
     _component_migration(
         21,
@@ -151,8 +139,6 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "head_displacement_mm REAL NOT NULL",
             "corrosion_pct REAL NOT NULL",
         ),
-        "idx_ground_anchors_bridge",
-        "idx_anchor_readings_anchor",
     ),
     _component_migration(
         22,
@@ -172,8 +158,6 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "completeness_pct REAL NOT NULL",
             "drift_pct REAL NOT NULL",
         ),
-        "idx_sensors_bridge",
-        "idx_sensor_readings_sensor",
     ),
     _component_migration(
         23,
@@ -195,8 +179,6 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "minimum_lux REAL NOT NULL",
             "outages INTEGER NOT NULL",
         ),
-        "idx_lighting_units_bridge",
-        "idx_lighting_readings_unit",
     ),
     _component_migration(
         24,
@@ -217,8 +199,6 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "temperature_c REAL NOT NULL",
             "downtime_hours REAL NOT NULL",
         ),
-        "idx_dehumidification_systems_bridge",
-        "idx_dehumidification_readings_system",
     ),
     _component_migration(
         25,
@@ -239,7 +219,5 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "deflection_mm REAL NOT NULL",
             "corrosion_pct REAL NOT NULL",
         ),
-        "idx_access_units_bridge",
-        "idx_access_readings_unit",
     ),
 )
