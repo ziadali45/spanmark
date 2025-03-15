@@ -37,7 +37,7 @@ from spanmark.validation import (
 )
 
 DUCT_TYPES = ("corrugated_steel", "plastic", "external_hdpe", "unbonded_sheathed")
-_SPEC = RegisterSpec("tendons", "tendon_readings", "tendon", "tendon")
+_SPEC = RegisterSpec("tendons", "tendon_readings", "tendon")
 # Service stress above this share of ultimate strength leaves too
 # little margin for the next load cycle; jacking itself is allowed
 # higher, but a lift-off reading is a service measurement.

@@ -54,7 +54,7 @@ COMPLETENESS_ALERT_PCT = 90.0
 # Drift beyond this share of reading makes the instrument a
 # narrator rather than a witness.
 DRIFT_ALERT_PCT = 5.0
-_SPEC = RegisterSpec("sensors", "sensor_readings", "sensor", "sensor")
+_SPEC = RegisterSpec("sensors", "sensor_readings", "sensor")
 
 
 def register_sensor(
