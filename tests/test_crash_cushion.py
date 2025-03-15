@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import crash_cushion
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "mass_kg": 2_000.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return crash_cushion.crash_cushion_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, crash_cushion.crash_cushion_assessment)
 
 
 def test_energy_and_deceleration() -> None:

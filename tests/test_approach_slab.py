@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import approach_slab
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "settlement_mm": 40.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return approach_slab.approach_slab_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, approach_slab.approach_slab_assessment)
 
 
 def test_rotation() -> None:
