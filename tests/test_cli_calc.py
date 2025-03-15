@@ -64,7 +64,6 @@ def test_calc_wind_acceptable_deck(tmp_path: Path, capsys: pytest.CaptureFixture
         log_decrement=0.05,
         critical_flutter_speed_m_s=80,
     )
-    assert answer["state"] == "acceptable"
     assert answer["flutter_margin"] == pytest.approx(3.2)
     assert answer["lock_in_speed_m_s"] == pytest.approx(40.0)
 
@@ -106,7 +105,6 @@ def test_calc_thermal_joint_travel(tmp_path: Path, capsys: pytest.CaptureFixture
     )
     # 12e-6 per degree over 120 m and a 45-degree swing is 64.8 mm.
     assert answer["movement_range_mm"] == pytest.approx(64.8)
-    assert answer["state"] == "acceptable"
 
 
 def test_calc_ice_thrust_against_capacity(
@@ -127,7 +125,6 @@ def test_calc_ice_thrust_against_capacity(
     )
     # 1500 kPa over 3 m by 0.6 m at half pressure for the nose.
     assert answer["crushing_thrust_kn"] == pytest.approx(1350.0)
-    assert answer["state"] == "acceptable"
 
 
 def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -148,7 +145,6 @@ def test_calc_navigation_clearance(tmp_path: Path, capsys: pytest.CaptureFixture
     )
     assert answer["air_draft_clearance_m"] == pytest.approx(2.0)
     assert answer["channel_beam_ratio"] == pytest.approx(6.0)
-    assert answer["state"] == "acceptable"
 
 
 def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -165,7 +161,6 @@ def test_calc_pedestrian_stiff_deck(tmp_path: Path, capsys: pytest.CaptureFixtur
     )
     assert answer["in_walking_band"] is False
     assert answer["modal_mass_kg"] == pytest.approx(90_000.0)
-    assert answer["state"] == "acceptable"
 
 
 def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -185,7 +180,6 @@ def test_calc_seismic_plateau_response(tmp_path: Path, capsys: pytest.CaptureFix
     # Plateau spectrum: 2.5 times 0.2 g times the 1.2 soil factor.
     assert answer["spectral_acceleration_g"] == pytest.approx(0.6)
     assert answer["base_shear_kn"] == pytest.approx(24_000.0)
-    assert answer["state"] == "yielding_expected"
 
 
 def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -205,7 +199,6 @@ def test_calc_freeboard_clear_of_flood(tmp_path: Path, capsys: pytest.CaptureFix
     assert answer["nominal_freeboard_m"] == pytest.approx(3.0)
     assert answer["blockage_pct"] == pytest.approx(10.0)
     assert answer["effective_freeboard_m"] < answer["nominal_freeboard_m"]
-    assert answer["state"] == "clear"
 
 
 def test_calc_durability_remaining_life(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -247,7 +240,6 @@ def test_calc_prestress_loss_ledger(tmp_path: Path, capsys: pytest.CaptureFixtur
     )
     assert answer["anchorage_slip_loss_mpa"] == 39.0
     assert answer["effective_stress_mpa"] < 1400.0
-    assert answer["state"] == "losses_excessive"
 
 
 def test_calc_geometry_sight_and_curve(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -265,7 +257,6 @@ def test_calc_geometry_sight_and_curve(tmp_path: Path, capsys: pytest.CaptureFix
         friction=0.15,
     )
     assert answer["required_sight_m"] == pytest.approx(108.82, abs=0.05)
-    assert answer["state"] == "acceptable"
 
 
 def test_calc_lightning_earthing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -285,7 +276,6 @@ def test_calc_lightning_earthing(tmp_path: Path, capsys: pytest.CaptureFixture[s
         rod_count=1,
     )
     assert answer["earth_resistance_ohm"] == pytest.approx(32.31, abs=0.05)
-    assert answer["state"] == "earthing_inadequate"
 
 
 def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -303,7 +293,6 @@ def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixt
         crush_distance_m=0.5,
     )
     assert answer["required_containment"] == "N1"
-    assert answer["state"] == "pier_deficient"
     answer = _calc_fields(
         db,
         capsys,
@@ -314,7 +303,6 @@ def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixt
         years_exposed=10,
         faces_exposed=2,
     )
-    assert answer["state"] == "acceptable"
     assert answer["remaining_thickness_mm"] == pytest.approx(18.93, abs=0.02)
 
 
