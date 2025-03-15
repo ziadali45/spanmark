@@ -6,22 +6,21 @@ import pytest
 
 from spanmark import falsework
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
+_BASE = {
+    "total_load_kn": 4_000.0,
+    "leg_count": 20,
+    "eccentricity_factor": 1.25,
+    "leg_capacity_kn": 400.0,
+    "modulus_gpa": 200.0,
+    "inertia_mm4": 2_000_000.0,
+    "effective_length_mm": 3_000.0,
+    "radius_of_gyration_mm": 40.0,
+    "sole_plate_area_m2": 2.0,
+}
 
-def _assess(**overrides: float) -> dict[str, object]:
-    inputs: dict[str, object] = {
-        "total_load_kn": 4_000.0,
-        "leg_count": 20,
-        "eccentricity_factor": 1.25,
-        "leg_capacity_kn": 400.0,
-        "modulus_gpa": 200.0,
-        "inertia_mm4": 2_000_000.0,
-        "effective_length_mm": 3_000.0,
-        "radius_of_gyration_mm": 40.0,
-        "sole_plate_area_m2": 2.0,
-    }
-    inputs.update(overrides)
-    return falsework.falsework_assessment(**inputs)  # type: ignore[arg-type]
+_assess = assess_with(_BASE, falsework.falsework_assessment)
 
 
 def test_worst_leg_and_buckling_capacity() -> None:

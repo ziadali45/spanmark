@@ -6,21 +6,20 @@ import pytest
 
 from spanmark import elastomeric
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
+_BASE = {
+    "length_mm": 400.0,
+    "width_mm": 300.0,
+    "layer_mm": 12.0,
+    "rubber_mm": 60.0,
+    "vertical_load_kn": 900.0,
+    "displacement_mm": 20.0,
+    "shear_modulus_mpa": 1.0,
+    "friction_coefficient": 0.2,
+}
 
-def _assess(**overrides: float) -> dict[str, object]:
-    inputs = {
-        "length_mm": 400.0,
-        "width_mm": 300.0,
-        "layer_mm": 12.0,
-        "rubber_mm": 60.0,
-        "vertical_load_kn": 900.0,
-        "displacement_mm": 20.0,
-        "shear_modulus_mpa": 1.0,
-        "friction_coefficient": 0.2,
-    }
-    inputs.update(overrides)
-    return elastomeric.elastomeric_assessment(**inputs)  # type: ignore[arg-type]
+_assess = assess_with(_BASE, elastomeric.elastomeric_assessment)
 
 
 def test_shape_factor_and_shear_force() -> None:
