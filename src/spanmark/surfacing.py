@@ -69,7 +69,7 @@ RESURFACE_CENTS_PER_M2 = {
     "epoxy_overlay": 9_800,
     "polymer_modified_asphalt": 8_600,
 }
-_SPEC = RegisterSpec("surfacing_layers", "surfacing_readings", "surfacing layer", "surfacing_layer")
+_SPEC = RegisterSpec("surfacing_layers", "surfacing_readings", "surfacing layer")
 
 
 def register_layer(

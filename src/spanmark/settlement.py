@@ -46,9 +46,7 @@ DISTORTION_LIMIT = 1.0 / DISTORTION_SERVICEABILITY
 # Tilt beyond this on a support face suggests rotation, not just
 # vertical settlement, and changes the remedy entirely.
 TILT_ALERT_MM_PER_M = 2.0
-_SPEC = RegisterSpec(
-    "settlement_points", "settlement_readings", "settlement point", "settlement_point"
-)
+_SPEC = RegisterSpec("settlement_points", "settlement_readings", "settlement point")
 
 
 def register_point(
