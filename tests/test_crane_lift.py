@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import crane_lift
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "crane_weight_kn": 600.0,
@@ -20,8 +21,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return crane_lift.crane_lift_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, crane_lift.crane_lift_assessment)
 
 
 def test_worst_outrigger_reaction() -> None:
