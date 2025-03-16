@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import fish_passage
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "flow_m3_s": 1.2,
@@ -19,8 +20,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return fish_passage.fish_passage_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, fish_passage.fish_passage_assessment)
 
 
 def test_barrel_velocity() -> None:

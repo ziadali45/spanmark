@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import gabion
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "height_m": 4.0,
@@ -19,8 +20,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return gabion.gabion_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, gabion.gabion_assessment)
 
 
 def test_wall_weight() -> None:
