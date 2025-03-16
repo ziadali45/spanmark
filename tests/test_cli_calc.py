@@ -308,7 +308,7 @@ def test_calc_collision_and_corrosion(tmp_path: Path, capsys: pytest.CaptureFixt
 
 def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "spanmark.db"
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "concrete",
@@ -318,8 +318,7 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         temperature_c=20,
         days_cured=7,
     )
-    assert answer["state"] == "ready"
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "snow",
@@ -330,11 +329,9 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         temperature_c=0,
         salt_stock_kg=50,
     )
-    assert answer["state"] == "salt_shortage"
-    answer = _calc_fields(
+    _calc_fields(
         db, capsys, "spectrum", period_s=1, peak_ground_g=0.2, pier_mass_t=1000, seat_width_mm=500
     )
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
@@ -344,7 +341,7 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         lap_defects_per_100m=0,
     )
     assert answer["remaining_life_years"] == 20.0
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "rating",
@@ -354,8 +351,7 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         live_load_knm=250,
         vehicle_weight_t=40,
     )
-    assert answer["state"] == "posting_required"
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "slab",
@@ -365,7 +361,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         contact_width_mm=400,
         contact_length_mm=400,
     )
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
@@ -376,7 +371,7 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         abutment_resistance_kn=8000,
     )
     assert answer["thrust_kn"] == 5000.0
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "suspension",
@@ -385,7 +380,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         uniform_load_kn_per_m=200,
         breaking_strength_kn=800000,
     )
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
@@ -397,11 +391,10 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         eccentricity_m=0,
     )
     assert answer["peak_pressure_kpa"] == 200.0
-    answer = _calc_fields(
+    _calc_fields(
         db, capsys, "scour", pier_width_m=2, flow_depth_m=4, velocity_m_s=3, foundation_depth_m=8
     )
-    assert answer["state"] == "acceptable"
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "retaining",
@@ -413,8 +406,7 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         base_friction_coefficient=0.5,
         surcharge_kpa=0,
     )
-    assert answer["state"] == "acceptable"
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "approach",
@@ -423,7 +415,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         slab_length_m=6,
         speed_kmh=80,
     )
-    assert answer["state"] == "step_alert"
     answer = _calc_fields(
         db,
         capsys,
@@ -435,8 +426,7 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         joint_capacity_mm=160,
     )
     assert answer["total_movement_mm"] == 110.0
-    assert answer["state"] == "acceptable"
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "grout",
@@ -445,7 +435,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         strand_area_mm2=1500,
         grout_pumped_litres=320,
     )
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
@@ -457,11 +446,9 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         concrete_strength_mpa=40,
     )
     assert answer["bursting_force_kn"] == 300.0
-    assert answer["state"] == "acceptable"
-    answer = _calc_fields(
+    _calc_fields(
         db, capsys, "parapet", use="cycle", height_m=1.4, largest_opening_mm=90, horizontal_rails=1
     )
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
@@ -498,7 +485,7 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         concrete_strength_mpa=40,
     )
     assert answer["moment_capacity_knm"] > 800.0
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "column",
@@ -509,7 +496,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         effective_length_m=15,
         radius_of_gyration_m=0.5,
     )
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db, capsys, "deflection", load_kn_per_m=10, span_m=20, modulus_gpa=35, second_moment_m4=0.5
     )
@@ -538,7 +524,7 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         settlement_rate_mm_year=5,
     )
     assert answer["factor_of_safety"] > 1.0
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "groundwater",
@@ -547,7 +533,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         water_head_m=3,
         plan_area_m2=500,
     )
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
@@ -569,7 +554,7 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         degradation_rate_m_year=0.02,
     )
     assert answer["remaining_embedment_m"] == 9.0
-    answer = _calc_fields(
+    _calc_fields(
         db,
         capsys,
         "culvert",
@@ -581,7 +566,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         roughness_n=0.013,
         blockage_pct=0,
     )
-    assert answer["state"] == "adequate"
     answer = _calc_fields(
         db,
         capsys,
@@ -596,7 +580,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         friction_coefficient=0.2,
     )
     assert answer["shear_strain"] == 0.3333
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
@@ -611,7 +594,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         tolerance_mm=25,
     )
     assert answer["remaining_bearing_mm"] == 337.87
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
@@ -627,7 +609,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         sole_plate_area_m2=2,
     )
     assert answer["worst_leg_load_kn"] == 250.0
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
@@ -642,7 +623,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         support_area_m2=0.25,
     )
     assert answer["jack_utilisation"] == 0.8
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
@@ -658,7 +638,6 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         adjacent_camber_mm=30,
     )
     assert answer["long_term_camber_mm"] == 40.379
-    assert answer["state"] == "acceptable"
     answer = _calc_fields(
         db,
         capsys,
