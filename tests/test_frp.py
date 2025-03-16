@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import frp
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "concrete_strength_mpa": 36.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return frp.frp_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, frp.frp_assessment)
 
 
 def test_debonding_strain_and_bond_length() -> None:

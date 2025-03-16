@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import geofoam
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "applied_stress_kpa": 20.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return geofoam.geofoam_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, geofoam.geofoam_assessment)
 
 
 def test_uplift() -> None:
