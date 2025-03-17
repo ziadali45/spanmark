@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import guide
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "wind_load_kn": 900.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return guide.guide_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, guide.guide_assessment)
 
 
 def test_guide_force() -> None:

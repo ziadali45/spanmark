@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import integral
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "deck_length_m": 120.0,
@@ -20,8 +21,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return integral.integral_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, integral.integral_assessment)
 
 
 def test_movement_and_passive_pressure() -> None:

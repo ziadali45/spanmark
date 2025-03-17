@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import isolation
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "mass_t": 5_000.0,
@@ -17,8 +18,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return isolation.isolation_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, isolation.isolation_assessment)
 
 
 def test_period_and_damping_reduction() -> None:

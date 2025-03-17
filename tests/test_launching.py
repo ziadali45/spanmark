@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import launching
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "deck_weight_kn": 60_000.0,
@@ -20,8 +21,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return launching.launching_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, launching.launching_assessment)
 
 
 def test_launch_force_and_nose_moment() -> None:
