@@ -7,6 +7,7 @@ import pytest
 from spanmark import movable
 from spanmark.errors import ValidationError
 from spanmark.validation import weight_moment_knm
+from tests.conftest import assess_with
 
 _INPUTS = {
     "leaf_mass_tonnes": 400.0,
@@ -19,8 +20,7 @@ _INPUTS = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return movable.bascule_assessment(**{**_INPUTS, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_INPUTS, movable.bascule_assessment)
 
 
 def test_gravity_moment_uses_shared_gravity() -> None:

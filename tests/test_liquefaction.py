@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import liquefaction
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "peak_acceleration_g": 0.3,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return liquefaction.liquefaction_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, liquefaction.liquefaction_assessment)
 
 
 def test_cyclic_stress_ratio() -> None:

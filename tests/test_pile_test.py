@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import pile_test
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "diameter_mm": 900.0,
@@ -23,8 +24,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return pile_test.pile_test_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, pile_test.pile_test_assessment)
 
 
 def test_creep_rate_and_elastic_shortening() -> None:
