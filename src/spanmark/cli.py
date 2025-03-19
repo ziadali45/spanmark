@@ -13,7 +13,7 @@ import sys
 from collections.abc import Callable
 from typing import Any, TypeAlias
 
-from spanmark import __version__, bridges, contractors, observability, structure
+from spanmark import __version__, bridges, contractors, observability, registers, structure
 from spanmark.errors import SpanError
 from spanmark.store import Store
 from spanmark.validation import parse_cents
@@ -300,6 +300,33 @@ def _programme_leaf(group: Subparsers, command: str) -> None:
     programme = _leaf(group, "programme", command)
     _required(programme, "--as-of")
     _int_default(programme, "--horizon-years", 10)
+
+
+def _tail_leaves(
+    group: Subparsers,
+    prefix: str,
+    id_name: str,
+    statuses: tuple[str, ...] = registers.COMPONENT_STATUSES,
+    *,
+    as_of: bool = False,
+    attention: bool = True,
+    programme: bool = False,
+) -> None:
+    """List/assess/attention/programme/status leaves of one register.
+
+    Every component group ends with the same tail commands over
+    its own prefix and id name; only the dating, the presence of
+    an attention or programme view, and the status set differ,
+    so a group states those once instead of repeating five leaf
+    declarations that could drift apart.
+    """
+    _list_leaf(group, f"{prefix}_list")
+    _assess_leaf(group, f"{prefix}_assess", id_name, as_of=as_of)
+    if attention:
+        _attention_leaf(group, f"{prefix}_attention", as_of=as_of)
+    if programme:
+        _programme_leaf(group, f"{prefix}_programme")
+    _status_leaf(group, f"{prefix}_status", id_name, statuses)
 
 
 def _add_bridge_commands(subparsers: Subparsers) -> None:
