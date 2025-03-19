@@ -18,7 +18,6 @@ from spanmark import (
     drainage,
     joints,
     lighting,
-    registers,
     sensors,
     surfacing,
     trends,
@@ -26,20 +25,17 @@ from spanmark import (
 from spanmark.cli import (
     Subparsers,
     _add_leaf,
-    _assess_leaf,
     _attention_leaf,
     _choice,
     _group,
     _ids,
     _int_default,
     _leaf,
-    _list_leaf,
-    _programme_leaf,
     _reading_leaf,
     _required,
     _required_float,
     _required_int,
-    _status_leaf,
+    _tail_leaves,
     forward,
     forward_register_add,
     forward_register_reading,
@@ -54,10 +50,7 @@ def add_joint_commands(subparsers: Subparsers) -> None:
     _required_float(add, "--capacity-mm")
     reading = _reading_leaf(group, "joint_reading", "joint_id")
     _required_float(reading, "--gap-mm", "--temperature-c")
-    _list_leaf(group, "joint_list")
-    _assess_leaf(group, "joint_assess", "joint_id", as_of=True)
-    _attention_leaf(group, "joint_attention", as_of=True)
-    _status_leaf(group, "joint_status", "joint_id", joints.JOINT_STATUSES)
+    _tail_leaves(group, "joint", "joint_id", joints.JOINT_STATUSES, as_of=True)
 
 
 forward_register_add(
@@ -83,10 +76,7 @@ def add_bearing_commands(subparsers: Subparsers) -> None:
     _required_float(add, "--vertical-capacity-kn")
     reading = _reading_leaf(group, "bearing_reading", "bearing_id")
     _required_float(reading, "--offset-mm", "--rotation-mrad")
-    _list_leaf(group, "bearing_list")
-    _assess_leaf(group, "bearing_assess", "bearing_id", as_of=True)
-    _programme_leaf(group, "bearing_programme")
-    _status_leaf(group, "bearing_status", "bearing_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "bearing", "bearing_id", as_of=True, attention=False, programme=True)
 
 
 forward_register_add(
@@ -113,10 +103,7 @@ def add_coating_commands(subparsers: Subparsers) -> None:
     _required_float(add, "--area-m2")
     reading = _reading_leaf(group, "coating_reading", "coating_id")
     _required_float(reading, "--breakdown-pct")
-    _list_leaf(group, "coating_list")
-    _assess_leaf(group, "coating_assess", "coating_id", as_of=True)
-    _programme_leaf(group, "coating_programme")
-    _status_leaf(group, "coating_status", "coating_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "coating", "coating_id", as_of=True, attention=False, programme=True)
 
 
 forward_register_add(
@@ -168,10 +155,7 @@ def add_drainage_commands(subparsers: Subparsers) -> None:
     _required_float(add, "--catchment-m2", "--runoff-coefficient", "--capacity-l-s")
     reading = _reading_leaf(group, "drainage_reading", "drainage_id")
     _required_float(reading, "--blockage-pct")
-    _list_leaf(group, "drainage_list")
-    _assess_leaf(group, "drainage_assess", "drainage_id")
-    _attention_leaf(group, "drainage_attention")
-    _status_leaf(group, "drainage_status", "drainage_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "drainage", "drainage_id")
 
 
 forward_register_add(
@@ -199,11 +183,7 @@ def add_cathodic_commands(subparsers: Subparsers) -> None:
     _required_int(add, "--anode-life-years")
     reading = _reading_leaf(group, "cathodic_reading", "system_id")
     _required_float(reading, "--potential-mv", "--current-a")
-    _list_leaf(group, "cathodic_list")
-    _assess_leaf(group, "cathodic_assess", "system_id", as_of=True)
-    _attention_leaf(group, "cathodic_attention", as_of=True)
-    _programme_leaf(group, "cathodic_programme")
-    _status_leaf(group, "cathodic_status", "system_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "cathodic", "system_id", as_of=True, programme=True)
 
 
 forward_register_add(
@@ -233,11 +213,7 @@ def add_surfacing_commands(subparsers: Subparsers) -> None:
     _required_int(add, "--design-life-years")
     reading = _reading_leaf(group, "surfacing_reading", "layer_id")
     _required_float(reading, "--skid-resistance", "--rut-depth-mm", "--delamination-pct")
-    _list_leaf(group, "surfacing_list")
-    _assess_leaf(group, "surfacing_assess", "layer_id", as_of=True)
-    _attention_leaf(group, "surfacing_attention", as_of=True)
-    _programme_leaf(group, "surfacing_programme")
-    _status_leaf(group, "surfacing_status", "layer_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "surfacing", "layer_id", as_of=True, programme=True)
 
 
 forward_register_add(
@@ -278,10 +254,7 @@ def add_sensor_commands(subparsers: Subparsers) -> None:
     _required_int(add, "--calibration-interval-months")
     reading = _reading_leaf(group, "sensor_reading", "sensor_id")
     _required_float(reading, "--battery-pct", "--completeness-pct", "--drift-pct")
-    _list_leaf(group, "sensor_list")
-    _assess_leaf(group, "sensor_assess", "sensor_id", as_of=True)
-    _attention_leaf(group, "sensor_attention", as_of=True)
-    _status_leaf(group, "sensor_status", "sensor_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "sensor", "sensor_id", as_of=True)
 
 
 forward_register_add(
@@ -320,11 +293,7 @@ def add_lighting_commands(subparsers: Subparsers) -> None:
     reading = _reading_leaf(group, "lighting_reading", "unit_id")
     _required_float(reading, "--average-lux", "--minimum-lux")
     _required_int(reading, "--outages")
-    _list_leaf(group, "lighting_list")
-    _assess_leaf(group, "lighting_assess", "unit_id", as_of=True)
-    _attention_leaf(group, "lighting_attention", as_of=True)
-    _programme_leaf(group, "lighting_programme")
-    _status_leaf(group, "lighting_status", "unit_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "lighting", "unit_id", as_of=True, programme=True)
 
 
 forward_register_add(
@@ -365,11 +334,7 @@ def add_dehumidification_commands(subparsers: Subparsers) -> None:
     _required_int(add, "--design-life-years")
     reading = _reading_leaf(group, "dehumidification_reading", "system_id")
     _required_float(reading, "--relative-humidity-pct", "--temperature-c", "--downtime-hours")
-    _list_leaf(group, "dehumidification_list")
-    _assess_leaf(group, "dehumidification_assess", "system_id", as_of=True)
-    _attention_leaf(group, "dehumidification_attention", as_of=True)
-    _programme_leaf(group, "dehumidification_programme")
-    _status_leaf(group, "dehumidification_status", "system_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "dehumidification", "system_id", as_of=True, programme=True)
 
 
 forward_register_add(
@@ -414,11 +379,7 @@ def add_access_commands(subparsers: Subparsers) -> None:
     _required_int(add, "--design-life-years")
     reading = _reading_leaf(group, "access_reading", "unit_id")
     _required_float(reading, "--load-test-kg", "--deflection-mm", "--corrosion-pct")
-    _list_leaf(group, "access_list")
-    _assess_leaf(group, "access_assess", "unit_id", as_of=True)
-    _attention_leaf(group, "access_attention", as_of=True)
-    _programme_leaf(group, "access_programme")
-    _status_leaf(group, "access_status", "unit_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "access", "unit_id", as_of=True, programme=True)
 
 
 forward_register_add(
