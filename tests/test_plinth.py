@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import plinth
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "load_kn": 4_000.0,
@@ -19,8 +20,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return plinth.plinth_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, plinth.plinth_assessment)
 
 
 def test_bearing_pressure() -> None:

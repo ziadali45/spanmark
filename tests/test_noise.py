@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import noise
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "source_height_m": 0.5,
@@ -20,8 +21,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return noise.noise_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, noise.noise_assessment)
 
 
 def test_path_difference_and_insertion_loss() -> None:
