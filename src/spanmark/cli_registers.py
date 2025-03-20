@@ -54,14 +54,9 @@ def add_joint_commands(subparsers: Subparsers) -> None:
 
 
 forward_register_add(
-    "joint_add",
-    joints.register_joint,
-    joint_type="type",
-    movement_capacity_mm="capacity_mm",
+    "joint_add", joints.register_joint, joint_type="type", movement_capacity_mm="capacity_mm"
 )
-forward_register_reading(
-    "joint_reading", joints.record_reading, "joint_id", "gap_mm", "temperature_c"
-)
+forward_register_reading("joint_reading", joints.record_reading)
 forward("joint_list", joints.list_joints, ".bridge_id")
 forward("joint_assess", joints.joint_assessment, ".joint_id", "as_of")
 forward("joint_attention", joints.joints_needing_attention, "as_of")
@@ -79,16 +74,8 @@ def add_bearing_commands(subparsers: Subparsers) -> None:
     _tail_leaves(group, "bearing", "bearing_id", as_of=True, attention=False, programme=True)
 
 
-forward_register_add(
-    "bearing_add",
-    bearings.register_bearing,
-    "design_life_years",
-    "vertical_capacity_kn",
-    bearing_type="type",
-)
-forward_register_reading(
-    "bearing_reading", bearings.record_offset, "bearing_id", "offset_mm", "rotation_mrad"
-)
+forward_register_add("bearing_add", bearings.register_bearing, bearing_type="type")
+forward_register_reading("bearing_reading", bearings.record_offset)
 forward("bearing_list", bearings.list_bearings, ".bridge_id")
 forward("bearing_assess", bearings.bearing_assessment, ".bearing_id", "as_of")
 forward("bearing_programme", bearings.replacement_programme, "as_of", "horizon_years")
@@ -106,19 +93,8 @@ def add_coating_commands(subparsers: Subparsers) -> None:
     _tail_leaves(group, "coating", "coating_id", as_of=True, attention=False, programme=True)
 
 
-forward_register_add(
-    "coating_add",
-    coatings.register_coating,
-    "system",
-    "expected_life_years",
-    "area_m2",
-    "dry_film_um",
-    place="zone",
-    dated="applied_on",
-)
-forward_register_reading(
-    "coating_reading", coatings.record_breakdown, "coating_id", "breakdown_pct"
-)
+forward_register_add("coating_add", coatings.register_coating)
+forward_register_reading("coating_reading", coatings.record_breakdown)
 forward("coating_list", coatings.list_coatings, ".bridge_id")
 forward("coating_assess", coatings.coating_assessment, ".coating_id", "as_of")
 forward("coating_programme", coatings.recoat_programme, "as_of", "horizon_years")
@@ -158,17 +134,8 @@ def add_drainage_commands(subparsers: Subparsers) -> None:
     _tail_leaves(group, "drainage", "drainage_id")
 
 
-forward_register_add(
-    "drainage_add",
-    drainage.register_drainage,
-    "kind",
-    "catchment_m2",
-    "runoff_coefficient",
-    "capacity_l_s",
-)
-forward_register_reading(
-    "drainage_reading", drainage.record_blockage, "drainage_id", "blockage_pct"
-)
+forward_register_add("drainage_add", drainage.register_drainage)
+forward_register_reading("drainage_reading", drainage.record_blockage)
 forward("drainage_list", drainage.list_drainage, ".bridge_id")
 forward("drainage_assess", drainage.drainage_assessment, ".drainage_id")
 forward("drainage_attention", drainage.drainage_attention)
@@ -186,18 +153,8 @@ def add_cathodic_commands(subparsers: Subparsers) -> None:
     _tail_leaves(group, "cathodic", "system_id", as_of=True, programme=True)
 
 
-forward_register_add(
-    "cathodic_add",
-    cathodic.register_system,
-    "protected_area_m2",
-    "design_current_a",
-    "anode_life_years",
-    place="zone",
-    system_type="type",
-)
-forward_register_reading(
-    "cathodic_reading", cathodic.record_potential, "system_id", "potential_mv", "current_a"
-)
+forward_register_add("cathodic_add", cathodic.register_system, system_type="type")
+forward_register_reading("cathodic_reading", cathodic.record_potential)
 forward("cathodic_list", cathodic.list_systems, ".bridge_id")
 forward("cathodic_assess", cathodic.system_assessment, ".system_id", "as_of")
 forward("cathodic_attention", cathodic.cathodic_attention, "as_of")
@@ -216,24 +173,8 @@ def add_surfacing_commands(subparsers: Subparsers) -> None:
     _tail_leaves(group, "surfacing", "layer_id", as_of=True, programme=True)
 
 
-forward_register_add(
-    "surfacing_add",
-    surfacing.register_layer,
-    "area_m2",
-    "thickness_mm",
-    "design_life_years",
-    "required_skid",
-    dated="laid_on",
-    surface_type="type",
-)
-forward_register_reading(
-    "surfacing_reading",
-    surfacing.record_survey,
-    "layer_id",
-    "skid_resistance",
-    "rut_depth_mm",
-    "delamination_pct",
-)
+forward_register_add("surfacing_add", surfacing.register_layer, surface_type="type")
+forward_register_reading("surfacing_reading", surfacing.record_survey)
 forward_register_tail(
     "surfacing",
     "layer_id",
@@ -257,22 +198,8 @@ def add_sensor_commands(subparsers: Subparsers) -> None:
     _tail_leaves(group, "sensor", "sensor_id", as_of=True)
 
 
-forward_register_add(
-    "sensor_add",
-    sensors.register_sensor,
-    "sampling_hz",
-    "calibration_interval_months",
-    "last_calibrated_on",
-    sensor_type="type",
-)
-forward_register_reading(
-    "sensor_reading",
-    sensors.record_health,
-    "sensor_id",
-    "battery_pct",
-    "completeness_pct",
-    "drift_pct",
-)
+forward_register_add("sensor_add", sensors.register_sensor, sensor_type="type")
+forward_register_reading("sensor_reading", sensors.record_health)
 forward_register_tail(
     "sensor",
     "sensor_id",
@@ -299,21 +226,10 @@ def add_lighting_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "lighting_add",
     lighting.register_unit,
-    "column_height_m",
-    "wattage_w",
-    "required_lux",
-    "design_life_years",
     cents={"relamp_cost_cents": "relamp_cost"},
     lamp_type="type",
 )
-forward_register_reading(
-    "lighting_reading",
-    lighting.record_survey,
-    "unit_id",
-    "average_lux",
-    "minimum_lux",
-    "outages",
-)
+forward_register_reading("lighting_reading", lighting.record_survey)
 forward_register_tail(
     "lighting",
     "unit_id",
@@ -340,20 +256,10 @@ def add_dehumidification_commands(subparsers: Subparsers) -> None:
 forward_register_add(
     "dehumidification_add",
     dehumidification.register_system,
-    "capacity_kg_day",
-    "target_rh_pct",
-    "design_life_years",
     cents={"renewal_cost_cents": "renewal_cost"},
     protected_space="space",
 )
-forward_register_reading(
-    "dehumidification_reading",
-    dehumidification.record_climate,
-    "system_id",
-    "relative_humidity_pct",
-    "temperature_c",
-    "downtime_hours",
-)
+forward_register_reading("dehumidification_reading", dehumidification.record_climate)
 forward_register_tail(
     "dehumidification",
     "system_id",
@@ -383,22 +289,9 @@ def add_access_commands(subparsers: Subparsers) -> None:
 
 
 forward_register_add(
-    "access_add",
-    access.register_unit,
-    "unit_type",
-    "rated_load_kg",
-    "reach_m",
-    "design_life_years",
-    cents={"renewal_cost_cents": "renewal_cost"},
+    "access_add", access.register_unit, cents={"renewal_cost_cents": "renewal_cost"}
 )
-forward_register_reading(
-    "access_reading",
-    access.record_proof,
-    "unit_id",
-    "load_test_kg",
-    "deflection_mm",
-    "corrosion_pct",
-)
+forward_register_reading("access_reading", access.record_proof)
 forward_register_tail(
     "access",
     "unit_id",

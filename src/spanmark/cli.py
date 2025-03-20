@@ -7,6 +7,7 @@ Exit codes: 0 answered, 1 negative/partial answer, 2 unusable input.
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import sys
@@ -70,33 +71,42 @@ def forward(
     HANDLERS[name] = handler
 
 
+def _signature_fields(function: Callable[..., Any], supplied: set[str]) -> tuple[str, ...]:
+    """Domain parameters forwarded by name, minus store and supplied ones.
+
+    A register function's signature already states every field its
+    command collects; restating that list at each forward site only
+    lets the two drift. Parameters whose flag is named differently
+    arrive through renames or cents and are supplied there instead.
+    """
+    return tuple(
+        parameter
+        for parameter in inspect.signature(function).parameters
+        if parameter != "store" and parameter not in supplied
+    )
+
+
 def forward_register_add(
     name: str,
     function: Callable[..., Any],
-    *fields: str,
-    place: str = "location",
-    dated: str = "installed_on",
+    *,
     cents: dict[str, str] | None = None,
     **renames: str,
 ) -> None:
-    """Forward a component-register add with its shared fields.
+    """Forward a component-register add, fields from the signature.
 
     Every register creation carries actor, bridge, code, a place,
-    an installation day, and condition plus its own fields, so
-    groups state only what differs; registers that name their
-    place or day differently (a coating zone, a grouted tendon)
-    pass those names instead. Keyword order is irrelevant to
-    the domain call, which is what makes one shape serve all.
+    an installation day, and condition plus its own fields, all
+    named in its signature; a group states only the flags whose
+    names differ from the domain parameters they feed.
     """
-    shared = ("actor", "bridge_id", "code", place, dated, "condition")
-    forward(name, function, *shared, *fields, cents=cents, **renames)
+    supplied = set(renames) | set(cents or ())
+    forward(name, function, *_signature_fields(function, supplied), cents=cents, **renames)
 
 
-def forward_register_reading(
-    name: str, function: Callable[..., Any], id_name: str, *fields: str
-) -> None:
+def forward_register_reading(name: str, function: Callable[..., Any]) -> None:
     """Forward a component reading: actor, component, date, measurer."""
-    forward(name, function, "actor", id_name, "measured_on", *fields, "measured_by")
+    forward(name, function, *_signature_fields(function, set()))
 
 
 def forward_register_tail(
