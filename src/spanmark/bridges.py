@@ -17,6 +17,20 @@ from spanmark.validation import (
 )
 
 BRIDGE_STATUSES = ("open", "restricted", "closed", "retired")
+# The fields a bridge is created with, in creation order: the CLI
+# forwards them, CSV columns follow them, and JSON import requires
+# them, so the list is stated once beside the register it describes.
+BRIDGE_FIELDS = (
+    "code",
+    "name",
+    "route",
+    "crossing",
+    "year_built",
+    "length_m",
+    "width_m",
+    "lanes",
+    "owner",
+)
 # Retired is terminal: a retired bridge leaves the inspection programme,
 # so reopening one would silently resurrect obligations nobody scheduled.
 STATUS_TRANSITIONS: dict[str, tuple[str, ...]] = {
