@@ -271,6 +271,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("clogging", inlet.clogging_assessment),
     ("plough", modular_joint.plough_assessment),
     ("bascule", movable.bascule_assessment),
+    ("swing-span", movable.swing_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
