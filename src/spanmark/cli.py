@@ -344,20 +344,7 @@ def _add_bridge_commands(subparsers: Subparsers) -> None:
     _choice(status, "status", bridges.BRIDGE_STATUSES)
 
 
-forward(
-    "bridge_add",
-    bridges.create_bridge,
-    "actor",
-    "code",
-    "name",
-    "route",
-    "crossing",
-    "year_built",
-    "length_m",
-    "width_m",
-    "lanes",
-    "owner",
-)
+forward("bridge_add", bridges.create_bridge, "actor", *bridges.BRIDGE_FIELDS)
 forward("bridge_list", bridges.list_bridges, "status", "search")
 forward("bridge_show", bridges.get_bridge, ".bridge_id")
 forward("bridge_status", bridges.set_bridge_status, "actor", "bridge_id", "status")

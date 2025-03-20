@@ -42,17 +42,7 @@ BRIDGE_IMPORT_SCHEMA: dict[str, Any] = {
             "type": "array",
             "items": {
                 "type": "object",
-                "required": [
-                    "code",
-                    "name",
-                    "route",
-                    "crossing",
-                    "year_built",
-                    "length_m",
-                    "width_m",
-                    "lanes",
-                    "owner",
-                ],
+                "required": list(bridges.BRIDGE_FIELDS),
                 "additionalProperties": False,
                 "properties": {
                     "code": {"type": "string"},

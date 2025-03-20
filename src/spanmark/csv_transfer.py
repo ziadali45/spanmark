@@ -16,17 +16,7 @@ from spanmark import bridges
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 
-BRIDGE_COLUMNS = (
-    "code",
-    "name",
-    "route",
-    "crossing",
-    "year_built",
-    "length_m",
-    "width_m",
-    "lanes",
-    "owner",
-)
+BRIDGE_COLUMNS = bridges.BRIDGE_FIELDS
 
 
 def bridges_to_csv(store: Store) -> str:
