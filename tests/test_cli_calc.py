@@ -1692,3 +1692,26 @@ def test_calc_concrete_and_snow(tmp_path: Path, capsys: pytest.CaptureFixture[st
         drop_height_mm=25,
     )
     assert answer["total_seat_mm"] == 700.0
+
+
+def test_calc_swing_span_rim_and_drive(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "swing-span",
+        span_mass_tonnes=1000,
+        rim_bearing_share=0.5,
+        rim_radius_m=10,
+        friction_coefficient=0.02,
+        wind_force_kn=100,
+        wind_lever_m=20,
+        drive_capacity_knm=4000,
+        opening_angle_degrees=90,
+        drive_speed_degrees_min=15,
+    )
+    # Rim carries half of 1000 t: 4905 kN; friction torque
+    # is 4905 * 0.02 * 10 = 981 kNm, wind adds 2000 kNm.
+    assert answer["rim_load_kn"] == 4905.0
+    assert answer["drive_demand_knm"] == 2981.0
+    assert answer["opening_minutes"] == 6.0
