@@ -40,6 +40,7 @@ from spanmark import (
     deicing,
     distribution,
     downdrag,
+    drainage,
     drivability,
     durability,
     earthing,
@@ -279,6 +280,10 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("compaction", earthworks.compaction_assessment),
     ("channel-capacity", hydraulics.channel_capacity_assessment),
     ("aquaplaning", surfacing.aquaplaning_assessment),
+    ("buffeting", wind.buffeting_assessment),
+    ("crowd-density", pedestrian.crowd_density_assessment),
+    ("differential-settlement", foundation.differential_settlement_assessment),
+    ("scupper-spacing", drainage.scupper_spacing_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
