@@ -1739,3 +1739,65 @@ def test_calc_vertical_lift_ropes_and_guides(
     assert answer["imbalance_kn"] == 392.4
     assert answer["rope_load_kn"] == pytest.approx(1275.3)
     assert answer["lift_minutes"] == 5.0
+
+
+def test_calc_condensation_dry_steel(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "condensation",
+        expect="dry",
+        air_temperature_c=20,
+        relative_humidity_pct=50,
+        steel_temperature_c=15,
+    )
+    assert answer["dew_point_c"] == pytest.approx(9.26, abs=0.02)
+    assert answer["margin_c"] == pytest.approx(5.74, abs=0.02)
+
+
+def test_calc_compaction_at_proctor_optimum(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "compaction",
+        dry_density_kg_m3=1960,
+        maximum_dry_density_kg_m3=2000,
+        moisture_pct=11,
+        optimum_moisture_pct=10,
+    )
+    assert answer["compaction_pct"] == 98.0
+    assert answer["moisture_deviation_pct"] == 1.0
+
+
+def test_calc_channel_capacity_manning(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "channel-capacity",
+        design_flood_m3_s=50,
+        channel_area_m2=100,
+        hydraulic_radius_m=4,
+        slope_m_per_m=0.0001,
+        roughness_n=0.04,
+    )
+    # Manning: 100 * 4^(2/3) * sqrt(0.0001) / 0.04 = 62.996.
+    assert answer["capacity_m3_s"] == pytest.approx(62.996, abs=0.01)
+    assert answer["utilisation"] == pytest.approx(0.7937, abs=0.001)
+
+
+def test_calc_aquaplaning_below_onset(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "aquaplaning",
+        speed_kmh=50,
+        tyre_pressure_kpa=220,
+        water_depth_mm=0,
+    )
+    assert answer["aquaplaning_speed_kmh"] == 63.0
