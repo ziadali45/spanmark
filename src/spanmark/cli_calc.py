@@ -36,6 +36,7 @@ from spanmark import (
     crash_cushion,
     culvert,
     deflection,
+    dehumidification,
     deicing,
     distribution,
     downdrag,
@@ -101,6 +102,7 @@ from spanmark import (
     spectrum,
     stay_vibration,
     stud_fatigue,
+    surfacing,
     suspension,
     thermal,
     utility_pipe,
@@ -273,6 +275,10 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("bascule", movable.bascule_assessment),
     ("swing-span", movable.swing_assessment),
     ("vertical-lift", movable.vertical_lift_assessment),
+    ("condensation", dehumidification.condensation_assessment),
+    ("compaction", earthworks.compaction_assessment),
+    ("channel-capacity", hydraulics.channel_capacity_assessment),
+    ("aquaplaning", surfacing.aquaplaning_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
