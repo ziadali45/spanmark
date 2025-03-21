@@ -1929,3 +1929,68 @@ def test_calc_working_width_fits_clearance(
         clearance_behind_m=2,
     )
     assert answer["working_width_m"] == 1.3
+
+
+def test_calc_retroreflectivity_new_warning_sign(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "retroreflectivity",
+        sign_kind="warning",
+        initial_retroreflectivity=400,
+        age_years=0,
+    )
+    assert answer["current_retroreflectivity"] == 400.0
+    assert answer["minimum_retroreflectivity"] == 200.0
+
+
+def test_calc_pot_bearing_rotation_pressure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "pot-bearing",
+        rotation_rad=0.01,
+        rotation_capacity_rad=0.02,
+        vertical_load_kn=1963.5,
+        pot_diameter_mm=500,
+    )
+    # Pot area is pi * 500^2 / 4 = 196350 mm2, so 1963.5 kN
+    # bears at almost exactly 10 MPa.
+    assert answer["contact_pressure_mpa"] == pytest.approx(10.0, abs=0.01)
+
+
+def test_calc_pile_group_efficiency(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "pile-group",
+        pile_count=10,
+        single_capacity_kn=1000,
+        group_efficiency=0.8,
+        applied_load_kn=6000,
+    )
+    assert answer["group_capacity_kn"] == 8000.0
+    assert answer["utilisation"] == 0.75
+
+
+def test_calc_joint_seal_compression_swing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "joint-seal",
+        seal_width_mm=100,
+        gap_at_max_temperature_mm_value=60,
+        gap_at_min_temperature_mm_value=80,
+    )
+    assert answer["compression_at_widest_pct"] == 20.0
+    assert answer["compression_at_narrowest_pct"] == 40.0
