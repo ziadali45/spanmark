@@ -13,7 +13,6 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     component_values,
@@ -26,6 +25,7 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
     require_choice,
+    require_count,
     require_finite_range,
     require_positive,
     utilisation_state,
@@ -260,16 +260,15 @@ def scupper_spacing_assessment(
     capacity_each = require_positive(
         scupper_capacity_l_s, "scupper_capacity_l_s", max_value=1_000.0
     )
-    if scupper_count < 1 or scupper_count > 10_000:
-        raise ValidationError("scupper_count must be between 1 and 10000")
+    scuppers = require_count(scupper_count, "scupper_count", max_count=10_000)
     runoff = runoff_flow_l_s(
         rainfall_mm_per_hour=rainfall_mm_per_hour, catchment_area_m2=length * width
     )
-    total_capacity = capacity_each * scupper_count
+    total_capacity = capacity_each * scuppers
     state = utilisation_state(runoff / total_capacity, over_state="scuppers_undersized")
     return {
         "runoff_l_s": runoff,
         "total_capacity_l_s": round(total_capacity, 2),
-        "spacing_m": round(length / scupper_count, 2),
+        "spacing_m": round(length / scuppers, 2),
         "state": state,
     }
