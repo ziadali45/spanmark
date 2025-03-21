@@ -21,6 +21,7 @@ from spanmark import (
     apron,
     arch,
     barriers,
+    bearings,
     berthing,
     camber,
     cantilever,
@@ -69,6 +70,7 @@ from spanmark import (
     integral,
     isolation,
     jacking,
+    joints,
     launching,
     liftoff,
     lightning,
@@ -98,6 +100,7 @@ from spanmark import (
     seat,
     shear,
     shuttle,
+    signs,
     slab,
     snow,
     spectrum,
@@ -288,6 +291,10 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("torsion", shear.torsion_assessment),
     ("under-keel", navigation.under_keel_assessment),
     ("working-width", barriers.working_width_assessment),
+    ("retroreflectivity", signs.retroreflectivity_assessment),
+    ("pot-bearing", bearings.pot_bearing_rotation_assessment),
+    ("pile-group", foundation.pile_group_assessment),
+    ("joint-seal", joints.seal_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -308,6 +315,7 @@ _CHOICE_FIELDS = {
     "use": tuple(parapet.MINIMUM_HEIGHT_M),
     "exposure": tuple(crack.CRACK_LIMIT_MM),
     "working_width_class": tuple(barriers.WORKING_WIDTH_CLASSES_M),
+    "sign_kind": tuple(signs.MIN_RETROREFLECTIVITY),
 }
 
 
