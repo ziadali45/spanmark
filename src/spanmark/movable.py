@@ -14,6 +14,7 @@ from typing import Any
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
+    require_count,
     require_finite_range,
     require_positive,
     weight_moment_knm,
@@ -118,5 +119,60 @@ def swing_assessment(
         "wind_torque_knm": round(wind_torque, 4),
         "drive_demand_knm": round(demand, 4),
         "opening_minutes": round(opening_minutes, 4),
+        "state": state,
+    }
+
+
+# Counterweights that leave more than this share of span
+# weight unbalanced overload one tower rope set.
+MAXIMUM_LIFT_IMBALANCE_SHARE = 0.08
+
+
+def vertical_lift_assessment(
+    *,
+    span_mass_tonnes: float,
+    counterweight_mass_tonnes: float,
+    rope_count: int,
+    rope_capacity_kn: float,
+    lift_height_m: float,
+    lift_speed_m_min: float,
+    wind_force_kn: float,
+    guide_capacity_kn: float,
+) -> dict[str, Any]:
+    """Screen a vertical-lift span's ropes, guides, and timing.
+
+    Counterweights should nearly balance the span, but the
+    ropes still carry the residual plus their share of the
+    suspended weight when one rope is assumed ineffective.
+    Wind is taken by the tower guides, not by the ropes.
+    """
+    span = require_positive(span_mass_tonnes, "span_mass_tonnes", max_value=100_000.0)
+    counter = require_positive(
+        counterweight_mass_tonnes, "counterweight_mass_tonnes", max_value=100_000.0
+    )
+    ropes = require_count(rope_count, "rope_count", max_count=200, min_count=2)
+    rope_capacity = require_positive(rope_capacity_kn, "rope_capacity_kn", max_value=1_000_000.0)
+    height = require_positive(lift_height_m, "lift_height_m", max_value=200.0)
+    speed = require_positive(lift_speed_m_min, "lift_speed_m_min", max_value=60.0)
+    wind = require_finite_range(wind_force_kn, "wind_force_kn", 0.0, 1_000_000.0)
+    guides = require_positive(guide_capacity_kn, "guide_capacity_kn", max_value=1_000_000.0)
+    span_weight = span * GRAVITY_M_S2
+    imbalance = abs(span - counter) * GRAVITY_M_S2
+    imbalance_share = abs(span - counter) / span
+    rope_load = (span_weight + imbalance) / (ropes - 1)
+    lift_minutes = height / speed
+    state = first_failure_state(
+        (rope_load > rope_capacity, "rope_capacity_exceeded"),
+        (wind > guides, "guide_capacity_exceeded"),
+        (imbalance_share > MAXIMUM_LIFT_IMBALANCE_SHARE, "counterweight_imbalance_high"),
+        (lift_minutes > 8.0, "lift_too_slow"),
+        ok_state="acceptable",
+    )
+    return {
+        "span_weight_kn": round(span_weight, 4),
+        "imbalance_kn": round(imbalance, 4),
+        "imbalance_share": round(imbalance_share, 6),
+        "rope_load_kn": round(rope_load, 4),
+        "lift_minutes": round(lift_minutes, 4),
         "state": state,
     }

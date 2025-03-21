@@ -1715,3 +1715,27 @@ def test_calc_swing_span_rim_and_drive(tmp_path: Path, capsys: pytest.CaptureFix
     assert answer["rim_load_kn"] == 4905.0
     assert answer["drive_demand_knm"] == 2981.0
     assert answer["opening_minutes"] == 6.0
+
+
+def test_calc_vertical_lift_ropes_and_guides(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "vertical-lift",
+        span_mass_tonnes=1000,
+        counterweight_mass_tonnes=960,
+        rope_count=9,
+        rope_capacity_kn=1500,
+        lift_height_m=30,
+        lift_speed_m_min=6,
+        wind_force_kn=300,
+        guide_capacity_kn=500,
+    )
+    # Span weighs 9810 kN, imbalance 392.4 kN; with one of
+    # nine ropes ineffective each carries 10202.4 / 8 kN.
+    assert answer["imbalance_kn"] == 392.4
+    assert answer["rope_load_kn"] == pytest.approx(1275.3)
+    assert answer["lift_minutes"] == 5.0
