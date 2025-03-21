@@ -11,12 +11,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.settlement import angular_distortion
 from spanmark.validation import (
     circle_area,
     cylindrical_area_m2,
     first_failure_state,
+    require_count,
     require_finite_range,
     require_positive,
     utilisation_state,
@@ -143,12 +143,11 @@ def pile_group_assessment(
     being asked twice; ignoring it overstates capacity by
     exactly the margin that matters.
     """
-    if pile_count < 1 or pile_count > 10_000:
-        raise ValidationError("pile_count must be between 1 and 10000")
+    piles = require_count(pile_count, "pile_count", max_count=10_000)
     single = require_positive(single_capacity_kn, "single_capacity_kn", max_value=1e7)
     efficiency = require_finite_range(group_efficiency, "group_efficiency", 0.1, 1.0)
     load = require_positive(applied_load_kn, "applied_load_kn", max_value=1e8)
-    capacity = pile_count * single * efficiency
+    capacity = piles * single * efficiency
     utilisation = load / capacity
     state = utilisation_state(utilisation, over_state="group_overloaded")
     return {
