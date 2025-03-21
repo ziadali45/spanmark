@@ -12,7 +12,6 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     component_values,
@@ -30,6 +29,7 @@ from spanmark.validation import (
     life_due_on,
     parse_date,
     require_choice,
+    require_count,
     require_finite_range,
     require_int_range,
     require_positive,
@@ -267,12 +267,11 @@ def jacking_assessment(
     judged together before the closure is booked.
     """
     reaction = require_positive(bearing_reaction_kn, "bearing_reaction_kn", max_value=100_000.0)
-    if jack_count < 1 or jack_count > 32:
-        raise ValidationError("jack_count must be between 1 and 32")
+    jacks = require_count(jack_count, "jack_count", max_count=32)
     capacity = require_positive(jack_capacity_kn, "jack_capacity_kn", max_value=100_000.0)
     lift = require_positive(lift_mm, "lift_mm", max_value=500.0)
     gap = require_finite_range(plinth_gap_mm, "plinth_gap_mm", 0.0, 500.0)
-    per_jack = reaction / jack_count
+    per_jack = reaction / jacks
     required_capacity = per_jack * JACK_MARGIN
     state = first_failure_state(
         (capacity < required_capacity, "jacks_undersized"),

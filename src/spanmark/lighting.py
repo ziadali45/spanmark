@@ -35,6 +35,7 @@ from spanmark.validation import (
     first_failure_state,
     require_cents,
     require_choice,
+    require_count,
     require_finite_range,
     require_int_range,
     require_positive,
@@ -252,10 +253,9 @@ def annual_energy_kwh(
     half power; energy is the budget line that makes LED
     conversion and dimming profiles pay for themselves.
     """
-    if lamp_count < 0 or lamp_count > 100_000:
-        raise ValidationError("lamp_count must be between 0 and 100000")
+    lamps = require_count(lamp_count, "lamp_count", max_count=100_000, min_count=0)
     watts = require_positive(lamp_watts, "lamp_watts", max_value=2_000.0)
     hours = require_finite_range(burning_hours_per_year, "burning_hours_per_year", 0.0, 8_760.0)
     dimming = require_finite_range(dimming_share, "dimming_share", 0.0, 1.0)
     effective_hours = hours * (1.0 - 0.5 * dimming)
-    return round(lamp_count * watts * effective_hours / 1000.0, 2)
+    return round(lamps * watts * effective_hours / 1000.0, 2)
