@@ -25,6 +25,21 @@ from spanmark.validation import (
 BALANCE_LIMIT_SHARE = 0.05
 
 
+def _drive_state(demand: float, drive: float, *middle: tuple[bool, str]) -> str:
+    """Drive verdict shared by bascule and swing spans.
+
+    Capacity failure outranks every span-specific fault,
+    and low margin is reported only when nothing worse
+    binds; the middle checks keep each span's own order.
+    """
+    return first_failure_state(
+        (demand > drive, "drive_capacity_exceeded"),
+        *middle,
+        (demand > 0.85 * drive, "drive_margin_low"),
+        ok_state="acceptable",
+    )
+
+
 def bascule_assessment(
     *,
     leaf_mass_tonnes: float,
@@ -52,12 +67,7 @@ def bascule_assessment(
     imbalance = leaf - counter
     demand = abs(imbalance) + wind + friction
     share = abs(imbalance) / leaf
-    state = first_failure_state(
-        (demand > drive, "drive_capacity_exceeded"),
-        (share > BALANCE_LIMIT_SHARE, "leaf_out_of_balance"),
-        (demand > 0.85 * drive, "drive_margin_low"),
-        ok_state="acceptable",
-    )
+    state = _drive_state(demand, drive, (share > BALANCE_LIMIT_SHARE, "leaf_out_of_balance"))
     return {
         "leaf_moment_knm": leaf,
         "counterweight_moment_knm": counter,
@@ -106,12 +116,11 @@ def swing_assessment(
     wind_torque = wind * lever
     demand = friction_torque + wind_torque
     opening_minutes = angle / speed
-    state = first_failure_state(
-        (demand > drive, "drive_capacity_exceeded"),
+    state = _drive_state(
+        demand,
+        drive,
         (share < MINIMUM_RIM_SHARE, "rim_bearing_unloaded"),
         (opening_minutes > 10.0, "opening_too_slow"),
-        (demand > 0.85 * drive, "drive_margin_low"),
-        ok_state="acceptable",
     )
     return {
         "rim_load_kn": round(rim_load, 4),
