@@ -284,6 +284,10 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("crowd-density", pedestrian.crowd_density_assessment),
     ("differential-settlement", foundation.differential_settlement_assessment),
     ("scupper-spacing", drainage.scupper_spacing_assessment),
+    ("skid-life", surfacing.skid_life_assessment),
+    ("torsion", shear.torsion_assessment),
+    ("under-keel", navigation.under_keel_assessment),
+    ("working-width", barriers.working_width_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -303,6 +307,7 @@ _CHOICE_FIELDS = {
     "membrane_class": tuple(waterproofing.MEMBRANE_LIFE_YEARS),
     "use": tuple(parapet.MINIMUM_HEIGHT_M),
     "exposure": tuple(crack.CRACK_LIMIT_MM),
+    "working_width_class": tuple(barriers.WORKING_WIDTH_CLASSES_M),
 }
 
 

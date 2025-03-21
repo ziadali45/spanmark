@@ -1867,3 +1867,65 @@ def test_calc_scupper_spacing_storm_runoff(
     # 36 mm/h over 1000 m2 at 0.95 runoff is 9.5 L/s.
     assert answer["runoff_l_s"] == pytest.approx(9.5)
     assert answer["spacing_m"] == 25.0
+
+
+def test_calc_skid_life_polishing_years(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "skid-life",
+        current_skid=65,
+        required_skid=50,
+        polishing_per_year=3,
+        speed_kmh=36,
+    )
+    assert answer["years_to_required"] == 5.0
+    assert answer["wet_braking_distance_m"] == pytest.approx(7.84, abs=0.02)
+
+
+def test_calc_torsion_below_cracking(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "torsion",
+        torque_knm=100,
+        section_width_mm=500,
+        section_depth_mm=1000,
+        concrete_strength_mpa=27,
+    )
+    # Tensile strength 0.3 * 27^(2/3) = 2.7 MPa; cracking
+    # torque is 2.7 * 500^2 * 1000 / 3 / 1e6 = 225 kNm.
+    assert answer["cracking_torque_knm"] == 225.0
+
+
+def test_calc_under_keel_clearance_at_rest(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "under-keel",
+        channel_depth_m=12,
+        draft_m=10,
+        block_coefficient=0.8,
+        speed_knots=0,
+    )
+    assert answer["squat_m"] == 0.0
+    assert answer["under_keel_clearance_m"] == 2.0
+
+
+def test_calc_working_width_fits_clearance(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "working-width",
+        working_width_class="W4",
+        clearance_behind_m=2,
+    )
+    assert answer["working_width_m"] == 1.3
