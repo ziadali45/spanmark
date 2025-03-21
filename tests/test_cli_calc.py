@@ -1801,3 +1801,69 @@ def test_calc_aquaplaning_below_onset(tmp_path: Path, capsys: pytest.CaptureFixt
         water_depth_mm=0,
     )
     assert answer["aquaplaning_speed_kmh"] == 63.0
+
+
+def test_calc_buffeting_gust_load(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "buffeting",
+        mean_speed_m_s=20,
+        gust_speed_m_s_value=28,
+        deck_depth_m=3,
+        drag_coefficient=1.3,
+        design_load_kn_per_m=3,
+    )
+    assert answer["turbulence_intensity"] == 0.4
+    assert answer["gust_load_kn_per_m"] == pytest.approx(1.873, abs=0.002)
+
+
+def test_calc_crowd_density_comfortable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "crowd-density",
+        expect="comfortable",
+        deck_length_m=100,
+        deck_width_m=4,
+        people_count=200,
+    )
+    assert answer["deck_area_m2"] == 400.0
+    assert answer["density_per_m2"] == 0.5
+
+
+def test_calc_differential_settlement_below_alert(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "differential-settlement",
+        settlement_a_mm=10,
+        settlement_b_mm=30,
+        span_m=40,
+    )
+    assert answer["differential_mm"] == 20.0
+    assert answer["one_in_n"] == pytest.approx(2000.0)
+
+
+def test_calc_scupper_spacing_storm_runoff(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "spanmark.db"
+    answer = _calc_fields(
+        db,
+        capsys,
+        "scupper-spacing",
+        deck_length_m=100,
+        deck_width_m=10,
+        rainfall_mm_per_hour=36,
+        scupper_capacity_l_s=5,
+        scupper_count=4,
+    )
+    # 36 mm/h over 1000 m2 at 0.95 runoff is 9.5 L/s.
+    assert answer["runoff_l_s"] == pytest.approx(9.5)
+    assert answer["spacing_m"] == 25.0
