@@ -220,4 +220,26 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "corrosion_pct REAL NOT NULL",
         ),
     ),
+    _component_migration(
+        26,
+        "machinery_units",
+        "machinery_readings",
+        "unit_id",
+        (
+            "location TEXT NOT NULL",
+            "unit_type TEXT NOT NULL",
+            "rated_torque_knm REAL NOT NULL",
+            "rated_power_kw REAL NOT NULL",
+            "rated_current_a REAL NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "renewal_cost_cents INTEGER NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "current_a REAL NOT NULL",
+            "vibration_mm_s REAL NOT NULL",
+            "oil_temperature_c REAL NOT NULL",
+            "operating_hours REAL NOT NULL",
+        ),
+    ),
 )
