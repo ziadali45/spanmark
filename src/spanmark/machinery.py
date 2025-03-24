@@ -14,16 +14,23 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark import planning
 from spanmark.registers import (
     RegisterSpec,
+    age_years_on,
+    assessed_result,
+    assessment_on,
     component_values,
     create_component,
+    dated_attention,
+    latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
 )
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -128,3 +135,97 @@ def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> d
     read as the new unit's condition.
     """
     return transition_register(store, _SPEC, unit_id, actor, status)
+
+
+_LATEST_HEALTH_SQL = latest_reading_sql(
+    _SPEC,
+    "unit_id",
+    ("current_a", "vibration_mm_s", "oil_temperature_c", "operating_hours"),
+)
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    age_years = age_years_on(row, as_of, "installed_on")
+    design_life = int(row["design_life_years"])
+    rated_current = float(row["rated_current_a"])
+    current = row["current_a"]
+    current_share = float(current) / rated_current if current is not None else None
+    vibration = float(row["vibration_mm_s"]) if current is not None else None
+    oil_temperature = float(row["oil_temperature_c"]) if current is not None else None
+    state = first_failure_state(
+        (current is None, "no_reading"),
+        (current_share is not None and current_share > 1.0, "motor_overloaded"),
+        (vibration is not None and vibration > VIBRATION_ALERT_MM_S, "vibration_alert"),
+        (
+            oil_temperature is not None and oil_temperature > OIL_TEMPERATURE_ALERT_C,
+            "oil_overheated",
+        ),
+        (
+            current_share is not None and current_share > CURRENT_ALERT_SHARE,
+            "current_margin_low",
+        ),
+        (age_years > design_life, "end_of_life"),
+        ok_state="sound",
+    )
+    return assessed_result(
+        row,
+        "unit_id",
+        "unit_type",
+        age_years,
+        design_life,
+        state,
+        {
+            "rated_torque_knm": float(row["rated_torque_knm"]),
+            "rated_power_kw": float(row["rated_power_kw"]),
+            "rated_current_a": rated_current,
+            "current_a": float(current) if current is not None else None,
+            "current_share": round(current_share, 3) if current_share is not None else None,
+            "current_margin": (
+                round(CURRENT_ALERT_SHARE - current_share, 3) if current_share is not None else None
+            ),
+            "vibration_mm_s": vibration,
+            "oil_temperature_c": oil_temperature,
+            "operating_hours": (float(row["operating_hours"]) if current is not None else None),
+        },
+    )
+
+
+def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
+    return assessment_on(store, _SPEC, _LATEST_HEALTH_SQL, _assess, unit_id, as_of)
+
+
+def machinery_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Units overloaded, shaking, or overheating, least current margin first."""
+    return dated_attention(
+        store,
+        _LATEST_HEALTH_SQL,
+        _assess,
+        as_of,
+        checked_key="units_checked",
+        healthy_states=("sound", "no_reading"),
+        margin_key="current_margin",
+        id_key="unit_id",
+    )
+
+
+def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Units to renew within the horizon, costed by year.
+
+    A unit enters when its design life runs out inside the
+    horizon, or at once when it overloads, shakes, or cooks
+    its oil: machinery in that state does not wait politely
+    for a birthday before failing mid-opening.
+    """
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_HEALTH_SQL,
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=_assess,
+        failed_states=("motor_overloaded", "vibration_alert", "oil_overheated"),
+        due_key="renewal_due_on",
+        cents_key="renewal_cents",
+        cost_field="renewal_cost_cents",
+        id_key="unit_id",
+        summary_key="units_due",
+    )
