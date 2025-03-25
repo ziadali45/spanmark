@@ -76,3 +76,63 @@ def test_machinery_transition_retires_unit(store: Store) -> None:
         store, actor=ACTOR, unit_id=int(unit["id"]), status="replaced"
     )
     assert retired["status"] == "replaced"
+
+
+def _health(store: Store, unit_id: int, **overrides: Any) -> dict[str, Any]:
+    fields: dict[str, Any] = {
+        "actor": ACTOR,
+        "unit_id": unit_id,
+        "measured_on": "2025-12-01",
+        "current_a": 240.0,
+        "vibration_mm_s": 3.2,
+        "oil_temperature_c": 55.0,
+        "operating_hours": 12_400.0,
+        "measured_by": "sam",
+    }
+    fields.update(overrides)
+    return machinery.record_health(store, **fields)
+
+
+def test_sound_machinery_assessment_exact_values(store: Store) -> None:
+    bridge = make_bridge(store)
+    unit = _unit(store, int(bridge["id"]))
+    _health(store, int(unit["id"]))
+    assessed = machinery.unit_assessment(store, int(unit["id"]), as_of="2026-01-01")
+    assert assessed["state"] == "sound"
+    assert assessed["current_share"] == pytest.approx(0.75)
+    assert assessed["current_margin"] == pytest.approx(0.15)
+    assert assessed["vibration_mm_s"] == pytest.approx(3.2)
+    assert assessed["operating_hours"] == pytest.approx(12_400.0)
+
+
+def test_machinery_fault_states_and_attention(store: Store) -> None:
+    bridge = make_bridge(store)
+    overloaded = _unit(store, int(bridge["id"]))
+    _health(store, int(overloaded["id"]), current_a=352.0)
+    shaking = _unit(store, int(bridge["id"]), code="MD-2")
+    _health(store, int(shaking["id"]), vibration_mm_s=9.0)
+    hot = _unit(store, int(bridge["id"]), code="MD-3")
+    _health(store, int(hot["id"]), oil_temperature_c=92.0)
+    unread = _unit(store, int(bridge["id"]), code="MD-4")
+    states = {
+        unit["code"]: machinery.unit_assessment(store, int(unit["id"]), as_of="2026-01-01")["state"]
+        for unit in (overloaded, shaking, hot, unread)
+    }
+    assert states == {
+        "MD-1": "motor_overloaded",
+        "MD-2": "vibration_alert",
+        "MD-3": "oil_overheated",
+        "MD-4": "no_reading",
+    }
+    attention = machinery.machinery_attention(store, as_of="2026-01-01")
+    assert attention["units_checked"] == 4
+    assert [row["code"] for row in attention["items"]] == ["MD-1", "MD-2", "MD-3"]
+
+
+def test_machinery_renewal_programme_costs_failed_unit(store: Store) -> None:
+    bridge = make_bridge(store)
+    unit = _unit(store, int(bridge["id"]))
+    _health(store, int(unit["id"]), current_a=352.0)
+    programme = machinery.renewal_programme(store, as_of="2026-01-01", horizon_years=10)
+    assert programme["units_due"] == 1
+    assert programme["total_cents"] == 90_000_000
