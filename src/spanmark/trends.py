@@ -40,6 +40,9 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
     # Access corrosion creeps toward the share that grounds the
     # unit, so its series aims at that fixed threshold.
     "access": ("access_units", "access_readings", "unit_id", "corrosion_pct", 10.0),
+    # Machinery vibration climbs toward the alert velocity as
+    # bearings and gear teeth wear, so its series aims there.
+    "machinery": ("machinery_units", "machinery_readings", "unit_id", "vibration_mm_s", 7.1),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
 # A fit needs at least three readings spread over a month before a

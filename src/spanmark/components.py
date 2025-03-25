@@ -24,6 +24,7 @@ from spanmark import (
     fenders,
     joints,
     lighting,
+    machinery,
     seismic,
     sensors,
     settlement,
@@ -64,6 +65,7 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
         ("lighting", lighting.lighting_attention),
         ("dehumidification", dehumidification.dehumidification_attention),
         ("access", access.access_attention),
+        ("machinery", machinery.machinery_attention),
     )
     undated = (
         ("drainage", drainage.drainage_attention),
@@ -126,6 +128,7 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
         "lighting",
         "dehumidification",
         "access",
+        "machinery",
     )
     grouped.sort(key=lambda entry: order.index(entry[0]))
     return tuple(grouped)
@@ -167,6 +170,9 @@ _STATE_WEIGHTS = {
     "grounded_corrosion": 30,
     "under_proved": 25,
     "excess_deflection": 20,
+    "motor_overloaded": 35,
+    "vibration_alert": 25,
+    "oil_overheated": 20,
     "overdue": 15,
     "above_target": 10,
     "plant_unreliable": 10,
@@ -274,6 +280,12 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
             "units_due",
             "access_due",
             access.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+        (
+            "machinery",
+            "units_due",
+            "machinery_due",
+            machinery.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
     )
     years = sorted(

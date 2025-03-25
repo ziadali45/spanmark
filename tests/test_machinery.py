@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from spanmark import machinery
+from spanmark import components, machinery, trends
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge, run_cli_fields
@@ -200,3 +200,38 @@ def test_machinery_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert json.loads(capsys.readouterr().out)["state"] == "motor_overloaded"
     assert run_cli_fields(db, "machinery", "programme", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["units_due"] == 1
+
+
+def test_machinery_feeds_component_attention_risk_and_cashflow(store: Store) -> None:
+    bridge = make_bridge(store)
+    unit = _unit(store, int(bridge["id"]))
+    _health(store, int(unit["id"]), current_a=352.0)
+    attention = components.component_attention(store, as_of="2026-01-01")
+    assert attention["machinery_needing_attention"] == 1
+    assert attention["bridges"][0]["machinery"] == 1
+    risk = components.bridge_component_risk(store, as_of="2026-01-01")
+    assert risk["bridges"][0]["heaviest_state"] == "motor_overloaded"
+    assert risk["bridges"][0]["risk_score"] == 35
+    cashflow = components.renewal_cashflow(store, as_of="2026-01-01", horizon_years=10)
+    assert cashflow["machinery_due"] == 1
+    assert cashflow["by_year"]["2026"]["machinery_cents"] == 90_000_000
+
+
+def test_machinery_vibration_trend_projects_alert(store: Store) -> None:
+    bridge = make_bridge(store)
+    unit = _unit(store, int(bridge["id"]))
+    for measured_on, vibration in (
+        ("2025-01-01", 3.1),
+        ("2025-07-01", 4.1),
+        ("2026-01-01", 5.1),
+    ):
+        _health(
+            store,
+            int(unit["id"]),
+            measured_on=measured_on,
+            vibration_mm_s=vibration,
+        )
+    trend = trends.component_trend(store, "machinery", int(unit["id"]))
+    assert trend["register"] == "machinery"
+    assert trend["slope_per_year"] == pytest.approx(2.0, abs=0.05)
+    assert trend["threshold"] == pytest.approx(7.1)
