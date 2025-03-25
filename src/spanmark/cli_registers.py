@@ -18,6 +18,7 @@ from spanmark import (
     drainage,
     joints,
     lighting,
+    machinery,
     sensors,
     surfacing,
     trends,
@@ -302,3 +303,32 @@ forward_register_tail(
     as_of=True,
 )
 forward("access_programme", access.renewal_programme, "as_of", "horizon_years")
+
+
+def add_machinery_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "machinery")
+    add = _add_leaf(group, "machinery_add", extra=("--renewal-cost",))
+    _choice(add, "--unit-type", machinery.UNIT_TYPES, required=True)
+    _required_float(add, "--rated-torque-knm", "--rated-power-kw", "--rated-current-a")
+    _required_int(add, "--design-life-years")
+    reading = _reading_leaf(group, "machinery_reading", "unit_id")
+    _required_float(
+        reading, "--current-a", "--vibration-mm-s", "--oil-temperature-c", "--operating-hours"
+    )
+    _tail_leaves(group, "machinery", "unit_id", as_of=True, programme=True)
+
+
+forward_register_add(
+    "machinery_add", machinery.register_unit, cents={"renewal_cost_cents": "renewal_cost"}
+)
+forward_register_reading("machinery_reading", machinery.record_health)
+forward_register_tail(
+    "machinery",
+    "unit_id",
+    machinery.list_units,
+    machinery.unit_assessment,
+    machinery.machinery_attention,
+    machinery.transition_unit,
+    as_of=True,
+)
+forward("machinery_programme", machinery.renewal_programme, "as_of", "horizon_years")

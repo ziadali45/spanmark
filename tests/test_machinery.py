@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -7,7 +9,7 @@ import pytest
 from spanmark import machinery
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from tests.conftest import ACTOR, make_bridge
+from tests.conftest import ACTOR, make_bridge, run_cli_fields
 
 
 def _unit(store: Store, bridge_id: int, **overrides: Any) -> dict[str, Any]:
@@ -136,3 +138,65 @@ def test_machinery_renewal_programme_costs_failed_unit(store: Store) -> None:
     programme = machinery.renewal_programme(store, as_of="2026-01-01", horizon_years=10)
     assert programme["units_due"] == 1
     assert programme["total_cents"] == 90_000_000
+
+
+def test_machinery_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    assert (
+        run_cli_fields(
+            db,
+            "bridge",
+            "add",
+            code="BR-001",
+            name="River",
+            route="R9",
+            crossing="River A",
+            year_built=1985,
+            length_m=120,
+            width_m=11,
+            lanes=2,
+            owner="County",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert (
+        run_cli_fields(
+            db,
+            "machinery",
+            "add",
+            "1",
+            code="MD-1",
+            location="west tower machinery room",
+            unit_type="main_drive",
+            rated_torque_knm=2500,
+            rated_power_kw=180,
+            rated_current_a=320,
+            design_life_years=30,
+            renewal_cost=900000,
+            installed_on="2020-01-01",
+            condition=7,
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert (
+        run_cli_fields(
+            db,
+            "machinery",
+            "reading",
+            "1",
+            measured_on="2025-12-01",
+            current_a=352,
+            vibration_mm_s=3.2,
+            oil_temperature_c=55,
+            operating_hours=12400,
+            measured_by="sam",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert run_cli_fields(db, "machinery", "assess", "1", "--as-of", "2026-01-01") == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "motor_overloaded"
+    assert run_cli_fields(db, "machinery", "programme", "--as-of", "2026-01-01") == 0
+    assert json.loads(capsys.readouterr().out)["units_due"] == 1
