@@ -14,8 +14,9 @@ import json
 from typing import Any
 
 from spanmark import reports
-from spanmark.errors import NotFoundError, ValidationError
+from spanmark.errors import NotFoundError
 from spanmark.store import Store
+from spanmark.validation import require_count, require_finite_range
 
 # Planning unit rates, cents per square metre of deck area.
 UNIT_RATES_CENTS: dict[str, int] = {
@@ -107,19 +108,17 @@ def lifecycle_cost(
     store: Store, bridge_id: int, *, years: int, discount_pct: float = 3.0
 ) -> dict[str, Any]:
     """Present value of annual maintenance over a horizon."""
-    if years < 1 or years > 100:
-        raise ValidationError("years must be between 1 and 100")
-    if discount_pct < 0 or discount_pct > 20:
-        raise ValidationError("discount_pct must be between 0 and 20")
+    horizon = require_count(years, "years", max_count=100)
+    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 20.0)
     value = replacement_value(store, bridge_id)
     annual = int(value["annual_maintenance_cents"])
-    rate = discount_pct / 100.0
-    present = sum(annual / (1.0 + rate) ** year for year in range(1, years + 1))
+    rate = discount / 100.0
+    present = sum(annual / (1.0 + rate) ** year for year in range(1, horizon + 1))
     return {
         "bridge_id": bridge_id,
-        "years": years,
-        "discount_pct": discount_pct,
+        "years": horizon,
+        "discount_pct": discount,
         "annual_maintenance_cents": annual,
-        "undiscounted_cents": annual * years,
+        "undiscounted_cents": annual * horizon,
         "present_value_cents": round(present),
     }
