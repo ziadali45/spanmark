@@ -17,6 +17,7 @@ from spanmark.validation import (
     first_failure_state,
     require_choice,
     require_finite_range,
+    require_int_range,
     require_positive,
 )
 
@@ -61,10 +62,9 @@ def remaining_thickness_mm(
     or its coating that the register should hear.
     """
     original = require_positive(original_thickness_mm, "original_thickness_mm", max_value=500.0)
-    if faces_exposed not in (1, 2):
-        raise ValidationError("faces_exposed must be 1 or 2")
+    faces = require_int_range(faces_exposed, "faces_exposed", 1, 2)
     loss_mm = cumulative_loss_um(environment=environment, years=years) / 1000.0
-    return round(max(original - faces_exposed * loss_mm, 0.0), 3)
+    return round(max(original - faces * loss_mm, 0.0), 3)
 
 
 def years_to_thickness(
@@ -84,9 +84,8 @@ def years_to_thickness(
     minimum = require_positive(minimum_thickness_mm, "minimum_thickness_mm", max_value=500.0)
     if minimum >= original:
         raise ValidationError("minimum_thickness_mm must be below original_thickness_mm")
-    if faces_exposed not in (1, 2):
-        raise ValidationError("faces_exposed must be 1 or 2")
-    allowable_loss_um = (original - minimum) * 1000.0 / faces_exposed
+    faces = require_int_range(faces_exposed, "faces_exposed", 1, 2)
+    allowable_loss_um = (original - minimum) * 1000.0 / faces
     years = (allowable_loss_um / _first_year_loss_um(environment)) ** (1.0 / LOSS_EXPONENT)
     return round(float(years), 2)
 
