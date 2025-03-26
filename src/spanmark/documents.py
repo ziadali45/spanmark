@@ -11,7 +11,13 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import optional_choice, parse_date, require_choice, require_text
+from spanmark.validation import (
+    optional_choice,
+    parse_date,
+    require_choice,
+    require_count,
+    require_text,
+)
 
 DOCUMENT_KINDS = (
     "drawing",
@@ -75,8 +81,7 @@ def list_documents(
 
 
 def expiring_documents(store: Store, *, as_of: str, within_days: int = 90) -> list[dict[str, Any]]:
-    if within_days < 0:
-        raise ValidationError("within_days must not be negative")
+    window = require_count(within_days, "within_days", max_count=36_500, min_count=0)
     day = parse_date(as_of, "as_of").isoformat()
     return store.fetch_all(
         """
@@ -87,7 +92,7 @@ def expiring_documents(store: Store, *, as_of: str, within_days: int = 90) -> li
           AND d.expires_on >= ? AND d.expires_on <= date(?, '+' || ? || ' days')
         ORDER BY d.expires_on, d.id
         """,
-        (day, day, day, within_days),
+        (day, day, day, window),
     )
 
 

@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
+from spanmark.validation import require_cents
 
 # Priority weights: emergency work dominates any number of low items
 # of comparable cost, but cost still breaks ties inside a class.
@@ -54,8 +55,7 @@ def allocate_budget(
     selected set never exceeds the real budget; the rounding loss
     is reported as unallocated headroom.
     """
-    if budget_cents < 0:
-        raise ValidationError("budget_cents must not be negative")
+    budget = require_cents(budget_cents, "budget_cents")
     if bridge_id is not None:
         store.require_row("bridges", bridge_id)
     candidates = _candidates(store, bridge_id)
@@ -63,7 +63,7 @@ def allocate_budget(
     # the table is sized by the work available, not by however
     # large a budget number the caller typed.
     total_units = sum(int(item["units"]) for item in candidates)
-    capacity = min(budget_cents // UNIT_CENTS, total_units)
+    capacity = min(budget // UNIT_CENTS, total_units)
     if (len(candidates) + 1) * (capacity + 1) > MAX_PROGRAM_CELLS:
         raise ValidationError(
             "allocation scope too large for exact program; narrow by bridge or budget"
@@ -88,12 +88,12 @@ def allocate_budget(
     chosen.reverse()
     spent = sum(int(item["estimated_cents"]) for item in chosen)
     return {
-        "budget_cents": budget_cents,
+        "budget_cents": budget,
         "candidates": len(candidates),
         "selected": len(chosen),
         "total_value": best[len(candidates)][capacity],
         "spent_cents": spent,
-        "unallocated_cents": budget_cents - spent,
+        "unallocated_cents": budget - spent,
         "items": [
             {
                 "work_order_id": item["id"],

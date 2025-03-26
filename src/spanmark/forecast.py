@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
+from spanmark.validation import require_count
 
 # Annual share moving one state worse, by kind. Bearings and joints
 # wear fastest; foundations slowest.
@@ -36,11 +37,10 @@ DEFAULT_RATE = 0.02
 def project_states(
     kind: str, cs1: float, cs2: float, cs3: float, cs4: float, years: int
 ) -> dict[str, float]:
-    if years < 0 or years > 100:
-        raise ValidationError("years must be between 0 and 100")
+    horizon = require_count(years, "years", max_count=100, min_count=0)
     rate = ANNUAL_RATES.get(kind, DEFAULT_RATE)
     state = [cs1, cs2, cs3, cs4]
-    for _ in range(years):
+    for _ in range(horizon):
         moves = [state[index] * rate for index in range(3)]
         state = [
             state[0] - moves[0],
