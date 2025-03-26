@@ -112,6 +112,10 @@ conflict, invalid state), 2 unusable input or environment.
 - `access add|reading|list|assess|attention|programme|status` —
   underbridge units and gantries, proof load against rated load,
   deflection against reach, corrosion grounding, and renewal.
+- `machinery add|reading|list|assess|attention|programme|status` —
+  movable-span drives, gearboxes, brakes, and span locks, motor
+  current against rating, vibration, oil temperature, operating
+  hours, and the renewal programme costed by due year.
 - `component attention|risk|cashflow|trend|crossings` — urgent
   components across all registers, bridges ranked by weighted
   component risk, combined renewal cashflow across every register

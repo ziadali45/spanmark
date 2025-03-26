@@ -29,6 +29,7 @@ from spanmark import (
     fenders,
     joints,
     lighting,
+    machinery,
     seismic,
     sensors,
     settlement,
@@ -377,6 +378,27 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         deflection_mm=120.0,
         corrosion_pct=3.0,
     )
+    drive = seed.register(
+        machinery.register_unit,
+        code="MD-DEMO-1",
+        location="west tower machinery room",
+        unit_type="main_drive",
+        rated_torque_knm=2500.0,
+        rated_power_kw=180.0,
+        rated_current_a=320.0,
+        design_life_years=30,
+        renewal_cost_cents=90_000_000,
+        installed_on="2020-01-01",
+        condition=7,
+    )
+    seed.reading(
+        machinery.record_health,
+        unit_id=int(drive["id"]),
+        current_a=240.0,
+        vibration_mm_s=3.2,
+        oil_temperature_c=55.0,
+        operating_hours=12_400.0,
+    )
     return [
         point["code"],
         layer["code"],
@@ -386,4 +408,5 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         unit["code"],
         plant["code"],
         gantry["code"],
+        drive["code"],
     ]
