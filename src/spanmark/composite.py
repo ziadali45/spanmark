@@ -11,8 +11,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive, utilisation_state
+from spanmark.validation import (
+    require_count,
+    require_finite_range,
+    require_positive,
+    utilisation_state,
+)
 
 # Modular ratio steel to concrete for short-term loading.
 MODULAR_RATIO = 6.0
@@ -58,11 +62,10 @@ def stud_assessment(
     """Screen shear stud spacing against interface shear flow."""
     flow = require_finite_range(shear_flow_kn_per_m_value, "shear_flow_kn_per_m", 0.0, 1e6)
     capacity = require_positive(stud_capacity_kn, "stud_capacity_kn", max_value=10_000.0)
-    if studs_per_section < 1 or studs_per_section > 100:
-        raise ValidationError("studs_per_section must be between 1 and 100")
+    studs = require_count(studs_per_section, "studs_per_section", max_count=100)
     spacing = require_positive(spacing_m, "spacing_m", max_value=10.0)
     demand_per_section = flow * spacing
-    section_capacity = capacity * studs_per_section
+    section_capacity = capacity * studs
     state = utilisation_state(demand_per_section / section_capacity, over_state="studs_overloaded")
     return {
         "demand_per_section_kn": round(demand_per_section, 2),
