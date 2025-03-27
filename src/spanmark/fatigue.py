@@ -22,7 +22,6 @@ import math
 from typing import Any
 
 from spanmark import trends
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     attention_summary,
@@ -38,6 +37,7 @@ from spanmark.validation import (
     first_failure_state,
     parse_date,
     require_choice,
+    require_count,
     require_finite_range,
     require_int_range,
     require_positive,
@@ -273,8 +273,7 @@ def miner_damage(
     shows which band is spending the detail's life.
     """
     require_choice(detail_category, "detail_category", DETAIL_CATEGORIES)
-    if not spectrum:
-        raise ValidationError("spectrum must name at least one stress band")
+    require_count(len(spectrum), "spectrum", max_count=1000)
     bands: list[dict[str, Any]] = []
     damage_per_year = 0.0
     for stress_range, cycles_per_year in spectrum:
