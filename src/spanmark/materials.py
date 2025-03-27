@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_cents,
     require_choice,
     require_code,
+    require_finite_range,
     require_text,
 )
 
@@ -33,14 +34,13 @@ def create_material(
     reorder_level: float = 0.0,
     unit_cost_cents: int = 0,
 ) -> dict[str, Any]:
-    if reorder_level < 0:
-        raise ValidationError("reorder_level must not be negative")
+    level = require_finite_range(reorder_level, "reorder_level", 0.0, 1e9)
     values: dict[str, Any] = {
         "code": require_code(code),
         "name": require_text(name, "name"),
         "unit": require_choice(unit, "unit", MATERIAL_UNITS),
         "stock": 0.0,
-        "reorder_level": reorder_level,
+        "reorder_level": level,
         "unit_cost_cents": require_cents(unit_cost_cents, "unit_cost_cents"),
     }
     with store.transaction():
@@ -59,14 +59,15 @@ def move_material(
     note: str = "",
 ) -> dict[str, Any]:
     """Positive quantity receives stock; negative issues it."""
-    if quantity == 0:
+    amount = require_finite_range(quantity, "quantity", -1e9, 1e9)
+    if amount == 0:
         raise ValidationError("quantity must not be zero")
     day = parse_date(moved_on, "moved_on").isoformat()
     with store.transaction():
         material = store.require_row("materials", material_id)
         if work_order_id is not None:
             store.require_row("work_orders", work_order_id)
-        new_stock = float(material["stock"]) + quantity
+        new_stock = float(material["stock"]) + amount
         if new_stock < -1e-9:
             raise ValidationError(
                 f"insufficient stock: {material['stock']} {material['unit']} on hand"
@@ -76,7 +77,7 @@ def move_material(
             {
                 "material_id": material_id,
                 "work_order_id": work_order_id,
-                "quantity": quantity,
+                "quantity": amount,
                 "moved_on": day,
                 "note": optional_text(note, "note", max_length=300),
             },
