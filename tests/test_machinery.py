@@ -235,3 +235,24 @@ def test_machinery_vibration_trend_projects_alert(store: Store) -> None:
     assert trend["register"] == "machinery"
     assert trend["slope_per_year"] == pytest.approx(2.0, abs=0.05)
     assert trend["threshold"] == pytest.approx(7.1)
+
+
+def test_opening_readiness_blocked_unproven_and_ready(store: Store) -> None:
+    bridge = make_bridge(store)
+    bridge_id = int(bridge["id"])
+    assert machinery.opening_readiness(store, bridge_id, as_of="2026-01-01")["verdict"] == (
+        "no_units"
+    )
+    drive = _unit(store, bridge_id)
+    readiness = machinery.opening_readiness(store, bridge_id, as_of="2026-01-01")
+    assert readiness["verdict"] == "unproven"
+    assert readiness["unknown"] == ["MD-1"]
+    _health(store, int(drive["id"]), vibration_mm_s=9.0)
+    readiness = machinery.opening_readiness(store, bridge_id, as_of="2026-01-01")
+    assert readiness["verdict"] == "blocked"
+    assert readiness["blockers"] == [{"code": "MD-1", "state": "vibration_alert"}]
+    _health(store, int(drive["id"]), measured_on="2025-12-15")
+    readiness = machinery.opening_readiness(store, bridge_id, as_of="2026-01-01")
+    assert readiness["verdict"] == "ready"
+    assert readiness["units_checked"] == 1
+    assert readiness["warnings"] == []

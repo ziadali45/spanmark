@@ -57,6 +57,7 @@ VIBRATION_ALERT_MM_S = 7.1
 # Oil hotter than this oxidises faster than the change
 # interval assumes, whatever the calendar says.
 OIL_TEMPERATURE_ALERT_C = 80.0
+BLOCKING_STATES = ("motor_overloaded", "vibration_alert", "oil_overheated")
 _SPEC = RegisterSpec("machinery_units", "machinery_readings", "machinery unit")
 
 
@@ -222,10 +223,46 @@ def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> d
         as_of=as_of,
         horizon_years=horizon_years,
         assess=_assess,
-        failed_states=("motor_overloaded", "vibration_alert", "oil_overheated"),
+        failed_states=BLOCKING_STATES,
         due_key="renewal_due_on",
         cents_key="renewal_cents",
         cost_field="renewal_cost_cents",
         id_key="unit_id",
         summary_key="units_due",
     )
+
+
+def _named(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{"code": row["code"], "state": row["state"]} for row in rows]
+
+
+def opening_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
+    """Whether this bridge's machinery may open the span.
+
+    Any blocking fault stops the opening outright; a unit with
+    no health reading is unknown, not sound, so readiness stays
+    unproven until it is measured. Margin and end-of-life units
+    may open but are named as warnings.
+    """
+    units = list_units(store, bridge_id)
+    assessed = [unit_assessment(store, int(unit["id"]), as_of=as_of) for unit in units]
+    blockers = [row for row in assessed if row["state"] in BLOCKING_STATES]
+    unknown = [row for row in assessed if row["state"] == "no_reading"]
+    warnings = [row for row in assessed if row["state"] in ("current_margin_low", "end_of_life")]
+    if not assessed:
+        verdict = "no_units"
+    elif blockers:
+        verdict = "blocked"
+    elif unknown:
+        verdict = "unproven"
+    else:
+        verdict = "ready"
+    return {
+        "bridge_id": bridge_id,
+        "as_of": as_of,
+        "verdict": verdict,
+        "units_checked": len(assessed),
+        "blockers": _named(blockers),
+        "unknown": [row["code"] for row in unknown],
+        "warnings": _named(warnings),
+    }
