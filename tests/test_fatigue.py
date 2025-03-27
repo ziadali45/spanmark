@@ -127,7 +127,7 @@ def test_miner_damage_spectrum() -> None:
     assert result["damage_per_year"] == pytest.approx(0.05)
     assert result["remaining_life_years"] == pytest.approx(20.0)
     assert result["bands"][1]["allowable_cycles"] is None
-    with pytest.raises(ValidationError, match="at least one stress band"):
+    with pytest.raises(ValidationError, match="spectrum must be between 1 and 1000"):
         fatigue.miner_damage("D", [])
 
 

@@ -11,9 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_count
+from spanmark.validation import require_count, require_positive
 
 # Annual share moving one state worse, by kind. Bearings and joints
 # wear fastest; foundations slowest.
@@ -111,8 +110,7 @@ def years_until_severe(
     store: Store, element_id: int, *, threshold_pct: float = 10.0
 ) -> dict[str, Any]:
     """First year the element's cs4 share reaches the threshold."""
-    if threshold_pct <= 0 or threshold_pct > 100:
-        raise ValidationError("threshold_pct must be in (0, 100]")
+    threshold = require_positive(threshold_pct, "threshold_pct", max_value=100.0)
     element = store.require_row("elements", element_id)
     quantity = float(element["quantity"])
     for years in range(0, 101):
@@ -124,11 +122,11 @@ def years_until_severe(
             float(element["cs4"]),
             years,
         )
-        if 100.0 * projected["cs4"] / quantity >= threshold_pct:
+        if 100.0 * projected["cs4"] / quantity >= threshold:
             return {
                 "element_id": element_id,
-                "threshold_pct": threshold_pct,
+                "threshold_pct": threshold,
                 "years": years,
                 "cs4_pct": round(100.0 * projected["cs4"] / quantity, 2),
             }
-    return {"element_id": element_id, "threshold_pct": threshold_pct, "years": None}
+    return {"element_id": element_id, "threshold_pct": threshold, "years": None}
