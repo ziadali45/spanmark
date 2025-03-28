@@ -200,6 +200,10 @@ def test_machinery_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert json.loads(capsys.readouterr().out)["state"] == "motor_overloaded"
     assert run_cli_fields(db, "machinery", "programme", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["units_due"] == 1
+    assert run_cli_fields(db, "machinery", "readiness", "1", "--as-of", "2026-01-01") == 0
+    readiness = json.loads(capsys.readouterr().out)
+    assert readiness["verdict"] == "blocked"
+    assert readiness["blockers"] == [{"code": "MD-1", "state": "motor_overloaded"}]
 
 
 def test_machinery_feeds_component_attention_risk_and_cashflow(store: Store) -> None:
