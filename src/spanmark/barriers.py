@@ -70,17 +70,17 @@ def record_impact(
     damaged_length_m: float,
     reported_by: str,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "barrier_id": barrier_id,
-        "struck_on": parse_date(struck_on, "struck_on").isoformat(),
-        "damaged_length_m": require_positive(damaged_length_m, "damaged_length_m"),
-        "repaired_on": None,
-        "reported_by": require_text(reported_by, "reported_by"),
-    }
     with store.transaction():
         barrier = store.require_row("barriers", barrier_id)
-        if values["damaged_length_m"] > float(barrier["length_m"]):
-            raise ValidationError("damaged length exceeds the barrier length")
+        values: dict[str, Any] = {
+            "barrier_id": barrier_id,
+            "struck_on": parse_date(struck_on, "struck_on").isoformat(),
+            "damaged_length_m": require_positive(
+                damaged_length_m, "damaged_length_m", max_value=float(barrier["length_m"])
+            ),
+            "repaired_on": None,
+            "reported_by": require_text(reported_by, "reported_by"),
+        }
         detail = f"barrier {barrier_id} struck, {values['damaged_length_m']:g} m damaged"
         return store.create_row("barrier_impacts", values, actor, "barrier", detail, "impact")
 
