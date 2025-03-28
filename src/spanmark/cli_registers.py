@@ -316,6 +316,9 @@ def add_machinery_commands(subparsers: Subparsers) -> None:
         reading, "--current-a", "--vibration-mm-s", "--oil-temperature-c", "--operating-hours"
     )
     _tail_leaves(group, "machinery", "unit_id", as_of=True, programme=True)
+    readiness = _leaf(group, "readiness", "machinery_readiness")
+    _ids(readiness, "bridge_id")
+    _required(readiness, "--as-of")
 
 
 forward_register_add(
@@ -332,3 +335,4 @@ forward_register_tail(
     as_of=True,
 )
 forward("machinery_programme", machinery.renewal_programme, "as_of", "horizon_years")
+forward("machinery_readiness", machinery.opening_readiness, ".bridge_id", "as_of")
