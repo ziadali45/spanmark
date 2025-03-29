@@ -260,3 +260,19 @@ def test_opening_readiness_blocked_unproven_and_ready(store: Store) -> None:
     assert readiness["verdict"] == "ready"
     assert readiness["units_checked"] == 1
     assert readiness["warnings"] == []
+
+
+def test_fleet_readiness_groups_bridges_by_verdict(store: Store) -> None:
+    ready_bridge = make_bridge(store)
+    drive = _unit(store, int(ready_bridge["id"]))
+    _health(store, int(drive["id"]))
+    blocked_bridge = make_bridge(store, code="BR-002")
+    hot = _unit(store, int(blocked_bridge["id"]), code="MD-9")
+    _health(store, int(hot["id"]), oil_temperature_c=95.0)
+    make_bridge(store, code="BR-003")
+    fleet = machinery.fleet_readiness(store, as_of="2026-01-01")
+    assert fleet["bridges_checked"] == 2
+    assert fleet["ready"] == 1
+    assert fleet["blocked"] == ["BR-002"]
+    assert fleet["unproven"] == []
+    assert fleet["without_units"] == ["BR-003"]

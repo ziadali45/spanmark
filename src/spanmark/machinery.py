@@ -266,3 +266,30 @@ def opening_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
         "unknown": [row["code"] for row in unknown],
         "warnings": _named(warnings),
     }
+
+
+def fleet_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Opening readiness for every bridge that has machinery.
+
+    Bridges without units are listed apart: a fixed span needs
+    no drive, so its absence from the ready count is not a
+    fault, but the operator should still see it was not checked.
+    """
+    bridges = store.fetch_all("SELECT id, code FROM bridges ORDER BY code")
+    rows = []
+    without_units = []
+    for bridge in bridges:
+        readiness = opening_readiness(store, int(bridge["id"]), as_of=as_of)
+        if readiness["verdict"] == "no_units":
+            without_units.append(bridge["code"])
+        else:
+            rows.append({"bridge_code": bridge["code"], **readiness})
+    return {
+        "as_of": as_of,
+        "bridges_checked": len(rows),
+        "ready": sum(1 for row in rows if row["verdict"] == "ready"),
+        "blocked": [row["bridge_code"] for row in rows if row["verdict"] == "blocked"],
+        "unproven": [row["bridge_code"] for row in rows if row["verdict"] == "unproven"],
+        "without_units": without_units,
+        "bridges": rows,
+    }
