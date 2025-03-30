@@ -12,6 +12,7 @@ import re
 from collections.abc import Collection
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from spanmark.errors import ValidationError
 
@@ -324,6 +325,16 @@ def elastic_extension_mm(
     area = require_positive(area_mm2, "area_mm2", max_value=100_000.0)
     modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
     return round(force * 1_000.0 * length * 1_000.0 / (area * modulus * 1_000.0), 4)
+
+
+def require_active(row: dict[str, Any], kind: str) -> None:
+    """Refuse work for an inactive contractor or crew.
+
+    Both registers carry an ``active`` flag and a code; the
+    refusal wording is shared so callers name only the kind.
+    """
+    if not row["active"]:
+        raise ValidationError(f"{kind} {row['code']} is inactive")
 
 
 def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:

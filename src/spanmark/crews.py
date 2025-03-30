@@ -10,9 +10,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ConflictError, StateError, ValidationError
+from spanmark.errors import ConflictError, StateError
 from spanmark.store import Store
 from spanmark.validation import (
+    require_active,
     require_choice,
     require_code,
     require_int_range,
@@ -53,8 +54,7 @@ def book_crew(
     starts, ends = require_window(starts_on, ends_on)
     with store.transaction():
         crew = store.require_row("crews", crew_id)
-        if not crew["active"]:
-            raise ValidationError(f"crew {crew['code']} is inactive")
+        require_active(crew, "crew")
         order = store.require_row("work_orders", work_order_id)
         if order["status"] in ("draft", "completed", "cancelled"):
             raise StateError(f"work order is {order['status']}; cannot book a crew")
