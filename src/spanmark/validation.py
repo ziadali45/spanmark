@@ -165,12 +165,18 @@ def life_due_on(start_on: str, field: str, life_years: int) -> str:
     return add_months(parse_date(start_on, field), life_years * 12).isoformat()
 
 
-def require_window(starts_on: str, ends_on: str) -> tuple[date, date]:
+def require_window(
+    starts_on: str,
+    ends_on: str,
+    *,
+    start_field: str = "starts_on",
+    end_field: str = "ends_on",
+) -> tuple[date, date]:
     """Parse a date window and refuse an end before its start."""
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
+    starts = parse_date(starts_on, start_field)
+    ends = parse_date(ends_on, end_field)
     if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+        raise ValidationError(f"{end_field} must not be before {start_field}")
     return starts, ends
 
 
