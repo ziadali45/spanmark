@@ -13,8 +13,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_above,
+    require_finite_range,
+    require_positive,
+)
 
 # Clearance margin below this over the design vessel leaves no
 # room for tide prediction error, wave action, or a vessel
@@ -167,9 +171,8 @@ def vessel_squat_m(
     speed = require_finite_range(speed_knots, "speed_knots", 0.0, 30.0)
     depth = require_positive(channel_depth_m, "channel_depth_m", max_value=100.0)
     draft = require_positive(draft_m, "draft_m", max_value=50.0)
+    require_above(depth, "channel_depth_m", draft, "draft_m")
     depth_ratio = depth / draft
-    if depth_ratio <= 1.0:
-        raise ValidationError("channel_depth_m must exceed draft_m")
     return round(block * speed**2 / (100.0 * depth_ratio), 3)
 
 

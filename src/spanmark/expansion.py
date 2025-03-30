@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.thermal import EXPANSION_PER_C
 from spanmark.validation import (
+    require_above,
     require_finite_range,
     require_positive,
     utilisation_state,
@@ -82,8 +82,7 @@ def preset_gap_mm(
     )
     low = require_finite_range(minimum_temperature_c, "minimum_temperature_c", -60.0, 40.0)
     high = require_finite_range(maximum_temperature_c, "maximum_temperature_c", -20.0, 80.0)
-    if high <= low:
-        raise ValidationError("maximum_temperature_c must exceed minimum_temperature_c")
+    require_above(high, "maximum_temperature_c", low, "minimum_temperature_c")
     share_hot = (install - low) / (high - low)
     return round(movement * share_hot, 2)
 

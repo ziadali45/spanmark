@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
+    require_above,
     require_finite_range,
     require_positive,
 )
@@ -36,8 +36,7 @@ def critical_gradient(*, saturated_unit_weight_kn_m3: float) -> float:
         saturated_unit_weight_kn_m3, "saturated_unit_weight_kn_m3", max_value=30.0
     )
     water = GRAVITY_M_S2
-    if saturated <= water:
-        raise ValidationError("saturated_unit_weight_kn_m3 must exceed water unit weight")
+    require_above(saturated, "saturated_unit_weight_kn_m3", water, "water unit weight")
     return round((saturated - water) / water, 4)
 
 
