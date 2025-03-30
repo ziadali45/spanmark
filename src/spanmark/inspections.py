@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_choice,
     require_int_range,
     require_text,
+    require_window,
 )
 
 INSPECTION_KINDS = ("routine", "in_depth", "fracture_critical", "underwater", "damage")
@@ -44,10 +45,9 @@ def schedule_inspection(
     due_on: str,
 ) -> dict[str, Any]:
     kind = require_choice(kind, "kind", INSPECTION_KINDS)
-    scheduled = parse_date(scheduled_on, "scheduled_on")
-    due = parse_date(due_on, "due_on")
-    if due < scheduled:
-        raise ValidationError("due_on must not be before scheduled_on")
+    scheduled, due = require_window(
+        scheduled_on, due_on, start_field="scheduled_on", end_field="due_on"
+    )
     values: dict[str, Any] = {
         "bridge_id": bridge_id,
         "kind": kind,

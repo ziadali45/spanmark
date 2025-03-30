@@ -15,11 +15,11 @@ from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     optional_choice,
-    parse_date,
     require_choice,
     require_code,
     require_positive,
     require_text,
+    require_window,
 )
 
 PERMIT_STATUSES = ("issued", "used", "expired", "revoked")
@@ -58,10 +58,9 @@ def issue_permit(
     axle = require_positive(axle_t, "axle_t", max_value=100.0)
     if axle > gross:
         raise ValidationError("axle_t must not exceed gross_t")
-    start = parse_date(valid_from, "valid_from")
-    end = parse_date(valid_to, "valid_to")
-    if end < start:
-        raise ValidationError("valid_to must not be before valid_from")
+    start, end = require_window(
+        valid_from, valid_to, start_field="valid_from", end_field="valid_to"
+    )
     if (end - start).days > 90:
         raise ValidationError("a permit may span at most 90 days")
     with store.transaction():
