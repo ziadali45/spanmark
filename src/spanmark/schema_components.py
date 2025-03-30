@@ -242,4 +242,26 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "operating_hours REAL NOT NULL",
         ),
     ),
+    _component_migration(
+        27,
+        "navmark_units",
+        "navmark_readings",
+        "unit_id",
+        (
+            "location TEXT NOT NULL",
+            "mark_type TEXT NOT NULL",
+            "required_range_nm REAL NOT NULL",
+            "lamp_watts REAL NOT NULL",
+            "battery_capacity_ah REAL NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "renewal_cost_cents INTEGER NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "visible_range_nm REAL NOT NULL",
+            "battery_voltage_v REAL NOT NULL",
+            "lamp_current_a REAL NOT NULL",
+            "outage_hours REAL NOT NULL",
+        ),
+    ),
 )
