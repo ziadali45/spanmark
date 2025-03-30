@@ -84,6 +84,8 @@ TABLES = frozenset(
         "access_readings",
         "machinery_units",
         "machinery_readings",
+        "navmark_units",
+        "navmark_readings",
         "audit_log",
     }
 )
