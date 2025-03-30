@@ -327,6 +327,13 @@ def elastic_extension_mm(
     return round(force * 1_000.0 * length * 1_000.0 / (area * modulus * 1_000.0), 4)
 
 
+def require_above(value: float, field: str, threshold: float, threshold_field: str) -> float:
+    """A validated measurement strictly above another quantity."""
+    if value <= threshold:
+        raise ValidationError(f"{field} must exceed {threshold_field}")
+    return value
+
+
 def require_active(row: dict[str, Any], kind: str) -> None:
     """Refuse work for an inactive contractor or crew.
 
