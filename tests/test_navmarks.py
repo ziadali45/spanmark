@@ -51,3 +51,38 @@ def test_register_observe_list_and_retire_mark(store: Store) -> None:
     assert retired["status"] == "replaced"
     with pytest.raises(ValidationError):
         _mark(store, int(bridge["id"]), code="NM-2", mark_type="lighthouse")
+
+
+def _observe(store: Store, unit_id: int, **overrides: Any) -> dict[str, Any]:
+    fields: dict[str, Any] = dict(
+        actor=ACTOR,
+        unit_id=unit_id,
+        measured_on="2025-12-01",
+        visible_range_nm=6.0,
+        battery_voltage_v=12.5,
+        lamp_current_a=2.0,
+        outage_hours=0.0,
+        measured_by="sam",
+    )
+    fields.update(overrides)
+    return navmarks.record_observation(store, **fields)
+
+
+def test_navmark_states_attention_and_programme(store: Store) -> None:
+    bridge = make_bridge(store)
+    sound = _mark(store, int(bridge["id"]))
+    _observe(store, int(sound["id"]))
+    assessed = navmarks.mark_assessment(store, int(sound["id"]), as_of="2026-01-01")
+    assert assessed["state"] == "sound"
+    assert assessed["range_margin_nm"] == pytest.approx(1.0)
+    assert assessed["battery_autonomy_hours"] == pytest.approx(100.0)
+    dark = _mark(store, int(bridge["id"]), code="NM-2")
+    _observe(store, int(dark["id"]), lamp_current_a=0.0, visible_range_nm=0.0)
+    short = _mark(store, int(bridge["id"]), code="NM-3")
+    _observe(store, int(short["id"]), visible_range_nm=4.0)
+    attention = navmarks.navmark_attention(store, as_of="2026-01-01")
+    assert attention["marks_checked"] == 3
+    assert [row["state"] for row in attention["items"]] == ["lamp_dark", "range_short"]
+    programme = navmarks.renewal_programme(store, as_of="2026-01-01")
+    assert programme["marks_due"] == 2
+    assert programme["total_cents"] == 3_000_000
