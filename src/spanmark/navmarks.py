@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import registers
+from spanmark import planning, registers
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -23,6 +24,9 @@ from spanmark.validation import (
 
 MARK_TYPES = ("channel_light", "pier_light", "dayboard", "racon", "fog_signal", "leading_light")
 _SPEC = registers.RegisterSpec("navmark_units", "navmark_readings", "navigation mark")
+BATTERY_LOW_V = 11.8
+OUTAGE_ALERT_HOURS = 24.0
+RANGE_MARGIN_SHARE = 1.10
 
 
 def register_mark(
@@ -93,3 +97,87 @@ def list_marks(store: Store, bridge_id: int) -> list[dict[str, Any]]:
 def transition_mark(store: Store, *, actor: str, unit_id: int, status: str) -> dict[str, Any]:
     """Retire a mark as replaced or removed; no return."""
     return registers.transition_register(store, _SPEC, unit_id, actor, status)
+
+
+_LATEST_SQL = registers.latest_reading_sql(
+    _SPEC,
+    "unit_id",
+    ("visible_range_nm", "battery_voltage_v", "lamp_current_a", "outage_hours"),
+)
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    age_years = registers.age_years_on(row, as_of, "installed_on")
+    design_life = int(row["design_life_years"])
+    required = float(row["required_range_nm"])
+    watts = float(row["lamp_watts"])
+    visible = row["visible_range_nm"]
+    voltage = float(row["battery_voltage_v"]) if visible is not None else None
+    current = float(row["lamp_current_a"]) if visible is not None else None
+    outage = float(row["outage_hours"]) if visible is not None else None
+    seen = float(visible) if visible is not None else None
+    autonomy = None
+    if voltage is not None and watts > 0:
+        autonomy = round(float(row["battery_capacity_ah"]) * voltage / watts, 1)
+    state = first_failure_state(
+        (visible is None, "no_reading"),
+        (current is not None and watts > 0 and current == 0, "lamp_dark"),
+        (seen is not None and seen < required, "range_short"),
+        (voltage is not None and watts > 0 and voltage < BATTERY_LOW_V, "battery_low"),
+        (outage is not None and outage > OUTAGE_ALERT_HOURS, "outage_excessive"),
+        (seen is not None and seen < RANGE_MARGIN_SHARE * required, "range_margin_low"),
+        (age_years > design_life, "end_of_life"),
+        ok_state="sound",
+    )
+    return registers.assessed_result(
+        row,
+        "unit_id",
+        "mark_type",
+        age_years,
+        design_life,
+        state,
+        {
+            "required_range_nm": required,
+            "visible_range_nm": seen,
+            "range_margin_nm": round(seen - required, 3) if seen is not None else None,
+            "battery_voltage_v": voltage,
+            "lamp_current_a": current,
+            "outage_hours": outage,
+            "battery_autonomy_hours": autonomy,
+        },
+    )
+
+
+def mark_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
+    return registers.assessment_on(store, _SPEC, _LATEST_SQL, _assess, unit_id, as_of)
+
+
+def navmark_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Marks dark, short of range, or low on battery, least margin first."""
+    return registers.dated_attention(
+        store,
+        _LATEST_SQL,
+        _assess,
+        as_of,
+        checked_key="marks_checked",
+        healthy_states=("sound", "no_reading"),
+        margin_key="range_margin_nm",
+        id_key="unit_id",
+    )
+
+
+def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Marks to renew within the horizon, costed by year."""
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_SQL,
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=_assess,
+        failed_states=("lamp_dark", "range_short", "battery_low"),
+        due_key="renewal_due_on",
+        cents_key="renewal_cents",
+        cost_field="renewal_cost_cents",
+        id_key="unit_id",
+        summary_key="marks_due",
+    )
