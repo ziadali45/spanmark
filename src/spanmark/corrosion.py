@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
     first_failure_state,
+    require_below,
     require_choice,
     require_finite_range,
     require_int_range,
@@ -82,8 +82,7 @@ def years_to_thickness(
     """
     original = require_positive(original_thickness_mm, "original_thickness_mm", max_value=500.0)
     minimum = require_positive(minimum_thickness_mm, "minimum_thickness_mm", max_value=500.0)
-    if minimum >= original:
-        raise ValidationError("minimum_thickness_mm must be below original_thickness_mm")
+    require_below(minimum, "minimum_thickness_mm", original, "original_thickness_mm")
     faces = require_int_range(faces_exposed, "faces_exposed", 1, 2)
     allowable_loss_um = (original - minimum) * 1000.0 / faces
     years = (allowable_loss_um / _first_year_loss_um(environment)) ** (1.0 / LOSS_EXPONENT)

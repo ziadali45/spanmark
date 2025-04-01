@@ -16,6 +16,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.validation import (
     GRAVITY_M_S2,
+    require_below,
     require_finite_range,
     require_positive,
     utilisation_state,
@@ -57,9 +58,8 @@ def contracted_velocity_m_s(
     approach = require_finite_range(approach_velocity_m_s, "approach_velocity_m_s", 0.0, 30.0)
     waterway = require_positive(waterway_area_m2, "waterway_area_m2", max_value=1_000_000.0)
     blocked = require_finite_range(blocked_area_m2, "blocked_area_m2", 0.0, 100_000.0)
+    require_below(blocked, "blocked_area_m2", waterway, "waterway_area_m2")
     opening = waterway - blocked
-    if opening <= 0:
-        raise ValidationError("blocked area leaves no waterway opening")
     return approach * waterway / opening
 
 

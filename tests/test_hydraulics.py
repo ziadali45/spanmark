@@ -19,7 +19,7 @@ def test_velocity_head_and_blockage_share() -> None:
 def test_contracted_velocity_by_continuity() -> None:
     # Halving the opening doubles the mean velocity.
     assert hydraulics.contracted_velocity_m_s(2.0, 400.0, 200.0) == 4.0
-    with pytest.raises(ValidationError, match="no waterway opening"):
+    with pytest.raises(ValidationError, match="blocked_area_m2 must be below waterway_area_m2"):
         hydraulics.contracted_velocity_m_s(2.0, 400.0, 400.0)
 
 

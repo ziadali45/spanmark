@@ -334,6 +334,13 @@ def require_above(value: float, field: str, threshold: float, threshold_field: s
     return value
 
 
+def require_below(value: float, field: str, limit: float, limit_field: str) -> float:
+    """A validated measurement strictly below another quantity."""
+    if value >= limit:
+        raise ValidationError(f"{field} must be below {limit_field}")
+    return value
+
+
 def require_active(row: dict[str, Any], kind: str) -> None:
     """Refuse work for an inactive contractor or crew.
 
