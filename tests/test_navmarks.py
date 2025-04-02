@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -7,7 +9,7 @@ import pytest
 from spanmark import navmarks
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from tests.conftest import ACTOR, make_bridge
+from tests.conftest import ACTOR, make_bridge, run_cli_fields
 
 
 def _mark(store: Store, bridge_id: int, **overrides: Any) -> dict[str, Any]:
@@ -86,3 +88,65 @@ def test_navmark_states_attention_and_programme(store: Store) -> None:
     programme = navmarks.renewal_programme(store, as_of="2026-01-01")
     assert programme["marks_due"] == 2
     assert programme["total_cents"] == 3_000_000
+
+
+def test_navmark_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    assert (
+        run_cli_fields(
+            db,
+            "bridge",
+            "add",
+            code="BR-001",
+            name="River",
+            route="R9",
+            crossing="River A",
+            year_built=1985,
+            length_m=120,
+            width_m=11,
+            lanes=2,
+            owner="County",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert (
+        run_cli_fields(
+            db,
+            "navmark",
+            "add",
+            "1",
+            code="NM-1",
+            location="north pier nose",
+            mark_type="pier_light",
+            required_range_nm=5,
+            lamp_watts=25,
+            battery_capacity_ah=200,
+            design_life_years=15,
+            renewal_cost=15000,
+            installed_on="2022-01-01",
+            condition=8,
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert (
+        run_cli_fields(
+            db,
+            "navmark",
+            "reading",
+            "1",
+            measured_on="2025-12-01",
+            visible_range_nm=4,
+            battery_voltage_v=12.5,
+            lamp_current_a=2,
+            outage_hours=0,
+            measured_by="sam",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert run_cli_fields(db, "navmark", "assess", "1", "--as-of", "2026-01-01") == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "range_short"
+    assert run_cli_fields(db, "navmark", "programme", "--as-of", "2026-01-01") == 0
+    assert json.loads(capsys.readouterr().out)["marks_due"] == 1

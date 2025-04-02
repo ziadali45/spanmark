@@ -19,6 +19,7 @@ from spanmark import (
     joints,
     lighting,
     machinery,
+    navmarks,
     sensors,
     surfacing,
     trends,
@@ -336,3 +337,32 @@ forward_register_tail(
 )
 forward("machinery_programme", machinery.renewal_programme, "as_of", "horizon_years")
 forward("machinery_readiness", machinery.opening_readiness, ".bridge_id", "as_of")
+
+
+def add_navmark_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "navmark")
+    add = _add_leaf(group, "navmark_add", extra=("--renewal-cost",))
+    _choice(add, "--mark-type", navmarks.MARK_TYPES, required=True)
+    _required_float(add, "--required-range-nm", "--lamp-watts", "--battery-capacity-ah")
+    _required_int(add, "--design-life-years")
+    reading = _reading_leaf(group, "navmark_reading", "unit_id")
+    _required_float(
+        reading, "--visible-range-nm", "--battery-voltage-v", "--lamp-current-a", "--outage-hours"
+    )
+    _tail_leaves(group, "navmark", "unit_id", as_of=True, programme=True)
+
+
+forward_register_add(
+    "navmark_add", navmarks.register_mark, cents={"renewal_cost_cents": "renewal_cost"}
+)
+forward_register_reading("navmark_reading", navmarks.record_observation)
+forward_register_tail(
+    "navmark",
+    "unit_id",
+    navmarks.list_marks,
+    navmarks.mark_assessment,
+    navmarks.navmark_attention,
+    navmarks.transition_mark,
+    as_of=True,
+)
+forward("navmark_programme", navmarks.renewal_programme, "as_of", "horizon_years")
