@@ -513,6 +513,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_registers.add_dehumidification_commands(subparsers)
     cli_registers.add_access_commands(subparsers)
     cli_registers.add_machinery_commands(subparsers)
+    cli_registers.add_navmark_commands(subparsers)
     cli_structural.add_barrier_commands(subparsers)
     cli_structural.add_cable_commands(subparsers)
     cli_structural.add_fatigue_commands(subparsers)
