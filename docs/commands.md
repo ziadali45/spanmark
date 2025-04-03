@@ -116,6 +116,10 @@ conflict, invalid state), 2 unusable input or environment.
   movable-span drives, gearboxes, brakes, and span locks, motor
   current against rating, vibration, oil temperature, operating
   hours, and the renewal programme costed by due year.
+- `navmark add|reading|list|assess|attention|programme|status` —
+  pier and channel lights, dayboards, and fog signals, visible
+  range against requirement, battery voltage and autonomy,
+  outage hours, and the renewal programme costed by due year.
 - `component attention|risk|cashflow|trend|crossings` — urgent
   components across all registers, bridges ranked by weighted
   component risk, combined renewal cashflow across every register
