@@ -14,7 +14,6 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import planning
-from spanmark.errors import ValidationError
 from spanmark.readings import reading_summary, validated_readings
 from spanmark.registers import (
     RegisterSpec,
@@ -33,6 +32,7 @@ from spanmark.registers import (
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
+    require_below,
     require_cents,
     require_choice,
     require_count,
@@ -94,8 +94,7 @@ def record_survey(
 ) -> dict[str, Any]:
     average = require_finite_range(average_lux, "average_lux", 0.0, 1_000.0)
     minimum = require_finite_range(minimum_lux, "minimum_lux", 0.0, 1_000.0)
-    if minimum > average:
-        raise ValidationError("minimum_lux exceeds average_lux")
+    require_below(minimum, "minimum_lux", average, "average_lux", allow_equal=True)
     values = reading_values(
         "unit_id",
         unit_id,

@@ -334,10 +334,18 @@ def require_above(value: float, field: str, threshold: float, threshold_field: s
     return value
 
 
-def require_below(value: float, field: str, limit: float, limit_field: str) -> float:
-    """A validated measurement strictly below another quantity."""
-    if value >= limit:
-        raise ValidationError(f"{field} must be below {limit_field}")
+def require_below(
+    value: float,
+    field: str,
+    limit: float,
+    limit_field: str,
+    *,
+    allow_equal: bool = False,
+) -> float:
+    """A validated measurement below another quantity."""
+    if value > limit or (value == limit and not allow_equal):
+        wording = "must not exceed" if allow_equal else "must be below"
+        raise ValidationError(f"{field} {wording} {limit_field}")
     return value
 
 

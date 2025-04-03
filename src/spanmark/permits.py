@@ -15,6 +15,7 @@ from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     optional_choice,
+    require_below,
     require_choice,
     require_code,
     require_positive,
@@ -56,8 +57,7 @@ def issue_permit(
 ) -> dict[str, Any]:
     gross = require_positive(gross_t, "gross_t", max_value=500.0)
     axle = require_positive(axle_t, "axle_t", max_value=100.0)
-    if axle > gross:
-        raise ValidationError("axle_t must not exceed gross_t")
+    require_below(axle, "axle_t", gross, "gross_t", allow_equal=True)
     start, end = require_window(
         valid_from, valid_to, start_field="valid_from", end_field="valid_to"
     )

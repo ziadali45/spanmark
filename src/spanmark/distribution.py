@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
     first_failure_state,
+    require_below,
     require_finite_range,
     require_int_range,
     require_positive,
@@ -99,8 +99,7 @@ def slab_strip_width_m(
     """
     span = require_positive(span_m, "span_m", max_value=2_000.0)
     position = require_finite_range(load_position_m, "load_position_m", 0.0, 2_000.0)
-    if position > span:
-        raise ValidationError("load_position_m exceeds span_m")
+    require_below(position, "load_position_m", span, "span_m", allow_equal=True)
     return round(0.66 + 0.55 * min(position, span - position), 3)
 
 
