@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     assessed_identity,
@@ -29,6 +28,7 @@ from spanmark.thermal import EXPANSION_PER_C
 from spanmark.validation import (
     first_failure_state,
     parse_date,
+    require_below,
     require_choice,
     require_finite_range,
     require_positive,
@@ -268,8 +268,13 @@ def seal_assessment(
     narrowest = require_finite_range(
         gap_at_max_temperature_mm_value, "gap_at_max_temperature_mm", 0.0, 1_000.0
     )
-    if narrowest > widest:
-        raise ValidationError("gap at max temperature must not exceed gap at min")
+    require_below(
+        narrowest,
+        "gap_at_max_temperature_mm",
+        widest,
+        "gap_at_min_temperature_mm",
+        allow_equal=True,
+    )
     compression_widest = (width - widest) / width
     compression_narrowest = (width - narrowest) / width
     state = first_failure_state(

@@ -13,7 +13,6 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
     GRAVITY_M_S2,
     require_below,
@@ -42,8 +41,7 @@ def blockage_pct(pier_area_m2: float, debris_area_m2: float, waterway_area_m2: f
     debris = require_finite_range(debris_area_m2, "debris_area_m2", 0.0, 100_000.0)
     waterway = require_positive(waterway_area_m2, "waterway_area_m2", max_value=1_000_000.0)
     blocked = piers + debris
-    if blocked > waterway:
-        raise ValidationError("pier and debris area exceed the waterway area")
+    require_below(blocked, "pier and debris area", waterway, "waterway area", allow_equal=True)
     return 100.0 * blocked / waterway
 
 

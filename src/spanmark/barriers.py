@@ -22,6 +22,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_text,
+    require_window,
     utilisation_state,
 )
 
@@ -86,13 +87,16 @@ def record_impact(
 
 
 def repair_impact(store: Store, *, actor: str, impact_id: int, repaired_on: str) -> dict[str, Any]:
-    repaired = parse_date(repaired_on, "repaired_on")
     with store.transaction():
         impact = store.require_row("barrier_impacts", impact_id)
         if impact["repaired_on"] is not None:
             raise ValidationError("impact is already repaired")
-        if repaired < parse_date(str(impact["struck_on"]), "struck_on"):
-            raise ValidationError("repaired_on must not be before struck_on")
+        _struck, repaired = require_window(
+            str(impact["struck_on"]),
+            repaired_on,
+            start_field="struck_on",
+            end_field="repaired_on",
+        )
         return store.update_row(
             "barrier_impacts",
             impact_id,
