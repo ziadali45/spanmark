@@ -273,6 +273,8 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "lighting": 0,
             "dehumidification": 0,
             "access": 0,
+            "machinery": 0,
+            "navmarks": 0,
             "total": 11,
         }
     ]
