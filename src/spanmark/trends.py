@@ -43,6 +43,9 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
     # Machinery vibration climbs toward the alert velocity as
     # bearings and gear teeth wear, so its series aims there.
     "machinery": ("machinery_units", "machinery_readings", "unit_id", "vibration_mm_s", 7.1),
+    # Navmark battery voltage sags toward the low threshold as
+    # the bank ages, so its series aims there.
+    "navmarks": ("navmark_units", "navmark_readings", "unit_id", "battery_voltage_v", 11.8),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
 # A fit needs at least three readings spread over a month before a

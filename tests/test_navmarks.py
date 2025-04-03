@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from spanmark import navmarks
+from spanmark import components, navmarks, trends
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge, run_cli_fields
@@ -150,3 +150,33 @@ def test_navmark_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert json.loads(capsys.readouterr().out)["state"] == "range_short"
     assert run_cli_fields(db, "navmark", "programme", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["marks_due"] == 1
+
+
+def test_navmark_feeds_attention_risk_cashflow_and_trend(store: Store) -> None:
+    bridge = make_bridge(store)
+    mark = _mark(store, int(bridge["id"]))
+    for measured_on, voltage in (
+        ("2025-01-01", 13.0),
+        ("2025-07-01", 12.5),
+        ("2026-01-01", 12.0),
+    ):
+        _observe(
+            store,
+            int(mark["id"]),
+            measured_on=measured_on,
+            battery_voltage_v=voltage,
+            lamp_current_a=0.0,
+            visible_range_nm=0.0,
+        )
+    attention = components.component_attention(store, as_of="2026-01-01")
+    assert attention["navmarks_needing_attention"] == 1
+    assert attention["bridges"][0]["navmarks"] == 1
+    risk = components.bridge_component_risk(store, as_of="2026-01-01")
+    assert risk["bridges"][0]["heaviest_state"] == "lamp_dark"
+    assert risk["bridges"][0]["risk_score"] == 35
+    cashflow = components.renewal_cashflow(store, as_of="2026-01-01")
+    assert cashflow["navmarks_due"] == 1
+    assert cashflow["by_year"]["2026"]["navmarks_cents"] == 1_500_000
+    trend = trends.component_trend(store, "navmarks", int(mark["id"]))
+    assert trend["slope_per_year"] == pytest.approx(-1.0, abs=0.05)
+    assert trend["threshold"] == pytest.approx(11.8)
