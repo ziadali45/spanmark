@@ -30,6 +30,7 @@ from spanmark import (
     joints,
     lighting,
     machinery,
+    navmarks,
     seismic,
     sensors,
     settlement,
@@ -399,6 +400,27 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         oil_temperature_c=55.0,
         operating_hours=12_400.0,
     )
+    mark = seed.register(
+        navmarks.register_mark,
+        code="NM-DEMO-1",
+        location="north pier nose",
+        mark_type="pier_light",
+        required_range_nm=5.0,
+        lamp_watts=25.0,
+        battery_capacity_ah=200.0,
+        design_life_years=15,
+        renewal_cost_cents=1_500_000,
+        installed_on="2022-01-01",
+        condition=8,
+    )
+    seed.reading(
+        navmarks.record_observation,
+        unit_id=int(mark["id"]),
+        visible_range_nm=6.0,
+        battery_voltage_v=12.5,
+        lamp_current_a=2.0,
+        outage_hours=0.0,
+    )
     return [
         point["code"],
         layer["code"],
@@ -409,4 +431,5 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         plant["code"],
         gantry["code"],
         drive["code"],
+        mark["code"],
     ]

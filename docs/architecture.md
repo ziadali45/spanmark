@@ -17,7 +17,7 @@ component registers   joints, bearings, coatings, drainage, barriers,
                       cables, fatigue, cathodic, seismic, tendons,
                       settlement, surfacing, fenders, anchors,
                       sensors, lighting, dehumidification, access,
-                      machinery
+                      machinery, navmarks
                       (one shared spine in registers.py)
 screening modules     wind, thermal, ice, navigation, pedestrian,
                       response, spectrum, hydraulics, durability,
