@@ -319,3 +319,37 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     )
     answer["by_year"] = by_year
     return answer
+
+
+def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
+    """Whether vessels may be passed through this bridge's channel.
+
+    The span machinery must be able to open and every navigation
+    mark must be lit at its required range; either failing blocks
+    the channel, and an unmeasured drive or mark leaves readiness
+    unproven rather than assumed.
+    """
+    opening = machinery.opening_readiness(store, bridge_id, as_of=as_of)
+    marks = [
+        navmarks.mark_assessment(store, int(mark["id"]), as_of=as_of)
+        for mark in navmarks.list_marks(store, bridge_id)
+    ]
+    dark = [row for row in marks if row["state"] in ("lamp_dark", "range_short")]
+    unread = [row["code"] for row in marks if row["state"] == "no_reading"]
+    if opening["verdict"] == "no_units" and not marks:
+        verdict = "not_applicable"
+    elif opening["verdict"] == "blocked" or dark:
+        verdict = "blocked"
+    elif opening["verdict"] == "unproven" or unread:
+        verdict = "unproven"
+    else:
+        verdict = "ready"
+    return {
+        "bridge_id": bridge_id,
+        "as_of": as_of,
+        "verdict": verdict,
+        "machinery_verdict": opening["verdict"],
+        "marks_checked": len(marks),
+        "dark_marks": [{"code": row["code"], "state": row["state"]} for row in dark],
+        "unread_marks": unread,
+    }
