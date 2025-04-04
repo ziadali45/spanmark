@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_choice,
     require_count,
     require_text,
+    require_window,
 )
 
 DOCUMENT_KINDS = (
@@ -41,10 +42,16 @@ def register_document(
     issued_on: str,
     expires_on: str | None = None,
 ) -> dict[str, Any]:
-    issued = parse_date(issued_on, "issued_on")
-    expires = parse_date(expires_on, "expires_on") if expires_on else None
-    if expires is not None and expires <= issued:
-        raise ValidationError("expires_on must be after issued_on")
+    if expires_on:
+        issued, expires = require_window(
+            issued_on,
+            expires_on,
+            start_field="issued_on",
+            end_field="expires_on",
+            strict=True,
+        )
+    else:
+        issued, expires = parse_date(issued_on, "issued_on"), None
     values: dict[str, Any] = {
         "bridge_id": bridge_id,
         "kind": require_choice(kind, "kind", DOCUMENT_KINDS),

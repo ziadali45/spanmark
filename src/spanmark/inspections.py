@@ -8,7 +8,6 @@ following cycle.
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from spanmark.errors import StateError, ValidationError
@@ -100,14 +99,17 @@ def complete_inspection(
     condition: int,
     notes: str = "",
 ) -> dict[str, Any]:
-    completed = parse_date(completed_on, "completed_on")
     condition = require_int_range(condition, "condition", 0, 9)
     with store.transaction():
         inspection = store.require_row("inspections", inspection_id)
         if inspection["status"] not in ("scheduled", "in_progress"):
             raise StateError(f"inspection is {inspection['status']}; cannot complete")
-        if completed < date.fromisoformat(str(inspection["scheduled_on"])):
-            raise ValidationError("completed_on must not be before scheduled_on")
+        _scheduled, completed = require_window(
+            str(inspection["scheduled_on"]),
+            completed_on,
+            start_field="scheduled_on",
+            end_field="completed_on",
+        )
         next_due = add_months(completed, INTERVAL_MONTHS[str(inspection["kind"])])
         values = {
             "status": "completed",

@@ -172,12 +172,14 @@ def require_window(
     *,
     start_field: str = "starts_on",
     end_field: str = "ends_on",
+    strict: bool = False,
 ) -> tuple[date, date]:
     """Parse a date window and refuse an end before its start."""
     starts = parse_date(starts_on, start_field)
     ends = parse_date(ends_on, end_field)
-    if ends < starts:
-        raise ValidationError(f"{end_field} must not be before {start_field}")
+    if ends < starts or (strict and ends == starts):
+        wording = "must be after" if strict else "must not be before"
+        raise ValidationError(f"{end_field} {wording} {start_field}")
     return starts, ends
 
 
