@@ -180,3 +180,23 @@ def test_navmark_feeds_attention_risk_cashflow_and_trend(store: Store) -> None:
     trend = trends.component_trend(store, "navmarks", int(mark["id"]))
     assert trend["slope_per_year"] == pytest.approx(-1.0, abs=0.05)
     assert trend["threshold"] == pytest.approx(11.8)
+
+
+def test_channel_readiness_needs_lit_marks(store: Store) -> None:
+    bridge = make_bridge(store)
+    bridge_id = int(bridge["id"])
+    assert components.channel_readiness(store, bridge_id, as_of="2026-01-01")["verdict"] == (
+        "not_applicable"
+    )
+    mark = _mark(store, bridge_id)
+    readiness = components.channel_readiness(store, bridge_id, as_of="2026-01-01")
+    assert readiness["verdict"] == "unproven"
+    assert readiness["unread_marks"] == ["NM-1"]
+    _observe(store, int(mark["id"]), lamp_current_a=0.0, visible_range_nm=0.0)
+    readiness = components.channel_readiness(store, bridge_id, as_of="2026-01-01")
+    assert readiness["verdict"] == "blocked"
+    assert readiness["dark_marks"] == [{"code": "NM-1", "state": "lamp_dark"}]
+    _observe(store, int(mark["id"]), measured_on="2025-12-15")
+    readiness = components.channel_readiness(store, bridge_id, as_of="2026-01-01")
+    assert readiness["verdict"] == "ready"
+    assert readiness["marks_checked"] == 1
