@@ -134,6 +134,11 @@ def forward_register_tail(
     forward(f"{prefix}_status", transition_function, "actor", id_name, "status")
 
 
+def forward_programme(name: str, function: Callable[..., Any]) -> None:
+    """Forward a dated renewal programme: as-of day and horizon."""
+    forward(name, function, "as_of", "horizon_years")
+
+
 def forward_calc(name: str, function: Callable[..., Any], *fields: str) -> None:
     """Register a screening calculation that needs no database.
 

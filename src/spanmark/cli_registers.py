@@ -39,6 +39,7 @@ from spanmark.cli import (
     _required_int,
     _tail_leaves,
     forward,
+    forward_programme,
     forward_register_add,
     forward_register_reading,
     forward_register_tail,
@@ -80,7 +81,7 @@ forward_register_add("bearing_add", bearings.register_bearing, bearing_type="typ
 forward_register_reading("bearing_reading", bearings.record_offset)
 forward("bearing_list", bearings.list_bearings, ".bridge_id")
 forward("bearing_assess", bearings.bearing_assessment, ".bearing_id", "as_of")
-forward("bearing_programme", bearings.replacement_programme, "as_of", "horizon_years")
+forward_programme("bearing_programme", bearings.replacement_programme)
 forward("bearing_status", bearings.transition_bearing, "actor", "bearing_id", "status")
 
 
@@ -99,7 +100,7 @@ forward_register_add("coating_add", coatings.register_coating)
 forward_register_reading("coating_reading", coatings.record_breakdown)
 forward("coating_list", coatings.list_coatings, ".bridge_id")
 forward("coating_assess", coatings.coating_assessment, ".coating_id", "as_of")
-forward("coating_programme", coatings.recoat_programme, "as_of", "horizon_years")
+forward_programme("coating_programme", coatings.recoat_programme)
 forward("coating_status", coatings.transition_coating, "actor", "coating_id", "status")
 
 
@@ -160,7 +161,7 @@ forward_register_reading("cathodic_reading", cathodic.record_potential)
 forward("cathodic_list", cathodic.list_systems, ".bridge_id")
 forward("cathodic_assess", cathodic.system_assessment, ".system_id", "as_of")
 forward("cathodic_attention", cathodic.cathodic_attention, "as_of")
-forward("cathodic_programme", cathodic.anode_renewal_programme, "as_of", "horizon_years")
+forward_programme("cathodic_programme", cathodic.anode_renewal_programme)
 forward("cathodic_status", cathodic.transition_system, "actor", "system_id", "status")
 
 
@@ -186,7 +187,7 @@ forward_register_tail(
     surfacing.transition_layer,
     as_of=True,
 )
-forward("surfacing_programme", surfacing.resurfacing_programme, "as_of", "horizon_years")
+forward_programme("surfacing_programme", surfacing.resurfacing_programme)
 
 
 def add_sensor_commands(subparsers: Subparsers) -> None:
@@ -241,7 +242,7 @@ forward_register_tail(
     lighting.transition_unit,
     as_of=True,
 )
-forward("lighting_programme", lighting.relamp_programme, "as_of", "horizon_years")
+forward_programme("lighting_programme", lighting.relamp_programme)
 
 
 def add_dehumidification_commands(subparsers: Subparsers) -> None:
@@ -303,7 +304,7 @@ forward_register_tail(
     access.transition_unit,
     as_of=True,
 )
-forward("access_programme", access.renewal_programme, "as_of", "horizon_years")
+forward_programme("access_programme", access.renewal_programme)
 
 
 def add_machinery_commands(subparsers: Subparsers) -> None:
@@ -335,7 +336,7 @@ forward_register_tail(
     machinery.transition_unit,
     as_of=True,
 )
-forward("machinery_programme", machinery.renewal_programme, "as_of", "horizon_years")
+forward_programme("machinery_programme", machinery.renewal_programme)
 forward("machinery_readiness", machinery.opening_readiness, ".bridge_id", "as_of")
 
 
@@ -365,4 +366,4 @@ forward_register_tail(
     navmarks.transition_mark,
     as_of=True,
 )
-forward("navmark_programme", navmarks.renewal_programme, "as_of", "horizon_years")
+forward_programme("navmark_programme", navmarks.renewal_programme)
