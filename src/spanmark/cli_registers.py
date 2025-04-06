@@ -29,12 +29,12 @@ from spanmark.cli import (
     _add_leaf,
     _attention_leaf,
     _choice,
+    _dated_leaf,
     _group,
     _ids,
     _int_default,
     _leaf,
     _reading_leaf,
-    _required,
     _required_float,
     _required_int,
     _tail_leaves,
@@ -107,27 +107,23 @@ forward("coating_status", coatings.transition_coating, "actor", "coating_id", "s
 def add_component_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "component")
     _attention_leaf(group, "component_attention", as_of=True)
-    risk = _leaf(group, "risk", "component_risk")
-    _required(risk, "--as-of")
-    cashflow = _leaf(group, "cashflow", "component_cashflow")
-    _required(cashflow, "--as-of")
+    _dated_leaf(group, "risk", "component_risk")
+    cashflow = _dated_leaf(group, "cashflow", "component_cashflow")
     _int_default(cashflow, "--horizon-years", 10)
     trend = _leaf(group, "trend", "component_trend")
     _choice(trend, "register", trends.REGISTERS)
     _ids(trend, "component_id")
-    crossings = _leaf(group, "crossings", "component_crossings")
-    _required(crossings, "--as-of")
+    crossings = _dated_leaf(group, "crossings", "component_crossings")
     _int_default(crossings, "--horizon-years", 10)
-    channel = _leaf(group, "channel", "component_channel")
+    channel = _dated_leaf(group, "channel", "component_channel")
     _ids(channel, "bridge_id")
-    _required(channel, "--as-of")
 
 
 forward("component_attention", components.component_attention, "as_of")
 forward("component_risk", components.bridge_component_risk, "as_of")
-forward("component_cashflow", components.renewal_cashflow, "as_of", "horizon_years")
+forward_programme("component_cashflow", components.renewal_cashflow)
 forward("component_trend", trends.component_trend, ".register", ".component_id")
-forward("component_crossings", trends.fleet_crossings, "as_of", "horizon_years")
+forward_programme("component_crossings", trends.fleet_crossings)
 forward("component_channel", components.channel_readiness, ".bridge_id", "as_of")
 
 
@@ -322,9 +318,8 @@ def add_machinery_commands(subparsers: Subparsers) -> None:
         reading, "--current-a", "--vibration-mm-s", "--oil-temperature-c", "--operating-hours"
     )
     _tail_leaves(group, "machinery", "unit_id", as_of=True, programme=True)
-    readiness = _leaf(group, "readiness", "machinery_readiness")
+    readiness = _dated_leaf(group, "readiness", "machinery_readiness")
     _ids(readiness, "bridge_id")
-    _required(readiness, "--as-of")
 
 
 forward_register_add(
