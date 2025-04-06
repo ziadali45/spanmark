@@ -311,9 +311,15 @@ def _attention_leaf(group: Subparsers, command: str, *, as_of: bool = False) -> 
         _required(attention, "--as-of")
 
 
+def _dated_leaf(group: Subparsers, name: str, command: str) -> argparse.ArgumentParser:
+    """A leaf judged as of a stated day."""
+    leaf = _leaf(group, name, command)
+    _required(leaf, "--as-of")
+    return leaf
+
+
 def _programme_leaf(group: Subparsers, command: str) -> None:
-    programme = _leaf(group, "programme", command)
-    _required(programme, "--as-of")
+    programme = _dated_leaf(group, "programme", command)
     _int_default(programme, "--horizon-years", 10)
 
 
