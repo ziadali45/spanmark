@@ -353,3 +353,21 @@ def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
         "dark_marks": [{"code": row["code"], "state": row["state"]} for row in dark],
         "unread_marks": unread,
     }
+
+
+def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Channel readiness for every bridge with machinery or marks."""
+    bridges = store.fetch_all("SELECT id, code FROM bridges ORDER BY code")
+    rows = []
+    for bridge in bridges:
+        readiness = channel_readiness(store, int(bridge["id"]), as_of=as_of)
+        if readiness["verdict"] != "not_applicable":
+            rows.append({"bridge_code": bridge["code"], **readiness})
+    return {
+        "as_of": as_of,
+        "channels_checked": len(rows),
+        "ready": [row["bridge_code"] for row in rows if row["verdict"] == "ready"],
+        "blocked": [row["bridge_code"] for row in rows if row["verdict"] == "blocked"],
+        "unproven": [row["bridge_code"] for row in rows if row["verdict"] == "unproven"],
+        "channels": rows,
+    }
