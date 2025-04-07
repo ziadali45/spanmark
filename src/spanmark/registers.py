@@ -476,3 +476,31 @@ def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
     start = parse_date(str(row[start_field]), start_field)
     day = parse_date(as_of, "as_of")
     return (day - start).days / DAYS_PER_YEAR
+
+
+def fleet_verdicts(
+    store: Store,
+    as_of: str,
+    check: Any,
+    *,
+    skip_verdict: str,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Per-bridge verdict rows, with skipped bridges named apart.
+
+    Fleet views judge every bridge the same way and differ only
+    in the check and which verdict means "not applicable here";
+    the sweep and its ordering live here once.
+    """
+    rows: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    for bridge in store.fetch_all("SELECT id, code FROM bridges ORDER BY code"):
+        verdict = check(store, int(bridge["id"]), as_of=as_of)
+        if verdict["verdict"] == skip_verdict:
+            skipped.append(str(bridge["code"]))
+        else:
+            rows.append({"bridge_code": bridge["code"], **verdict})
+    return rows, skipped
+
+
+def verdict_codes(rows: list[dict[str, Any]], verdict: str) -> list[str]:
+    return [str(row["bridge_code"]) for row in rows if row["verdict"] == verdict]
