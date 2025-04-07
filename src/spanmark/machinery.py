@@ -23,10 +23,12 @@ from spanmark.registers import (
     component_values,
     create_component,
     dated_attention,
+    fleet_verdicts,
     latest_reading_sql,
     reading_values,
     record_reading,
     transition_register,
+    verdict_codes,
 )
 from spanmark.store import Store
 from spanmark.validation import (
@@ -275,21 +277,13 @@ def fleet_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     no drive, so its absence from the ready count is not a
     fault, but the operator should still see it was not checked.
     """
-    bridges = store.fetch_all("SELECT id, code FROM bridges ORDER BY code")
-    rows = []
-    without_units = []
-    for bridge in bridges:
-        readiness = opening_readiness(store, int(bridge["id"]), as_of=as_of)
-        if readiness["verdict"] == "no_units":
-            without_units.append(bridge["code"])
-        else:
-            rows.append({"bridge_code": bridge["code"], **readiness})
+    rows, without_units = fleet_verdicts(store, as_of, opening_readiness, skip_verdict="no_units")
     return {
         "as_of": as_of,
         "bridges_checked": len(rows),
-        "ready": sum(1 for row in rows if row["verdict"] == "ready"),
-        "blocked": [row["bridge_code"] for row in rows if row["verdict"] == "blocked"],
-        "unproven": [row["bridge_code"] for row in rows if row["verdict"] == "unproven"],
+        "ready": len(verdict_codes(rows, "ready")),
+        "blocked": verdict_codes(rows, "blocked"),
+        "unproven": verdict_codes(rows, "unproven"),
         "without_units": without_units,
         "bridges": rows,
     }
