@@ -117,6 +117,7 @@ def add_component_commands(subparsers: Subparsers) -> None:
     _int_default(crossings, "--horizon-years", 10)
     channel = _dated_leaf(group, "channel", "component_channel")
     _ids(channel, "bridge_id")
+    _dated_leaf(group, "channels", "component_channels")
 
 
 forward("component_attention", components.component_attention, "as_of")
@@ -125,6 +126,7 @@ forward_programme("component_cashflow", components.renewal_cashflow)
 forward("component_trend", trends.component_trend, ".register", ".component_id")
 forward_programme("component_crossings", trends.fleet_crossings)
 forward("component_channel", components.channel_readiness, ".bridge_id", "as_of")
+forward("component_channels", components.fleet_channel_readiness, "as_of")
 
 
 def add_drainage_commands(subparsers: Subparsers) -> None:

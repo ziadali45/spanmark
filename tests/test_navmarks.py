@@ -152,6 +152,8 @@ def test_navmark_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert json.loads(capsys.readouterr().out)["marks_due"] == 1
     assert run_cli_fields(db, "component", "channel", "1", "--as-of", "2026-01-01") == 0
     assert json.loads(capsys.readouterr().out)["verdict"] == "blocked"
+    assert run_cli_fields(db, "component", "channels", "--as-of", "2026-01-01") == 0
+    assert json.loads(capsys.readouterr().out)["blocked"] == ["BR-001"]
 
 
 def test_navmark_feeds_attention_risk_cashflow_and_trend(store: Store) -> None:
