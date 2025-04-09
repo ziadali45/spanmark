@@ -87,7 +87,7 @@ spanmark --db bridges.db report health 1
 | `compare` / `cost` | bridge comparison; inspection cost |
 | `history` / `outlook` | element timeline; budget outlook |
 | `joint` / `bearing` | expansion-joint gaps; bearing offsets and replacement |
-| `coating` / `component` | coating breakdown and recoats; component attention, risk ranking, cashflow, trends |
+| `coating` / `component` | coating breakdown and recoats; component attention, risk, cashflow, trends, channel readiness |
 | `drainage` / `barrier` | deck drainage vs design storm; barrier containment and impacts |
 | `cable` | stay-cable tension drift, broken wires, fan load by plane |
 | `fatigue` / `cathodic` | fatigue detail life and crack growth; cathodic potentials and anode renewal |

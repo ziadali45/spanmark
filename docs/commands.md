@@ -120,11 +120,12 @@ conflict, invalid state), 2 unusable input or environment.
   pier and channel lights, dayboards, and fog signals, visible
   range against requirement, battery voltage and autonomy,
   outage hours, and the renewal programme costed by due year.
-- `component attention|risk|cashflow|trend|crossings` — urgent
-  components across all registers, bridges ranked by weighted
-  component risk, combined renewal cashflow across every register
-  programme, reading-trend projection to each register's alert
-  threshold, and fleet threshold crossings inside a horizon.
+- `component attention|risk|cashflow|trend|crossings|channel|channels`
+  — urgent components across all registers, bridges ranked by
+  weighted component risk, combined renewal cashflow across every
+  register programme, reading-trend projection to each register's
+  alert threshold, fleet threshold crossings inside a horizon, and
+  channel readiness from span machinery and navigation marks.
 - `planning allocate --budget <amount>` — exact budget allocation over
   draft work orders.
 
