@@ -1,0 +1,94 @@
+"""Movable-span opening log: vessels passed and road delay caused.
+
+Recording vessel, direction, open duration, and delay beyond the
+planned window shows whether delays cluster by direction or fault.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from spanmark.store import Store
+from spanmark.validation import (
+    parse_date,
+    require_choice,
+    require_finite_range,
+    require_text,
+    require_window,
+)
+
+DIRECTIONS = ("upstream", "downstream")
+REASONS = ("scheduled", "vessel_request", "emergency", "maintenance", "test")
+DELAY_ALERT_MINUTES = 15.0
+
+
+def record_opening(
+    store: Store,
+    *,
+    actor: str,
+    bridge_id: int,
+    opened_on: str,
+    vessel: str,
+    direction: str,
+    duration_minutes: float,
+    delay_minutes: float,
+    reason: str,
+    recorded_by: str,
+) -> dict[str, Any]:
+    values: dict[str, Any] = {
+        "bridge_id": bridge_id,
+        "opened_on": parse_date(opened_on, "opened_on").isoformat(),
+        "vessel": require_text(vessel, "vessel", max_length=120),
+        "direction": require_choice(direction, "direction", DIRECTIONS),
+        "duration_minutes": require_finite_range(
+            duration_minutes, "duration_minutes", 0.0, 1_440.0
+        ),
+        "delay_minutes": require_finite_range(delay_minutes, "delay_minutes", 0.0, 1_440.0),
+        "reason": require_choice(reason, "reason", REASONS),
+        "recorded_by": require_text(recorded_by, "recorded_by", max_length=120),
+    }
+    with store.transaction():
+        store.require_row("bridges", bridge_id)
+        detail = f"{values['vessel']} {values['direction']}"
+        return store.create_row("openings", values, actor, "opening", detail, "record")
+
+
+def list_openings(
+    store: Store,
+    bridge_id: int,
+    *,
+    starts_on: str | None = None,
+    ends_on: str | None = None,
+) -> list[dict[str, Any]]:
+    store.require_row("bridges", bridge_id)
+    if starts_on is not None and ends_on is not None:
+        starts, ends = require_window(starts_on, ends_on)
+        return store.fetch_all(
+            "SELECT * FROM openings WHERE bridge_id = ? "
+            "AND opened_on BETWEEN ? AND ? ORDER BY opened_on, id",
+            (bridge_id, starts.isoformat(), ends.isoformat()),
+        )
+    return store.fetch_all(
+        "SELECT * FROM openings WHERE bridge_id = ? ORDER BY opened_on, id",
+        (bridge_id,),
+    )
+
+
+def opening_summary(store: Store, bridge_id: int) -> dict[str, Any]:
+    rows = list_openings(store, bridge_id)
+    total_duration = sum(float(row["duration_minutes"]) for row in rows)
+    total_delay = sum(float(row["delay_minutes"]) for row in rows)
+    delayed = [row for row in rows if float(row["delay_minutes"]) > DELAY_ALERT_MINUTES]
+    by_reason: dict[str, int] = {}
+    for row in rows:
+        by_reason[str(row["reason"])] = by_reason.get(str(row["reason"]), 0) + 1
+    return {
+        "bridge_id": bridge_id,
+        "openings": len(rows),
+        "total_duration_minutes": round(total_duration, 1),
+        "mean_duration_minutes": round(total_duration / len(rows), 1) if rows else 0.0,
+        "total_delay_minutes": round(total_delay, 1),
+        "delayed_openings": len(delayed),
+        "worst_delay_minutes": max((float(row["delay_minutes"]) for row in rows), default=0.0),
+        "by_reason": by_reason,
+    }
