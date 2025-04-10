@@ -11,16 +11,14 @@ from __future__ import annotations
 import statistics
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range
+from spanmark.validation import require_count, require_finite_range
 
 
 def validated_readings(
     readings: list[float], field: str, *, low: float, high: float
 ) -> list[float]:
     """A non-empty reading set with every value in range."""
-    if not readings:
-        raise ValidationError(f"{field} must name at least one reading")
+    require_count(len(readings), field, max_count=100_000)
     return [require_finite_range(reading, field, low, high) for reading in readings]
 
 

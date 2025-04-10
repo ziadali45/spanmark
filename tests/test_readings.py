@@ -20,7 +20,7 @@ def test_reading_summary_exact() -> None:
 
 
 def test_validated_readings_refuses_empty_and_out_of_range() -> None:
-    with pytest.raises(ValidationError, match="at least one reading"):
+    with pytest.raises(ValidationError, match="readings_um must be between 1 and 100000"):
         readings.validated_readings([], "readings_um", low=0.0, high=10.0)
     with pytest.raises(ValidationError):
         readings.validated_readings([11.0], "readings_um", low=0.0, high=10.0)

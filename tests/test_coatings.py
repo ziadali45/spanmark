@@ -87,7 +87,7 @@ def test_dry_film_statistics_acceptance() -> None:
     thin = coatings.dry_film_statistics([240.0, 180.0, 250.0], 240.0)
     assert thin["below_floor"] == 1
     assert thin["state"] == "reject"
-    with pytest.raises(ValidationError, match="at least one reading"):
+    with pytest.raises(ValidationError, match="readings_um must be between 1 and 100000"):
         coatings.dry_film_statistics([], 240.0)
 
 
