@@ -16,9 +16,9 @@ from datetime import date
 from typing import Any
 
 from spanmark import reports
-from spanmark.errors import NotFoundError, ValidationError
+from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import parse_date, require_count
 
 # Overdue inspections, the rating in force, and the latest traffic
 # count are correlated subqueries over indexed bridge_id columns; the
@@ -94,8 +94,7 @@ def bridge_risk(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
 
 
 def risk_ranking(store: Store, *, as_of: str, limit: int = 50) -> list[dict[str, Any]]:
-    if limit < 1:
-        raise ValidationError("limit must be at least 1")
+    limit = require_count(limit, "limit", max_count=100_000)
     ranked = risk_rows(store, as_of=as_of, bridge_ids=None)
     ranked.sort(key=lambda row: (-float(row["risk_score"]), str(row["bridge_code"])))
     return ranked[:limit]

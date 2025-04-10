@@ -13,9 +13,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from spanmark.errors import NotFoundError, ValidationError
+from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import parse_date, require_count
 
 
 def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -179,8 +179,7 @@ def bridge_health(store: Store, bridge_id: int) -> dict[str, Any]:
 def audit_trail(
     store: Store, *, entity: str | None = None, limit: int = 100
 ) -> list[dict[str, Any]]:
-    if limit < 1 or limit > 1000:
-        raise ValidationError("limit must be between 1 and 1000")
+    limit = require_count(limit, "limit", max_count=1000)
     return store.fetch_all(
         "SELECT * FROM audit_log WHERE (? IS NULL OR entity = ?) ORDER BY id DESC LIMIT ?",
         (entity, entity, limit),
