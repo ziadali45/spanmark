@@ -36,7 +36,7 @@ analysis modules      forecast, programme, prioritisation, quality,
                       outlook, audit_report, notifications, health
         |
 store.py              SQLite, migrations, transaction boundary, audit
-schema.py             append-only migrations (currently 1-27)
+schema.py             append-only migrations (currently 1-28)
 validation.py         one home for text/date/money/code rules and
                       shared screening banding
 transitions.py        shared state-transition guard
