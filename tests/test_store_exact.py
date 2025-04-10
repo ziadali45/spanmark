@@ -23,13 +23,14 @@ def test_latest_register_tables_exist(store: Store) -> None:
     rows = store.fetch_all(
         "SELECT name FROM sqlite_master WHERE type = 'table' "
         "AND name IN ('machinery_units', 'machinery_readings', "
-        "'navmark_units', 'navmark_readings') ORDER BY name"
+        "'navmark_units', 'navmark_readings', 'openings') ORDER BY name"
     )
     assert [row["name"] for row in rows] == [
         "machinery_readings",
         "machinery_units",
         "navmark_readings",
         "navmark_units",
+        "openings",
     ]
 
 

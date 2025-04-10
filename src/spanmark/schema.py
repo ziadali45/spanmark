@@ -387,4 +387,20 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         ("crack_length_mm REAL NOT NULL",),
     ),
     *COMPONENT_MIGRATIONS,
+    (
+        28,
+        """
+        CREATE TABLE openings (
+            id INTEGER PRIMARY KEY,
+            bridge_id INTEGER NOT NULL REFERENCES bridges(id),
+            opened_on TEXT NOT NULL,
+            vessel TEXT NOT NULL,
+            direction TEXT NOT NULL,
+            duration_minutes REAL NOT NULL,
+            delay_minutes REAL NOT NULL,
+            reason TEXT NOT NULL,
+            recorded_by TEXT NOT NULL
+        );
+        """,
+    ),
 )
