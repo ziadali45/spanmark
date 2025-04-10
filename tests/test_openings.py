@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -7,7 +9,7 @@ import pytest
 from spanmark import openings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from tests.conftest import ACTOR, make_bridge
+from tests.conftest import ACTOR, make_bridge, run_cli_fields
 
 
 def _opening(store: Store, bridge_id: int, **overrides: Any) -> dict[str, Any]:
@@ -54,3 +56,46 @@ def test_record_list_and_summarise_openings(store: Store) -> None:
     assert summary["by_reason"] == {"scheduled": 1, "emergency": 1}
     with pytest.raises(ValidationError):
         _opening(store, bridge_id, direction="sideways")
+
+
+def test_opening_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "spanmark.db"
+    assert (
+        run_cli_fields(
+            db,
+            "bridge",
+            "add",
+            code="BR-001",
+            name="River",
+            route="R9",
+            crossing="River A",
+            year_built=1985,
+            length_m=120,
+            width_m=11,
+            lanes=2,
+            owner="County",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert (
+        run_cli_fields(
+            db,
+            "opening",
+            "record",
+            "1",
+            opened_on="2026-01-01",
+            vessel="MV Kestrel",
+            direction="upstream",
+            duration_minutes=12,
+            delay_minutes=20,
+            reason="scheduled",
+            recorded_by="sam",
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert run_cli_fields(db, "opening", "summary", "1") == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["openings"] == 1
+    assert summary["delayed_openings"] == 1
