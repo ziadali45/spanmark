@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
@@ -28,13 +27,12 @@ def record_count(
     trucks_pct: float,
     method: str,
 ) -> dict[str, Any]:
-    if trucks_pct < 0 or trucks_pct > 100:
-        raise ValidationError("trucks_pct must be between 0 and 100")
+    trucks = require_finite_range(trucks_pct, "trucks_pct", 0.0, 100.0)
     values: dict[str, Any] = {
         "bridge_id": bridge_id,
         "counted_on": parse_date(counted_on, "counted_on").isoformat(),
         "vehicles_per_day": require_int_range(vehicles_per_day, "vehicles_per_day", 0, 2_000_000),
-        "trucks_pct": trucks_pct,
+        "trucks_pct": trucks,
         "method": require_choice(method, "method", COUNT_METHODS),
     }
     with store.transaction():
