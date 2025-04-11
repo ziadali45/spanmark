@@ -448,6 +448,7 @@ def add_opening_commands(subparsers: Subparsers) -> None:
     _optional(listing, "--starts-on", "--ends-on")
     summary = _leaf(group, "summary", "opening_summary")
     _ids(summary, "bridge_id")
+    _leaf(group, "fleet", "opening_fleet")
 
 
 forward(
@@ -465,3 +466,4 @@ forward(
 )
 forward("opening_list", openings.list_openings, ".bridge_id", "starts_on", "ends_on")
 forward("opening_summary", openings.opening_summary, ".bridge_id")
+forward("opening_fleet", openings.fleet_opening_summary)
