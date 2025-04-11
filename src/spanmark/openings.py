@@ -92,3 +92,20 @@ def opening_summary(store: Store, bridge_id: int) -> dict[str, Any]:
         "worst_delay_minutes": max((float(row["delay_minutes"]) for row in rows), default=0.0),
         "by_reason": by_reason,
     }
+
+
+def fleet_opening_summary(store: Store) -> dict[str, Any]:
+    """Opening burden across every bridge that opens."""
+    bridges = store.fetch_all("SELECT id, code FROM bridges ORDER BY code")
+    rows = []
+    for bridge in bridges:
+        summary = opening_summary(store, int(bridge["id"]))
+        if summary["openings"]:
+            rows.append({"bridge_code": bridge["code"], **summary})
+    return {
+        "bridges_opening": len(rows),
+        "openings": sum(int(row["openings"]) for row in rows),
+        "total_delay_minutes": round(sum(float(row["total_delay_minutes"]) for row in rows), 1),
+        "delayed_openings": sum(int(row["delayed_openings"]) for row in rows),
+        "bridges": rows,
+    }
