@@ -103,3 +103,5 @@ def test_opening_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[st
     summary = json.loads(capsys.readouterr().out)
     assert summary["openings"] == 1
     assert summary["delayed_openings"] == 1
+    assert run_cli_fields(db, "opening", "fleet") == 0
+    assert json.loads(capsys.readouterr().out)["bridges_opening"] == 1

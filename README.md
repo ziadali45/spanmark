@@ -67,6 +67,7 @@ spanmark --db bridges.db report health 1
 | `rating` | load ratings, current rating, expiring ratings |
 | `work` | work orders: approve against budget, assign, complete |
 | `closure` | full/partial/lane closures with overlap conflicts |
+| `opening` | movable-span opening log, vessel passages, road delay summary |
 | `budget` | fiscal-year budgets with committed/spent utilisation |
 | `report` | network summary, condition shares, health, audit |
 | `data` | JSON export, validated import, backup and verification |
