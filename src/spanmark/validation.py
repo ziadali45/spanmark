@@ -361,6 +361,11 @@ def require_active(row: dict[str, Any], kind: str) -> None:
         raise ValidationError(f"{kind} {row['code']} is inactive")
 
 
+def state_result(state: str, **fields: Any) -> dict[str, Any]:
+    """A screening answer: measured fields plus their verdict state."""
+    return {**fields, "state": state}
+
+
 def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:
     """First failing check's state, else the ok state.
 
