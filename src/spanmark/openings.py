@@ -109,3 +109,18 @@ def fleet_opening_summary(store: Store) -> dict[str, Any]:
         "delayed_openings": sum(int(row["delayed_openings"]) for row in rows),
         "bridges": rows,
     }
+
+
+def delay_breakdown(store: Store, bridge_id: int) -> dict[str, Any]:
+    """Delay burden split by direction and reason for one bridge."""
+    rows = list_openings(store, bridge_id)
+    breakdown: dict[str, dict[str, float]] = {}
+    for row in rows:
+        for facet in (f"direction:{row['direction']}", f"reason:{row['reason']}"):
+            bucket = breakdown.setdefault(facet, {"openings": 0, "delay_minutes": 0.0})
+            bucket["openings"] += 1
+            bucket["delay_minutes"] += float(row["delay_minutes"])
+    for bucket in breakdown.values():
+        bucket["delay_minutes"] = round(bucket["delay_minutes"], 1)
+        bucket["mean_delay_minutes"] = round(bucket["delay_minutes"] / bucket["openings"], 1)
+    return {"bridge_id": bridge_id, "facets": breakdown}
