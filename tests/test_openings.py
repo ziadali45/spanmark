@@ -58,6 +58,9 @@ def test_record_list_and_summarise_openings(store: Store) -> None:
     assert fleet["bridges_opening"] == 1
     assert fleet["openings"] == 2
     assert fleet["total_delay_minutes"] == pytest.approx(20.0)
+    facets = openings.delay_breakdown(store, bridge_id)["facets"]
+    assert facets["direction:downstream"]["delay_minutes"] == pytest.approx(20.0)
+    assert facets["reason:scheduled"]["mean_delay_minutes"] == pytest.approx(0.0)
     with pytest.raises(ValidationError):
         _opening(store, bridge_id, direction="sideways")
 
