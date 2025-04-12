@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.registers import (
     RegisterSpec,
     attention_on,
@@ -235,7 +234,9 @@ def battery_life_days(
     sleep = require_finite_range(sleep_current_ma, "sleep_current_ma", 0.0, 1_000.0)
     sample = require_finite_range(sample_current_ma, "sample_current_ma", 0.0, 10_000.0)
     seconds = require_finite_range(sample_seconds_per_hour, "sample_seconds_per_hour", 0.0, 3600.0)
-    average_ma = sleep + (sample - sleep) * seconds / 3600.0
-    if average_ma <= 0:
-        raise ValidationError("average current must be positive")
+    average_ma = require_positive(
+        sleep + (sample - sleep) * seconds / 3600.0,
+        "average_current_ma",
+        max_value=10_000.0,
+    )
     return round(capacity / (average_ma * 24.0), 2)
