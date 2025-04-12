@@ -14,8 +14,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import require_above, require_finite_range, require_positive
 
 # Chloride content at the steel, by mass of cement, at which the
 # passive film breaks down and corrosion can initiate.
@@ -159,7 +158,5 @@ def remaining_initiation_life(
 
 def check_survey_age(cast_on_year: int, surveyed_on_year: int) -> int:
     """Whole years between casting and survey, refused if negative."""
-    age = surveyed_on_year - cast_on_year
-    if age <= 0:
-        raise ValidationError("survey must fall after the element was cast")
-    return age
+    require_above(surveyed_on_year, "surveyed_on_year", cast_on_year, "cast_on_year")
+    return surveyed_on_year - cast_on_year
