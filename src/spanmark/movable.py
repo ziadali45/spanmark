@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
     weight_moment_knm,
 )
 
@@ -68,14 +69,14 @@ def bascule_assessment(
     demand = abs(imbalance) + wind + friction
     share = abs(imbalance) / leaf
     state = _drive_state(demand, drive, (share > BALANCE_LIMIT_SHARE, "leaf_out_of_balance"))
-    return {
-        "leaf_moment_knm": leaf,
-        "counterweight_moment_knm": counter,
-        "imbalance_knm": round(imbalance, 4),
-        "imbalance_share": round(share, 6),
-        "drive_demand_knm": round(demand, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        leaf_moment_knm=leaf,
+        counterweight_moment_knm=counter,
+        imbalance_knm=round(imbalance, 4),
+        imbalance_share=round(share, 6),
+        drive_demand_knm=round(demand, 4),
+    )
 
 
 # A swing span whose rim bearing carries less than this
@@ -122,14 +123,14 @@ def swing_assessment(
         (share < MINIMUM_RIM_SHARE, "rim_bearing_unloaded"),
         (opening_minutes > 10.0, "opening_too_slow"),
     )
-    return {
-        "rim_load_kn": round(rim_load, 4),
-        "friction_torque_knm": round(friction_torque, 4),
-        "wind_torque_knm": round(wind_torque, 4),
-        "drive_demand_knm": round(demand, 4),
-        "opening_minutes": round(opening_minutes, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        rim_load_kn=round(rim_load, 4),
+        friction_torque_knm=round(friction_torque, 4),
+        wind_torque_knm=round(wind_torque, 4),
+        drive_demand_knm=round(demand, 4),
+        opening_minutes=round(opening_minutes, 4),
+    )
 
 
 # Counterweights that leave more than this share of span
@@ -177,11 +178,11 @@ def vertical_lift_assessment(
         (lift_minutes > 8.0, "lift_too_slow"),
         ok_state="acceptable",
     )
-    return {
-        "span_weight_kn": round(span_weight, 4),
-        "imbalance_kn": round(imbalance, 4),
-        "imbalance_share": round(imbalance_share, 6),
-        "rope_load_kn": round(rope_load, 4),
-        "lift_minutes": round(lift_minutes, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        span_weight_kn=round(span_weight, 4),
+        imbalance_kn=round(imbalance, 4),
+        imbalance_share=round(imbalance_share, 6),
+        rope_load_kn=round(rope_load, 4),
+        lift_minutes=round(lift_minutes, 4),
+    )
