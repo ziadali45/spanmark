@@ -40,14 +40,8 @@ _URGENT = {"closure_risk", "over_open", "offset_alert", "breakdown_alert", "over
 _CABLE_URGENT = {"wire_breaks", "over_tensioned", "under_tensioned"}
 
 
-def _bearing_states(store: Store, as_of: str) -> list[dict[str, Any]]:
-    programme = bearings.replacement_programme(store, as_of=as_of, horizon_years=50)
-    return list(programme["items"])
-
-
-def _coating_states(store: Store, as_of: str) -> list[dict[str, Any]]:
-    programme = coatings.recoat_programme(store, as_of=as_of, horizon_years=50)
-    return list(programme["items"])
+def _programme_states(programme: dict[str, Any]) -> list[dict[str, Any]]:
+    return [row for row in programme["items"] if row["state"] in _URGENT]
 
 
 def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, Any]], str], ...]:
@@ -59,25 +53,24 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
     are filtered from their renewal programmes because their
     urgent states are programme states, not attention states.
     """
-    dated = (
-        ("fatigue", fatigue.fatigue_attention),
-        ("cathodic", cathodic.cathodic_attention),
-        ("surfacing", surfacing.surfacing_attention),
-        ("sensors", sensors.sensor_attention),
-        ("lighting", lighting.lighting_attention),
-        ("dehumidification", dehumidification.dehumidification_attention),
-        ("access", access.access_attention),
-        ("machinery", machinery.machinery_attention),
-        ("navmarks", navmarks.navmark_attention),
-    )
-    undated = (
-        ("drainage", drainage.drainage_attention),
-        ("barriers", barriers.barrier_attention),
-        ("seismic", seismic.seismic_attention),
-        ("tendons", tendons.tendon_attention),
-        ("settlement", settlement.settlement_attention),
-        ("fenders", fenders.fender_attention),
-        ("anchors", anchors.anchor_attention),
+    # Presentation order; the flag says whether the sweep is dated.
+    sweeps = (
+        ("drainage", drainage.drainage_attention, False),
+        ("barriers", barriers.barrier_attention, False),
+        ("fatigue", fatigue.fatigue_attention, True),
+        ("cathodic", cathodic.cathodic_attention, True),
+        ("seismic", seismic.seismic_attention, False),
+        ("tendons", tendons.tendon_attention, False),
+        ("settlement", settlement.settlement_attention, False),
+        ("surfacing", surfacing.surfacing_attention, True),
+        ("fenders", fenders.fender_attention, False),
+        ("anchors", anchors.anchor_attention, False),
+        ("sensors", sensors.sensor_attention, True),
+        ("lighting", lighting.lighting_attention, True),
+        ("dehumidification", dehumidification.dehumidification_attention, True),
+        ("access", access.access_attention, True),
+        ("machinery", machinery.machinery_attention, True),
+        ("navmarks", navmarks.navmark_attention, True),
     )
     grouped: list[tuple[str, list[dict[str, Any]], str]] = [
         (
@@ -87,12 +80,12 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
         ),
         (
             "bearings",
-            [row for row in _bearing_states(store, as_of) if row["state"] in _URGENT],
+            _programme_states(bearings.replacement_programme(store, as_of=as_of, horizon_years=50)),
             "bearings_urgent",
         ),
         (
             "coatings",
-            [row for row in _coating_states(store, as_of) if row["state"] in _URGENT],
+            _programme_states(coatings.recoat_programme(store, as_of=as_of, horizon_years=50)),
             "coatings_urgent",
         ),
         (
@@ -105,36 +98,9 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
             "cables_urgent",
         ),
     ]
-    grouped.extend(
-        (name, list(sweep(store, as_of=as_of)["items"]), f"{name}_needing_attention")
-        for name, sweep in dated
-    )
-    grouped.extend(
-        (name, list(sweep(store)["items"]), f"{name}_needing_attention") for name, sweep in undated
-    )
-    order = (
-        "joints",
-        "bearings",
-        "coatings",
-        "cables",
-        "drainage",
-        "barriers",
-        "fatigue",
-        "cathodic",
-        "seismic",
-        "tendons",
-        "settlement",
-        "surfacing",
-        "fenders",
-        "anchors",
-        "sensors",
-        "lighting",
-        "dehumidification",
-        "access",
-        "machinery",
-        "navmarks",
-    )
-    grouped.sort(key=lambda entry: order.index(entry[0]))
+    for name, sweep, dated in sweeps:
+        answer = sweep(store, as_of=as_of) if dated else sweep(store)
+        grouped.append((name, list(answer["items"]), f"{name}_needing_attention"))
     return tuple(grouped)
 
 
@@ -243,81 +209,72 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     folded into one table keyed by register, keeping the older
     bearings/coatings count names existing readers use.
     """
-    # Register, programme due-count key, combined-answer key:
-    # coatings zones keep their established answer name.
+    # Register and programme due-count key; the combined answer
+    # names it after the register, except bearings/coatings keep
+    # their established count names.
     programmes = (
         (
             "bearings",
-            "bearings_due",
             "bearings_due",
             bearings.replacement_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "coatings",
             "zones_due",
-            "zones_due",
             coatings.recoat_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "surfacing",
             "layers_due",
-            "surfacing_due",
             surfacing.resurfacing_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "lighting",
             "units_due",
-            "lighting_due",
             lighting.relamp_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "dehumidification",
             "systems_due",
-            "dehumidification_due",
             dehumidification.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "cathodic",
             "systems_due",
-            "cathodic_due",
             cathodic.anode_renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "access",
             "units_due",
-            "access_due",
             access.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "machinery",
             "units_due",
-            "machinery_due",
             machinery.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
         (
             "navmarks",
             "marks_due",
-            "navmarks_due",
             navmarks.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
     )
     years = sorted(
-        {year for _n, _d, _a, programme in programmes for year in programme["by_year_cents"]}
+        {year for _n, _d, programme in programmes for year in programme["by_year_cents"]}
     )
     by_year: dict[str, dict[str, int]] = {}
     for year in years:
         entry = {
             f"{name}_cents": int(programme["by_year_cents"].get(year, 0))
-            for name, _due, _answer, programme in programmes
+            for name, _due, programme in programmes
         }
         entry["total_cents"] = sum(entry.values())
         by_year[year] = entry
     answer: dict[str, Any] = {"as_of": as_of, "horizon_years": horizon_years}
-    for _name, due_key, answer_key, programme in programmes:
+    for name, due_key, programme in programmes:
+        answer_key = due_key if name in ("bearings", "coatings") else f"{name}_due"
         answer[answer_key] = programme[due_key]
-    answer["total_cents"] = sum(
-        int(programme["total_cents"]) for _n, _d, _a, programme in programmes
-    )
+    answer["total_cents"] = sum(int(programme["total_cents"]) for _n, _d, programme in programmes)
     answer["by_year"] = by_year
     return answer
 
