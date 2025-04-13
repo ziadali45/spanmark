@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_above,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Clearance margin below this over the design vessel leaves no
@@ -142,15 +143,15 @@ def navigation_assessment(
         (clearance < CLEARANCE_MARGIN_ALERT_M, "clearance_margin_low"),
         (ratio < CHANNEL_BEAM_RATIO_ALERT, "channel_narrow"),
     )
-    return {
-        "air_draft_clearance_m": clearance,
-        "channel_beam_ratio": ratio,
-        "collision_energy_mj": energy,
-        "impact_force_mn": force,
-        "pier_capacity_mn": capacity,
-        "capacity_utilisation": round(force / capacity, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        air_draft_clearance_m=clearance,
+        channel_beam_ratio=ratio,
+        collision_energy_mj=energy,
+        impact_force_mn=force,
+        pier_capacity_mn=capacity,
+        capacity_utilisation=round(force / capacity, 3),
+    )
 
 
 def vessel_squat_m(
@@ -197,8 +198,8 @@ def under_keel_assessment(
         (clearance < 0, "grounding_risk"),
         (clearance < 0.5, "margin_insufficient"),
     )
-    return {
-        "squat_m": squat,
-        "under_keel_clearance_m": round(clearance, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        squat_m=squat,
+        under_keel_clearance_m=round(clearance, 3),
+    )
