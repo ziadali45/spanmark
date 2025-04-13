@@ -449,6 +449,8 @@ def add_opening_commands(subparsers: Subparsers) -> None:
     summary = _leaf(group, "summary", "opening_summary")
     _ids(summary, "bridge_id")
     _leaf(group, "fleet", "opening_fleet")
+    delay = _leaf(group, "delay", "opening_delay")
+    _ids(delay, "bridge_id")
 
 
 forward(
@@ -467,3 +469,4 @@ forward(
 forward("opening_list", openings.list_openings, ".bridge_id", "starts_on", "ends_on")
 forward("opening_summary", openings.opening_summary, ".bridge_id")
 forward("opening_fleet", openings.fleet_opening_summary)
+forward("opening_delay", openings.delay_breakdown, ".bridge_id")
