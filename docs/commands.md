@@ -31,7 +31,7 @@ conflict, invalid state), 2 unusable input or environment.
 - `permit issue|use|expire|revoke|list`.
 - `work create|approve|start|cancel|assign|complete|list`.
 - `closure plan|activate|lift|cancel|list`.
-- `opening record|list|summary|fleet` — movable-span passages and delay.
+- `opening record|list|summary|fleet|delay` — movable-span passages and delay.
 - `budget create|list`.
 - `material add|list|move|history|value`.
 - `scour record|list|trend|alerts`.
