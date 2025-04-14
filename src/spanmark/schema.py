@@ -403,4 +403,25 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         );
         """,
     ),
+    component_migration(
+        29,
+        "tide_gauges",
+        "tide_readings",
+        "gauge_id",
+        (
+            "location TEXT NOT NULL",
+            "gauge_type TEXT NOT NULL",
+            "datum_offset_m REAL NOT NULL",
+            "alert_level_m REAL NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "renewal_cost_cents INTEGER NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "water_level_m REAL NOT NULL",
+            "rate_of_rise_m_h REAL NOT NULL",
+            "battery_voltage_v REAL NOT NULL",
+            "signal_pct REAL NOT NULL",
+        ),
+    ),
 )
