@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -69,12 +70,12 @@ def foundation_assessment(
     )
     utilisation = peak / allowable
     state = utilisation_state(utilisation, over_state="bearing_exceeded")
-    return {
-        "peak_pressure_kpa": peak,
-        "allowable_pressure_kpa": allowable,
-        "utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        peak_pressure_kpa=peak,
+        allowable_pressure_kpa=allowable,
+        utilisation=round(utilisation, 4),
+    )
 
 
 def differential_settlement_assessment(
@@ -100,11 +101,11 @@ def differential_settlement_assessment(
         (differential > DIFFERENTIAL_ALERT_MM * 2, "settlement_severe"),
         (differential > DIFFERENTIAL_ALERT_MM, "differential_alert"),
     )
-    return {
-        "differential_mm": round(differential, 2),
-        "one_in_n": one_in_n,
-        "state": state,
-    }
+    return state_result(
+        state,
+        differential_mm=round(differential, 2),
+        one_in_n=one_in_n,
+    )
 
 
 def pile_capacity_kn(
@@ -150,9 +151,9 @@ def pile_group_assessment(
     capacity = piles * single * efficiency
     utilisation = load / capacity
     state = utilisation_state(utilisation, over_state="group_overloaded")
-    return {
-        "group_capacity_kn": round(capacity, 2),
-        "applied_load_kn": load,
-        "utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        group_capacity_kn=round(capacity, 2),
+        applied_load_kn=load,
+        utilisation=round(utilisation, 4),
+    )

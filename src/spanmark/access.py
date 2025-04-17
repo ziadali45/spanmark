@@ -12,20 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning
-from spanmark.registers import (
-    RegisterSpec,
-    age_years_on,
-    assessed_result,
-    assessment_on,
-    component_values,
-    create_component,
-    dated_attention,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import planning, registers
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -48,7 +35,7 @@ DEFLECTION_REACH_RATIO_MAX = 0.01
 # Section corrosion beyond this share grounds the unit until the
 # lost steel is made good and re-proved.
 CORROSION_GROUND_PCT = 10.0
-_SPEC = RegisterSpec("access_units", "access_readings", "access unit")
+_SPEC = registers.RegisterSpec("access_units", "access_readings", "access unit")
 
 
 def register_unit(
@@ -66,7 +53,7 @@ def register_unit(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -78,7 +65,7 @@ def register_unit(
         design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
         renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
     )
-    return create_component(store, _SPEC, values, actor)
+    return registers.create_component(store, _SPEC, values, actor)
 
 
 def record_proof(
@@ -93,7 +80,7 @@ def record_proof(
     measured_by: str,
 ) -> dict[str, Any]:
     load = require_finite_range(load_test_kg, "load_test_kg", 0.0, 100_000.0)
-    values = reading_values(
+    values = registers.reading_values(
         "unit_id",
         unit_id,
         measured_on,
@@ -103,7 +90,7 @@ def record_proof(
         corrosion_pct=require_finite_range(corrosion_pct, "corrosion_pct", 0.0, 100.0),
     )
     detail = f"access unit {unit_id} proof-tested at {load:g} kg"
-    return record_reading(store, _SPEC, unit_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
 
 
 def list_units(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -116,16 +103,16 @@ def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> d
     A replacement unit earns its own proof record; the load
     tests of the old boom say nothing about the new steel.
     """
-    return transition_register(store, _SPEC, unit_id, actor, status)
+    return registers.transition_register(store, _SPEC, unit_id, actor, status)
 
 
-_LATEST_PROOF_SQL = latest_reading_sql(
+_LATEST_PROOF_SQL = registers.latest_reading_sql(
     _SPEC, "unit_id", ("load_test_kg", "deflection_mm", "corrosion_pct")
 )
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
-    age_years = age_years_on(row, as_of, "installed_on")
+    age_years = registers.age_years_on(row, as_of, "installed_on")
     design_life = int(row["design_life_years"])
     rated = float(row["rated_load_kg"])
     reach_mm = float(row["reach_m"]) * 1000.0
@@ -144,7 +131,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (age_years > design_life, "end_of_life"),
         ok_state="proved",
     )
-    return assessed_result(
+    return registers.assessed_result(
         row,
         "unit_id",
         "unit_type",
@@ -169,12 +156,12 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
-    return assessment_on(store, _SPEC, _LATEST_PROOF_SQL, _assess, unit_id, as_of)
+    return registers.assessment_on(store, _SPEC, _LATEST_PROOF_SQL, _assess, unit_id, as_of)
 
 
 def access_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Units grounded, under-proved, or too flexible, weakest proof first."""
-    return dated_attention(
+    return registers.dated_attention(
         store,
         _LATEST_PROOF_SQL,
         _assess,

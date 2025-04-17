@@ -14,22 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning
-from spanmark.registers import (
-    RegisterSpec,
-    age_years_on,
-    assessed_result,
-    assessment_on,
-    component_values,
-    create_component,
-    dated_attention,
-    fleet_verdicts,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-    verdict_codes,
-)
+from spanmark import planning, registers
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -60,7 +45,7 @@ VIBRATION_ALERT_MM_S = 7.1
 # interval assumes, whatever the calendar says.
 OIL_TEMPERATURE_ALERT_C = 80.0
 BLOCKING_STATES = ("motor_overloaded", "vibration_alert", "oil_overheated")
-_SPEC = RegisterSpec("machinery_units", "machinery_readings", "machinery unit")
+_SPEC = registers.RegisterSpec("machinery_units", "machinery_readings", "machinery unit")
 
 
 def register_unit(
@@ -79,7 +64,7 @@ def register_unit(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -94,7 +79,7 @@ def register_unit(
         design_life_years=require_int_range(design_life_years, "design_life_years", 1, 80),
         renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
     )
-    return create_component(store, _SPEC, values, actor)
+    return registers.create_component(store, _SPEC, values, actor)
 
 
 def record_health(
@@ -110,7 +95,7 @@ def record_health(
     measured_by: str,
 ) -> dict[str, Any]:
     current = require_finite_range(current_a, "current_a", 0.0, 100_000.0)
-    values = reading_values(
+    values = registers.reading_values(
         "unit_id",
         unit_id,
         measured_on,
@@ -123,7 +108,7 @@ def record_health(
         operating_hours=require_finite_range(operating_hours, "operating_hours", 0.0, 1_000_000.0),
     )
     detail = f"machinery unit {unit_id} drew {current:g} A"
-    return record_reading(store, _SPEC, unit_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
 
 
 def list_units(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -137,10 +122,10 @@ def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> d
     history; the old gearbox's wear readings must not be
     read as the new unit's condition.
     """
-    return transition_register(store, _SPEC, unit_id, actor, status)
+    return registers.transition_register(store, _SPEC, unit_id, actor, status)
 
 
-_LATEST_HEALTH_SQL = latest_reading_sql(
+_LATEST_HEALTH_SQL = registers.latest_reading_sql(
     _SPEC,
     "unit_id",
     ("current_a", "vibration_mm_s", "oil_temperature_c", "operating_hours"),
@@ -148,7 +133,7 @@ _LATEST_HEALTH_SQL = latest_reading_sql(
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
-    age_years = age_years_on(row, as_of, "installed_on")
+    age_years = registers.age_years_on(row, as_of, "installed_on")
     design_life = int(row["design_life_years"])
     rated_current = float(row["rated_current_a"])
     current = row["current_a"]
@@ -170,7 +155,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (age_years > design_life, "end_of_life"),
         ok_state="sound",
     )
-    return assessed_result(
+    return registers.assessed_result(
         row,
         "unit_id",
         "unit_type",
@@ -194,12 +179,12 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
-    return assessment_on(store, _SPEC, _LATEST_HEALTH_SQL, _assess, unit_id, as_of)
+    return registers.assessment_on(store, _SPEC, _LATEST_HEALTH_SQL, _assess, unit_id, as_of)
 
 
 def machinery_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Units overloaded, shaking, or overheating, least current margin first."""
-    return dated_attention(
+    return registers.dated_attention(
         store,
         _LATEST_HEALTH_SQL,
         _assess,
@@ -277,13 +262,15 @@ def fleet_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     no drive, so its absence from the ready count is not a
     fault, but the operator should still see it was not checked.
     """
-    rows, without_units = fleet_verdicts(store, as_of, opening_readiness, skip_verdict="no_units")
+    rows, without_units = registers.fleet_verdicts(
+        store, as_of, opening_readiness, skip_verdict="no_units"
+    )
     return {
         "as_of": as_of,
         "bridges_checked": len(rows),
-        "ready": len(verdict_codes(rows, "ready")),
-        "blocked": verdict_codes(rows, "blocked"),
-        "unproven": verdict_codes(rows, "unproven"),
+        "ready": len(registers.verdict_codes(rows, "ready")),
+        "blocked": registers.verdict_codes(rows, "blocked"),
+        "unproven": registers.verdict_codes(rows, "unproven"),
         "without_units": without_units,
         "bridges": rows,
     }
