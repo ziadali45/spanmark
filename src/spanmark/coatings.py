@@ -29,6 +29,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -209,17 +210,17 @@ def dry_film_statistics(readings_um: list[float], specified_um: float) -> dict[s
         (below / len(readings) > DFT_BELOW_SPEC_SHARE, "marginal"),
         ok_state="accept",
     )
-    return {
-        "readings": summary["readings"],
-        "specified_um": specified,
-        "mean_um": summary["mean"],
-        "minimum_um": summary["minimum"],
-        "maximum_um": summary["maximum"],
-        "std_dev_um": summary["std_dev"],
-        "below_spec": below,
-        "below_floor": below_floor,
-        "state": state,
-    }
+    return state_result(
+        state,
+        readings=summary["readings"],
+        specified_um=specified,
+        mean_um=summary["mean"],
+        minimum_um=summary["minimum"],
+        maximum_um=summary["maximum"],
+        std_dev_um=summary["std_dev"],
+        below_spec=below,
+        below_floor=below_floor,
+    )
 
 
 # Pull-off adhesion below this, MPa, means the coating system
@@ -242,9 +243,9 @@ def adhesion_assessment(readings_mpa: list[float]) -> dict[str, Any]:
         low_margin_state="adhesion_marginal",
         alert=ADHESION_MINIMUM_MPA / (ADHESION_MINIMUM_MPA * 1.25),
     )
-    return {
-        "readings": summary["readings"],
-        "mean_mpa": summary["mean"],
-        "minimum_mpa": summary["minimum"],
-        "state": state,
-    }
+    return state_result(
+        state,
+        readings=summary["readings"],
+        mean_mpa=summary["mean"],
+        minimum_mpa=summary["minimum"],
+    )
