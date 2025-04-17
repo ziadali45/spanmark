@@ -33,6 +33,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -236,13 +237,13 @@ def movement_assessment(
         low_margin_state="reserve_consumed",
         alert=1.0 - MOVEMENT_RESERVE_SHARE,
     )
-    return {
-        "movement_demand_mm": demand,
-        "movement_capacity_mm": capacity,
-        "usable_capacity_mm": round(usable, 2),
-        "utilisation": round(demand / capacity, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        movement_demand_mm=demand,
+        movement_capacity_mm=capacity,
+        usable_capacity_mm=round(usable, 2),
+        utilisation=round(demand / capacity, 4),
+    )
 
 
 # Jacks are rated with this margin over the load they lift,
@@ -277,14 +278,14 @@ def jacking_assessment(
         (capacity < required_capacity, "jacks_undersized"),
         (lift <= gap, "insufficient_lift"),
     )
-    return {
-        "load_per_jack_kn": round(per_jack, 2),
-        "required_jack_capacity_kn": round(required_capacity, 2),
-        "lift_mm": lift,
-        "plinth_gap_mm": gap,
-        "clearance_mm": round(lift - gap, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        load_per_jack_kn=round(per_jack, 2),
+        required_jack_capacity_kn=round(required_capacity, 2),
+        lift_mm=lift,
+        plinth_gap_mm=gap,
+        clearance_mm=round(lift - gap, 2),
+    )
 
 
 # Elastomeric bearing shear strain limit: movement over total
@@ -317,11 +318,11 @@ def elastomeric_assessment(
         (strain > SHEAR_STRAIN_LIMIT, "shear_strain_exceeded"),
         (stress_mpa > 15.0, "compressive_stress_high"),
     )
-    return {
-        "shear_strain": round(strain, 4),
-        "compressive_stress_mpa": round(stress_mpa, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        shear_strain=round(strain, 4),
+        compressive_stress_mpa=round(stress_mpa, 3),
+    )
 
 
 def pot_bearing_rotation_assessment(
@@ -343,9 +344,9 @@ def pot_bearing_rotation_assessment(
     diameter = require_positive(pot_diameter_mm, "pot_diameter_mm", max_value=3_000.0)
     pressure_mpa = load * 1000.0 / circle_area(diameter)
     state = utilisation_state(rotation / capacity, over_state="rotation_capacity_exceeded")
-    return {
-        "rotation_rad": rotation,
-        "rotation_capacity_rad": capacity,
-        "contact_pressure_mpa": round(pressure_mpa, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        rotation_rad=rotation,
+        rotation_capacity_rad=capacity,
+        contact_pressure_mpa=round(pressure_mpa, 2),
+    )
