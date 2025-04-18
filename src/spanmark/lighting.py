@@ -13,22 +13,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning
+from spanmark import planning, registers
 from spanmark.readings import reading_summary, validated_readings
-from spanmark.registers import (
-    RegisterSpec,
-    age_years_on,
-    assessed_result,
-    assessment_on,
-    attention_on,
-    component_values,
-    create_component,
-    latest_reading_sql,
-    margin_or_zero,
-    reading_values,
-    record_reading,
-    transition_register,
-)
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -46,7 +32,7 @@ LAMP_TYPES = ("led", "sodium", "metal_halide", "fluorescent")
 # between columns; drivers adapt to the bright pool and lose the
 # dark one, so uniformity is judged beside the average itself.
 UNIFORMITY_ALERT = 0.4
-_SPEC = RegisterSpec("lighting_units", "lighting_readings", "lighting unit")
+_SPEC = registers.RegisterSpec("lighting_units", "lighting_readings", "lighting unit")
 
 
 def register_unit(
@@ -65,7 +51,7 @@ def register_unit(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -78,7 +64,7 @@ def register_unit(
         design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
         relamp_cost_cents=require_cents(relamp_cost_cents, "relamp_cost_cents"),
     )
-    return create_component(store, _SPEC, values, actor)
+    return registers.create_component(store, _SPEC, values, actor)
 
 
 def record_survey(
@@ -95,7 +81,7 @@ def record_survey(
     average = require_finite_range(average_lux, "average_lux", 0.0, 1_000.0)
     minimum = require_finite_range(minimum_lux, "minimum_lux", 0.0, 1_000.0)
     require_below(minimum, "minimum_lux", average, "average_lux", allow_equal=True)
-    values = reading_values(
+    values = registers.reading_values(
         "unit_id",
         unit_id,
         measured_on,
@@ -105,7 +91,7 @@ def record_survey(
         outages=require_int_range(outages, "outages", 0, 1_000),
     )
     detail = f"lighting unit {unit_id} surveyed at {average:g} lux average"
-    return record_reading(store, _SPEC, unit_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
 
 
 def list_units(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -119,14 +105,16 @@ def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> d
     the old unit's survey history across would credit new lamps
     with light they have not yet been measured delivering.
     """
-    return transition_register(store, _SPEC, unit_id, actor, status)
+    return registers.transition_register(store, _SPEC, unit_id, actor, status)
 
 
-_LATEST_SURVEY_SQL = latest_reading_sql(_SPEC, "unit_id", ("average_lux", "minimum_lux", "outages"))
+_LATEST_SURVEY_SQL = registers.latest_reading_sql(
+    _SPEC, "unit_id", ("average_lux", "minimum_lux", "outages")
+)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
-    age_years = age_years_on(row, as_of, "installed_on")
+    age_years = registers.age_years_on(row, as_of, "installed_on")
     design_life = int(row["design_life_years"])
     required = float(row["required_lux"])
     average = row["average_lux"]
@@ -147,7 +135,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (uniformity is not None and uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
         (age_years > design_life, "end_of_life"),
     )
-    return assessed_result(
+    return registers.assessed_result(
         row,
         "unit_id",
         "lamp_type",
@@ -166,12 +154,12 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
-    return assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, unit_id, as_of)
+    return registers.assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, unit_id, as_of)
 
 
 def lighting_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Units dark, dim, uneven, or past life, worst lux margin first."""
-    return attention_on(
+    return registers.attention_on(
         store,
         _LATEST_SURVEY_SQL,
         _assess,
@@ -179,7 +167,7 @@ def lighting_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         checked_key="units_checked",
         healthy_states=("acceptable", "no_reading"),
         sort_key=lambda row: (
-            margin_or_zero(row, "lux_margin"),
+            registers.margin_or_zero(row, "lux_margin"),
             -int(row["outages"] or 0),
             int(row["unit_id"]),
         ),
