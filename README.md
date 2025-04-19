@@ -104,6 +104,7 @@ spanmark --db bridges.db report health 1
 | `access` | underbridge unit proof load, deflection, corrosion grounding, renewal |
 | `machinery` | movable-span drive current, vibration, oil temperature, renewal |
 | `navmark` | navigation mark visible range, battery, outage, renewal |
+| `tide` | tide gauge water level against alert datum, rate of rise, renewal |
 | `calc` | screening calculations over stated inputs, each naming its binding failure mode; run `calc --help` for the leaf list |
 
 Run `spanmark <group> <command> --help` for exact flags.
