@@ -22,6 +22,7 @@ from spanmark import (
     navmarks,
     sensors,
     surfacing,
+    tide_gauges,
     trends,
 )
 from spanmark.cli import (
@@ -368,3 +369,32 @@ forward_register_tail(
     as_of=True,
 )
 forward_programme("navmark_programme", navmarks.renewal_programme)
+
+
+def add_tide_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "tide")
+    add = _add_leaf(group, "tide_add", extra=("--renewal-cost",))
+    _choice(add, "--gauge-type", tide_gauges.GAUGE_TYPES, required=True)
+    _required_float(add, "--datum-offset-m", "--alert-level-m")
+    _required_int(add, "--design-life-years")
+    reading = _reading_leaf(group, "tide_reading", "gauge_id")
+    _required_float(
+        reading, "--water-level-m", "--rate-of-rise-m-h", "--battery-voltage-v", "--signal-pct"
+    )
+    _tail_leaves(group, "tide", "gauge_id", as_of=True, programme=True)
+
+
+forward_register_add(
+    "tide_add", tide_gauges.register_gauge, cents={"renewal_cost_cents": "renewal_cost"}
+)
+forward_register_reading("tide_reading", tide_gauges.record_level)
+forward_register_tail(
+    "tide",
+    "gauge_id",
+    tide_gauges.list_gauges,
+    tide_gauges.gauge_assessment,
+    tide_gauges.tide_attention,
+    tide_gauges.transition_gauge,
+    as_of=True,
+)
+forward_programme("tide_programme", tide_gauges.renewal_programme)
