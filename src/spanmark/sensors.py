@@ -13,17 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import (
-    RegisterSpec,
-    attention_on,
-    component_values,
-    identity_result,
-    in_service_row,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
@@ -53,7 +43,7 @@ COMPLETENESS_ALERT_PCT = 90.0
 # Drift beyond this share of reading makes the instrument a
 # narrator rather than a witness.
 DRIFT_ALERT_PCT = 5.0
-_SPEC = RegisterSpec("sensors", "sensor_readings", "sensor")
+_SPEC = registers.RegisterSpec("sensors", "sensor_readings", "sensor")
 
 
 def register_sensor(
@@ -70,7 +60,7 @@ def register_sensor(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -98,7 +88,7 @@ def record_health(
     measured_by: str,
 ) -> dict[str, Any]:
     battery = require_finite_range(battery_pct, "battery_pct", 0.0, 100.0)
-    values = reading_values(
+    values = registers.reading_values(
         "sensor_id",
         sensor_id,
         measured_on,
@@ -108,7 +98,7 @@ def record_health(
         drift_pct=require_finite_range(drift_pct, "drift_pct", -100.0, 100.0),
     )
     detail = f"sensor {sensor_id} health check at {battery:g}% battery"
-    return record_reading(store, _SPEC, sensor_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, sensor_id, values, actor, detail)
 
 
 def list_sensors(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -122,10 +112,10 @@ def transition_sensor(store: Store, *, actor: str, sensor_id: int, status: str) 
     and drift history; splicing the old unit's health record
     onto it would hide exactly the ageing being watched for.
     """
-    return transition_register(store, _SPEC, sensor_id, actor, status)
+    return registers.transition_register(store, _SPEC, sensor_id, actor, status)
 
 
-_LATEST_HEALTH_SQL = latest_reading_sql(
+_LATEST_HEALTH_SQL = registers.latest_reading_sql(
     _SPEC, "sensor_id", ("battery_pct", "completeness_pct", "drift_pct")
 )
 
@@ -150,7 +140,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (drift is not None and abs(drift) > DRIFT_ALERT_PCT, "drift_alert"),
         ok_state="healthy",
     )
-    return identity_result(
+    return registers.identity_result(
         row,
         "sensor_id",
         "sensor_type",
@@ -170,13 +160,13 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def sensor_assessment(store: Store, sensor_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(store, "sensors", sensor_id, _LATEST_HEALTH_SQL, "sensor")
+    row = registers.in_service_row(store, "sensors", sensor_id, _LATEST_HEALTH_SQL, "sensor")
     return _assess(row, as_of)
 
 
 def sensor_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Sensors whose data should not be trusted yet, most overdue first."""
-    return attention_on(
+    return registers.attention_on(
         store,
         _LATEST_HEALTH_SQL,
         _assess,
