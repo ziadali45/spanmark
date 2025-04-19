@@ -12,9 +12,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import registers
+from spanmark import planning, registers
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -23,6 +24,11 @@ from spanmark.validation import (
 
 GAUGE_TYPES = ("pressure", "radar", "float", "staff", "acoustic")
 _SPEC = registers.RegisterSpec("tide_gauges", "tide_readings", "tide gauge")
+# Rise faster than this, metres per hour, outruns the
+# warning time the alert level was chosen to give.
+RAPID_RISE_M_H = 0.5
+BATTERY_LOW_V = 11.8
+SIGNAL_LOW_PCT = 25.0
 
 
 def register_gauge(
@@ -88,3 +94,85 @@ def list_gauges(store: Store, bridge_id: int) -> list[dict[str, Any]]:
 
 def transition_gauge(store: Store, *, actor: str, gauge_id: int, status: str) -> dict[str, Any]:
     return registers.transition_register(store, _SPEC, gauge_id, actor, status)
+
+
+_LATEST_SQL = registers.latest_reading_sql(
+    _SPEC,
+    "gauge_id",
+    ("water_level_m", "rate_of_rise_m_h", "battery_voltage_v", "signal_pct"),
+)
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    age_years = registers.age_years_on(row, as_of, "installed_on")
+    design_life = int(row["design_life_years"])
+    alert = float(row["alert_level_m"])
+    level = row["water_level_m"]
+    seen = float(level) if level is not None else None
+    rise = float(row["rate_of_rise_m_h"]) if level is not None else None
+    voltage = float(row["battery_voltage_v"]) if level is not None else None
+    signal = float(row["signal_pct"]) if level is not None else None
+    hours_to_alert = None
+    if seen is not None and rise is not None and rise > 0 and seen < alert:
+        hours_to_alert = round((alert - seen) / rise, 2)
+    state = first_failure_state(
+        (level is None, "no_reading"),
+        (seen is not None and seen >= alert, "alert_level_reached"),
+        (rise is not None and rise > RAPID_RISE_M_H, "rapid_rise"),
+        (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
+        (signal is not None and signal < SIGNAL_LOW_PCT, "signal_weak"),
+        (age_years > design_life, "end_of_life"),
+        ok_state="sound",
+    )
+    return registers.assessed_result(
+        row,
+        "gauge_id",
+        "gauge_type",
+        age_years,
+        design_life,
+        state,
+        {
+            "alert_level_m": alert,
+            "water_level_m": seen,
+            "level_margin_m": round(alert - seen, 3) if seen is not None else None,
+            "rate_of_rise_m_h": rise,
+            "hours_to_alert": hours_to_alert,
+            "battery_voltage_v": voltage,
+            "signal_pct": signal,
+        },
+    )
+
+
+def gauge_assessment(store: Store, gauge_id: int, *, as_of: str) -> dict[str, Any]:
+    return registers.assessment_on(store, _SPEC, _LATEST_SQL, _assess, gauge_id, as_of)
+
+
+def tide_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Gauges at alert, rising fast, or going dark, least margin first."""
+    return registers.dated_attention(
+        store,
+        _LATEST_SQL,
+        _assess,
+        as_of,
+        checked_key="gauges_checked",
+        healthy_states=("sound", "no_reading"),
+        margin_key="level_margin_m",
+        id_key="gauge_id",
+    )
+
+
+def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Gauges to renew within the horizon, costed by year."""
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_SQL,
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=_assess,
+        failed_states=("battery_low", "signal_weak"),
+        due_key="renewal_due_on",
+        cents_key="renewal_cents",
+        cost_field="renewal_cost_cents",
+        id_key="gauge_id",
+        summary_key="gauges_due",
+    )
