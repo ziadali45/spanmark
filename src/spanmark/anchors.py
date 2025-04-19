@@ -13,18 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import (
-    RegisterSpec,
-    assessed_attention,
-    component_values,
-    create_component,
-    identity_result,
-    in_service_row,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     cylindrical_area_m2,
@@ -44,7 +33,7 @@ DISPLACEMENT_ALERT_MM = 25.0
 # Section loss beyond this share at the head leaves too little
 # strand to trust the design load on the next lift-off.
 CORROSION_ALERT_PCT = 10.0
-_SPEC = RegisterSpec("ground_anchors", "anchor_readings", "ground anchor")
+_SPEC = registers.RegisterSpec("ground_anchors", "anchor_readings", "ground anchor")
 
 
 def register_anchor(
@@ -62,7 +51,7 @@ def register_anchor(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -74,7 +63,7 @@ def register_anchor(
         free_length_m=require_positive(free_length_m, "free_length_m", max_value=200.0),
         bonded_length_m=require_positive(bonded_length_m, "bonded_length_m", max_value=100.0),
     )
-    return create_component(store, _SPEC, values, actor)
+    return registers.create_component(store, _SPEC, values, actor)
 
 
 def record_lift_off(
@@ -89,7 +78,7 @@ def record_lift_off(
     measured_by: str,
 ) -> dict[str, Any]:
     load = require_finite_range(lift_off_load_kn, "lift_off_load_kn", 0.0, 20_000.0)
-    values = reading_values(
+    values = registers.reading_values(
         "anchor_id",
         anchor_id,
         measured_on,
@@ -101,7 +90,7 @@ def record_lift_off(
         corrosion_pct=require_finite_range(corrosion_pct, "corrosion_pct", 0.0, 100.0),
     )
     detail = f"ground anchor {anchor_id} lifted off at {load:g} kN"
-    return record_reading(store, _SPEC, anchor_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, anchor_id, values, actor, detail)
 
 
 def list_anchors(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -115,10 +104,10 @@ def transition_anchor(store: Store, *, actor: str, anchor_id: int, status: str) 
     dead steel; its successor is drilled and grouted fresh, with
     its own lock-off load and lift-off history.
     """
-    return transition_register(store, _SPEC, anchor_id, actor, status)
+    return registers.transition_register(store, _SPEC, anchor_id, actor, status)
 
 
-_LATEST_LIFT_OFF_SQL = latest_reading_sql(
+_LATEST_LIFT_OFF_SQL = registers.latest_reading_sql(
     _SPEC, "anchor_id", ("lift_off_load_kn", "head_displacement_mm", "corrosion_pct")
 )
 
@@ -146,7 +135,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             (displacement > DISPLACEMENT_ALERT_MM, "displacement_alert"),
             ok_state="sound",
         )
-    return identity_result(
+    return registers.identity_result(
         row,
         "anchor_id",
         "anchor_type",
@@ -170,13 +159,15 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def anchor_assessment(store: Store, anchor_id: int) -> dict[str, Any]:
-    row = in_service_row(store, "ground_anchors", anchor_id, _LATEST_LIFT_OFF_SQL, "ground anchor")
+    row = registers.in_service_row(
+        store, "ground_anchors", anchor_id, _LATEST_LIFT_OFF_SQL, "ground anchor"
+    )
     return _assess(row)
 
 
 def anchor_attention(store: Store) -> dict[str, Any]:
     """Anchors losing load or section, largest load loss first."""
-    return assessed_attention(
+    return registers.assessed_attention(
         store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None)),
         assess=_assess,
         checked_key="anchors_checked",
