@@ -36,6 +36,7 @@ from spanmark import (
     settlement,
     surfacing,
     tendons,
+    tide_gauges,
 )
 from spanmark.store import Store
 
@@ -421,6 +422,26 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         lamp_current_a=2.0,
         outage_hours=0.0,
     )
+    gauge = seed.register(
+        tide_gauges.register_gauge,
+        code="TG-DEMO-1",
+        location="south pier stilling well",
+        gauge_type="pressure",
+        datum_offset_m=0.35,
+        alert_level_m=4.5,
+        design_life_years=12,
+        renewal_cost_cents=900_000,
+        installed_on="2023-01-01",
+        condition=8,
+    )
+    seed.reading(
+        tide_gauges.record_level,
+        gauge_id=int(gauge["id"]),
+        water_level_m=3.2,
+        rate_of_rise_m_h=0.2,
+        battery_voltage_v=12.6,
+        signal_pct=88.0,
+    )
     return [
         point["code"],
         layer["code"],
@@ -432,4 +453,5 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         gantry["code"],
         drive["code"],
         mark["code"],
+        gauge["code"],
     ]
