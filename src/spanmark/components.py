@@ -31,6 +31,7 @@ from spanmark import (
     settlement,
     surfacing,
     tendons,
+    tide_gauges,
 )
 from spanmark.registers import fleet_verdicts, verdict_codes
 from spanmark.store import Store
@@ -71,6 +72,7 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
         ("access", access.access_attention, True),
         ("machinery", machinery.machinery_attention, True),
         ("navmarks", navmarks.navmark_attention, True),
+        ("tide", tide_gauges.tide_attention, True),
     )
     grouped: list[tuple[str, list[dict[str, Any]], str]] = [
         (
@@ -145,6 +147,9 @@ _STATE_WEIGHTS = {
     "oil_overheated": 20,
     "lamp_dark": 35,
     "range_short": 30,
+    "alert_level_reached": 30,
+    "rapid_rise": 20,
+    "signal_weak": 10,
     "battery_low": 15,
     "overdue": 15,
     "above_target": 10,
@@ -257,6 +262,11 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
             "navmarks",
             "marks_due",
             navmarks.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+        (
+            "tide",
+            "gauges_due",
+            tide_gauges.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
     )
     years = sorted(
