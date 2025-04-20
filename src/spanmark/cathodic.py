@@ -19,19 +19,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark import planning
-from spanmark.registers import (
-    RegisterSpec,
-    attention_summary,
-    component_values,
-    create_component,
-    identity_result,
-    in_service_row,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import planning, registers
 from spanmark.store import Store
 from spanmark.validation import (
     HOURS_PER_YEAR,
@@ -49,7 +37,7 @@ SYSTEM_TYPES = ("impressed_current", "galvanic", "hybrid")
 PROTECTION_POTENTIAL_MV = -850.0
 # Potential below which overprotection damage becomes the concern.
 OVERPROTECTION_POTENTIAL_MV = -1100.0
-_SPEC = RegisterSpec("cathodic_systems", "cathodic_readings", "cathodic system")
+_SPEC = registers.RegisterSpec("cathodic_systems", "cathodic_readings", "cathodic system")
 # Anode renewal planning cost per system type, cents, including
 # access and recommissioning readings.
 RENEWAL_CENTS: dict[str, int] = {
@@ -85,7 +73,7 @@ def register_system(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -97,7 +85,7 @@ def register_system(
         anode_life_years=require_int_range(anode_life_years, "anode_life_years", 1, 60),
         place_key="zone",
     )
-    return create_component(store, _SPEC, values, actor)
+    return registers.create_component(store, _SPEC, values, actor)
 
 
 def record_potential(
@@ -112,7 +100,7 @@ def record_potential(
 ) -> dict[str, Any]:
     potential_mv = require_finite_range(potential_mv, "potential_mv", -3000.0, 1000.0)
     current_a = require_finite_range(current_a, "current_a", 0.0, 500.0)
-    values = reading_values(
+    values = registers.reading_values(
         "system_id",
         system_id,
         measured_on,
@@ -121,7 +109,7 @@ def record_potential(
         current_a=float(current_a),
     )
     detail = f"system {system_id} potential {potential_mv:g} mV at {current_a:g} A"
-    return record_reading(store, _SPEC, system_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, system_id, values, actor, detail)
 
 
 def list_systems(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -135,14 +123,16 @@ def transition_system(store: Store, *, actor: str, system_id: int, status: str) 
     and design current describe the new installation, while the old
     system's potential history stays attached to the old entry.
     """
-    return transition_register(store, _SPEC, system_id, actor, status)
+    return registers.transition_register(store, _SPEC, system_id, actor, status)
 
 
 # Anodes inside two years of their design life join the renewal
 # programme conversation before they stop delivering current.
 ANODE_DUE_SOON_DAYS = 730
 
-_LATEST_POTENTIAL_SQL = latest_reading_sql(_SPEC, "system_id", ("potential_mv", "current_a"))
+_LATEST_POTENTIAL_SQL = registers.latest_reading_sql(
+    _SPEC, "system_id", ("potential_mv", "current_a")
+)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -159,7 +149,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         ok_state="protected",
     )
     area = float(row["protected_area_m2"])
-    return identity_result(
+    return registers.identity_result(
         row,
         "system_id",
         "system_type",
@@ -185,7 +175,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(
+    row = registers.in_service_row(
         store, "cathodic_systems", system_id, _LATEST_POTENTIAL_SQL, "cathodic system"
     )
     return _assess(row, as_of)
@@ -204,7 +194,7 @@ def cathodic_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     rank = {"underprotected": 0, "overprotected": 1, "anode_overdue": 2}
     urgent = [row for row in assessed if row["state"] in rank]
     urgent.sort(key=lambda row: (rank[str(row["state"])], int(row["system_id"])))
-    return attention_summary("systems_checked", assessed, urgent)
+    return registers.attention_summary("systems_checked", assessed, urgent)
 
 
 def anode_renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
