@@ -1,0 +1,95 @@
+"""Debris rafts against piers: blockage, drag, and afflux.
+
+Floodwater carries trees and wreckage that raft against a
+pier nose, widening the obstruction the flow must pass.
+The raft raises upstream level (afflux), multiplies the
+drag on the pier, and deepens local scour, so a modest
+raft on a narrow waterway is a hydraulic event, not
+housekeeping. Screening states the blockage share, the
+drag the raft adds, and the afflux it explains.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from spanmark.validation import (
+    first_failure_state,
+    require_below,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
+
+WATER_DENSITY_KG_M3 = 1000.0
+# Raft drag coefficient for a porous tangle of timber and
+# wreckage; below a solid plate, well above a clean nose.
+RAFT_DRAG_COEFFICIENT = 1.4
+# Blockage share of the waterway beyond which afflux and
+# scour stop being second-order effects.
+BLOCKAGE_ALERT_SHARE = 0.10
+BLOCKAGE_SEVERE_SHARE = 0.25
+
+
+def raft_drag_kn(
+    *, raft_width_m: float, submerged_depth_m: float, flow_velocity_m_s: float
+) -> float:
+    """Steady drag on a debris raft, kilonewtons.
+
+    Drag follows velocity squared over the raft's submerged
+    face, so the same raft in a flood twice as fast pulls
+    four times as hard on the pier it is wedged against.
+    """
+    width = require_positive(raft_width_m, "raft_width_m", max_value=500.0)
+    depth = require_positive(submerged_depth_m, "submerged_depth_m", max_value=100.0)
+    velocity = require_finite_range(flow_velocity_m_s, "flow_velocity_m_s", 0.0, 20.0)
+    force_n = 0.5 * WATER_DENSITY_KG_M3 * RAFT_DRAG_COEFFICIENT * width * depth * velocity**2
+    return round(force_n / 1000.0, 2)
+
+
+def blockage_assessment(
+    *,
+    waterway_width_m: float,
+    pier_width_m: float,
+    raft_width_m: float,
+    submerged_depth_m: float,
+    flow_velocity_m_s: float,
+    pier_drag_capacity_kn: float,
+) -> dict[str, Any]:
+    """Screen a debris raft for blockage share and pier drag.
+
+    The pier alone blocks its own width; the raft adds its
+    width beside it. Afflux is estimated from the velocity
+    head the constriction adds, the same head that lifts
+    water against the deck soffit upstream.
+    """
+    waterway = require_positive(waterway_width_m, "waterway_width_m", max_value=10_000.0)
+    pier = require_positive(pier_width_m, "pier_width_m", max_value=100.0)
+    require_below(pier, "pier_width_m", waterway, "waterway_width_m")
+    raft = require_finite_range(raft_width_m, "raft_width_m", 0.0, 500.0)
+    capacity = require_positive(pier_drag_capacity_kn, "pier_drag_capacity_kn", max_value=1e7)
+    blocked = pier + raft
+    blockage_share = blocked / waterway
+    drag = raft_drag_kn(
+        raft_width_m=max(raft, 0.001),
+        submerged_depth_m=submerged_depth_m,
+        flow_velocity_m_s=flow_velocity_m_s,
+    )
+    if raft == 0.0:
+        drag = 0.0
+    constriction = 1.0 / max(1.0 - blockage_share, 0.01) ** 2 - 1.0
+    afflux_m = round(constriction * flow_velocity_m_s**2 / (2.0 * 9.81), 3)
+    state = first_failure_state(
+        (drag > capacity, "drag_exceeds_capacity"),
+        (blockage_share > BLOCKAGE_SEVERE_SHARE, "blockage_severe"),
+        (blockage_share > BLOCKAGE_ALERT_SHARE, "blockage_alert"),
+        ok_state="blockage_acceptable",
+    )
+    return state_result(
+        state,
+        blocked_width_m=round(blocked, 2),
+        blockage_share=round(blockage_share, 4),
+        raft_drag_kn=drag,
+        drag_utilisation=round(drag / capacity, 4),
+        afflux_m=afflux_m,
+    )
