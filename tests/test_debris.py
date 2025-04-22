@@ -43,3 +43,15 @@ def test_blockage_assessment_states() -> None:
             flow_velocity_m_s=1.0,
             pier_drag_capacity_kn=100.0,
         )
+
+
+def test_clearance_assessment_states() -> None:
+    adequate = debris.clearance_assessment(
+        raft_top_m=4.0, soffit_m=7.0, water_level_m=3.5, forecast_rise_m=1.0
+    )
+    assert adequate["state"] == "raft_clearance_adequate"
+    assert adequate["forecast_freeboard_m"] == pytest.approx(2.0)
+    striking = debris.clearance_assessment(
+        raft_top_m=6.5, soffit_m=7.0, water_level_m=6.0, forecast_rise_m=1.0
+    )
+    assert striking["state"] == "raft_strikes_deck"

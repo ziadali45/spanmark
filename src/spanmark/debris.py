@@ -93,3 +93,37 @@ def blockage_assessment(
         drag_utilisation=round(drag / capacity, 4),
         afflux_m=afflux_m,
     )
+
+
+def clearance_assessment(
+    *,
+    raft_top_m: float,
+    soffit_m: float,
+    water_level_m: float,
+    forecast_rise_m: float,
+) -> dict[str, Any]:
+    """Screen whether a rising flood floats the raft into the deck.
+
+    A raft pinned at the pier rises with the water; the gap
+    that matters is between its top at forecast level and
+    the soffit, because debris striking the deck edge is
+    how parapets and bearings get their flood damage.
+    """
+    top = require_finite_range(raft_top_m, "raft_top_m", -50.0, 200.0)
+    soffit = require_finite_range(soffit_m, "soffit_m", -50.0, 200.0)
+    level = require_finite_range(water_level_m, "water_level_m", -50.0, 200.0)
+    rise = require_finite_range(forecast_rise_m, "forecast_rise_m", 0.0, 50.0)
+    forecast_top = top + rise
+    forecast_freeboard = soffit - forecast_top
+    state = first_failure_state(
+        (level >= soffit, "soffit_submerged"),
+        (forecast_freeboard <= 0, "raft_strikes_deck"),
+        (forecast_freeboard < 0.5, "raft_clearance_low"),
+        ok_state="raft_clearance_adequate",
+    )
+    return state_result(
+        state,
+        freeboard_now_m=round(soffit - top, 3),
+        forecast_raft_top_m=round(forecast_top, 3),
+        forecast_freeboard_m=round(forecast_freeboard, 3),
+    )

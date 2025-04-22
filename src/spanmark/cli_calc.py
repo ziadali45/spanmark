@@ -36,6 +36,7 @@ from spanmark import (
     crane_tie,
     crash_cushion,
     culvert,
+    debris,
     deflection,
     dehumidification,
     deicing,
@@ -295,6 +296,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("pot-bearing", bearings.pot_bearing_rotation_assessment),
     ("pile-group", foundation.pile_group_assessment),
     ("joint-seal", joints.seal_assessment),
+    ("debris-blockage", debris.blockage_assessment),
+    ("debris-clearance", debris.clearance_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
