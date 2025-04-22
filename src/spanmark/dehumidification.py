@@ -15,19 +15,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark import planning
-from spanmark.registers import (
-    RegisterSpec,
-    age_years_on,
-    assessed_result,
-    assessment_on,
-    component_values,
-    dated_attention,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import planning, registers
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -45,7 +33,7 @@ CORROSION_RH_PCT = 60.0
 # Idle hours in a reading period beyond this mark a plant that is
 # present but not dependable, whatever one dry reading claims.
 DOWNTIME_ALERT_HOURS = 72.0
-_SPEC = RegisterSpec(
+_SPEC = registers.RegisterSpec(
     "dehumidification_systems",
     "dehumidification_readings",
     "dehumidification system",
@@ -67,7 +55,7 @@ def register_system(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -100,7 +88,7 @@ def record_climate(
     measured_by: str,
 ) -> dict[str, Any]:
     humidity = require_finite_range(relative_humidity_pct, "relative_humidity_pct", 0.0, 100.0)
-    values = reading_values(
+    values = registers.reading_values(
         "system_id",
         system_id,
         measured_on,
@@ -110,7 +98,7 @@ def record_climate(
         downtime_hours=require_finite_range(downtime_hours, "downtime_hours", 0.0, 8_760.0),
     )
     detail = f"dehumidification system {system_id} at {humidity:g}% relative humidity"
-    return record_reading(store, _SPEC, system_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, system_id, values, actor, detail)
 
 
 def list_systems(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -124,16 +112,16 @@ def transition_system(store: Store, *, actor: str, system_id: int, status: str) 
     idle hours of the old machine say nothing about whether the
     new one will hold the space dry through winter.
     """
-    return transition_register(store, _SPEC, system_id, actor, status)
+    return registers.transition_register(store, _SPEC, system_id, actor, status)
 
 
-_LATEST_CLIMATE_SQL = latest_reading_sql(
+_LATEST_CLIMATE_SQL = registers.latest_reading_sql(
     _SPEC, "system_id", ("relative_humidity_pct", "temperature_c", "downtime_hours")
 )
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
-    age_years = age_years_on(row, as_of, "installed_on")
+    age_years = registers.age_years_on(row, as_of, "installed_on")
     design_life = int(row["design_life_years"])
     target = float(row["target_rh_pct"])
     humidity = row["relative_humidity_pct"]
@@ -146,7 +134,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (age_years > design_life, "end_of_life"),
         ok_state="dry",
     )
-    return assessed_result(
+    return registers.assessed_result(
         row,
         "system_id",
         "protected_space",
@@ -166,12 +154,12 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:
-    return assessment_on(store, _SPEC, _LATEST_CLIMATE_SQL, _assess, system_id, as_of)
+    return registers.assessment_on(store, _SPEC, _LATEST_CLIMATE_SQL, _assess, system_id, as_of)
 
 
 def dehumidification_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Spaces too humid or plants unreliable, wettest first."""
-    return dated_attention(
+    return registers.dated_attention(
         store,
         _LATEST_CLIMATE_SQL,
         _assess,
