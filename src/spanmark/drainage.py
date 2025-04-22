@@ -13,13 +13,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.registers import (
-    RegisterSpec,
-    component_values,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
@@ -36,7 +30,7 @@ DRAINAGE_KINDS = ("gully", "scupper", "carrier_pipe", "channel", "outfall")
 # 1-in-10-year short-duration storm for temperate lowland roads.
 DESIGN_STORM_MM_H = 50.0
 BLOCKAGE_ALERT_PCT = 40.0
-_SPEC = RegisterSpec("drainage_assets", "drainage_readings", "drainage asset")
+_SPEC = registers.RegisterSpec("drainage_assets", "drainage_readings", "drainage asset")
 
 
 def register_drainage(
@@ -53,7 +47,7 @@ def register_drainage(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -80,7 +74,7 @@ def record_blockage(
     blockage_pct: float,
     measured_by: str,
 ) -> dict[str, Any]:
-    values = reading_values(
+    values = registers.reading_values(
         "drainage_id",
         drainage_id,
         measured_on,
@@ -88,7 +82,7 @@ def record_blockage(
         blockage_pct=require_finite_range(blockage_pct, "blockage_pct", 0.0, 100.0),
     )
     detail = f"drainage {drainage_id} blockage {values['blockage_pct']}%"
-    return record_reading(store, _SPEC, drainage_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, drainage_id, values, actor, detail)
 
 
 def list_drainage(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -104,7 +98,7 @@ def transition_drainage(
     and stops accepting blockage readings; its replacement carries
     its own catchment and capacity figures.
     """
-    return transition_register(store, _SPEC, drainage_id, actor, status)
+    return registers.transition_register(store, _SPEC, drainage_id, actor, status)
 
 
 def design_flow_l_s(catchment_m2: float, runoff_coefficient: float) -> float:
