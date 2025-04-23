@@ -382,6 +382,9 @@ def add_tide_commands(subparsers: Subparsers) -> None:
         reading, "--water-level-m", "--rate-of-rise-m-h", "--battery-voltage-v", "--signal-pct"
     )
     _tail_leaves(group, "tide", "gauge_id", as_of=True, programme=True)
+    flood = _dated_leaf(group, "flood", "tide_flood")
+    _ids(flood, "bridge_id")
+    _dated_leaf(group, "fleet", "tide_fleet")
 
 
 forward_register_add(
@@ -398,3 +401,5 @@ forward_register_tail(
     as_of=True,
 )
 forward_programme("tide_programme", tide_gauges.renewal_programme)
+forward("tide_flood", tide_gauges.flood_readiness, ".bridge_id", "as_of")
+forward("tide_fleet", tide_gauges.fleet_flood_readiness, "as_of")
