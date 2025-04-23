@@ -176,3 +176,59 @@ def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> d
         id_key="gauge_id",
         summary_key="gauges_due",
     )
+
+
+def flood_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
+    """Whether this bridge's gauges say the water is a threat.
+
+    A gauge at its alert level is a flood warning whatever
+    the others say; a gauge gone dark means the bridge is
+    unproven, not safe, because silence during a rise is
+    exactly when the reading mattered. Rapid rise warns
+    before the alert level is reached.
+    """
+    gauges = list_gauges(store, bridge_id)
+    assessed = [gauge_assessment(store, int(gauge["id"]), as_of=as_of) for gauge in gauges]
+    alerting = [row for row in assessed if row["state"] == "alert_level_reached"]
+    dark = [row for row in assessed if row["state"] in ("no_reading", "battery_low", "signal_weak")]
+    rising = [row for row in assessed if row["state"] in ("rapid_rise", "end_of_life")]
+    margins = [
+        float(row["level_margin_m"]) for row in assessed if row["level_margin_m"] is not None
+    ]
+    if not assessed:
+        verdict = "no_gauges"
+    elif alerting:
+        verdict = "flood_alert"
+    elif dark:
+        verdict = "unproven"
+    elif rising:
+        verdict = "watch"
+    else:
+        verdict = "clear"
+    return {
+        "bridge_id": bridge_id,
+        "as_of": as_of,
+        "verdict": verdict,
+        "gauges_checked": len(assessed),
+        "alerting": [row["code"] for row in alerting],
+        "dark": [row["code"] for row in dark],
+        "warnings": [{"code": row["code"], "state": row["state"]} for row in rising],
+        "least_level_margin_m": min(margins) if margins else None,
+    }
+
+
+def fleet_flood_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Flood readiness for every bridge that has gauges."""
+    rows, without_gauges = registers.fleet_verdicts(
+        store, as_of, flood_readiness, skip_verdict="no_gauges"
+    )
+    return {
+        "as_of": as_of,
+        "bridges_checked": len(rows),
+        "clear": len(registers.verdict_codes(rows, "clear")),
+        "flood_alert": registers.verdict_codes(rows, "flood_alert"),
+        "watch": registers.verdict_codes(rows, "watch"),
+        "unproven": registers.verdict_codes(rows, "unproven"),
+        "without_gauges": without_gauges,
+        "bridges": rows,
+    }

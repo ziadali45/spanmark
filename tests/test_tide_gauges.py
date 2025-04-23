@@ -89,6 +89,12 @@ def test_gauge_assessment_states_and_attention(store: Store) -> None:
     attention = tide_gauges.tide_attention(store, as_of="2026-01-04")
     assert attention["gauges_checked"] == 1
     assert [item["code"] for item in attention["items"]] == ["TG-1"]
+    flood = tide_gauges.flood_readiness(store, int(bridge["id"]), as_of="2026-01-04")
+    assert flood["verdict"] == "flood_alert"
+    assert flood["alerting"] == ["TG-1"]
+    fleet = tide_gauges.fleet_flood_readiness(store, as_of="2026-01-04")
+    assert fleet["bridges_checked"] == 1
+    assert len(fleet["flood_alert"]) == 1
     programme = tide_gauges.renewal_programme(store, as_of="2026-01-04", horizon_years=10)
     assert programme["gauges_due"] == 1
 
