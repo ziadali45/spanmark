@@ -21,16 +21,7 @@ import json
 import math
 from typing import Any
 
-from spanmark import trends
-from spanmark.registers import (
-    RegisterSpec,
-    attention_summary,
-    component_values,
-    create_component,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers, trends
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
@@ -56,7 +47,7 @@ DETAIL_CATEGORIES: dict[str, tuple[float, float]] = {
 # Remaining life below this many years needs retrofit planning now,
 # not at the next routine cycle.
 RETROFIT_HORIZON_YEARS = 10.0
-_SPEC = RegisterSpec("fatigue_details", "crack_readings", "fatigue detail")
+_SPEC = registers.RegisterSpec("fatigue_details", "crack_readings", "fatigue detail")
 
 
 def allowable_cycles(detail_category: str, stress_range_mpa: float) -> float | None:
@@ -86,7 +77,7 @@ def register_detail(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -99,7 +90,7 @@ def register_detail(
         cycles_per_year=require_int_range(cycles_per_year, "cycles_per_year", 1, 10_000_000),
         critical_crack_mm=require_positive(critical_crack_mm, "critical_crack_mm"),
     )
-    return create_component(store, _SPEC, values, actor)
+    return registers.create_component(store, _SPEC, values, actor)
 
 
 def record_crack(
@@ -111,7 +102,7 @@ def record_crack(
     crack_length_mm: float,
     measured_by: str,
 ) -> dict[str, Any]:
-    values = reading_values(
+    values = registers.reading_values(
         "detail_id",
         detail_id,
         measured_on,
@@ -119,7 +110,7 @@ def record_crack(
         crack_length_mm=require_finite_range(crack_length_mm, "crack_length_mm", 0.0, 10_000.0),
     )
     detail = f"detail {detail_id} crack {values['crack_length_mm']:g} mm"
-    return record_reading(store, _SPEC, detail_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, detail_id, values, actor, detail)
 
 
 def list_details(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -133,7 +124,7 @@ def transition_detail(store: Store, *, actor: str, detail_id: int, status: str) 
     or stress range, because its remaining-life arithmetic starts
     from the retrofit, not from the cracked original.
     """
-    return transition_register(store, _SPEC, detail_id, actor, status)
+    return registers.transition_register(store, _SPEC, detail_id, actor, status)
 
 
 def _crack_growth(
@@ -258,7 +249,7 @@ def fatigue_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         return min(clocks) if clocks else float("inf")
 
     urgent.sort(key=lambda row: (fuse(row), int(row["detail_id"])))
-    return attention_summary("details_checked", assessed, urgent)
+    return registers.attention_summary("details_checked", assessed, urgent)
 
 
 def miner_damage(
