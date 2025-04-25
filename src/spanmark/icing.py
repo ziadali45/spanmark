@@ -1,0 +1,103 @@
+"""Ice accretion on cables and deck furniture.
+
+Freezing rain and rime build ice on stays, hangers, and
+parapets; the ice adds dead load the cable was not
+tensioned for, changes its aerodynamic shape, and then
+sheds in slabs onto the carriageway below. Screening
+states the accreted thickness from the storm, the extra
+cable load, and whether shedding threatens traffic.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
+
+ICE_DENSITY_KG_M3 = 900.0
+# Accretion beyond this radial thickness, millimetres,
+# is the design ice case for most temperate crossings.
+DESIGN_ICE_MM = 25.0
+# Shed slabs falling from above this height reach the deck
+# with energy that closes lanes, whatever their size.
+SHED_HEIGHT_ALERT_M = 20.0
+
+
+def accreted_thickness_mm(
+    *, precipitation_mm_h: float, duration_h: float, collection_efficiency: float
+) -> float:
+    """Radial ice thickness from a freezing-rain storm.
+
+    Only the share of precipitation the cable actually
+    intercepts freezes on it; collection efficiency carries
+    the wind and droplet size the screening cannot see.
+    """
+    rate = require_finite_range(precipitation_mm_h, "precipitation_mm_h", 0.0, 100.0)
+    hours = require_finite_range(duration_h, "duration_h", 0.0, 240.0)
+    efficiency = require_finite_range(collection_efficiency, "collection_efficiency", 0.0, 1.0)
+    return round(rate * hours * efficiency, 2)
+
+
+def cable_ice_load_kn_m(*, cable_diameter_mm: float, ice_thickness_mm: float) -> float:
+    """Ice weight per metre of cable, kilonewtons per metre.
+
+    The ice annulus area grows with the square of the
+    accreted radius, so the second 25 mm weighs far more
+    than the first.
+    """
+    diameter = require_positive(cable_diameter_mm, "cable_diameter_mm", max_value=2_000.0)
+    thickness = require_finite_range(ice_thickness_mm, "ice_thickness_mm", 0.0, 500.0)
+    radius_m = diameter / 2000.0
+    outer_m = radius_m + thickness / 1000.0
+    area_m2 = math.pi * (outer_m**2 - radius_m**2)
+    return round(area_m2 * ICE_DENSITY_KG_M3 * 9.81 / 1000.0, 4)
+
+
+def accretion_assessment(
+    *,
+    cable_diameter_mm: float,
+    precipitation_mm_h: float,
+    duration_h: float,
+    collection_efficiency: float,
+    cable_dead_load_kn_m: float,
+    height_above_deck_m: float,
+    temperature_c: float,
+) -> dict[str, Any]:
+    """Screen a freezing storm over one cable.
+
+    Ice load is judged against the cable's own dead load:
+    a light hanger carrying its weight again in ice is a
+    different structure, and shedding from height is the
+    traffic hazard that closes the bridge first.
+    """
+    dead = require_positive(cable_dead_load_kn_m, "cable_dead_load_kn_m", max_value=1_000.0)
+    height = require_finite_range(height_above_deck_m, "height_above_deck_m", 0.0, 500.0)
+    temperature = require_finite_range(temperature_c, "temperature_c", -60.0, 60.0)
+    thickness = accreted_thickness_mm(
+        precipitation_mm_h=precipitation_mm_h,
+        duration_h=duration_h,
+        collection_efficiency=collection_efficiency,
+    )
+    ice_load = cable_ice_load_kn_m(cable_diameter_mm=cable_diameter_mm, ice_thickness_mm=thickness)
+    load_share = ice_load / dead
+    state = first_failure_state(
+        (temperature > 2.0 and thickness > 0, "shedding_imminent"),
+        (load_share > 1.0, "ice_load_exceeds_dead"),
+        (thickness > DESIGN_ICE_MM and height > SHED_HEIGHT_ALERT_M, "shed_hazard"),
+        (thickness > DESIGN_ICE_MM, "design_ice_exceeded"),
+        (load_share > 0.5, "ice_load_significant"),
+        ok_state="ice_acceptable",
+    )
+    return state_result(
+        state,
+        ice_thickness_mm=thickness,
+        ice_load_kn_m=ice_load,
+        ice_load_share=round(load_share, 4),
+        iced_diameter_mm=round(cable_diameter_mm + 2.0 * thickness, 1),
+    )
