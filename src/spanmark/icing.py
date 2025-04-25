@@ -101,3 +101,43 @@ def accretion_assessment(
         ice_load_share=round(load_share, 4),
         iced_diameter_mm=round(cable_diameter_mm + 2.0 * thickness, 1),
     )
+
+
+def deicing_assessment(
+    *,
+    ice_thickness_mm: float,
+    cable_length_m: float,
+    heater_power_kw_m: float,
+    melt_window_h: float,
+) -> dict[str, Any]:
+    """Screen resistive de-icing against the melt window.
+
+    Melting ice takes latent heat before any temperature
+    rise; the heater must supply it for the whole accreted
+    mass inside the window before traffic returns, or the
+    cable sheds on its own schedule instead.
+    """
+    thickness = require_finite_range(ice_thickness_mm, "ice_thickness_mm", 0.0, 500.0)
+    length = require_positive(cable_length_m, "cable_length_m", max_value=100_000.0)
+    power = require_positive(heater_power_kw_m, "heater_power_kw_m", max_value=100.0)
+    window = require_positive(melt_window_h, "melt_window_h", max_value=240.0)
+    # Slab approximation over a nominal 200 mm cable face:
+    # mass per metre from thickness times face width.
+    mass_kg_m = thickness / 1000.0 * 0.2 * ICE_DENSITY_KG_M3
+    latent_kj_kg = 334.0
+    energy_kwh = mass_kg_m * length * latent_kj_kg / 3600.0
+    available_kwh = power * length * window
+    melt_hours = energy_kwh / (power * length) if power * length else float("inf")
+    state = first_failure_state(
+        (thickness == 0, "no_ice_to_melt"),
+        (melt_hours > window, "heater_undersized"),
+        (melt_hours > window * 0.8, "melt_window_tight"),
+        ok_state="deicing_adequate",
+    )
+    return state_result(
+        state,
+        ice_mass_kg=round(mass_kg_m * length, 1),
+        melt_energy_kwh=round(energy_kwh, 2),
+        available_energy_kwh=round(available_kwh, 2),
+        melt_hours=round(melt_hours, 2),
+    )
