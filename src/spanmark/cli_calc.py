@@ -67,6 +67,7 @@ from spanmark import (
     hanger,
     hydraulics,
     ice,
+    icing,
     inlet,
     integral,
     isolation,
@@ -298,6 +299,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("joint-seal", joints.seal_assessment),
     ("debris-blockage", debris.blockage_assessment),
     ("debris-clearance", debris.clearance_assessment),
+    ("icing", icing.accretion_assessment),
+    ("cable-deicing", icing.deicing_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

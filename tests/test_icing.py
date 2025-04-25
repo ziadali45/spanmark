@@ -37,3 +37,14 @@ def test_accretion_assessment_states() -> None:
     )
     assert thaw["state"] == "shedding_imminent"
     assert thaw["ice_thickness_mm"] == pytest.approx(16.0)
+
+
+def test_deicing_assessment_states() -> None:
+    adequate = icing.deicing_assessment(
+        ice_thickness_mm=10.0, cable_length_m=100.0, heater_power_kw_m=0.5, melt_window_h=4.0
+    )
+    assert adequate["state"] == "deicing_adequate"
+    undersized = icing.deicing_assessment(
+        ice_thickness_mm=40.0, cable_length_m=100.0, heater_power_kw_m=0.05, melt_window_h=2.0
+    )
+    assert undersized["state"] == "heater_undersized"
