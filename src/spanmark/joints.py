@@ -13,16 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import (
-    RegisterSpec,
-    assessed_identity,
-    component_values,
-    in_service_row,
-    latest_reading_sql,
-    reading_values,
-    transition_register,
-)
-from spanmark.registers import record_reading as _store_reading
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.thermal import EXPANSION_PER_C
 from spanmark.validation import (
@@ -52,7 +43,7 @@ THERMAL_COEFFICIENT = EXPANSION_PER_C["steel"]
 # Margin to either end of the movement range that raises attention.
 MARGIN_ALERT_MM = 5.0
 STALE_READING_DAYS = 366
-_SPEC = RegisterSpec(
+_SPEC = registers.RegisterSpec(
     "expansion_joints", "joint_readings", "joint", "joint_reading", "create", "expansion_joint"
 )
 
@@ -69,7 +60,7 @@ def register_joint(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -97,7 +88,7 @@ def record_reading(
 ) -> dict[str, Any]:
     gap_mm = require_finite_range(gap_mm, "gap_mm", 0, 2_000)
     temperature_c = require_finite_range(temperature_c, "temperature_c", -40, 60)
-    values = reading_values(
+    values = registers.reading_values(
         "joint_id",
         joint_id,
         measured_on,
@@ -106,7 +97,7 @@ def record_reading(
         temperature_c=float(temperature_c),
     )
     detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
-    return _store_reading(store, _SPEC, joint_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, joint_id, values, actor, detail)
 
 
 def list_joints(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -119,7 +110,7 @@ def transition_joint(store: Store, *, actor: str, joint_id: int, status: str) ->
     A sealed joint stops accepting gap readings until it returns
     to service; replaced and removed joints are terminal.
     """
-    return transition_register(
+    return registers.transition_register(
         store, _SPEC, joint_id, actor, status, JOINT_STATUSES, JOINT_TRANSITIONS
     )
 
@@ -141,7 +132,7 @@ def reference_gap_mm(gap_mm: float, temperature_c: float, bridge_length_m: float
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     capacity = float(row["movement_capacity_mm"])
-    result = assessed_identity(row, "joint_id", "joint_type")
+    result = registers.assessed_identity(row, "joint_id", "joint_type")
     result["movement_capacity_mm"] = capacity
     if row["measured_on"] is None:
         result.update({"state": "no_reading", "reference_gap_mm": None})
@@ -172,7 +163,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     return result
 
 
-_LATEST_READING_SQL = latest_reading_sql(
+_LATEST_READING_SQL = registers.latest_reading_sql(
     _SPEC,
     "joint_id",
     ("gap_mm", "temperature_c"),
@@ -182,7 +173,9 @@ _LATEST_READING_SQL = latest_reading_sql(
 
 
 def joint_assessment(store: Store, joint_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(store, "expansion_joints", joint_id, _LATEST_READING_SQL, "joint")
+    row = registers.in_service_row(
+        store, "expansion_joints", joint_id, _LATEST_READING_SQL, "joint"
+    )
     return _assess(row, as_of)
 
 
