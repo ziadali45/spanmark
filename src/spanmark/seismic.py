@@ -13,18 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import (
-    RegisterSpec,
-    attention_summary,
-    component_values,
-    create_component,
-    identity_result,
-    in_service_row,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -43,7 +32,7 @@ DEVICE_TYPES = (
 # Utilisation at or above which a device has used most of its
 # design travel or force and needs inspection before the next event.
 HIGH_UTILISATION = 0.8
-_SPEC = RegisterSpec("seismic_devices", "seismic_readings", "seismic device")
+_SPEC = registers.RegisterSpec("seismic_devices", "seismic_readings", "seismic device")
 
 
 def register_device(
@@ -60,7 +49,7 @@ def register_device(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -75,7 +64,7 @@ def register_device(
         ),
         gap_mm=require_finite_range(gap_mm, "gap_mm", 0.0, 1000.0),
     )
-    return create_component(store, _SPEC, values, actor)
+    return registers.create_component(store, _SPEC, values, actor)
 
 
 def record_movement(
@@ -90,7 +79,7 @@ def record_movement(
 ) -> dict[str, Any]:
     displacement_mm = require_finite_range(displacement_mm, "displacement_mm", -5000.0, 5000.0)
     force_kn = require_finite_range(force_kn, "force_kn", 0.0, 100_000.0)
-    values = reading_values(
+    values = registers.reading_values(
         "device_id",
         device_id,
         measured_on,
@@ -99,7 +88,7 @@ def record_movement(
         force_kn=float(force_kn),
     )
     detail = f"device {device_id} moved {displacement_mm:g} mm at {force_kn:g} kN"
-    return record_reading(store, _SPEC, device_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, device_id, values, actor, detail)
 
 
 def list_devices(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -113,10 +102,12 @@ def transition_device(store: Store, *, actor: str, device_id: int, status: str) 
     registered fresh, so its movement history stays with the unit
     that actually took the load.
     """
-    return transition_register(store, _SPEC, device_id, actor, status)
+    return registers.transition_register(store, _SPEC, device_id, actor, status)
 
 
-_LATEST_MOVEMENT_SQL = latest_reading_sql(_SPEC, "device_id", ("displacement_mm", "force_kn"))
+_LATEST_MOVEMENT_SQL = registers.latest_reading_sql(
+    _SPEC, "device_id", ("displacement_mm", "force_kn")
+)
 
 
 def _assess(row: dict[str, Any]) -> dict[str, Any]:
@@ -135,7 +126,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             (abs(displacement) > float(row["gap_mm"]), "engaged"),
             ok_state="within_gap",
         )
-    return identity_result(
+    return registers.identity_result(
         row,
         "device_id",
         "device_type",
@@ -156,7 +147,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def device_assessment(store: Store, device_id: int) -> dict[str, Any]:
-    row = in_service_row(
+    row = registers.in_service_row(
         store, "seismic_devices", device_id, _LATEST_MOVEMENT_SQL, "seismic device"
     )
     return _assess(row)
@@ -168,4 +159,4 @@ def seismic_attention(store: Store) -> dict[str, Any]:
     assessed = [_assess(row) for row in rows]
     urgent = [row for row in assessed if row["state"] in ("over_capacity", "high_utilisation")]
     urgent.sort(key=lambda row: (-float(row["utilisation"]), int(row["device_id"])))
-    return attention_summary("devices_checked", assessed, urgent)
+    return registers.attention_summary("devices_checked", assessed, urgent)
