@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from spanmark import access, bearings, coatings, joints, trends
+from spanmark import access, bearings, coatings, joints, tide_gauges, trends
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
@@ -204,3 +204,41 @@ def test_fleet_crossings_rank_soonest_first(store: Store) -> None:
     assert "2027-01-01" < item["crossing_on"] < "2028-01-01"
     with pytest.raises(ValidationError, match="horizon_years"):
         trends.fleet_crossings(store, as_of="2026-01-20", horizon_years=0)
+
+
+def test_tide_battery_trend_projects_low_crossing(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    gauge = tide_gauges.register_gauge(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="TG-TREND",
+        location="south pier",
+        gauge_type="pressure",
+        datum_offset_m=0.35,
+        alert_level_m=4.5,
+        design_life_years=12,
+        renewal_cost_cents=900_000,
+        installed_on="2023-01-01",
+        condition=8,
+    )
+    for measured_on, voltage in (
+        ("2024-01-01", 12.6),
+        ("2025-01-01", 12.3),
+        ("2026-01-01", 12.0),
+    ):
+        tide_gauges.record_level(
+            store,
+            actor=ACTOR,
+            gauge_id=int(gauge["id"]),
+            measured_on=measured_on,
+            water_level_m=3.0,
+            rate_of_rise_m_h=0.1,
+            battery_voltage_v=voltage,
+            signal_pct=90.0,
+            measured_by="sam",
+        )
+    result = trends.component_trend(store, "tide", int(gauge["id"]))
+    assert result["threshold"] == pytest.approx(11.8)
+    assert result["latest_value"] == pytest.approx(12.0)
+    assert result["state"] == "approaching"
