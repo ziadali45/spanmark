@@ -83,3 +83,40 @@ def heave_assessment(
         heave_gradient=round(gradient, 5),
         water_factor=round(water_factor, 3),
     )
+
+
+def thaw_assessment(
+    *,
+    heave_mm: float,
+    thaw_rate_mm_day: float,
+    drainage_capacity_mm_day: float,
+    subgrade_cbr_dry: float,
+) -> dict[str, Any]:
+    """Screen spring thaw weakening of the approach subgrade.
+
+    Meltwater released faster than drainage removes it
+    saturates the subgrade; bearing ratio falls toward a
+    share of its dry value until the water escapes.
+    """
+    heave = require_finite_range(heave_mm, "heave_mm", 0.0, 1_000.0)
+    thaw = require_positive(thaw_rate_mm_day, "thaw_rate_mm_day", max_value=200.0)
+    drainage = require_finite_range(
+        drainage_capacity_mm_day, "drainage_capacity_mm_day", 0.0, 200.0
+    )
+    cbr = require_positive(subgrade_cbr_dry, "subgrade_cbr_dry", max_value=100.0)
+    excess = max(thaw - drainage, 0.0)
+    saturation = min(excess / thaw, 1.0)
+    wet_cbr = cbr * (1.0 - 0.75 * saturation)
+    state = first_failure_state(
+        (wet_cbr < 2.0, "subgrade_failed"),
+        (saturation > 0.5, "thaw_weakening_severe"),
+        (saturation > 0.0, "thaw_weakening"),
+        ok_state="thaw_drained",
+    )
+    return state_result(
+        state,
+        excess_melt_mm_day=round(excess, 2),
+        saturation_share=round(saturation, 3),
+        wet_cbr=round(wet_cbr, 2),
+        thaw_settlement_mm=round(heave * 0.8, 1),
+    )
