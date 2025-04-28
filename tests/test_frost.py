@@ -23,3 +23,15 @@ def test_frost_depth_and_heave() -> None:
         groundwater_depth_m=1.5,
     )
     assert gravel["state"] == "heave_acceptable"
+
+
+def test_thaw_weakening_states() -> None:
+    drained = frost.thaw_assessment(
+        heave_mm=40.0, thaw_rate_mm_day=10.0, drainage_capacity_mm_day=12.0, subgrade_cbr_dry=8.0
+    )
+    assert drained["state"] == "thaw_drained"
+    assert drained["wet_cbr"] == pytest.approx(8.0)
+    saturated = frost.thaw_assessment(
+        heave_mm=40.0, thaw_rate_mm_day=20.0, drainage_capacity_mm_day=2.0, subgrade_cbr_dry=6.0
+    )
+    assert saturated["state"] == "subgrade_failed"

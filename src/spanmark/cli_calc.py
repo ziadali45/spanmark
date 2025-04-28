@@ -55,6 +55,7 @@ from spanmark import (
     flexure,
     formwork,
     foundation,
+    frost,
     frp,
     gabion,
     geofoam,
@@ -301,6 +302,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("debris-clearance", debris.clearance_assessment),
     ("icing", icing.accretion_assessment),
     ("cable-deicing", icing.deicing_assessment),
+    ("frost-heave", frost.heave_assessment),
+    ("thaw-weakening", frost.thaw_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -322,6 +325,7 @@ _CHOICE_FIELDS = {
     "exposure": tuple(crack.CRACK_LIMIT_MM),
     "working_width_class": tuple(barriers.WORKING_WIDTH_CLASSES_M),
     "sign_kind": tuple(signs.MIN_RETROREFLECTIVITY),
+    "soil": tuple(frost.HEAVE_SHARE),
 }
 
 
