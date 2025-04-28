@@ -46,6 +46,9 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
     # Navmark battery voltage sags toward the low threshold as
     # the bank ages, so its series aims there.
     "navmarks": ("navmark_units", "navmark_readings", "unit_id", "battery_voltage_v", 11.8),
+    # Tide gauge battery voltage sags toward the same low
+    # threshold; water level itself is weather, not wear.
+    "tide": ("tide_gauges", "tide_readings", "gauge_id", "battery_voltage_v", 11.8),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
 # A fit needs at least three readings spread over a month before a
