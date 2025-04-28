@@ -14,22 +14,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning
+from spanmark import planning, registers
 from spanmark.geometry import braking_distance_m
-from spanmark.registers import (
-    RegisterSpec,
-    age_years_on,
-    assessment_on,
-    attention_on,
-    component_values,
-    identity_result,
-    latest_reading_sql,
-    life_fields,
-    margin_or_zero,
-    reading_values,
-    record_reading,
-    transition_register,
-)
 from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
@@ -69,7 +55,7 @@ RESURFACE_CENTS_PER_M2 = {
     "epoxy_overlay": 9_800,
     "polymer_modified_asphalt": 8_600,
 }
-_SPEC = RegisterSpec("surfacing_layers", "surfacing_readings", "surfacing layer")
+_SPEC = registers.RegisterSpec("surfacing_layers", "surfacing_readings", "surfacing layer")
 
 
 def register_layer(
@@ -87,7 +73,7 @@ def register_layer(
     laid_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -117,7 +103,7 @@ def record_survey(
     measured_by: str,
 ) -> dict[str, Any]:
     skid = require_finite_range(skid_resistance, "skid_resistance", 0.0, 100.0)
-    values = reading_values(
+    values = registers.reading_values(
         "layer_id",
         layer_id,
         measured_on,
@@ -127,7 +113,7 @@ def record_survey(
         delamination_pct=require_finite_range(delamination_pct, "delamination_pct", 0.0, 100.0),
     )
     detail = f"surfacing layer {layer_id} surveyed at skid {skid:g}"
-    return record_reading(store, _SPEC, layer_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, layer_id, values, actor, detail)
 
 
 def list_layers(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -141,16 +127,16 @@ def transition_layer(store: Store, *, actor: str, layer_id: int, status: str) ->
     skid history; splicing the old surveys onto it would credit
     the new aggregate with the old aggregate's polishing curve.
     """
-    return transition_register(store, _SPEC, layer_id, actor, status)
+    return registers.transition_register(store, _SPEC, layer_id, actor, status)
 
 
-_LATEST_SURVEY_SQL = latest_reading_sql(
+_LATEST_SURVEY_SQL = registers.latest_reading_sql(
     _SPEC, "layer_id", ("skid_resistance", "rut_depth_mm", "delamination_pct")
 )
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
-    age_years = age_years_on(row, as_of, "laid_on")
+    age_years = registers.age_years_on(row, as_of, "laid_on")
     design_life = int(row["design_life_years"])
     required = float(row["required_skid"])
     skid = row["skid_resistance"]
@@ -165,7 +151,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (skid is not None and float(skid) < required + SKID_WATCH_MARGIN, "polishing_watch"),
         ok_state="sound",
     )
-    return identity_result(
+    return registers.identity_result(
         row,
         "layer_id",
         "surface_type",
@@ -174,7 +160,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
             "area_m2": float(row["area_m2"]),
             "thickness_mm": float(row["thickness_mm"]),
             "laid_on": row["laid_on"],
-            **life_fields(age_years, design_life),
+            **registers.life_fields(age_years, design_life),
             "design_life_years": design_life,
             "required_skid": required,
             "skid_resistance": float(skid) if skid is not None else None,
@@ -188,12 +174,12 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def layer_assessment(store: Store, layer_id: int, *, as_of: str) -> dict[str, Any]:
-    return assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, layer_id, as_of)
+    return registers.assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, layer_id, as_of)
 
 
 def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     """Layers failing skid, rut, bond, or life limits, worst skid first."""
-    return attention_on(
+    return registers.attention_on(
         store,
         _LATEST_SURVEY_SQL,
         _assess,
@@ -201,7 +187,7 @@ def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         checked_key="layers_checked",
         healthy_states=("sound", "no_reading"),
         sort_key=lambda row: (
-            margin_or_zero(row, "skid_margin"),
+            registers.margin_or_zero(row, "skid_margin"),
             -float(row["rut_depth_mm"] or 0.0),
             int(row["layer_id"]),
         ),
