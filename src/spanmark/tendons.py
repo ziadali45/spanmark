@@ -13,19 +13,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark import registers
 from spanmark.errors import ValidationError
 from spanmark.prestress import STRAND_MODULUS_GPA
-from spanmark.registers import (
-    RegisterSpec,
-    attention_summary,
-    component_values,
-    identity_result,
-    in_service_row,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
 from spanmark.store import Store
 from spanmark.validation import (
     deviation_state,
@@ -37,7 +27,7 @@ from spanmark.validation import (
 )
 
 DUCT_TYPES = ("corrugated_steel", "plastic", "external_hdpe", "unbonded_sheathed")
-_SPEC = RegisterSpec("tendons", "tendon_readings", "tendon")
+_SPEC = registers.RegisterSpec("tendons", "tendon_readings", "tendon")
 # Service stress above this share of ultimate strength leaves too
 # little margin for the next load cycle; jacking itself is allowed
 # higher, but a lift-off reading is a service measurement.
@@ -78,7 +68,7 @@ def register_tendon(
             f"jacking_force_kn {jacking:g} exceeds 85 percent of the "
             f"breaking force {breaking_kn:.0f} kN for {strands} strands"
         )
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -115,7 +105,7 @@ def record_lift_off(
             f"broken_strands {broken} exceeds the {tendon['strand_count']} "
             "strands this tendon was built with"
         )
-    values = reading_values(
+    values = registers.reading_values(
         "tendon_id",
         tendon_id,
         measured_on,
@@ -125,7 +115,7 @@ def record_lift_off(
         grout_void_pct=void,
     )
     detail = f"tendon {tendon_id} lifted off at {force:g} kN, {broken} strands broken"
-    return record_reading(store, _SPEC, tendon_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, tendon_id, values, actor, detail)
 
 
 def list_tendons(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -139,10 +129,10 @@ def transition_tendon(store: Store, *, actor: str, tendon_id: int, status: str) 
     whole, so its lift-off history stays with the steel that
     actually carried the load.
     """
-    return transition_register(store, _SPEC, tendon_id, actor, status)
+    return registers.transition_register(store, _SPEC, tendon_id, actor, status)
 
 
-_LATEST_LIFT_OFF_SQL = latest_reading_sql(
+_LATEST_LIFT_OFF_SQL = registers.latest_reading_sql(
     _SPEC, "tendon_id", ("lift_off_force_kn", "broken_strands", "grout_void_pct")
 )
 
@@ -178,7 +168,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             (void > VOID_ALERT_PCT, "grout_voids"),
             ok_state="holding",
         )
-    return identity_result(
+    return registers.identity_result(
         row,
         "tendon_id",
         "duct_type",
@@ -201,7 +191,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def tendon_assessment(store: Store, tendon_id: int) -> dict[str, Any]:
-    row = in_service_row(store, "tendons", tendon_id, _LATEST_LIFT_OFF_SQL, "tendon")
+    row = registers.in_service_row(store, "tendons", tendon_id, _LATEST_LIFT_OFF_SQL, "tendon")
     return _assess(row)
 
 
@@ -211,7 +201,7 @@ def tendon_attention(store: Store) -> dict[str, Any]:
     assessed = [_assess(row) for row in rows]
     urgent = [row for row in assessed if row["state"] not in ("holding", "no_reading")]
     urgent.sort(key=lambda row: (-float(row["stress_ratio"] or 0.0), int(row["tendon_id"])))
-    return attention_summary("tendons_checked", assessed, urgent)
+    return registers.attention_summary("tendons_checked", assessed, urgent)
 
 
 def jacking_elongation_mm(
