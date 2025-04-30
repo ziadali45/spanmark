@@ -11,15 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning
+from spanmark import planning, registers
 from spanmark.readings import reading_summary, validated_readings
-from spanmark.registers import (
-    RegisterSpec,
-    component_values,
-    reading_values,
-    record_reading,
-    transition_register,
-)
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -53,7 +46,7 @@ RECOAT_CENTS_PER_M2 = {
 }
 BREAKDOWN_ALERT_PCT = 5.0
 RECOAT_SOON_DAYS = 730
-_SPEC = RegisterSpec("coatings", "coating_readings", "coating")
+_SPEC = registers.RegisterSpec("coatings", "coating_readings", "coating")
 
 
 def register_coating(
@@ -70,7 +63,7 @@ def register_coating(
     dry_film_um: int,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -95,7 +88,7 @@ def record_breakdown(
     breakdown_pct: float,
     measured_by: str,
 ) -> dict[str, Any]:
-    values = reading_values(
+    values = registers.reading_values(
         "coating_id",
         coating_id,
         measured_on,
@@ -103,7 +96,7 @@ def record_breakdown(
         breakdown_pct=require_finite_range(breakdown_pct, "breakdown_pct", 0.0, 100.0),
     )
     detail = f"coating {coating_id} breakdown {values['breakdown_pct']}%"
-    return record_reading(store, _SPEC, coating_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, coating_id, values, actor, detail)
 
 
 def list_coatings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -117,7 +110,7 @@ def transition_coating(store: Store, *, actor: str, coating_id: int, status: str
     date and expected life, so breakdown history never mixes two
     paint systems. A retired zone leaves the recoat programme.
     """
-    return transition_register(store, _SPEC, coating_id, actor, status)
+    return registers.transition_register(store, _SPEC, coating_id, actor, status)
 
 
 def recoat_due_on(applied_on: str, expected_life_years: int) -> str:
