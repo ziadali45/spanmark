@@ -26,6 +26,7 @@ from spanmark import (
     lighting,
     machinery,
     navmarks,
+    registers,
     seismic,
     sensors,
     settlement,
@@ -33,7 +34,6 @@ from spanmark import (
     tendons,
     tide_gauges,
 )
-from spanmark.registers import fleet_verdicts, verdict_codes
 from spanmark.store import Store
 
 # States that need action before the next routine cycle, per register.
@@ -325,12 +325,14 @@ def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
 
 def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     """Channel readiness for every bridge with machinery or marks."""
-    rows, _skipped = fleet_verdicts(store, as_of, channel_readiness, skip_verdict="not_applicable")
+    rows, _skipped = registers.fleet_verdicts(
+        store, as_of, channel_readiness, skip_verdict="not_applicable"
+    )
     return {
         "as_of": as_of,
         "channels_checked": len(rows),
-        "ready": verdict_codes(rows, "ready"),
-        "blocked": verdict_codes(rows, "blocked"),
-        "unproven": verdict_codes(rows, "unproven"),
+        "ready": registers.verdict_codes(rows, "ready"),
+        "blocked": registers.verdict_codes(rows, "blocked"),
+        "unproven": registers.verdict_codes(rows, "unproven"),
         "channels": rows,
     }
