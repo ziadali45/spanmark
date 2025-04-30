@@ -84,3 +84,46 @@ def deck_inundation_assessment(
         soffit_clearance_m=round(soffit - crest, 3),
         approach_depth_m=round(max(still_water - road, 0.0), 3),
     )
+
+
+def wave_uplift_assessment(
+    *,
+    wave_height_m: float,
+    deck_width_m: float,
+    girder_depth_m: float,
+    deck_weight_kn_m: float,
+    bearing_hold_down_kn_m: float,
+) -> dict[str, Any]:
+    """Screen wave uplift on a deck the surge has reached.
+
+    Water trapped under the deck between girders lifts
+    with each crest; dead weight and bearing hold-down
+    are the only answers, and both are per metre of span
+    whether the wave is or not.
+    """
+    wave = require_finite_range(wave_height_m, "wave_height_m", 0.0, 30.0)
+    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    girder = require_positive(girder_depth_m, "girder_depth_m", max_value=20.0)
+    weight = require_positive(deck_weight_kn_m, "deck_weight_kn_m", max_value=10_000.0)
+    hold_down = require_finite_range(
+        bearing_hold_down_kn_m, "bearing_hold_down_kn_m", 0.0, 10_000.0
+    )
+    # Uplift pressure from the crest head over the trapped
+    # air pocket, stated as a share of full hydrostatic.
+    uplift_kn_m = 0.6 * 9.81 * wave * width
+    trapped_air_m = min(wave, girder)
+    resistance = weight + hold_down
+    utilisation = uplift_kn_m / resistance
+    state = first_failure_state(
+        (utilisation > 1.0, "deck_lifts"),
+        (utilisation > 0.8, "uplift_margin_low"),
+        (trapped_air_m >= girder, "girders_submerged"),
+        ok_state="uplift_adequate",
+    )
+    return state_result(
+        state,
+        uplift_kn_m=round(uplift_kn_m, 2),
+        resistance_kn_m=round(resistance, 2),
+        utilisation=round(utilisation, 4),
+        trapped_air_depth_m=round(trapped_air_m, 3),
+    )

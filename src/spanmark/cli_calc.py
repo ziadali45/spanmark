@@ -110,6 +110,7 @@ from spanmark import (
     stay_vibration,
     stud_fatigue,
     surfacing,
+    surge,
     suspension,
     thermal,
     utility_pipe,
@@ -304,6 +305,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("cable-deicing", icing.deicing_assessment),
     ("frost-heave", frost.heave_assessment),
     ("thaw-weakening", frost.thaw_assessment),
+    ("storm-surge", surge.deck_inundation_assessment),
+    ("wave-uplift", surge.wave_uplift_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
