@@ -11,16 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning
-from spanmark.registers import (
-    RegisterSpec,
-    component_values,
-    identity_result,
-    in_service_row,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import planning, registers
 from spanmark.store import Store
 from spanmark.thermal import expansion_mm as thermal_expansion_mm
 from spanmark.validation import (
@@ -51,7 +42,7 @@ REPLACEMENT_CENTS: dict[str, int] = {
 # Offset from the plinth centre that raises attention, millimetres.
 OFFSET_ALERT_MM = 25.0
 DUE_SOON_DAYS = 730
-_SPEC = RegisterSpec(
+_SPEC = registers.RegisterSpec(
     "bearings", "bearing_readings", "bearing", "bearing_reading", "create", "bearing"
 )
 
@@ -69,7 +60,7 @@ def register_bearing(
     vertical_capacity_kn: float,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -96,7 +87,7 @@ def record_offset(
 ) -> dict[str, Any]:
     offset_mm = require_finite_range(offset_mm, "offset_mm", -500, 500)
     rotation_mrad = require_finite_range(rotation_mrad, "rotation_mrad", -100, 100)
-    values = reading_values(
+    values = registers.reading_values(
         "bearing_id",
         bearing_id,
         measured_on,
@@ -105,7 +96,7 @@ def record_offset(
         rotation_mrad=float(rotation_mrad),
     )
     detail = f"offset {offset_mm:g} mm"
-    return record_reading(store, _SPEC, bearing_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, bearing_id, values, actor, detail)
 
 
 def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
@@ -119,7 +110,7 @@ def transition_bearing(store: Store, *, actor: str, bearing_id: int, status: str
     accepting offset readings; its successor is a new register
     entry with its own design life.
     """
-    return transition_register(store, _SPEC, bearing_id, actor, status)
+    return registers.transition_register(store, _SPEC, bearing_id, actor, status)
 
 
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:
@@ -152,7 +143,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (remaining <= DUE_SOON_DAYS, "due_soon"),
         ok_state="in_life",
     )
-    return identity_result(
+    return registers.identity_result(
         row,
         "bearing_id",
         "bearing_type",
@@ -171,7 +162,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
 
 
 def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(store, "bearings", bearing_id, _LATEST_OFFSET_SQL, "bearing")
+    row = registers.in_service_row(store, "bearings", bearing_id, _LATEST_OFFSET_SQL, "bearing")
     return _assess(row, as_of)
 
 
