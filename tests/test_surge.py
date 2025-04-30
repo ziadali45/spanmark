@@ -30,3 +30,22 @@ def test_deck_inundation_states() -> None:
         tide_level_m=4.0, surge_m=3.0, wave_height_m=3.0, soffit_m=8.5, approach_road_m=5.0
     )
     assert striking["state"] == "wave_strikes_soffit"
+
+
+def test_wave_uplift_states() -> None:
+    adequate = surge.wave_uplift_assessment(
+        wave_height_m=1.0,
+        deck_width_m=12.0,
+        girder_depth_m=2.0,
+        deck_weight_kn_m=200.0,
+        bearing_hold_down_kn_m=50.0,
+    )
+    assert adequate["state"] == "uplift_adequate"
+    lifting = surge.wave_uplift_assessment(
+        wave_height_m=4.0,
+        deck_width_m=12.0,
+        girder_depth_m=2.0,
+        deck_weight_kn_m=120.0,
+        bearing_hold_down_kn_m=0.0,
+    )
+    assert lifting["state"] == "deck_lifts"
