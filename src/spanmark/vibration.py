@@ -13,7 +13,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Peak particle velocity ceiling for cosmetic-damage
 # screening of ordinary buildings.
@@ -56,7 +61,7 @@ def vibration_assessment(
         (frequency < 4.0 and ppv > PPV_LIMIT_MM_S / 2.0, "low_frequency_amplification"),
         ok_state="acceptable",
     )
-    return {"ppv_mm_s": ppv, "state": state}
+    return state_result(state, ppv_mm_s=ppv)
 
 
 def fresh_concrete_assessment(
@@ -87,4 +92,4 @@ def fresh_concrete_assessment(
         (distance < 5.0 and ppv > 12.5, "source_too_close"),
         ok_state="acceptable",
     )
-    return {"vulnerable_window": vulnerable, "state": state}
+    return state_result(state, vulnerable_window=vulnerable)

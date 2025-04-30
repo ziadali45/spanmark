@@ -17,6 +17,7 @@ from spanmark.validation import (
     kmh_to_m_s,
     require_count,
     require_positive,
+    state_result,
 )
 
 # Degree of saturation beyond this, queues stop clearing
@@ -76,14 +77,14 @@ def shuttle_assessment(
         (saturation > SATURATION_LIMIT, "saturation_high"),
         ok_state="acceptable",
     )
-    return {
-        "clearance_time_s": clearance,
-        "cycle_time_s": round(cycle, 3),
-        "capacity_veh_h": capacity,
-        "degree_of_saturation": round(saturation, 4),
-        "queue_length_m": round(queue_veh * spacing, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        clearance_time_s=clearance,
+        cycle_time_s=round(cycle, 3),
+        capacity_veh_h=capacity,
+        degree_of_saturation=round(saturation, 4),
+        queue_length_m=round(queue_veh * spacing, 3),
+    )
 
 
 def convoy_assessment(
@@ -119,8 +120,8 @@ def convoy_assessment(
         (demand / capacity > 0.85, "convoy_saturation_high"),
         ok_state="acceptable",
     )
-    return {
-        "platoon_length_m": round(platoon_m, 4),
-        "capacity_veh_h": round(capacity, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        platoon_length_m=round(platoon_m, 4),
+        capacity_veh_h=round(capacity, 4),
+    )
