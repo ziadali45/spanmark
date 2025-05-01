@@ -15,6 +15,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 
@@ -41,11 +42,11 @@ def moment_capacity_knm(
         (axis_ratio > 0.45, "over_reinforced_brittle"),
         (axis_ratio > 0.35, "ductility_marginal"),
     )
-    return {
-        "moment_capacity_knm": moment,
-        "neutral_axis_ratio": axis_ratio,
-        "state": state,
-    }
+    return state_result(
+        state,
+        moment_capacity_knm=moment,
+        neutral_axis_ratio=axis_ratio,
+    )
 
 
 def flexure_assessment(
