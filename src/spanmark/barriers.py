@@ -11,9 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import traffic
+from spanmark import registers, traffic
 from spanmark.errors import ValidationError
-from spanmark.registers import attention_summary, component_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -23,6 +22,7 @@ from spanmark.validation import (
     require_positive,
     require_text,
     require_window,
+    state_result,
     utilisation_state,
 )
 
@@ -47,7 +47,7 @@ def register_barrier(
     installed_on: str,
     condition: int,
 ) -> dict[str, Any]:
-    values = component_values(
+    values = registers.component_values(
         bridge_id,
         code,
         condition,
@@ -119,7 +119,7 @@ def transition_barrier(store: Store, *, actor: str, barrier_id: int, status: str
     impact records stay on its history for audit, and the successor
     barrier is registered with its own containment class.
     """
-    return transition_component(store, "barriers", barrier_id, actor, status, "barrier")
+    return registers.transition_component(store, "barriers", barrier_id, actor, status, "barrier")
 
 
 def required_containment(trucks_per_day: float) -> str:
@@ -218,7 +218,7 @@ def barrier_attention(store: Store) -> dict[str, Any]:
                     "open_impacts": int(row["open_impacts"]),
                 }
             )
-    return attention_summary("barriers_checked", rows, items)
+    return registers.attention_summary("barriers_checked", rows, items)
 
 
 # Working width class limits, metres of dynamic deflection
@@ -251,9 +251,9 @@ def working_width_assessment(
     width = WORKING_WIDTH_CLASSES_M[working_width_class]
     ratio = width / clearance if clearance else float("inf")
     state = utilisation_state(ratio, over_state="working_width_exceeds_clearance")
-    return {
-        "working_width_class": working_width_class,
-        "working_width_m": width,
-        "clearance_behind_m": clearance,
-        "state": state,
-    }
+    return state_result(
+        state,
+        working_width_class=working_width_class,
+        working_width_m=width,
+        clearance_behind_m=clearance,
+    )
