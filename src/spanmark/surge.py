@@ -49,6 +49,14 @@ def surge_height_m(
     return round(drop * INVERSE_BAROMETER_M_PER_HPA + setup, 3)
 
 
+def _levels(tide_level_m: float, surge_m: float, wave_height_m: float) -> tuple[float, float]:
+    tide = require_finite_range(tide_level_m, "tide_level_m", -10.0, 30.0)
+    surge = require_finite_range(surge_m, "surge_m", 0.0, 20.0)
+    wave = require_finite_range(wave_height_m, "wave_height_m", 0.0, 30.0)
+    still_water = tide + surge
+    return still_water, still_water + wave * 0.7
+
+
 def deck_inundation_assessment(
     *,
     tide_level_m: float,
@@ -63,13 +71,9 @@ def deck_inundation_assessment(
     crest reaching the soffit is the structural case,
     because uplift on girders arrives with the water.
     """
-    tide = require_finite_range(tide_level_m, "tide_level_m", -10.0, 30.0)
-    surge = require_finite_range(surge_m, "surge_m", 0.0, 20.0)
-    wave = require_finite_range(wave_height_m, "wave_height_m", 0.0, 30.0)
+    still_water, crest = _levels(tide_level_m, surge_m, wave_height_m)
     soffit = require_finite_range(soffit_m, "soffit_m", -10.0, 200.0)
     road = require_finite_range(approach_road_m, "approach_road_m", -10.0, 200.0)
-    still_water = tide + surge
-    crest = still_water + wave * 0.7
     state = first_failure_state(
         (crest >= soffit, "wave_strikes_soffit"),
         (still_water >= soffit, "deck_inundated"),
@@ -126,4 +130,40 @@ def wave_uplift_assessment(
         resistance_kn_m=round(resistance, 2),
         utilisation=round(utilisation, 4),
         trapped_air_depth_m=round(trapped_air_m, 3),
+    )
+
+
+def evacuation_assessment(
+    *,
+    tide_level_m: float,
+    surge_m: float,
+    wave_height_m: float,
+    approach_road_m: float,
+    rise_rate_m_h: float,
+    evacuation_hours: float,
+) -> dict[str, Any]:
+    """Screen whether the approach stays open long enough to clear.
+
+    Closure is a race between rising water and the hours
+    evacuation needs; the road depth at the end of that
+    window, not at landfall, decides whether the order
+    was given in time.
+    """
+    still_water, _crest = _levels(tide_level_m, surge_m, wave_height_m)
+    road = require_finite_range(approach_road_m, "approach_road_m", -10.0, 200.0)
+    rise = require_finite_range(rise_rate_m_h, "rise_rate_m_h", 0.0, 10.0)
+    hours = require_positive(evacuation_hours, "evacuation_hours", max_value=240.0)
+    final_level = still_water + rise * hours
+    hours_to_road = (road - still_water) / rise if rise > 0 and still_water < road else None
+    state = first_failure_state(
+        (still_water > road + 0.3, "already_impassable"),
+        (final_level > road + 0.3, "closes_during_evacuation"),
+        (final_level > road, "floods_during_evacuation"),
+        ok_state="evacuation_window_adequate",
+    )
+    return state_result(
+        state,
+        still_water_m=round(still_water, 3),
+        final_level_m=round(final_level, 3),
+        hours_until_road_floods=round(hours_to_road, 2) if hours_to_road is not None else None,
     )
