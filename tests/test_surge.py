@@ -49,3 +49,25 @@ def test_wave_uplift_states() -> None:
         bearing_hold_down_kn_m=0.0,
     )
     assert lifting["state"] == "deck_lifts"
+
+
+def test_evacuation_window_states() -> None:
+    adequate = surge.evacuation_assessment(
+        tide_level_m=2.0,
+        surge_m=1.0,
+        wave_height_m=1.0,
+        approach_road_m=5.0,
+        rise_rate_m_h=0.2,
+        evacuation_hours=4.0,
+    )
+    assert adequate["state"] == "evacuation_window_adequate"
+    assert adequate["hours_until_road_floods"] == pytest.approx(10.0)
+    closing = surge.evacuation_assessment(
+        tide_level_m=3.0,
+        surge_m=1.5,
+        wave_height_m=1.0,
+        approach_road_m=5.0,
+        rise_rate_m_h=0.5,
+        evacuation_hours=4.0,
+    )
+    assert closing["state"] == "closes_during_evacuation"
