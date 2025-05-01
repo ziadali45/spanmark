@@ -15,6 +15,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 
@@ -73,12 +74,12 @@ def shear_assessment(
         (applied > capacity, "shear_capacity_exceeded"),
         (applied > 0.85 * capacity, "shear_margin_low"),
     )
-    return {
-        "concrete_capacity_kn": concrete,
-        "link_capacity_kn": links,
-        "total_capacity_kn": capacity,
-        "state": state,
-    }
+    return state_result(
+        state,
+        concrete_capacity_kn=concrete,
+        link_capacity_kn=links,
+        total_capacity_kn=capacity,
+    )
 
 
 def torsion_assessment(
@@ -104,7 +105,4 @@ def torsion_assessment(
         (torque > cracking, "torsion_links_required"),
         (torque > 0.8 * cracking, "near_cracking_torque"),
     )
-    return {
-        "cracking_torque_knm": cracking,
-        "state": state,
-    }
+    return state_result(state, cracking_torque_knm=cracking)

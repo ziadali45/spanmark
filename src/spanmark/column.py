@@ -15,6 +15,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 
@@ -71,12 +72,12 @@ def column_assessment(
         (slenderness > 80.0, "very_slender_second_order"),
         (applied > 0.85 * capacity, "axial_margin_low"),
     )
-    return {
-        "squash_load_kn": squash,
-        "slenderness_ratio": slenderness,
-        "reduced_capacity_kn": capacity,
-        "state": state,
-    }
+    return state_result(
+        state,
+        squash_load_kn=squash,
+        slenderness_ratio=slenderness,
+        reduced_capacity_kn=capacity,
+    )
 
 
 def circular_radius_of_gyration_m(diameter_m: float) -> float:
@@ -121,7 +122,4 @@ def interaction_assessment(
         (utilisation > 1.0, "interaction_exceeded"),
         (utilisation > 0.85, "interaction_margin_low"),
     )
-    return {
-        "interaction_utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(state, interaction_utilisation=round(utilisation, 4))
