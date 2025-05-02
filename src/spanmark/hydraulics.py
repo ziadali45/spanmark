@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_below,
     require_finite_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -106,15 +107,15 @@ def freeboard_assessment(
         state = "blockage_alert"
     else:
         state = "clear"
-    return {
-        "nominal_freeboard_m": round(nominal, 3),
-        "afflux_m": round(rise, 3),
-        "effective_freeboard_m": round(effective, 3),
-        "blockage_pct": round(blockage, 2),
-        "contracted_velocity_m_s": round(contracted, 3),
-        "velocity_head_m": round(velocity_head_m(contracted), 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        nominal_freeboard_m=round(nominal, 3),
+        afflux_m=round(rise, 3),
+        effective_freeboard_m=round(effective, 3),
+        blockage_pct=round(blockage, 2),
+        contracted_velocity_m_s=round(contracted, 3),
+        velocity_head_m=round(velocity_head_m(contracted), 3),
+    )
 
 
 def debris_clearance_gain_m(
@@ -214,9 +215,9 @@ def channel_capacity_assessment(
     state = utilisation_state(
         utilisation, over_state="channel_undersized", low_margin_state="capacity_margin_low"
     )
-    return {
-        "capacity_m3_s": capacity,
-        "design_flood_m3_s": flood,
-        "utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        capacity_m3_s=capacity,
+        design_flood_m3_s=flood,
+        utilisation=round(utilisation, 4),
+    )
