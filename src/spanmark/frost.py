@@ -46,6 +46,11 @@ def frost_depth_m(*, freezing_index_degree_days: float) -> float:
     return round(STEFAN_COEFFICIENT * math.sqrt(index), 3)
 
 
+def _heave_mm(depth: float, layer: float, soil: str, water: float) -> tuple[float, float]:
+    water_factor = 1.0 if water <= depth + 1.0 else max(0.0, 1.0 - (water - depth - 1.0) / 3.0)
+    return min(depth, layer) * HEAVE_SHARE[soil] * water_factor * 1000.0, water_factor
+
+
 def heave_assessment(
     *,
     freezing_index_degree_days: float,
@@ -66,9 +71,7 @@ def heave_assessment(
     slab = require_positive(slab_length_m, "slab_length_m", max_value=100.0)
     water = require_finite_range(groundwater_depth_m, "groundwater_depth_m", 0.0, 50.0)
     depth = frost_depth_m(freezing_index_degree_days=freezing_index_degree_days)
-    frozen_susceptible = min(depth, layer)
-    water_factor = 1.0 if water <= depth + 1.0 else max(0.0, 1.0 - (water - depth - 1.0) / 3.0)
-    heave_mm = frozen_susceptible * HEAVE_SHARE[kind] * water_factor * 1000.0
+    heave_mm, water_factor = _heave_mm(depth, layer, kind, water)
     gradient = heave_mm / (slab * 1000.0)
     state = first_failure_state(
         (heave_mm > HEAVE_ALERT_MM * 2, "heave_severe"),
@@ -119,4 +122,42 @@ def thaw_assessment(
         saturation_share=round(saturation, 3),
         wet_cbr=round(wet_cbr, 2),
         thaw_settlement_mm=round(heave * 0.8, 1),
+    )
+
+
+def insulation_assessment(
+    *,
+    freezing_index_degree_days: float,
+    soil: str,
+    susceptible_layer_m: float,
+    groundwater_depth_m: float,
+    insulation_r_value: float,
+) -> dict[str, Any]:
+    """Screen rigid insulation board against approach heave.
+
+    Insulation does not stop winter; it spends the freezing
+    index across the board so frost reaches susceptible
+    soil later and shallower. The residual heave, not the
+    board thickness, is the design answer.
+    """
+    kind = require_choice(soil, "soil", HEAVE_SHARE)
+    layer = require_positive(susceptible_layer_m, "susceptible_layer_m", max_value=20.0)
+    water = require_finite_range(groundwater_depth_m, "groundwater_depth_m", 0.0, 50.0)
+    r_value = require_finite_range(insulation_r_value, "insulation_r_value", 0.0, 20.0)
+    bare_depth = frost_depth_m(freezing_index_degree_days=freezing_index_degree_days)
+    # Each unit of R-value is screened as removing a fifth
+    # of the remaining freezing index reaching the soil.
+    effective_index = freezing_index_degree_days * 0.8**r_value
+    insulated_depth = frost_depth_m(freezing_index_degree_days=effective_index)
+    residual_mm, _factor = _heave_mm(insulated_depth, layer, kind, water)
+    state = first_failure_state(
+        (residual_mm > HEAVE_ALERT_MM, "insulation_insufficient"),
+        (insulated_depth > layer, "frost_reaches_susceptible"),
+        ok_state="insulation_adequate",
+    )
+    return state_result(
+        state,
+        bare_frost_depth_m=bare_depth,
+        insulated_frost_depth_m=insulated_depth,
+        residual_heave_mm=round(residual_mm, 1),
     )
