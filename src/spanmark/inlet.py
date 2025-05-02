@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Interception below this share leaves carryover flow
 # that grows at every inlet down the grade.
@@ -87,13 +92,13 @@ def inlet_assessment(
         (carryover > 0.0, "carryover_flow"),
         ok_state="acceptable",
     )
-    return {
-        "runoff_l_s": arriving,
-        "intercepted_l_s": round(intercepted, 4),
-        "carryover_l_s": round(carryover, 4),
-        "spread_width_m": spread,
-        "state": state,
-    }
+    return state_result(
+        state,
+        runoff_l_s=arriving,
+        intercepted_l_s=round(intercepted, 4),
+        carryover_l_s=round(carryover, 4),
+        spread_width_m=spread,
+    )
 
 
 def clogging_assessment(
@@ -126,4 +131,4 @@ def clogging_assessment(
         (interval > 12.0 and blockage > 0.3, "cleaning_interval_excessive"),
         ok_state="acceptable",
     )
-    return {"effective_capacity_l_s": round(effective, 4), "state": state}
+    return state_result(state, effective_capacity_l_s=round(effective, 4))
