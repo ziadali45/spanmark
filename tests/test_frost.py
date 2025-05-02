@@ -35,3 +35,23 @@ def test_thaw_weakening_states() -> None:
         heave_mm=40.0, thaw_rate_mm_day=20.0, drainage_capacity_mm_day=2.0, subgrade_cbr_dry=6.0
     )
     assert saturated["state"] == "subgrade_failed"
+
+
+def test_insulation_reduces_residual_heave() -> None:
+    bare = frost.insulation_assessment(
+        freezing_index_degree_days=1000.0,
+        soil="silt",
+        susceptible_layer_m=2.0,
+        groundwater_depth_m=1.5,
+        insulation_r_value=0.0,
+    )
+    insulated = frost.insulation_assessment(
+        freezing_index_degree_days=1000.0,
+        soil="silt",
+        susceptible_layer_m=2.0,
+        groundwater_depth_m=1.5,
+        insulation_r_value=5.0,
+    )
+    assert bare["state"] == "insulation_insufficient"
+    assert insulated["residual_heave_mm"] < bare["residual_heave_mm"]
+    assert insulated["insulated_frost_depth_m"] < insulated["bare_frost_depth_m"]
