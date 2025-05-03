@@ -10,7 +10,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 
 def bank_retreat_years(
@@ -53,11 +58,11 @@ def degradation_assessment(
         state = "degradation_active"
     else:
         state = "acceptable"
-    return {
-        "lifetime_degradation_m": round(lifetime, 2),
-        "remaining_embedment_m": remaining,
-        "state": state,
-    }
+    return state_result(
+        state,
+        lifetime_degradation_m=round(lifetime, 2),
+        remaining_embedment_m=remaining,
+    )
 
 
 def riprap_stability(
@@ -81,7 +86,4 @@ def riprap_stability(
     state = "stone_undersized" if diameter < required else "acceptable"
     if diameter >= required and diameter < 1.25 * required:
         state = "stone_marginal"
-    return {
-        "required_diameter_m": required,
-        "state": state,
-    }
+    return state_result(state, required_diameter_m=required)
