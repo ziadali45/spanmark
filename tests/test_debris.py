@@ -55,3 +55,24 @@ def test_clearance_assessment_states() -> None:
         raft_top_m=6.5, soffit_m=7.0, water_level_m=6.0, forecast_rise_m=1.0
     )
     assert striking["state"] == "raft_strikes_deck"
+
+
+def test_removal_assessment_methods() -> None:
+    feasible = debris.removal_assessment(
+        raft_width_m=5.0,
+        raft_length_m=8.0,
+        submerged_depth_m=1.0,
+        flow_velocity_m_s=1.0,
+        crane_capacity_kn=1_000.0,
+        winch_capacity_kn=100.0,
+    )
+    assert feasible["state"] == "removal_feasible"
+    heavy = debris.removal_assessment(
+        raft_width_m=10.0,
+        raft_length_m=20.0,
+        submerged_depth_m=2.0,
+        flow_velocity_m_s=3.0,
+        crane_capacity_kn=500.0,
+        winch_capacity_kn=50.0,
+    )
+    assert heavy["state"] == "removal_plant_insufficient"

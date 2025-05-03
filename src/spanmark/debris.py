@@ -40,7 +40,7 @@ def raft_drag_kn(
     face, so the same raft in a flood twice as fast pulls
     four times as hard on the pier it is wedged against.
     """
-    width = require_positive(raft_width_m, "raft_width_m", max_value=500.0)
+    width = require_finite_range(raft_width_m, "raft_width_m", 0.0, 500.0)
     depth = require_positive(submerged_depth_m, "submerged_depth_m", max_value=100.0)
     velocity = require_finite_range(flow_velocity_m_s, "flow_velocity_m_s", 0.0, 20.0)
     force_n = 0.5 * WATER_DENSITY_KG_M3 * RAFT_DRAG_COEFFICIENT * width * depth * velocity**2
@@ -71,12 +71,10 @@ def blockage_assessment(
     blocked = pier + raft
     blockage_share = blocked / waterway
     drag = raft_drag_kn(
-        raft_width_m=max(raft, 0.001),
+        raft_width_m=raft,
         submerged_depth_m=submerged_depth_m,
         flow_velocity_m_s=flow_velocity_m_s,
     )
-    if raft == 0.0:
-        drag = 0.0
     constriction = 1.0 / max(1.0 - blockage_share, 0.01) ** 2 - 1.0
     afflux_m = round(constriction * flow_velocity_m_s**2 / (2.0 * 9.81), 3)
     state = first_failure_state(
@@ -126,4 +124,48 @@ def clearance_assessment(
         freeboard_now_m=round(soffit - top, 3),
         forecast_raft_top_m=round(forecast_top, 3),
         forecast_freeboard_m=round(forecast_freeboard, 3),
+    )
+
+
+def removal_assessment(
+    *,
+    raft_width_m: float,
+    raft_length_m: float,
+    submerged_depth_m: float,
+    flow_velocity_m_s: float,
+    crane_capacity_kn: float,
+    winch_capacity_kn: float,
+) -> dict[str, Any]:
+    """Screen clearing a raft by crane lift or winch pull.
+
+    A waterlogged raft weighs its displaced volume and
+    pulls with the current while it is still wedged; the
+    smaller of crane and winch capacity governs which
+    method the crew can actually use.
+    """
+    width = require_finite_range(raft_width_m, "raft_width_m", 0.0, 500.0)
+    length = require_positive(raft_length_m, "raft_length_m", max_value=500.0)
+    depth = require_positive(submerged_depth_m, "submerged_depth_m", max_value=100.0)
+    crane = require_positive(crane_capacity_kn, "crane_capacity_kn", max_value=100_000.0)
+    winch = require_positive(winch_capacity_kn, "winch_capacity_kn", max_value=100_000.0)
+    weight_kn = width * length * depth * WATER_DENSITY_KG_M3 * 9.81 / 1000.0
+    drag = raft_drag_kn(
+        raft_width_m=width,
+        submerged_depth_m=depth,
+        flow_velocity_m_s=flow_velocity_m_s,
+    )
+    lift_demand = weight_kn * 1.25
+    pull_demand = drag * 1.5
+    state = first_failure_state(
+        (width == 0, "no_raft"),
+        (lift_demand > crane and pull_demand > winch, "removal_plant_insufficient"),
+        (lift_demand > crane, "winch_pull_only"),
+        (pull_demand > winch, "crane_lift_only"),
+        ok_state="removal_feasible",
+    )
+    return state_result(
+        state,
+        raft_weight_kn=round(weight_kn, 2),
+        lift_demand_kn=round(lift_demand, 2),
+        pull_demand_kn=round(pull_demand, 2),
     )
