@@ -59,6 +59,21 @@ def cable_ice_load_kn_m(*, cable_diameter_mm: float, ice_thickness_mm: float) ->
     return round(area_m2 * ICE_DENSITY_KG_M3 * 9.81 / 1000.0, 4)
 
 
+def _storm_ice(
+    cable_diameter_mm: float,
+    precipitation_mm_h: float,
+    duration_h: float,
+    collection_efficiency: float,
+) -> tuple[float, float]:
+    thickness = accreted_thickness_mm(
+        precipitation_mm_h=precipitation_mm_h,
+        duration_h=duration_h,
+        collection_efficiency=collection_efficiency,
+    )
+    load = cable_ice_load_kn_m(cable_diameter_mm=cable_diameter_mm, ice_thickness_mm=thickness)
+    return thickness, load
+
+
 def accretion_assessment(
     *,
     cable_diameter_mm: float,
@@ -79,12 +94,9 @@ def accretion_assessment(
     dead = require_positive(cable_dead_load_kn_m, "cable_dead_load_kn_m", max_value=1_000.0)
     height = require_finite_range(height_above_deck_m, "height_above_deck_m", 0.0, 500.0)
     temperature = require_finite_range(temperature_c, "temperature_c", -60.0, 60.0)
-    thickness = accreted_thickness_mm(
-        precipitation_mm_h=precipitation_mm_h,
-        duration_h=duration_h,
-        collection_efficiency=collection_efficiency,
+    thickness, ice_load = _storm_ice(
+        cable_diameter_mm, precipitation_mm_h, duration_h, collection_efficiency
     )
-    ice_load = cable_ice_load_kn_m(cable_diameter_mm=cable_diameter_mm, ice_thickness_mm=thickness)
     load_share = ice_load / dead
     state = first_failure_state(
         (temperature > 2.0 and thickness > 0, "shedding_imminent"),
@@ -140,4 +152,41 @@ def deicing_assessment(
         melt_energy_kwh=round(energy_kwh, 2),
         available_energy_kwh=round(available_kwh, 2),
         melt_hours=round(melt_hours, 2),
+    )
+
+
+def galloping_assessment(
+    *,
+    cable_diameter_mm: float,
+    precipitation_mm_h: float,
+    duration_h: float,
+    collection_efficiency: float,
+    wind_speed_m_s: float,
+    scruton_number: float,
+) -> dict[str, Any]:
+    """Screen iced-cable galloping in steady wind.
+
+    Ice turns a round cable into a wing section; with low
+    structural damping the wind feeds energy into large
+    slow oscillations that fatigue anchorages. Scruton
+    number carries the damping the screening cannot see.
+    """
+    wind = require_finite_range(wind_speed_m_s, "wind_speed_m_s", 0.0, 80.0)
+    scruton = require_positive(scruton_number, "scruton_number", max_value=1_000.0)
+    thickness, _load = _storm_ice(
+        cable_diameter_mm, precipitation_mm_h, duration_h, collection_efficiency
+    )
+    iced_diameter = cable_diameter_mm + 2.0 * thickness
+    reduced_velocity = wind / max(iced_diameter / 1000.0, 0.01)
+    state = first_failure_state(
+        (thickness == 0, "no_ice_no_galloping"),
+        (scruton < 10.0 and wind > 8.0, "galloping_likely"),
+        (scruton < 20.0 and wind > 12.0, "galloping_possible"),
+        ok_state="galloping_unlikely",
+    )
+    return state_result(
+        state,
+        ice_thickness_mm=thickness,
+        iced_diameter_mm=round(iced_diameter, 1),
+        reduced_velocity=round(reduced_velocity, 2),
     )
