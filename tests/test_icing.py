@@ -48,3 +48,24 @@ def test_deicing_assessment_states() -> None:
         ice_thickness_mm=40.0, cable_length_m=100.0, heater_power_kw_m=0.05, melt_window_h=2.0
     )
     assert undersized["state"] == "heater_undersized"
+
+
+def test_galloping_states() -> None:
+    likely = icing.galloping_assessment(
+        cable_diameter_mm=200.0,
+        precipitation_mm_h=2.0,
+        duration_h=10.0,
+        collection_efficiency=0.8,
+        wind_speed_m_s=15.0,
+        scruton_number=5.0,
+    )
+    assert likely["state"] == "galloping_likely"
+    dry = icing.galloping_assessment(
+        cable_diameter_mm=200.0,
+        precipitation_mm_h=0.0,
+        duration_h=10.0,
+        collection_efficiency=0.8,
+        wind_speed_m_s=15.0,
+        scruton_number=5.0,
+    )
+    assert dry["state"] == "no_ice_no_galloping"

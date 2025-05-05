@@ -310,6 +310,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("surge-evacuation", surge.evacuation_assessment),
     ("frost-insulation", frost.insulation_assessment),
     ("debris-removal", debris.removal_assessment),
+    ("ice-galloping", icing.galloping_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
