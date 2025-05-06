@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    GRAVITY_M_S2,
     first_failure_state,
     require_finite_range,
     require_positive,
@@ -25,7 +26,6 @@ INVERSE_BAROMETER_M_PER_HPA = 0.01
 # Wind setup coefficient for a shallow shelf sea, screening
 # value folding drag, density, and fetch geometry.
 WIND_SETUP_COEFFICIENT = 3.2e-6
-GRAVITY = 9.81
 
 
 def surge_height_m(
@@ -45,7 +45,7 @@ def surge_height_m(
     wind = require_finite_range(wind_speed_m_s, "wind_speed_m_s", 0.0, 80.0)
     fetch = require_positive(fetch_km, "fetch_km", max_value=2_000.0)
     depth = require_positive(water_depth_m, "water_depth_m", max_value=500.0)
-    setup = WIND_SETUP_COEFFICIENT * wind**2 * fetch * 1000.0 / (GRAVITY * depth)
+    setup = WIND_SETUP_COEFFICIENT * wind**2 * fetch * 1000.0 / (GRAVITY_M_S2 * depth)
     return round(drop * INVERSE_BAROMETER_M_PER_HPA + setup, 3)
 
 
@@ -114,7 +114,7 @@ def wave_uplift_assessment(
     )
     # Uplift pressure from the crest head over the trapped
     # air pocket, stated as a share of full hydrostatic.
-    uplift_kn_m = 0.6 * 9.81 * wave * width
+    uplift_kn_m = 0.6 * GRAVITY_M_S2 * wave * width
     trapped_air_m = min(wave, girder)
     resistance = weight + hold_down
     utilisation = uplift_kn_m / resistance
