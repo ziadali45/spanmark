@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Abutment movement beyond this needs compressible
@@ -90,12 +91,12 @@ def integral_assessment(
         (pile_strain > 0.002, "pile_bending_yield"),
         ok_state="acceptable",
     )
-    return {
-        "abutment_movement_mm": movement,
-        "passive_pressure_kpa": pressure,
-        "pile_bending_strain": round(pile_strain, 6),
-        "state": state,
-    }
+    return state_result(
+        state,
+        abutment_movement_mm=movement,
+        passive_pressure_kpa=pressure,
+        pile_bending_strain=round(pile_strain, 6),
+    )
 
 
 def ratcheting_soil_assessment(
@@ -127,4 +128,4 @@ def ratcheting_soil_assessment(
         (share > 0.5, "densification_share_high"),
         ok_state="acceptable",
     )
-    return {"accumulated_movement_mm": round(accumulated, 4), "state": state}
+    return state_result(state, accumulated_movement_mm=round(accumulated, 4))
