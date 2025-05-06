@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    GRAVITY_M_S2,
     first_failure_state,
     require_below,
     require_finite_range,
@@ -76,7 +77,7 @@ def blockage_assessment(
         flow_velocity_m_s=flow_velocity_m_s,
     )
     constriction = 1.0 / max(1.0 - blockage_share, 0.01) ** 2 - 1.0
-    afflux_m = round(constriction * flow_velocity_m_s**2 / (2.0 * 9.81), 3)
+    afflux_m = round(constriction * flow_velocity_m_s**2 / (2.0 * GRAVITY_M_S2), 3)
     state = first_failure_state(
         (drag > capacity, "drag_exceeds_capacity"),
         (blockage_share > BLOCKAGE_SEVERE_SHARE, "blockage_severe"),
@@ -148,7 +149,7 @@ def removal_assessment(
     depth = require_positive(submerged_depth_m, "submerged_depth_m", max_value=100.0)
     crane = require_positive(crane_capacity_kn, "crane_capacity_kn", max_value=100_000.0)
     winch = require_positive(winch_capacity_kn, "winch_capacity_kn", max_value=100_000.0)
-    weight_kn = width * length * depth * WATER_DENSITY_KG_M3 * 9.81 / 1000.0
+    weight_kn = width * length * depth * WATER_DENSITY_KG_M3 * GRAVITY_M_S2 / 1000.0
     drag = raft_drag_kn(
         raft_width_m=width,
         submerged_depth_m=depth,

@@ -14,6 +14,7 @@ import math
 from typing import Any
 
 from spanmark.validation import (
+    GRAVITY_M_S2,
     first_failure_state,
     require_finite_range,
     require_positive,
@@ -56,7 +57,7 @@ def cable_ice_load_kn_m(*, cable_diameter_mm: float, ice_thickness_mm: float) ->
     radius_m = diameter / 2000.0
     outer_m = radius_m + thickness / 1000.0
     area_m2 = math.pi * (outer_m**2 - radius_m**2)
-    return round(area_m2 * ICE_DENSITY_KG_M3 * 9.81 / 1000.0, 4)
+    return round(area_m2 * ICE_DENSITY_KG_M3 * GRAVITY_M_S2 / 1000.0, 4)
 
 
 def _storm_ice(
