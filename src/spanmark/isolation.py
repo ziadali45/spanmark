@@ -19,6 +19,7 @@ from spanmark.validation import (
     natural_period_s,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Effective damping beyond this, isolator heating and
@@ -81,12 +82,12 @@ def isolation_assessment(
         (damping_ratio > DAMPING_LIMIT, "damping_claim_excessive"),
         ok_state="acceptable",
     )
-    return {
-        "isolated_period_s": period,
-        "damping_reduction": reduction,
-        "displacement_demand_mm": round(displacement_mm, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        isolated_period_s=period,
+        damping_reduction=reduction,
+        displacement_demand_mm=round(displacement_mm, 3),
+    )
 
 
 def recentering_assessment(
@@ -118,8 +119,8 @@ def recentering_assessment(
         (residual > limit, "residual_displacement_excessive"),
         ok_state="acceptable",
     )
-    return {
-        "restoring_force_kn": round(restoring, 4),
-        "recentering_ratio": round(ratio, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        restoring_force_kn=round(restoring, 4),
+        recentering_ratio=round(ratio, 4),
+    )
