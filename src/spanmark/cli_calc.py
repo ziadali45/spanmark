@@ -53,6 +53,7 @@ from spanmark import (
     falsework,
     fish_passage,
     flexure,
+    fog,
     formwork,
     foundation,
     frost,
@@ -311,6 +312,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("frost-insulation", frost.insulation_assessment),
     ("debris-removal", debris.removal_assessment),
     ("ice-galloping", icing.galloping_assessment),
+    ("fog", fog.fog_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
