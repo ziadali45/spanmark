@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_above, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_above,
+    require_finite_range,
+    require_positive,
+)
 
 # Chloride content at the steel, by mass of cement, at which the
 # passive film breaks down and corrosion can initiate.
@@ -136,14 +141,12 @@ def remaining_initiation_life(
         candidates["chloride"] = chloride_age
     governing = min(candidates, key=lambda route: candidates[route])
     remaining = max(0.0, candidates[governing] - age)
-    if remaining == 0.0:
-        state = "depassivated"
-    elif remaining <= 5.0:
-        state = "initiation_imminent"
-    elif remaining <= 15.0:
-        state = "initiation_within_planning_horizon"
-    else:
-        state = "passive"
+    state = first_failure_state(
+        (remaining == 0.0, "depassivated"),
+        (remaining <= 5.0, "initiation_imminent"),
+        (remaining <= 15.0, "initiation_within_planning_horizon"),
+        ok_state="passive",
+    )
     return {
         "cover_mm": cover,
         "age_years": age,
