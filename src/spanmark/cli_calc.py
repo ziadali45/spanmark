@@ -24,6 +24,7 @@ from spanmark import (
     barriers,
     bearings,
     berthing,
+    biofouling,
     camber,
     cantilever,
     cofferdam,
@@ -315,6 +316,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("ice-galloping", icing.galloping_assessment),
     ("fog", fog.fog_assessment),
     ("avalanche", avalanche.avalanche_assessment),
+    ("biofouling", biofouling.biofouling_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
