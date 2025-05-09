@@ -147,10 +147,11 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
         high_state="over_tensioned",
         ok_state="within_tolerance",
     )
-    if broken >= BROKEN_WIRE_ALERT:
-        state = "wire_breaks"
-    elif broken > 0 and state == "within_tolerance":
-        state = "monitor"
+    state = first_failure_state(
+        (broken >= BROKEN_WIRE_ALERT, "wire_breaks"),
+        (broken > 0 and state == "within_tolerance", "monitor"),
+        ok_state=state,
+    )
     result.update(
         {
             "state": state,

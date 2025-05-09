@@ -24,6 +24,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    state_result,
 )
 
 PROTECTED_SPACES = ("box_girder", "cable_anchorage", "tower_interior", "saddle_chamber")
@@ -218,15 +219,14 @@ def condensation_assessment(
     steel = require_finite_range(steel_temperature_c, "steel_temperature_c", -40.0, 80.0)
     dew = dew_point_c(temperature_c=air_temperature_c, relative_humidity_pct=relative_humidity_pct)
     margin = round(steel - dew, 2)
-    if margin <= 0:
-        state = "condensing"
-    elif margin < 3.0:
-        state = "condensation_risk"
-    else:
-        state = "dry"
-    return {
-        "dew_point_c": dew,
-        "steel_temperature_c": steel,
-        "margin_c": margin,
-        "state": state,
-    }
+    state = first_failure_state(
+        (margin <= 0, "condensing"),
+        (margin < 3.0, "condensation_risk"),
+        ok_state="dry",
+    )
+    return state_result(
+        state,
+        dew_point_c=dew,
+        steel_temperature_c=steel,
+        margin_c=margin,
+    )
