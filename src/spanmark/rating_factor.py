@@ -11,7 +11,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Screening load factors: dead load is known, live load is
 # the uncertain one, so it carries the larger factor.
@@ -55,18 +60,15 @@ def posting_assessment(
     factor = rating_factor(
         capacity_knm=capacity_knm, dead_load_knm=dead_load_knm, live_load_knm=live_load_knm
     )
-    if factor >= 1.0:
-        state = "no_posting"
-        posted = None
-    elif factor > 0:
-        state = "posting_required"
-        posted = round(weight * factor, 2)
-    else:
-        state = "closure_required"
-        posted = 0.0
-    return {
-        "rating_factor": factor,
-        "vehicle_weight_t": weight,
-        "posted_weight_t": posted,
-        "state": state,
-    }
+    state = first_failure_state(
+        (factor >= 1.0, "no_posting"),
+        (factor > 0, "posting_required"),
+        ok_state="closure_required",
+    )
+    posted = None if factor >= 1.0 else round(weight * max(factor, 0.0), 2)
+    return state_result(
+        state,
+        rating_factor=factor,
+        vehicle_weight_t=weight,
+        posted_weight_t=posted,
+    )
