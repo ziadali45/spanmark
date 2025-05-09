@@ -15,7 +15,12 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import require_choice, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_choice,
+    require_finite_range,
+    require_positive,
+)
 
 FENDER_TYPES = ("cone", "cell", "arch", "cylindrical", "pneumatic", "foam_filled")
 # Deflection beyond this share of the rating leaves too little
@@ -151,16 +156,13 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         absorbed = float(row["rated_energy_kj"]) * utilisation**2
         permanent_set = float(row["permanent_set_mm"])
         panel_damage = float(row["panel_damage_pct"])
-        if utilisation > 1.0:
-            state = "over_deflected"
-        elif permanent_set > PERMANENT_SET_ALERT * rated_deflection:
-            state = "permanent_set_alert"
-        elif panel_damage > PANEL_DAMAGE_ALERT_PCT:
-            state = "panel_damage_alert"
-        elif utilisation > HIGH_UTILISATION:
-            state = "high_utilisation"
-        else:
-            state = "sound"
+        state = first_failure_state(
+            (utilisation > 1.0, "over_deflected"),
+            (permanent_set > PERMANENT_SET_ALERT * rated_deflection, "permanent_set_alert"),
+            (panel_damage > PANEL_DAMAGE_ALERT_PCT, "panel_damage_alert"),
+            (utilisation > HIGH_UTILISATION, "high_utilisation"),
+            ok_state="sound",
+        )
     return registers.identity_result(
         row,
         "fender_id",

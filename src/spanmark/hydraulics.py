@@ -15,6 +15,7 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
+    first_failure_state,
     require_below,
     require_finite_range,
     require_positive,
@@ -99,14 +100,12 @@ def freeboard_assessment(
     rise = afflux_m(approach_velocity_m_s, contracted)
     nominal = soffit - flood
     effective = nominal - rise
-    if effective <= 0:
-        state = "deck_submerged"
-    elif effective < MIN_FREEBOARD_M:
-        state = "freeboard_inadequate"
-    elif blockage > BLOCKAGE_ALERT_PCT:
-        state = "blockage_alert"
-    else:
-        state = "clear"
+    state = first_failure_state(
+        (effective <= 0, "deck_submerged"),
+        (effective < MIN_FREEBOARD_M, "freeboard_inadequate"),
+        (blockage > BLOCKAGE_ALERT_PCT, "blockage_alert"),
+        ok_state="clear",
+    )
     return state_result(
         state,
         nominal_freeboard_m=round(nominal, 3),
