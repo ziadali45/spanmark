@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_positive, utilisation_state
+from spanmark.validation import require_positive, state_result, utilisation_state
 
 
 def anchor_bearing_stress_mpa(
@@ -63,8 +63,4 @@ def anchorage_assessment(
     # Local bearing may exceed cylinder strength under
     # confinement; 0.85 of strength screens without it.
     state = utilisation_state(bearing / (0.85 * strength), over_state="bearing_overstressed")
-    return {
-        "bearing_stress_mpa": bearing,
-        "bursting_force_kn": bursting,
-        "state": state,
-    }
+    return state_result(state, bearing_stress_mpa=bearing, bursting_force_kn=bursting)
