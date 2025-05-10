@@ -17,6 +17,7 @@ from typing import Any
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
+    percent_change,
     require_finite_range,
     require_positive,
     state_result,
@@ -110,8 +111,6 @@ def biofouling_assessment(
         fouled_diameter_m=round(fouled_diameter, 3),
         clean_drag_kn=clean_drag,
         fouled_drag_kn=fouled_drag,
-        drag_increase_pct=round(100.0 * (fouled_drag - clean_drag) / clean_drag, 2)
-        if clean_drag
-        else 0.0,
+        drag_increase_pct=round(percent_change(fouled_drag, clean_drag), 2) if clean_drag else 0.0,
         growth_weight_kn=growth_weight_kn,
     )

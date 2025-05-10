@@ -258,6 +258,17 @@ def deviation_state(
     return ok_state
 
 
+def percent_change(value: float, base: float) -> float:
+    """Signed percentage change of a value against its base.
+
+    Tension deviation, prestress loss, estimate variance,
+    and drag increase are the same signed ratio; one
+    definition so the sign convention cannot drift between
+    registers. Callers round and guard a zero base.
+    """
+    return 100.0 * (value - base) / base
+
+
 def cylindrical_area_m2(*, diameter_m: float, length_m: float) -> float:
     """Wall area of a cylinder: pile shaft, anchor bond, borehole.
 

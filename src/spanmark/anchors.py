@@ -18,6 +18,7 @@ from spanmark.store import Store
 from spanmark.validation import (
     cylindrical_area_m2,
     first_failure_state,
+    percent_change,
     require_choice,
     require_finite_range,
     require_positive,
@@ -124,7 +125,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         corrosion = None
     else:
         load = float(lift_off)
-        load_loss_pct = 100.0 * (lock_off - load) / lock_off if lock_off > 0 else 0.0
+        load_loss_pct = -percent_change(load, lock_off) if lock_off > 0 else 0.0
         design_utilisation = load / design if design > 0 else 0.0
         displacement = float(row["head_displacement_mm"])
         corrosion = float(row["corrosion_pct"])

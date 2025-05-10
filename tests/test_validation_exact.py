@@ -7,6 +7,7 @@ from spanmark.validation import (
     add_months,
     parse_cents,
     parse_date,
+    percent_change,
     require_actor,
     require_choice,
     require_code,
@@ -41,6 +42,12 @@ def test_text_code_actor_rules() -> None:
         require_code("BR 001")
     with pytest.raises(ValidationError):
         require_actor("")
+
+
+def test_percent_change_sign_convention() -> None:
+    assert percent_change(110.0, 100.0) == pytest.approx(10.0)
+    assert percent_change(90.0, 100.0) == pytest.approx(-10.0)
+    assert percent_change(100.0, 100.0) == pytest.approx(0.0)
 
 
 def test_numeric_and_choice_rules() -> None:
