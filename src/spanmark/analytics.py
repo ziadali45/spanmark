@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
+from spanmark.validation import percent_change
 
 
 def defect_recurrence(store: Store) -> list[dict[str, Any]]:
@@ -42,9 +43,7 @@ def estimate_accuracy(store: Store) -> dict[str, Any]:
     result: dict[str, Any] = dict(row) if row is not None else {}
     estimated = int(result.get("estimated_cents") or 0)
     actual = int(result.get("actual_cents") or 0)
-    result["variance_pct"] = (
-        round(100.0 * (actual - estimated) / estimated, 2) if estimated else None
-    )
+    result["variance_pct"] = round(percent_change(actual, estimated), 2) if estimated else None
     return result
 
 

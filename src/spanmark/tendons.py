@@ -20,6 +20,7 @@ from spanmark.store import Store
 from spanmark.validation import (
     deviation_state,
     first_failure_state,
+    percent_change,
     require_choice,
     require_finite_range,
     require_int_range,
@@ -158,7 +159,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         # becomes a cascade if nobody is watching the ratio.
         surviving_area = (strands - broken) * float(row["strand_area_mm2"])
         stress_ratio = force * 1000.0 / surviving_area / ultimate if surviving_area else 1.0
-        loss_pct = 100.0 * (jacking - force) / jacking
+        loss_pct = -percent_change(force, jacking)
         surviving_capacity_kn = surviving_area * ultimate / 1000.0
         state = first_failure_state(
             (broken > 0 and stress_ratio > SERVICE_STRESS_LIMIT, "strand_failure_overstressed"),

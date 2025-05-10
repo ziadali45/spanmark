@@ -19,6 +19,7 @@ from spanmark.store import Store
 from spanmark.validation import (
     deviation_state,
     first_failure_state,
+    percent_change,
     require_choice,
     require_finite_range,
     require_int_range,
@@ -111,7 +112,7 @@ def tension_deviation_pct(design_tension_kn: float, measured_tension_kn: float) 
     sign matters because the two directions have different causes
     and different remedies, so it is never folded to an absolute.
     """
-    return round(100.0 * (measured_tension_kn - design_tension_kn) / design_tension_kn, 2)
+    return round(percent_change(measured_tension_kn, design_tension_kn), 2)
 
 
 def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, Any]:
