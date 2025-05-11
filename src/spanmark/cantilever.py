@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Unbalanced moment beyond this share of pier capacity
 # leaves no room for the segment that has not landed yet.
@@ -81,13 +86,13 @@ def cantilever_assessment(
         (total / capacity > UNBALANCE_SHARE_LIMIT, "unbalance_share_high"),
         ok_state="acceptable",
     )
-    return {
-        "unbalanced_moment_knm": unbalance,
-        "wind_moment_knm": wind,
-        "total_moment_knm": round(total, 3),
-        "moment_share": round(total / capacity, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        unbalanced_moment_knm=unbalance,
+        wind_moment_knm=wind,
+        total_moment_knm=round(total, 3),
+        moment_share=round(total / capacity, 4),
+    )
 
 
 def closure_assessment(
@@ -125,4 +130,4 @@ def closure_assessment(
         (movement_mm > 20.0 and jack < 500.0, "thermal_movement_unrestrained"),
         ok_state="acceptable",
     )
-    return {"thermal_movement_mm": round(movement_mm, 4), "state": state}
+    return state_result(state, thermal_movement_mm=round(movement_mm, 4))
