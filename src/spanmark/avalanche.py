@@ -17,6 +17,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    runout_distance_m,
     state_result,
 )
 
@@ -84,7 +85,7 @@ def avalanche_assessment(
         slab_depth_m=slab_depth_m,
         entrainment_share=entrainment_share,
     )
-    runout = RUNOUT_RATIO * drop
+    runout = runout_distance_m(vertical_drop_m=drop, runout_ratio=RUNOUT_RATIO)
     # Deposit spreads over the last tenth of the runout
     # across a nominal 20 m road corridor.
     deposit_depth = volume / max(runout * 0.1 * 20.0, 1.0) if runout > distance else 0.0

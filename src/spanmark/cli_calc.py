@@ -77,6 +77,7 @@ from spanmark import (
     isolation,
     jacking,
     joints,
+    landslide,
     launching,
     liftoff,
     lightning,
@@ -317,6 +318,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("fog", fog.fog_assessment),
     ("avalanche", avalanche.avalanche_assessment),
     ("biofouling", biofouling.biofouling_assessment),
+    ("landslide", landslide.landslide_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

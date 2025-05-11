@@ -269,6 +269,18 @@ def percent_change(value: float, base: float) -> float:
     return 100.0 * (value - base) / base
 
 
+def runout_distance_m(*, vertical_drop_m: float, runout_ratio: float) -> float:
+    """Horizontal reach of a gravity flow from its drop.
+
+    Avalanche snow and landslide debris both state reach as
+    a ratio over vertical drop (the angle of reach); one
+    definition so both screens measure the same geometry.
+    """
+    drop = require_positive(vertical_drop_m, "vertical_drop_m", max_value=5_000.0)
+    ratio = require_positive(runout_ratio, "runout_ratio", max_value=20.0)
+    return drop * ratio
+
+
 def cylindrical_area_m2(*, diameter_m: float, length_m: float) -> float:
     """Wall area of a cylinder: pile shaft, anchor bond, borehole.
 
