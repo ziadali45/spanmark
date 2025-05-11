@@ -108,6 +108,7 @@ from spanmark import (
     shear,
     shuttle,
     signs,
+    sinkhole,
     slab,
     snow,
     spectrum,
@@ -319,6 +320,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("avalanche", avalanche.avalanche_assessment),
     ("biofouling", biofouling.biofouling_assessment),
     ("landslide", landslide.landslide_assessment),
+    ("sinkhole", sinkhole.sinkhole_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
