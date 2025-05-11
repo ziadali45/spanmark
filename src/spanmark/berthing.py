@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Fender deflection beyond this share of rated travel
 # leaves no reserve for the abnormal berthing case.
@@ -72,12 +77,12 @@ def berthing_assessment(
         (deflection / rated > DEFLECTION_SHARE_LIMIT, "deflection_reserve_low"),
         ok_state="acceptable",
     )
-    return {
-        "normal_energy_kj": normal,
-        "design_energy_kj": round(design, 3),
-        "deflection_share": round(deflection / rated, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        normal_energy_kj=normal,
+        design_energy_kj=round(design, 3),
+        deflection_share=round(deflection / rated, 4),
+    )
 
 
 def fender_panel_assessment(
@@ -111,4 +116,4 @@ def fender_panel_assessment(
         (remaining / thickness < 0.5, "panel_section_loss_high"),
         ok_state="acceptable",
     )
-    return {"hull_pressure_kpa": round(pressure, 4), "state": state}
+    return state_result(state, hull_pressure_kpa=round(pressure, 4))
