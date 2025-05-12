@@ -122,6 +122,7 @@ from spanmark import (
     vibration,
     waterproofing,
     weigh_motion,
+    wildfire,
     wildlife,
     wind,
     work_zone,
@@ -321,6 +322,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("biofouling", biofouling.biofouling_assessment),
     ("landslide", landslide.landslide_assessment),
     ("sinkhole", sinkhole.sinkhole_assessment),
+    ("wildfire", wildfire.wildfire_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
