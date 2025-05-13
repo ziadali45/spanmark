@@ -75,7 +75,6 @@ def shuttle_assessment(
         (saturation > 1.0, "demand_exceeds_capacity"),
         (queue_veh > storage, "queue_storage_exceeded"),
         (saturation > SATURATION_LIMIT, "saturation_high"),
-        ok_state="acceptable",
     )
     return state_result(
         state,
@@ -118,7 +117,6 @@ def convoy_assessment(
         (platoon_m > length, "platoon_longer_than_shuttle"),
         (demand > capacity, "demand_exceeds_capacity"),
         (demand / capacity > 0.85, "convoy_saturation_high"),
-        ok_state="acceptable",
     )
     return state_result(
         state,

@@ -59,7 +59,6 @@ def vibration_assessment(
         (ppv > limit, "ppv_limit_exceeded"),
         (monitor > distance_m, "monitor_beyond_receiver"),
         (frequency < 4.0 and ppv > PPV_LIMIT_MM_S / 2.0, "low_frequency_amplification"),
-        ok_state="acceptable",
     )
     return state_result(state, ppv_mm_s=ppv)
 
@@ -90,6 +89,5 @@ def fresh_concrete_assessment(
         (vulnerable and ppv > 5.0, "vibration_during_setting"),
         (age < initial and ppv > 25.0, "vibration_before_set_high"),
         (distance < 5.0 and ppv > 12.5, "source_too_close"),
-        ok_state="acceptable",
     )
     return state_result(state, vulnerable_window=vulnerable)

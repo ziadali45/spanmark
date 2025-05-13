@@ -60,7 +60,6 @@ def wildlife_assessment(
         (dry < 1.0, "no_dry_path"),
         (fence < 0.9, "fencing_incomplete"),
         (cover < 0.3, "entrance_cover_sparse"),
-        ok_state="acceptable",
     )
     return state_result(state, openness_ratio=openness)
 
@@ -95,6 +94,5 @@ def fence_assessment(
         (aperture > max_aperture, "mesh_aperture_too_wide"),
         (buried < 0.3, "burial_depth_insufficient"),
         (completeness < 0.99, "fence_gaps_excessive"),
-        ok_state="acceptable",
     )
     return state_result(state, completeness_share=round(completeness, 4))

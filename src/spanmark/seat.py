@@ -78,7 +78,6 @@ def seat_assessment(
     state = first_failure_state(
         (remaining <= 0.0, "unseating_expected"),
         (remaining < MINIMUM_REMAINING_MM, "remaining_bearing_low"),
-        ok_state="acceptable",
     )
     return {
         "skew_loss_mm": skew,
@@ -116,6 +115,5 @@ def extender_assessment(
         (total < required, "extended_seat_still_short"),
         (impact > anchors, "anchor_capacity_exceeded"),
         (drop > 50.0, "drop_height_excessive"),
-        ok_state="acceptable",
     )
     return {"total_seat_mm": round(total, 4), "impact_load_kn": round(impact, 4), "state": state}
