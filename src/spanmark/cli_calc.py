@@ -52,6 +52,7 @@ from spanmark import (
     elastomeric,
     erosion,
     expansion,
+    expansive_clay,
     falsework,
     fish_passage,
     flexure,
@@ -323,6 +324,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("landslide", landslide.landslide_assessment),
     ("sinkhole", sinkhole.sinkhole_assessment),
     ("wildfire", wildfire.wildfire_assessment),
+    ("expansive-clay", expansive_clay.expansive_clay_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
