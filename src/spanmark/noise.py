@@ -97,7 +97,6 @@ def noise_assessment(
         (barrier_height_m <= sight_height, "barrier_below_sight_line"),
         (gaps > GAP_SHARE_LIMIT, "gap_leakage_high"),
         (achieved < required, "insertion_loss_low"),
-        ok_state="acceptable",
     )
     return {
         "path_difference_m": difference,
@@ -134,6 +133,5 @@ def barrier_wind_assessment(
         (moment > post, "post_moment_exceeded"),
         (wind + vehicle > panel, "panel_pressure_exceeded"),
         (moment / post > 0.85, "post_share_high"),
-        ok_state="acceptable",
     )
     return {"post_moment_knm": round(moment, 4), "state": state}
