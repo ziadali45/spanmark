@@ -78,7 +78,6 @@ def modular_joint_assessment(
         (opening > GAP_OPENING_LIMIT_MM, "gap_opening_excessive"),
         (strain > GLAND_STRAIN_LIMIT, "gland_strain_high"),
         (beam_load > capacity, "centre_beam_overloaded"),
-        ok_state="acceptable",
     )
     return {
         "movement_per_gap_mm": per_gap,
@@ -119,7 +118,6 @@ def plough_assessment(
         (height > 10.0, "beam_proud_of_deck"),
         (trip_force > capacity, "trip_force_exceeds_capacity"),
         (kinetic > capacity * deflection / 1_000.0, "impact_energy_excessive"),
-        ok_state="acceptable",
     )
     return {
         "trip_force_kn": round(trip_force, 4),

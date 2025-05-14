@@ -119,6 +119,7 @@ from spanmark import (
     surge,
     suspension,
     thermal,
+    tsunami,
     utility_pipe,
     vibration,
     waterproofing,
@@ -325,6 +326,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("sinkhole", sinkhole.sinkhole_assessment),
     ("wildfire", wildfire.wildfire_assessment),
     ("expansive-clay", expansive_clay.expansive_clay_assessment),
+    ("tsunami", tsunami.tsunami_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

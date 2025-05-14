@@ -37,7 +37,6 @@ def _drive_state(demand: float, drive: float, *middle: tuple[bool, str]) -> str:
         (demand > drive, "drive_capacity_exceeded"),
         *middle,
         (demand > 0.85 * drive, "drive_margin_low"),
-        ok_state="acceptable",
     )
 
 
@@ -176,7 +175,6 @@ def vertical_lift_assessment(
         (wind > guides, "guide_capacity_exceeded"),
         (imbalance_share > MAXIMUM_LIFT_IMBALANCE_SHARE, "counterweight_imbalance_high"),
         (lift_minutes > 8.0, "lift_too_slow"),
-        ok_state="acceptable",
     )
     return state_result(
         state,
