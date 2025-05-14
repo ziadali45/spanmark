@@ -91,7 +91,6 @@ def pile_test_assessment(
         (at_working / diameter > SETTLEMENT_RATIO_LIMIT, "working_settlement_high"),
         (creep > CREEP_RATE_LIMIT_MM, "creep_rate_high"),
         (residual > 0.5 * at_test, "residual_settlement_high"),
-        ok_state="acceptable",
     )
     return {
         "proof_ratio": round(test / working, 3),
@@ -129,6 +128,5 @@ def integrity_assessment(
         (speed < 0.85 * expected, "wave_speed_low"),
         (change < -0.3 and depth < length, "section_loss_suspected"),
         (change > 0.5, "bulge_suspected"),
-        ok_state="acceptable",
     )
     return {"depth_share": round(depth / length, 4), "state": state}

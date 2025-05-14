@@ -80,7 +80,6 @@ def overlay_assessment(
         (delaminated > 0.1, "delamination_widespread"),
         (demand / pull_off > SHEAR_SHARE_LIMIT, "interface_shear_high"),
         (thickness < MINIMUM_THICKNESS_MM, "overlay_too_thin"),
-        ok_state="acceptable",
     )
     return {
         "shrinkage_shear_mpa": shrinkage,
@@ -118,6 +117,5 @@ def preparation_assessment(
         (roughness < 3.0, "surface_too_smooth"),
         (moisture < 0.5 or moisture > 0.95, "surface_moisture_wrong"),
         (laitance > 0.05, "laitance_remaining"),
-        ok_state="acceptable",
     )
     return {"removal_margin_mm": round(removal - chloride, 4), "state": state}
