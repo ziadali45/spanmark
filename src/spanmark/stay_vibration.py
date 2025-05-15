@@ -79,7 +79,6 @@ def stay_vibration_assessment(
         (amplitude_ratio > AMPLITUDE_RATIO_LIMIT, "amplitude_excessive"),
         (scruton < SCRUTON_LIMIT, "damping_inadequate"),
         (5.0 <= lock_in <= wind, "lock_in_within_service_wind"),
-        ok_state="acceptable",
     )
     return {
         "scruton_number": scruton,
@@ -117,6 +116,5 @@ def damper_assessment(
         (distance / length < 0.02, "damper_too_close_to_anchor"),
         (amplitude > stroke, "damper_stroke_insufficient"),
         (total < required, "damping_still_inadequate"),
-        ok_state="acceptable",
     )
     return {"total_log_decrement": round(total, 4), "state": state}
