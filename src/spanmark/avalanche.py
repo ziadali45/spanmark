@@ -14,6 +14,7 @@ import math
 from typing import Any
 
 from spanmark.validation import (
+    dynamic_pressure_kpa,
     first_failure_state,
     require_finite_range,
     require_positive,
@@ -55,7 +56,7 @@ def powder_pressure_kpa(*, front_speed_m_s: float) -> float:
     and light cladding across the whole deck width.
     """
     speed = require_finite_range(front_speed_m_s, "front_speed_m_s", 0.0, 100.0)
-    return round(0.5 * POWDER_DENSITY_KG_M3 * speed**2 / 1000.0, 3)
+    return round(dynamic_pressure_kpa(density_kg_m3=POWDER_DENSITY_KG_M3, speed_m_s=speed), 3)
 
 
 def avalanche_assessment(

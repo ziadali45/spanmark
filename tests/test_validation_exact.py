@@ -5,6 +5,7 @@ import pytest
 from spanmark.errors import ValidationError
 from spanmark.validation import (
     add_months,
+    dynamic_pressure_kpa,
     parse_cents,
     parse_date,
     percent_change,
@@ -42,6 +43,13 @@ def test_text_code_actor_rules() -> None:
         require_code("BR 001")
     with pytest.raises(ValidationError):
         require_actor("")
+
+
+def test_dynamic_pressure_arithmetic() -> None:
+    assert dynamic_pressure_kpa(density_kg_m3=1000.0, speed_m_s=10.0) == pytest.approx(50.0)
+    assert dynamic_pressure_kpa(
+        density_kg_m3=1025.0, speed_m_s=6.0, coefficient=2.0
+    ) == pytest.approx(36.9)
 
 
 def test_percent_change_sign_convention() -> None:

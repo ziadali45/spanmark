@@ -16,6 +16,7 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
+    dynamic_pressure_kpa,
     first_failure_state,
     require_finite_range,
     require_positive,
@@ -50,8 +51,12 @@ def deck_load_kn_per_m(*, flow_depth_m: float, flow_speed_m_s: float) -> float:
     """
     depth = require_finite_range(flow_depth_m, "flow_depth_m", 0.0, 50.0)
     speed = require_finite_range(flow_speed_m_s, "flow_speed_m_s", 0.0, 30.0)
-    pressure_pa = 0.5 * SEAWATER_DENSITY_KG_M3 * DECK_DRAG_COEFFICIENT * speed**2
-    return round(pressure_pa * depth / 1000.0, 2)
+    pressure = dynamic_pressure_kpa(
+        density_kg_m3=SEAWATER_DENSITY_KG_M3,
+        speed_m_s=speed,
+        coefficient=DECK_DRAG_COEFFICIENT,
+    )
+    return round(pressure * depth, 2)
 
 
 def tsunami_assessment(
