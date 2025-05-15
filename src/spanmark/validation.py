@@ -269,6 +269,19 @@ def percent_change(value: float, base: float) -> float:
     return 100.0 * (value - base) / base
 
 
+def dynamic_pressure_kpa(
+    *, density_kg_m3: float, speed_m_s: float, coefficient: float = 1.0
+) -> float:
+    """Dynamic pressure of a moving fluid, kilopascals.
+
+    Powder snow, debris flow, tsunami water, and river
+    current all load a face with half density times speed
+    squared; one definition so the drag coefficient is the
+    only thing each screen states for itself.
+    """
+    return 0.5 * density_kg_m3 * coefficient * speed_m_s**2 / 1000.0
+
+
 def runout_distance_m(*, vertical_drop_m: float, runout_ratio: float) -> float:
     """Horizontal reach of a gravity flow from its drop.
 

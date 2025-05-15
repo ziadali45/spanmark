@@ -16,6 +16,7 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
+    dynamic_pressure_kpa,
     first_failure_state,
     percent_change,
     require_finite_range,
@@ -56,8 +57,12 @@ def pier_drag_kn(
     diameter = require_positive(pier_diameter_m, "pier_diameter_m", max_value=100.0)
     depth = require_positive(submerged_depth_m, "submerged_depth_m", max_value=500.0)
     speed = require_finite_range(current_speed_m_s, "current_speed_m_s", 0.0, 20.0)
-    pressure = 0.5 * SEAWATER_DENSITY_KG_M3 * speed**2
-    return round(pressure * PIER_DRAG_COEFFICIENT * diameter * depth / 1000.0, 2)
+    pressure = dynamic_pressure_kpa(
+        density_kg_m3=SEAWATER_DENSITY_KG_M3,
+        speed_m_s=speed,
+        coefficient=PIER_DRAG_COEFFICIENT,
+    )
+    return round(pressure * diameter * depth, 2)
 
 
 def biofouling_assessment(

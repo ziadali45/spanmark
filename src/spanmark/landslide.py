@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    dynamic_pressure_kpa,
     first_failure_state,
     require_finite_range,
     require_positive,
@@ -39,7 +40,7 @@ def impact_pressure_kpa(*, flow_speed_m_s: float) -> float:
     structural load; speed squared does the rest.
     """
     speed = require_finite_range(flow_speed_m_s, "flow_speed_m_s", 0.0, 60.0)
-    return round(0.5 * DEBRIS_DENSITY_KG_M3 * speed**2 / 1000.0, 2)
+    return round(dynamic_pressure_kpa(density_kg_m3=DEBRIS_DENSITY_KG_M3, speed_m_s=speed), 2)
 
 
 def landslide_assessment(
