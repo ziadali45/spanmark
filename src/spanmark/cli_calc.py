@@ -69,6 +69,7 @@ from spanmark import (
     grout,
     guide,
     gusset,
+    hail,
     hanger,
     hydraulics,
     ice,
@@ -327,6 +328,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("wildfire", wildfire.wildfire_assessment),
     ("expansive-clay", expansive_clay.expansive_clay_assessment),
     ("tsunami", tsunami.tsunami_assessment),
+    ("hail", hail.hail_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
