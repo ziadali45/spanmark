@@ -72,6 +72,5 @@ def anode_assessment(
         (installed < required, "anode_mass_insufficient"),
         (total_output < current_demand_a, "current_output_insufficient"),
         (utilisation > UTILISATION_LIMIT, "utilisation_assumed_high"),
-        ok_state="acceptable",
     )
     return state_result(state, required_mass_kg=required, total_output_a=round(total_output, 4))

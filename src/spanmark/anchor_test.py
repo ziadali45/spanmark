@@ -76,7 +76,6 @@ def anchor_test_assessment(
         (stress > ultimate, "bond_stress_exceeded"),
         (creep > CREEP_LIMIT_MM, "creep_rate_high"),
         (displacement < 0.8 * extension, "load_not_reaching_bond"),
-        ok_state="acceptable",
     )
     return state_result(
         state,

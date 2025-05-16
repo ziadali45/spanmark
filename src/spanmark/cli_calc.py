@@ -47,6 +47,7 @@ from spanmark import (
     drainage,
     drivability,
     durability,
+    dust,
     earthing,
     earthworks,
     elastomeric,
@@ -329,6 +330,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("expansive-clay", expansive_clay.expansive_clay_assessment),
     ("tsunami", tsunami.tsunami_assessment),
     ("hail", hail.hail_assessment),
+    ("dust", dust.dust_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
