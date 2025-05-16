@@ -75,7 +75,6 @@ def berthing_assessment(
         (design > capacity, "fender_energy_exceeded"),
         (reaction > pier, "pier_reaction_exceeded"),
         (deflection / rated > DEFLECTION_SHARE_LIMIT, "deflection_reserve_low"),
-        ok_state="acceptable",
     )
     return state_result(
         state,
