@@ -74,6 +74,7 @@ from spanmark import (
     hanger,
     hydraulics,
     ice,
+    ice_jam,
     icing,
     inlet,
     integral,
@@ -331,6 +332,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("tsunami", tsunami.tsunami_assessment),
     ("hail", hail.hail_assessment),
     ("dust", dust.dust_assessment),
+    ("ice-jam", ice_jam.ice_jam_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

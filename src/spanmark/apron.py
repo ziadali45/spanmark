@@ -54,7 +54,6 @@ def apron_assessment(
         (provided < required, "apron_volume_insufficient"),
         (stone < required_stone, "stone_size_insufficient"),
         (width < scour_depth_m * LAUNCH_SLOPE, "apron_width_insufficient"),
-        ok_state="acceptable",
     )
     return state_result(state, required_volume_m3_per_m=required)
 
@@ -85,7 +84,6 @@ def filter_layer_assessment(
         (retention > 5.0, "filter_retention_failed"),
         (permeability < 4.0, "filter_permeability_low"),
         (thickness < size, "filter_thickness_insufficient"),
-        ok_state="acceptable",
     )
     return state_result(
         state,
