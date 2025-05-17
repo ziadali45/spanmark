@@ -56,6 +56,5 @@ def crane_tie_assessment(
         (force > capacity, "anchor_capacity_exceeded"),
         (free > limit, "free_height_exceeded"),
         (force / capacity > TIE_SHARE_LIMIT, "tie_force_share_high"),
-        ok_state="acceptable",
     )
     return {"tie_force_kn": force, "state": state}

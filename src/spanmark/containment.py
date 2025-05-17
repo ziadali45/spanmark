@@ -55,7 +55,6 @@ def containment_assessment(
         (wind_load > ties, "tie_capacity_exceeded"),
         (capture < CAPTURE_SHARE_MIN, "capture_rate_low"),
         (air_changes < 4.0, "air_changes_insufficient"),
-        ok_state="acceptable",
     )
     return {
         "wind_pressure_kpa": pressure,
