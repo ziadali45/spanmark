@@ -20,6 +20,7 @@ from spanmark import (
     approach_slab,
     apron,
     arch,
+    ashfall,
     avalanche,
     barriers,
     bearings,
@@ -335,6 +336,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("dust", dust.dust_assessment),
     ("ice-jam", ice_jam.ice_jam_assessment),
     ("termite", termite.termite_assessment),
+    ("ashfall", ashfall.ashfall_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

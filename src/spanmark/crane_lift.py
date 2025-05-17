@@ -67,7 +67,6 @@ def crane_lift_assessment(
         (wind > limit, "wind_above_limit"),
         (utilisation > CHART_UTILISATION_LIMIT, "chart_utilisation_high"),
         (pressure > deck, "deck_pressure_exceeded"),
-        ok_state="acceptable",
     )
     return {
         "worst_outrigger_kn": reaction,
