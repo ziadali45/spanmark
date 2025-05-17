@@ -89,7 +89,6 @@ def cofferdam_assessment(
         (piping_factor < PIPING_FACTOR_LIMIT, "piping_risk"),
         (inflow > pumps, "pump_capacity_exceeded"),
         (embedment < depth / 2.0, "toe_embedment_low"),
-        ok_state="acceptable",
     )
     return {
         "critical_gradient": critical,

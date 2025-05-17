@@ -84,7 +84,6 @@ def cantilever_assessment(
         (total > capacity, "pier_moment_exceeded"),
         (deflection > tolerance, "closure_mismatch"),
         (total / capacity > UNBALANCE_SHARE_LIMIT, "unbalance_share_high"),
-        ok_state="acceptable",
     )
     return state_result(
         state,

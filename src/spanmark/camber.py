@@ -107,7 +107,6 @@ def camber_assessment(
         (long_term < 0.0, "net_sag_long_term"),
         (long_term / span_mm > CAMBER_RATIO_LIMIT, "camber_excessive"),
         (abs(long_term - adjacent) > DIFFERENTIAL_LIMIT_MM, "differential_camber_high"),
-        ok_state="acceptable",
     )
     return state_result(
         state,
