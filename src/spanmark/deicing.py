@@ -69,7 +69,6 @@ def deicing_assessment(
         (freezing > temperature, "brine_refreezes"),
         (required > stock, "salt_stock_insufficient"),
         (spread_rate_g_m2 > SPREAD_RATE_LIMIT_G_M2, "spread_rate_excessive"),
-        ok_state="acceptable",
     )
     return {
         "freezing_point_c": freezing,

@@ -78,7 +78,6 @@ def downdrag_assessment(
         (total > capacity, "pile_overloaded_with_drag"),
         (drag / working > DRAG_SHARE_LIMIT, "drag_share_high"),
         (settling_depth_m >= pile_length_m, "no_bearing_layer_reached"),
-        ok_state="acceptable",
     )
     return {
         "drag_load_kn": drag,

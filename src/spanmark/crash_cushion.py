@@ -68,7 +68,6 @@ def crash_cushion_assessment(
         (backup < hazard, "hazard_wider_than_backup"),
         (deceleration > DECELERATION_LIMIT_G, "deceleration_high"),
         (redirect < 1.0, "not_redirective"),
-        ok_state="acceptable",
     )
     return {
         "kinetic_energy_kj": energy,
