@@ -58,6 +58,5 @@ def drivability_assessment(
         (stress > limit, "driving_stress_exceeded"),
         (blows > REFUSAL_BLOWS_PER_M, "practical_refusal"),
         (driven < length, "pile_not_at_depth"),
-        ok_state="acceptable",
     )
     return {"blow_count_per_m": blows, "state": state}
