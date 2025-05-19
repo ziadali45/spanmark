@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from spanmark import (
+    algae,
     anchor_test,
     anchorage,
     anode,
@@ -339,6 +340,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("termite", termite.termite_assessment),
     ("ashfall", ashfall.ashfall_assessment),
     ("bank-migration", bank_migration.bank_migration_assessment),
+    ("algae", algae.algae_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

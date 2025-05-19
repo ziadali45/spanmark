@@ -68,7 +68,6 @@ def earthing_assessment(
         (touch > TOUCH_VOLTAGE_LIMIT_V, "touch_voltage_exceeded"),
         (resistance > 10.0, "earth_resistance_high"),
         (density > 0.01, "stray_current_density_high"),
-        ok_state="acceptable",
     )
     return {
         "earth_resistance_ohm": resistance,

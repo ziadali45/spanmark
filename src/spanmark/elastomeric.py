@@ -86,7 +86,6 @@ def elastomeric_assessment(
         (strain > SHEAR_STRAIN_LIMIT, "shear_strain_excessive"),
         (stress > COMPRESSIVE_STRESS_LIMIT_MPA, "compressive_stress_high"),
         (force > friction_capacity, "slip_risk"),
-        ok_state="acceptable",
     )
     return {
         "shape_factor": shape_factor(length_mm=plan_length, width_mm=plan_width, layer_mm=layer_mm),
