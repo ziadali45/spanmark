@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_concrete_strength_mpa,
     require_finite_range,
     require_positive,
     state_result,
@@ -28,7 +29,7 @@ def squash_load_kn(
 ) -> float:
     """Axial capacity of a short column, kN."""
     concrete = require_positive(concrete_area_mm2, "concrete_area_mm2", max_value=100_000_000.0)
-    strength = require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+    strength = require_concrete_strength_mpa(concrete_strength_mpa)
     steel = require_finite_range(steel_area_mm2, "steel_area_mm2", 0.0, 1_000_000.0)
     yield_mpa = require_positive(steel_yield_mpa, "steel_yield_mpa", max_value=1_000.0)
     return round((0.85 * strength * concrete + yield_mpa * steel) / 1000.0, 2)
