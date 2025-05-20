@@ -99,6 +99,21 @@ def require_positive(value: float, field: str, *, max_value: float = 1_000_000.0
     return number
 
 
+def require_span_m(span_m: float) -> float:
+    """A bridge span in metres, bounded once for every screen."""
+    return require_positive(span_m, "span_m", max_value=2_000.0)
+
+
+def require_concrete_strength_mpa(concrete_strength_mpa: float) -> float:
+    """Concrete strength in MPa, bounded once for every screen."""
+    return require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+
+
+def require_deck_area_m2(deck_area_m2: float) -> float:
+    """Deck area in square metres, bounded once for every screen."""
+    return require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
+
+
 def parse_date(value: str, field: str) -> date:
     try:
         return date.fromisoformat(value.strip())
