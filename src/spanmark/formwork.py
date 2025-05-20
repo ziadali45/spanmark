@@ -69,7 +69,6 @@ def formwork_assessment(
         (load > capacity, "tie_capacity_exceeded"),
         (deflection > limit, "face_deflection_excessive"),
         (load / capacity > TIE_SHARE_LIMIT, "tie_load_high"),
-        ok_state="acceptable",
     )
     return {
         "fluid_depth_m": round(fluid_depth, 4),

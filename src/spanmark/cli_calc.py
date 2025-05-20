@@ -108,6 +108,7 @@ from spanmark import (
     retaining,
     riprap,
     rockfall,
+    root_intrusion,
     rope_access,
     saddle,
     scour,
@@ -341,6 +342,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("ashfall", ashfall.ashfall_assessment),
     ("bank-migration", bank_migration.bank_migration_assessment),
     ("algae", algae.algae_assessment),
+    ("root-intrusion", root_intrusion.root_intrusion_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

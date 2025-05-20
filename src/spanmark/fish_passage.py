@@ -60,7 +60,6 @@ def fish_passage_assessment(
         (velocity > swim, "velocity_barrier"),
         (depth_m < minimum, "depth_insufficient"),
         (spacing > length, "no_resting_pools"),
-        ok_state="acceptable",
     )
     return {
         "barrel_velocity_m_s": velocity,
