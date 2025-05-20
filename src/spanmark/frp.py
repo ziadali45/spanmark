@@ -13,7 +13,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_concrete_strength_mpa,
+    require_finite_range,
+    require_positive,
+)
 
 # Substrate pull-off strength below this, failure runs
 # through weak surface concrete whatever the adhesive does.
@@ -29,7 +34,7 @@ def debonding_strain(
     interface fracture energy is fixed by the concrete,
     so axial rigidity spends it sooner.
     """
-    strength = require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+    strength = require_concrete_strength_mpa(concrete_strength_mpa)
     modulus = require_positive(fibre_modulus_gpa, "fibre_modulus_gpa", max_value=1_000.0)
     thickness = require_positive(fibre_thickness_mm, "fibre_thickness_mm", max_value=10.0)
     return round(0.41 * math.sqrt(strength / (modulus * 1_000.0 * thickness)), 6)
@@ -46,7 +51,7 @@ def effective_bond_length_mm(
     """
     modulus = require_positive(fibre_modulus_gpa, "fibre_modulus_gpa", max_value=1_000.0)
     thickness = require_positive(fibre_thickness_mm, "fibre_thickness_mm", max_value=10.0)
-    strength = require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+    strength = require_concrete_strength_mpa(concrete_strength_mpa)
     return round(math.sqrt(modulus * 1_000.0 * thickness / math.sqrt(strength)), 2)
 
 

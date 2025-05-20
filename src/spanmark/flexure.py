@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_concrete_strength_mpa,
     require_finite_range,
     require_positive,
     state_result,
@@ -32,7 +33,7 @@ def moment_capacity_knm(
     yield_mpa = require_positive(steel_yield_mpa, "steel_yield_mpa", max_value=1_000.0)
     depth = require_positive(effective_depth_mm, "effective_depth_mm", max_value=10_000.0)
     width = require_positive(width_mm, "width_mm", max_value=10_000.0)
-    strength = require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+    strength = require_concrete_strength_mpa(concrete_strength_mpa)
     tension_n = area * yield_mpa
     block_depth = tension_n / (0.85 * strength * width)
     lever = depth - block_depth / 2.0

@@ -10,7 +10,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_positive, state_result, utilisation_state
+from spanmark.validation import (
+    require_concrete_strength_mpa,
+    require_positive,
+    state_result,
+    utilisation_state,
+)
 
 
 def anchor_bearing_stress_mpa(
@@ -51,7 +56,7 @@ def anchorage_assessment(
     concrete_strength_mpa: float,
 ) -> dict[str, Any]:
     """Screen bearing stress and bursting at one anchorage."""
-    strength = require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+    strength = require_concrete_strength_mpa(concrete_strength_mpa)
     bearing = anchor_bearing_stress_mpa(
         cable_force_kn=cable_force_kn, plate_area_mm2=plate_area_mm2
     )

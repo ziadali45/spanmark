@@ -15,6 +15,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_deck_area_m2,
     require_finite_range,
     require_positive,
     state_result,
@@ -56,7 +57,7 @@ def deposited_kg(
     concentration = require_positive(concentration_mg_m3, "concentration_mg_m3", max_value=1_000.0)
     settling = require_finite_range(settling_m_s, "settling_m_s", 0.0, 1.0)
     duration = require_positive(duration_h, "duration_h", max_value=168.0)
-    area = require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
+    area = require_deck_area_m2(deck_area_m2)
     flux_mg_m2_s = concentration * settling
     return round(flux_mg_m2_s * duration * 3_600.0 * area / 1_000_000.0, 2)
 
@@ -81,7 +82,7 @@ def dust_assessment(
         duration_h=duration_h,
         deck_area_m2=deck_area_m2,
     )
-    area = require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
+    area = require_deck_area_m2(deck_area_m2)
     deposit_g_m2 = round(load * 1_000.0 / area, 2)
     state = first_failure_state(
         (sight < STOP_VISIBILITY_M, "close_to_traffic"),

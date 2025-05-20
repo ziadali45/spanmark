@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_concrete_strength_mpa,
     require_finite_range,
     require_positive,
     state_result,
@@ -28,7 +29,7 @@ def concrete_shear_capacity_kn(
     """Concrete shear contribution without links, kN."""
     width = require_positive(width_mm, "width_mm", max_value=5_000.0)
     depth = require_positive(effective_depth_mm, "effective_depth_mm", max_value=10_000.0)
-    strength = require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+    strength = require_concrete_strength_mpa(concrete_strength_mpa)
     stress = 0.18 * float(strength) ** (1.0 / 3.0)
     return round(float(stress * width * depth / 1000.0), 2)
 
@@ -98,7 +99,7 @@ def torsion_assessment(
     torque = require_finite_range(torque_knm, "torque_knm", 0.0, 100_000.0)
     width = require_positive(section_width_mm, "section_width_mm", max_value=5_000.0)
     depth = require_positive(section_depth_mm, "section_depth_mm", max_value=10_000.0)
-    strength = require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+    strength = require_concrete_strength_mpa(concrete_strength_mpa)
     tensile = 0.3 * float(strength) ** (2.0 / 3.0)
     cracking = round(float(tensile * width**2 * depth / 3.0 / 1_000_000.0), 2)
     state = first_failure_state(
