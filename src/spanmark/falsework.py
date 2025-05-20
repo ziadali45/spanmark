@@ -86,7 +86,6 @@ def falsework_assessment(
         (worst > governing, "leg_overloaded"),
         (slenderness > SLENDERNESS_LIMIT, "leg_too_slender"),
         (pressure > BEARING_PRESSURE_LIMIT_KPA, "foundation_pressure_high"),
-        ok_state="acceptable",
     )
     return {
         "worst_leg_load_kn": worst,
