@@ -80,7 +80,6 @@ def frp_assessment(
         (strain > debond, "debonding_strain_exceeded"),
         (anchorage < bond_length, "anchorage_length_low"),
         (pull_off < PULL_OFF_LIMIT_MPA, "substrate_pull_off_low"),
-        ok_state="acceptable",
     )
     return {
         "debonding_strain": debond,
@@ -118,6 +117,5 @@ def fire_assessment(
         (margin < 20.0, "glass_transition_margin_low"),
         (rating < duration, "fire_protection_insufficient"),
         (uv > 0.5 and thickness < 5.0, "uv_protection_insufficient"),
-        ok_state="acceptable",
     )
     return {"temperature_margin_c": round(margin, 4), "state": state}

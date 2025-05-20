@@ -64,7 +64,6 @@ def gabion_assessment(
         (sliding < SLIDING_FACTOR_MIN, "sliding_factor_low"),
         (overturning < OVERTURNING_FACTOR_MIN, "overturning_factor_low"),
         (pressure > bearing, "bearing_pressure_exceeded"),
-        ok_state="acceptable",
     )
     return {
         "wall_weight_kn_per_m": weight,
