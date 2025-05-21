@@ -90,7 +90,6 @@ def inlet_assessment(
         (spread > lane, "spread_into_lane"),
         (intercepted / arriving < INTERCEPTION_LIMIT, "interception_low"),
         (carryover > 0.0, "carryover_flow"),
-        ok_state="acceptable",
     )
     return state_result(
         state,
@@ -129,6 +128,5 @@ def clogging_assessment(
         (ponding > kerb, "ponding_overtops_kerb"),
         (effective < arriving, "clogged_capacity_insufficient"),
         (interval > 12.0 and blockage > 0.3, "cleaning_interval_excessive"),
-        ok_state="acceptable",
     )
     return state_result(state, effective_capacity_l_s=round(effective, 4))
