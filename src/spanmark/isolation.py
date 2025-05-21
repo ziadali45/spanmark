@@ -80,7 +80,6 @@ def isolation_assessment(
         (displacement_mm > capacity, "bearing_displacement_exceeded"),
         (displacement_mm > moat, "moat_clearance_insufficient"),
         (damping_ratio > DAMPING_LIMIT, "damping_claim_excessive"),
-        ok_state="acceptable",
     )
     return state_result(
         state,
@@ -117,7 +116,6 @@ def recentering_assessment(
         (strength / weight > 0.15, "characteristic_strength_high"),
         (ratio < 1.0, "recentering_insufficient"),
         (residual > limit, "residual_displacement_excessive"),
-        ok_state="acceptable",
     )
     return state_result(
         state,

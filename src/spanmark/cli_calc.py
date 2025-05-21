@@ -30,6 +30,7 @@ from spanmark import (
     biofouling,
     camber,
     cantilever,
+    carbonation,
     cofferdam,
     collision,
     column,
@@ -347,6 +348,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("root-intrusion", root_intrusion.root_intrusion_assessment),
     ("sand-drift", sand_drift.sand_drift_assessment),
     ("nesting", nesting.nesting_assessment),
+    ("carbonation", carbonation.carbonation_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

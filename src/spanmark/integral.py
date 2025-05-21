@@ -89,7 +89,6 @@ def integral_assessment(
         (movement > MOVEMENT_LIMIT_MM, "movement_excessive"),
         (pressure > capacity, "passive_pressure_exceeded"),
         (pile_strain > 0.002, "pile_bending_yield"),
-        ok_state="acceptable",
     )
     return state_result(
         state,
@@ -126,6 +125,5 @@ def ratcheting_soil_assessment(
         (void > limit, "void_settlement_excessive"),
         (accumulated > slab * 100.0, "ratcheting_accumulation_high"),
         (share > 0.5, "densification_share_high"),
-        ok_state="acceptable",
     )
     return state_result(state, accumulated_movement_mm=round(accumulated, 4))
