@@ -72,6 +72,7 @@ from spanmark import (
     geotextile,
     groundwater,
     grout,
+    guano,
     guide,
     gusset,
     hail,
@@ -349,6 +350,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("sand-drift", sand_drift.sand_drift_assessment),
     ("nesting", nesting.nesting_assessment),
     ("carbonation", carbonation.carbonation_assessment),
+    ("guano", guano.guano_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

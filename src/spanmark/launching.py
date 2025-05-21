@@ -82,7 +82,6 @@ def launching_assessment(
         (moment > moment_capacity, "nose_moment_exceeded"),
         (friction_coefficient > FRICTION_LIMIT, "sliding_friction_high"),
         (pressure > BEARING_PRESSURE_LIMIT_MPA, "temporary_bearing_pressure_high"),
-        ok_state="acceptable",
     )
     return {
         "launch_force_kn": push,
@@ -118,6 +117,5 @@ def lateral_guide_assessment(
         (wind > capacity, "guide_capacity_exceeded"),
         (offset > tolerance, "lateral_offset_excessive"),
         (drift_mm > tolerance, "skew_drift_excessive"),
-        ok_state="acceptable",
     )
     return {"skew_drift_mm": round(drift_mm, 4), "state": state}
