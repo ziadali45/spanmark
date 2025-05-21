@@ -15,6 +15,7 @@ from spanmark.validation import (
     first_failure_state,
     require_concrete_strength_mpa,
     require_finite_range,
+    require_modulus_gpa,
     require_positive,
     state_result,
 )
@@ -94,7 +95,7 @@ def euler_buckling_load_kn(
     effective_length_m: float,
 ) -> float:
     """Elastic buckling load of a pin-ended column, kN."""
-    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+    modulus = require_modulus_gpa(modulus_gpa)
     inertia = require_positive(second_moment_m4, "second_moment_m4", max_value=10_000.0)
     length = require_positive(effective_length_m, "effective_length_m", max_value=500.0)
     return round(math.pi**2 * modulus * 1_000_000.0 * inertia / length**2, 2)
