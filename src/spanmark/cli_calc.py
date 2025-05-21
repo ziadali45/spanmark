@@ -92,6 +92,7 @@ from spanmark import (
     modular_joint,
     movable,
     navigation,
+    nesting,
     noise,
     overlay,
     parapet,
@@ -345,6 +346,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("algae", algae.algae_assessment),
     ("root-intrusion", root_intrusion.root_intrusion_assessment),
     ("sand-drift", sand_drift.sand_drift_assessment),
+    ("nesting", nesting.nesting_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

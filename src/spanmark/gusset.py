@@ -76,7 +76,6 @@ def gusset_assessment(
         (stress > yield_strength, "whitmore_yielding"),
         (stress > buckling, "strip_buckling"),
         (thickness / original < THICKNESS_SHARE_LIMIT, "section_loss_high"),
-        ok_state="acceptable",
     )
     return state_result(
         state,
@@ -115,6 +114,5 @@ def block_shear_assessment(
         (applied > capacity, "block_shear_capacity_exceeded"),
         (edge < 1.5 * bolt, "edge_distance_insufficient"),
         (applied / capacity > 0.85, "block_shear_share_high"),
-        ok_state="acceptable",
     )
     return state_result(state, block_shear_capacity_kn=round(capacity, 4))

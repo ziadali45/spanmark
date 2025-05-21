@@ -61,7 +61,6 @@ def guide_assessment(
         (force > capacity, "guide_capacity_exceeded"),
         (thermal > anchor, "anchor_capacity_exceeded"),
         (gap > GAP_LIMIT_MM, "guide_gap_excessive"),
-        ok_state="acceptable",
     )
     return state_result(state, guide_force_kn=force)
 
@@ -96,7 +95,6 @@ def seismic_stop_assessment(
         (gap < thermal, "stop_gap_below_thermal"),
         (seismic_force > capacity, "stop_capacity_exceeded"),
         (impact > capacity, "bumper_impact_exceeded"),
-        ok_state="acceptable",
     )
     return state_result(
         state,

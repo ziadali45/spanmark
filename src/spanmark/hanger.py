@@ -69,7 +69,6 @@ def hanger_assessment(
         (temporary_share * hanger_load_kn > temporary, "temporary_capacity_exceeded"),
         (lift > limit, "deck_lift_excessive"),
         (neighbour_total / capacity > NEIGHBOUR_SHARE_LIMIT, "neighbour_share_high"),
-        ok_state="acceptable",
     )
     return {
         "transferred_load_kn": transferred,
