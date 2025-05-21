@@ -82,7 +82,6 @@ def jacking_assessment(
         (worst > capacity, "jack_overloaded"),
         (differential > DIFFERENTIAL_LIFT_LIMIT_MM, "lift_out_of_sync"),
         (pressure > SUPPORT_PRESSURE_LIMIT_MPA, "support_pressure_high"),
-        ok_state="acceptable",
     )
     return {
         "worst_jack_load_kn": worst,
