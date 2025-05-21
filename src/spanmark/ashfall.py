@@ -16,6 +16,7 @@ from typing import Any
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
+    require_deck_area_m2,
     require_finite_range,
     require_positive,
     state_result,
@@ -54,7 +55,7 @@ def removal_volume_m3(*, depth_mm: float, deck_area_m2: float, bulking: float = 
     bulking share and strands the last loads on deck.
     """
     depth = require_finite_range(depth_mm, "depth_mm", 0.0, 1_000.0)
-    area = require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
+    area = require_deck_area_m2(deck_area_m2)
     factor = require_finite_range(bulking, "bulking", 1.0, 2.0)
     return round(depth / 1_000.0 * area * factor, 2)
 

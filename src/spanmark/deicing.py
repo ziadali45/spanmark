@@ -16,6 +16,7 @@ from typing import Any
 from spanmark.validation import (
     first_failure_state,
     require_count,
+    require_deck_area_m2,
     require_finite_range,
     require_positive,
 )
@@ -40,7 +41,7 @@ def freezing_point_c(*, salt_g_m2: float, water_film_mm: float) -> float:
 
 def salt_required_kg(*, deck_area_m2: float, spread_rate_g_m2: float, passes: int) -> float:
     """Salt tonnage for a treatment run over the deck."""
-    area = require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
+    area = require_deck_area_m2(deck_area_m2)
     rate = require_positive(spread_rate_g_m2, "spread_rate_g_m2", max_value=200.0)
     runs = require_count(passes, "passes", max_count=100)
     return round(area * rate * runs / 1_000.0, 3)

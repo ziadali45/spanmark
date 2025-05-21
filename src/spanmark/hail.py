@@ -15,6 +15,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_deck_area_m2,
     require_finite_range,
     require_positive,
     state_result,
@@ -64,7 +65,7 @@ def hail_assessment(
     inspection after the storm should expect to find.
     """
     density = require_finite_range(stones_per_m2, "stones_per_m2", 0.0, 100_000.0)
-    area = require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
+    area = require_deck_area_m2(deck_area_m2)
     duration = require_positive(storm_duration_min, "storm_duration_min", max_value=600.0)
     energy = stone_energy_j(stone_diameter_mm=stone_diameter_mm)
     total_stones = round(density * area)
