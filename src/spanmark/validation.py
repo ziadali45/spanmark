@@ -114,6 +114,11 @@ def require_deck_area_m2(deck_area_m2: float) -> float:
     return require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
 
 
+def require_modulus_gpa(modulus_gpa: float) -> float:
+    """Elastic modulus in GPa, bounded once for every screen."""
+    return require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+
+
 def parse_date(value: str, field: str) -> date:
     try:
         return date.fromisoformat(value.strip())

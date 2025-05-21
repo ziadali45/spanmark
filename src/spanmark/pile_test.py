@@ -13,7 +13,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_modulus_gpa,
+    require_positive,
+)
 
 # Settlement at working load beyond this share of pile
 # diameter means serviceability, not capacity, governs.
@@ -50,7 +55,7 @@ def elastic_shortening_mm(
     load = require_positive(load_kn, "load_kn", max_value=200_000.0)
     length = require_positive(length_m, "length_m", max_value=200.0)
     area = require_positive(area_mm2, "area_mm2", max_value=10_000_000.0)
-    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+    modulus = require_modulus_gpa(modulus_gpa)
     return round(load * 1_000.0 * length * 1_000.0 / (area * modulus * 1_000.0), 4)
 
 

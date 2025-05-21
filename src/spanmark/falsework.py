@@ -14,6 +14,7 @@ from spanmark.validation import (
     first_failure_state,
     require_count,
     require_finite_range,
+    require_modulus_gpa,
     require_positive,
 )
 
@@ -42,7 +43,7 @@ def euler_capacity_kn(
     actually built, not the drawing's brace spacing: a
     missing brace doubles it and quarters the capacity.
     """
-    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+    modulus = require_modulus_gpa(modulus_gpa)
     inertia = require_positive(inertia_mm4, "inertia_mm4", max_value=1_000_000_000.0)
     length = require_positive(effective_length_mm, "effective_length_mm", max_value=50_000.0)
     return round(math.pi**2 * modulus * 1_000.0 * inertia / length**2 / 1_000.0, 3)
