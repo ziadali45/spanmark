@@ -91,6 +91,5 @@ def blast_vent_assessment(
         (release > capacity, "panel_stronger_than_structure"),
         (vent_ratio < ratio, "vent_area_insufficient"),
         (clear < 1.0, "vent_discharge_obstructed"),
-        ok_state="acceptable",
     )
     return {"vent_ratio": round(vent_ratio, 4), "state": state}

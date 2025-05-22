@@ -126,6 +126,5 @@ def dewatering_assessment(
         (inflow > pumps, "pump_capacity_exceeded"),
         (standby < inflow, "standby_capacity_insufficient"),
         (hours_to_overtop < response, "flood_outruns_response"),
-        ok_state="acceptable",
     )
     return {"hours_to_overtop": round(hours_to_overtop, 4), "state": state}

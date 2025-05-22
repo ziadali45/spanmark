@@ -127,6 +127,5 @@ def closure_assessment(
         (error > tolerance, "alignment_out_of_tolerance"),
         (duration > window, "pour_outlasts_window"),
         (movement_mm > 20.0 and jack < 500.0, "thermal_movement_unrestrained"),
-        ok_state="acceptable",
     )
     return state_result(state, thermal_movement_mm=round(movement_mm, 4))

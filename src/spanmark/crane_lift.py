@@ -104,7 +104,6 @@ def tandem_lift_assessment(
         (share_a > capacity_a, "crane_a_capacity_exceeded"),
         (share_b > capacity_b, "crane_b_capacity_exceeded"),
         (max(share_a / capacity_a, share_b / capacity_b) > 0.85, "tandem_utilisation_high"),
-        ok_state="acceptable",
     )
     return {
         "crane_a_load_kn": round(share_a, 4),
