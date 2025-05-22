@@ -51,7 +51,6 @@ def weigh_motion_assessment(
         (abs(drift) > ERROR_LIMIT_SHARE, "drift_high"),
         (capture < 0.95, "capture_rate_low"),
         (speed > limit, "speed_beyond_calibration"),
-        ok_state="acceptable",
     )
     return {
         "error_share": error,

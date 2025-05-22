@@ -69,7 +69,6 @@ def stud_fatigue_assessment(
         (remaining < 0.0, "fatigue_life_exhausted"),
         (remaining < LIFE_HORIZON_YEARS, "remaining_life_short"),
         (age > life, "beyond_design_life"),
-        ok_state="acceptable",
     )
     return {
         "shear_range_kn": range_kn,

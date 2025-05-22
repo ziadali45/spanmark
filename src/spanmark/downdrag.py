@@ -125,6 +125,5 @@ def slip_layer_assessment(
         (temperature < 5.0, "coating_stiffened_cold"),
         (thickness < 1.0, "coating_too_thin"),
         (residual > 0.3, "residual_drag_high"),
-        ok_state="acceptable",
     )
     return {"effective_drag_kn": round(effective, 4), "state": state}
