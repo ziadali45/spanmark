@@ -18,6 +18,7 @@ from spanmark.validation import (
     first_failure_state,
     require_count,
     require_finite_range,
+    require_pile_length_m,
     require_positive,
     state_result,
     utilisation_state,
@@ -124,7 +125,7 @@ def pile_capacity_kn(
     """
     friction = require_finite_range(shaft_friction_kpa, "shaft_friction_kpa", 0.0, 1_000.0)
     diameter = require_positive(pile_diameter_m, "pile_diameter_m", max_value=10.0)
-    length = require_positive(pile_length_m, "pile_length_m", max_value=200.0)
+    length = require_pile_length_m(pile_length_m)
     bearing = require_finite_range(end_bearing_kpa, "end_bearing_kpa", 0.0, 100_000.0)
     shaft = friction * cylindrical_area_m2(diameter_m=diameter, length_m=length)
     toe = bearing * circle_area(diameter)

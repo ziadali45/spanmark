@@ -18,6 +18,7 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
     require_finite_range,
+    require_pier_width_m,
     require_positive,
 )
 
@@ -69,7 +70,7 @@ def crushing_force_kn(pier_width_m: float, ice_thickness_m: float, nose_factor: 
     factor states the share of full crushing pressure the pier
     shape actually has to resist.
     """
-    width = require_positive(pier_width_m, "pier_width_m", max_value=50.0)
+    width = require_pier_width_m(pier_width_m)
     thickness = require_positive(ice_thickness_m, "ice_thickness_m", max_value=10.0)
     factor = require_finite_range(nose_factor, "nose_factor", 0.1, 1.0)
     return round(CRUSHING_PRESSURE_KPA * width * thickness * factor, 1)

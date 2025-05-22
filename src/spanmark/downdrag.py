@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_pile_length_m,
+    require_positive,
+)
 
 # Drag load beyond this share of working load consumes the
 # margin the pile test was supposed to prove.
@@ -48,7 +53,7 @@ def neutral_plane_m(
     follow the soil down and the neutral plane rises.
     """
     settling = require_positive(settling_depth_m, "settling_depth_m", max_value=100.0)
-    length = require_positive(pile_length_m, "pile_length_m", max_value=200.0)
+    length = require_pile_length_m(pile_length_m)
     stiffness = require_finite_range(toe_stiffness_ratio, "toe_stiffness_ratio", 0.0, 1.0)
     return round(min(settling * (0.5 + 0.5 * stiffness), length), 3)
 
