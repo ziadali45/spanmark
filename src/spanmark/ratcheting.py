@@ -58,7 +58,6 @@ def ratcheting_assessment(
         (effective > capacity, "passive_capacity_exceeded"),
         (effective / at_rest_kpa > PRESSURE_FACTOR_LIMIT, "pressure_ratcheted_high"),
         (displacement > 50.0 and relief < 0.3, "relief_provision_low"),
-        ok_state="acceptable",
     )
     return {
         "ratcheted_pressure_kpa": pressure,

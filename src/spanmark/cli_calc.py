@@ -46,6 +46,7 @@ from spanmark import (
     deflection,
     dehumidification,
     deicing,
+    delamination,
     distribution,
     downdrag,
     drainage,
@@ -351,6 +352,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("nesting", nesting.nesting_assessment),
     ("carbonation", carbonation.carbonation_assessment),
     ("guano", guano.guano_assessment),
+    ("delamination", delamination.delamination_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
