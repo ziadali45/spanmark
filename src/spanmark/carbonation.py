@@ -13,7 +13,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_cover_mm,
+    require_finite_range,
+    require_positive,
+)
 
 # Front within this share of the cover is treated as at the
 # bars for planning: test scatter and local low cover mean
@@ -44,7 +49,7 @@ def years_to_cover(*, coefficient_mm_sqrt_year: float, cover_mm: float, age_year
     coefficient = require_positive(
         coefficient_mm_sqrt_year, "coefficient_mm_sqrt_year", max_value=50.0
     )
-    cover = require_positive(cover_mm, "cover_mm", max_value=200.0)
+    cover = require_cover_mm(cover_mm)
     age = require_finite_range(age_years, "age_years", 0.0, 200.0)
     return round(max((cover / coefficient) ** 2 - age, 0.0), 2)
 
@@ -62,7 +67,7 @@ def carbonation_assessment(
     judges the future. Where they disagree the measurement
     wins for state, because the structure has already voted.
     """
-    cover = require_positive(cover_mm, "cover_mm", max_value=200.0)
+    cover = require_cover_mm(cover_mm)
     measured = require_finite_range(measured_depth_mm, "measured_depth_mm", 0.0, 200.0)
     predicted = carbonation_depth_mm(
         coefficient_mm_sqrt_year=coefficient_mm_sqrt_year, age_years=age_years

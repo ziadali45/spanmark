@@ -14,6 +14,7 @@ from typing import Any
 from spanmark.thermal import EXPANSION_PER_C
 from spanmark.validation import (
     require_above,
+    require_deck_length_m,
     require_finite_range,
     require_positive,
     utilisation_state,
@@ -31,7 +32,7 @@ def thermal_movement_mm(
     coefficient_per_c: float = EXPANSION_COEFFICIENT_PER_C,
 ) -> float:
     """Free thermal movement over the stated temperature range."""
-    length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+    length = require_deck_length_m(deck_length_m)
     swing = require_finite_range(temperature_range_c, "temperature_range_c", 0.0, 120.0)
     coefficient = require_positive(coefficient_per_c, "coefficient_per_c", max_value=30.0e-6)
     return round(length * 1000.0 * coefficient * swing, 2)
@@ -50,7 +51,7 @@ def movement_budget_mm(
     opening the joint must accept on the coldest day; the
     budget is thermal range plus both shortenings.
     """
-    length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+    length = require_deck_length_m(deck_length_m)
     shrinkage = require_finite_range(shrinkage_microstrain, "shrinkage_microstrain", 0.0, 1_000.0)
     creep = require_finite_range(creep_microstrain, "creep_microstrain", 0.0, 1_500.0)
     thermal = thermal_movement_mm(deck_length_m=length, temperature_range_c=temperature_range_c)

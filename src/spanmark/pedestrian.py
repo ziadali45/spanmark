@@ -17,6 +17,7 @@ from typing import Any
 from spanmark.validation import (
     first_failure_state,
     require_count,
+    require_deck_length_m,
     require_finite_range,
     require_positive,
 )
@@ -166,7 +167,7 @@ def crowd_density_assessment(
     behaviour; a deck that is structurally fine can still be
     a crowd hazard at event discharge.
     """
-    length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+    length = require_deck_length_m(deck_length_m)
     width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
     people = require_count(people_count, "people_count", max_count=1_000_000, min_count=0)
     density = people / (length * width)
