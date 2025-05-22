@@ -11,7 +11,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_pile_length_m,
+    require_positive,
+)
 
 # Blow count beyond this per metre is practical refusal:
 # progress stops and pile damage starts.
@@ -47,7 +52,7 @@ def drivability_assessment(
     """Screen blow count, driving stress, and depth reached."""
     stress = require_positive(driving_stress_mpa, "driving_stress_mpa", max_value=1_000.0)
     limit = require_positive(stress_limit_mpa, "stress_limit_mpa", max_value=1_000.0)
-    length = require_positive(pile_length_m, "pile_length_m", max_value=200.0)
+    length = require_pile_length_m(pile_length_m)
     driven = require_finite_range(driven_depth_m, "driven_depth_m", 0.0, 200.0)
     blows = blow_count_per_m(
         hammer_energy_kj=hammer_energy_kj,

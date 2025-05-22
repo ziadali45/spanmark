@@ -129,6 +129,16 @@ def require_cover_mm(cover_mm: float) -> float:
     return require_positive(cover_mm, "cover_mm", max_value=200.0)
 
 
+def require_pile_length_m(pile_length_m: float) -> float:
+    """Pile length in metres, bounded once for every screen."""
+    return require_positive(pile_length_m, "pile_length_m", max_value=200.0)
+
+
+def require_pier_width_m(pier_width_m: float) -> float:
+    """Pier width in metres, bounded once for every screen."""
+    return require_positive(pier_width_m, "pier_width_m", max_value=50.0)
+
+
 def parse_date(value: str, field: str) -> date:
     try:
         return date.fromisoformat(value.strip())

@@ -18,6 +18,7 @@ from spanmark.validation import (
     first_failure_state,
     require_below,
     require_finite_range,
+    require_pier_width_m,
     require_positive,
     state_result,
     utilisation_state,
@@ -152,7 +153,7 @@ def pier_drag_kn(
     including any raft, not the drawing dimension alone.
     """
     velocity = require_finite_range(velocity_m_s, "velocity_m_s", 0.0, 30.0)
-    width = require_positive(pier_width_m, "pier_width_m", max_value=50.0)
+    width = require_pier_width_m(pier_width_m)
     depth = require_positive(submerged_depth_m, "submerged_depth_m", max_value=100.0)
     coefficient = require_positive(drag_coefficient, "drag_coefficient", max_value=3.0)
     frontal_area = width * depth
