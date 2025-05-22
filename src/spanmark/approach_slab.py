@@ -53,7 +53,6 @@ def approach_slab_assessment(
         (void > thickness, "void_exceeds_slab_thickness"),
         (joint_load > capacity, "joint_impact_exceeded"),
         (rot > ROTATION_LIMIT, "rotation_bump"),
-        ok_state="acceptable",
     )
     return state_result(
         state,

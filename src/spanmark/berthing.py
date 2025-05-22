@@ -113,6 +113,5 @@ def fender_panel_assessment(
         (pressure > limit, "hull_pressure_exceeded"),
         (reaction * 0.5 > chain, "chain_capacity_exceeded"),
         (remaining / thickness < 0.5, "panel_section_loss_high"),
-        ok_state="acceptable",
     )
     return state_result(state, hull_pressure_kpa=round(pressure, 4))
