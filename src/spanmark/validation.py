@@ -119,6 +119,16 @@ def require_modulus_gpa(modulus_gpa: float) -> float:
     return require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
 
 
+def require_deck_length_m(deck_length_m: float) -> float:
+    """Deck length in metres, bounded once for every screen."""
+    return require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+
+
+def require_cover_mm(cover_mm: float) -> float:
+    """Concrete cover in millimetres, bounded once for every screen."""
+    return require_positive(cover_mm, "cover_mm", max_value=200.0)
+
+
 def parse_date(value: str, field: str) -> date:
     try:
         return date.fromisoformat(value.strip())

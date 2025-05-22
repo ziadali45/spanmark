@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_deck_length_m,
+    require_finite_range,
+    require_positive,
+)
 
 # Sliding friction above this on PTFE pads means the pads
 # are contaminated or the stainless sheet is scored.
@@ -111,7 +116,7 @@ def lateral_guide_assessment(
     offset = require_finite_range(lateral_offset_mm, "lateral_offset_mm", 0.0, 5_000.0)
     tolerance = require_positive(offset_tolerance_mm, "offset_tolerance_mm", max_value=5_000.0)
     skew = require_finite_range(skew_angle_deg, "skew_angle_deg", 0.0, 90.0)
-    length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+    length = require_deck_length_m(deck_length_m)
     drift_mm = length * 1_000.0 * math.tan(math.radians(skew)) * 0.01
     state = first_failure_state(
         (wind > capacity, "guide_capacity_exceeded"),

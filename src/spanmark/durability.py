@@ -17,6 +17,7 @@ from typing import Any
 from spanmark.validation import (
     first_failure_state,
     require_above,
+    require_cover_mm,
     require_finite_range,
     require_positive,
 )
@@ -43,7 +44,7 @@ def carbonation_coefficient(depth_mm: float, age_years: float) -> float:
 
 def years_for_front_to_reach(cover_mm: float, coefficient: float) -> float:
     """Age at which a square-root front reaches the reinforcement."""
-    cover = require_positive(cover_mm, "cover_mm", max_value=200.0)
+    cover = require_cover_mm(cover_mm)
     rate = require_positive(coefficient, "carbonation_coefficient", max_value=50.0)
     return (cover / rate) ** 2
 
@@ -131,7 +132,7 @@ def remaining_initiation_life(
     names itself, because propagation, not initiation, is then
     the question planning has to answer.
     """
-    cover = require_positive(cover_mm, "cover_mm", max_value=200.0)
+    cover = require_cover_mm(cover_mm)
     age = require_positive(age_years, "age_years", max_value=200.0)
     coefficient = carbonation_coefficient(carbonation_depth_mm, age)
     carbonation_age = years_for_front_to_reach(cover, coefficient)
