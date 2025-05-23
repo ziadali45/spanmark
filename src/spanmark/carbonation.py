@@ -10,9 +10,9 @@ takes decades; that shape is the whole screening judgement.
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
+from spanmark.durability import projected_front_mm, years_for_front_to_reach
 from spanmark.validation import (
     first_failure_state,
     require_cover_mm,
@@ -30,12 +30,15 @@ HORIZON_YEARS = 50.0
 
 
 def carbonation_depth_mm(*, coefficient_mm_sqrt_year: float, age_years: float) -> float:
-    """Depth of the carbonation front at a stated age."""
+    """Depth of the carbonation front at a stated age.
+
+    The square-root law itself lives in durability, where the
+    chloride forecast shares it; this screen only rounds it.
+    """
     coefficient = require_positive(
         coefficient_mm_sqrt_year, "coefficient_mm_sqrt_year", max_value=50.0
     )
-    age = require_finite_range(age_years, "age_years", 0.0, 200.0)
-    return round(coefficient * math.sqrt(age), 2)
+    return round(projected_front_mm(coefficient, age_years), 2)
 
 
 def years_to_cover(*, coefficient_mm_sqrt_year: float, cover_mm: float, age_years: float) -> float:
@@ -49,9 +52,8 @@ def years_to_cover(*, coefficient_mm_sqrt_year: float, cover_mm: float, age_year
     coefficient = require_positive(
         coefficient_mm_sqrt_year, "coefficient_mm_sqrt_year", max_value=50.0
     )
-    cover = require_cover_mm(cover_mm)
     age = require_finite_range(age_years, "age_years", 0.0, 200.0)
-    return round(max((cover / coefficient) ** 2 - age, 0.0), 2)
+    return round(max(years_for_front_to_reach(cover_mm, coefficient) - age, 0.0), 2)
 
 
 def carbonation_assessment(
