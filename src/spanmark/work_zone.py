@@ -77,7 +77,6 @@ def work_zone_assessment(
         (buffer < stopping, "buffer_insufficient"),
         (queue > warning, "queue_beyond_warning"),
         (spacing < SIGN_SPACING_MIN_M, "signs_too_close"),
-        ok_state="acceptable",
     )
     return {
         "taper_length_m": taper,
