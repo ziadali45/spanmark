@@ -1,22 +1,22 @@
 from __future__ import annotations
 
-from spanmark import nesting
+from spanmark import birds
 
 
 def test_season_overlap_counts_shared_days_only() -> None:
-    assert nesting.season_overlap_days(works_start_day=50, works_duration_days=30) == 20
-    assert nesting.season_overlap_days(works_start_day=300, works_duration_days=30) == 0
-    assert nesting.season_overlap_days(works_start_day=230, works_duration_days=30) == 10
+    assert birds.season_overlap_days(works_start_day=50, works_duration_days=30) == 20
+    assert birds.season_overlap_days(works_start_day=300, works_duration_days=30) == 0
+    assert birds.season_overlap_days(works_start_day=230, works_duration_days=30) == 10
 
 
 def test_earliest_clear_start_depends_on_duration() -> None:
-    assert nesting.earliest_clear_start_day(works_duration_days=30) == 1
-    assert nesting.earliest_clear_start_day(works_duration_days=90) == 240
+    assert birds.earliest_clear_start_day(works_duration_days=30) == 1
+    assert birds.earliest_clear_start_day(works_duration_days=90) == 240
 
 
 def test_nesting_assessment_states() -> None:
     def assess(start: int, distance: float, nests: int) -> dict[str, object]:
-        return nesting.nesting_assessment(
+        return birds.nesting_assessment(
             works_start_day=start,
             works_duration_days=30,
             nest_distance_m=distance,
