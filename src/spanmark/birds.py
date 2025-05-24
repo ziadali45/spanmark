@@ -1,11 +1,13 @@
-"""Protected nesting on the structure and works timing.
+"""Birds on the structure: nests, roosts, and works timing.
 
 Swallows, kestrels, and peregrines treat parapets and pier
 caps as cliffs, and a nest with eggs stops maintenance more
-firmly than any permit condition. Screening the overlap
-between a planned works window and the nesting season lets
-the programme move the works instead of discovering the nest
-from a scaffold.
+firmly than any permit condition. Roosting pigeons paint
+girders with droppings that hold moisture against the paint
+and turn mildly acidic as they age. Both are the same
+management problem — birds using the bridge as habitat —
+screened here together: when works may run, and how fast a
+roost deposit grows against the paint beneath it.
 """
 
 from __future__ import annotations
