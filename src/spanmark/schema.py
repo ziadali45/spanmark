@@ -424,4 +424,27 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "signal_pct REAL NOT NULL",
         ),
     ),
+    component_migration(
+        30,
+        "drainage_pumps",
+        "pump_readings",
+        "pump_id",
+        (
+            "location TEXT NOT NULL",
+            "pump_type TEXT NOT NULL",
+            "rated_flow_l_s REAL NOT NULL",
+            "rated_head_m REAL NOT NULL",
+            "motor_kw REAL NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "renewal_cost_cents INTEGER NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "flow_l_s REAL NOT NULL",
+            "head_m REAL NOT NULL",
+            "current_a REAL NOT NULL",
+            "vibration_mm_s REAL NOT NULL",
+            "starts_per_hour REAL NOT NULL",
+        ),
+    ),
 )
