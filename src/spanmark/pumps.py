@@ -11,9 +11,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import registers
+from spanmark import planning, registers
+from spanmark.pump_station import STARTS_LIMIT_PER_HOUR
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -97,3 +99,89 @@ def transition_pump(store: Store, *, actor: str, pump_id: int, status: str) -> d
     impeller's flow readings say nothing about the new unit.
     """
     return registers.transition_register(store, _SPEC, pump_id, actor, status)
+
+
+# Delivered flow below this share of rating at comparable
+# head means the impeller or wear ring is spent.
+FLOW_SHARE_MIN = 0.8
+# Vibration velocity beyond which bearings are being damaged,
+# millimetres per second RMS screening level.
+VIBRATION_LIMIT_MM_S = 7.1
+
+_LATEST_SQL = registers.latest_reading_sql(
+    _SPEC,
+    "pump_id",
+    ("flow_l_s", "head_m", "current_a", "vibration_mm_s", "starts_per_hour"),
+)
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    age_years = registers.age_years_on(row, as_of, "installed_on")
+    design_life = int(row["design_life_years"])
+    rated_flow = float(row["rated_flow_l_s"])
+    flow = row["flow_l_s"]
+    delivered = float(flow) if flow is not None else None
+    share = delivered / rated_flow if delivered is not None else None
+    vibration = float(row["vibration_mm_s"]) if flow is not None else None
+    starts = float(row["starts_per_hour"]) if flow is not None else None
+    state = first_failure_state(
+        (flow is None, "no_run_recorded"),
+        (share is not None and share < FLOW_SHARE_MIN, "flow_below_rating"),
+        (vibration is not None and vibration > VIBRATION_LIMIT_MM_S, "vibration_high"),
+        (starts is not None and starts > STARTS_LIMIT_PER_HOUR, "starts_per_hour_high"),
+        (age_years > design_life, "end_of_life"),
+        ok_state="sound",
+    )
+    return registers.assessed_result(
+        row,
+        "pump_id",
+        "pump_type",
+        age_years,
+        design_life,
+        state,
+        {
+            "rated_flow_l_s": rated_flow,
+            "flow_l_s": delivered,
+            "flow_share": round(share, 3) if share is not None else None,
+            "flow_margin": round(share - FLOW_SHARE_MIN, 3) if share is not None else None,
+            "head_m": float(row["head_m"]) if flow is not None else None,
+            "current_a": float(row["current_a"]) if flow is not None else None,
+            "vibration_mm_s": vibration,
+            "starts_per_hour": starts,
+        },
+    )
+
+
+def pump_assessment(store: Store, pump_id: int, *, as_of: str) -> dict[str, Any]:
+    return registers.assessment_on(store, _SPEC, _LATEST_SQL, _assess, pump_id, as_of)
+
+
+def pump_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Pumps short on flow, shaking, or short-cycling, worst flow first."""
+    return registers.dated_attention(
+        store,
+        _LATEST_SQL,
+        _assess,
+        as_of,
+        checked_key="pumps_checked",
+        healthy_states=("sound", "no_run_recorded"),
+        margin_key="flow_margin",
+        id_key="pump_id",
+    )
+
+
+def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Pumps to renew within the horizon, costed by year."""
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_SQL,
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=_assess,
+        failed_states=("flow_below_rating", "vibration_high"),
+        due_key="renewal_due_on",
+        cents_key="renewal_cents",
+        cost_field="renewal_cost_cents",
+        id_key="pump_id",
+        summary_key="pumps_due",
+    )
