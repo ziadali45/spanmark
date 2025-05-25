@@ -46,9 +46,55 @@ def test_register_record_list_and_retire_pump(store: Store) -> None:
     )
     assert reading["flow_l_s"] == pytest.approx(110.0)
     assert [row["code"] for row in pumps.list_pumps(store, int(bridge["id"]))] == ["DP-1"]
-    retired = pumps.transition_pump(
-        store, actor=ACTOR, pump_id=int(pump["id"]), status="replaced"
-    )
+    retired = pumps.transition_pump(store, actor=ACTOR, pump_id=int(pump["id"]), status="replaced")
     assert retired["status"] == "replaced"
     with pytest.raises(ValidationError):
         _pump(store, int(bridge["id"]), code="DP-2", pump_type="bucket")
+
+
+def _run(store: Store, pump_id: int, **overrides: Any) -> None:
+    fields: dict[str, Any] = dict(
+        actor=ACTOR,
+        pump_id=pump_id,
+        measured_on="2026-01-01",
+        flow_l_s=110.0,
+        head_m=7.5,
+        current_a=28.0,
+        vibration_mm_s=2.1,
+        starts_per_hour=4.0,
+        measured_by="sam",
+    )
+    fields.update(overrides)
+    pumps.record_run(store, **fields)
+
+
+def test_pump_assessment_states(store: Store) -> None:
+    bridge = make_bridge(store)
+    pump = _pump(store, int(bridge["id"]))
+    pump_id = int(pump["id"])
+    assert pumps.pump_assessment(store, pump_id, as_of="2026-06-01")["state"] == "no_run_recorded"
+    _run(store, pump_id, flow_l_s=80.0)
+    worn = pumps.pump_assessment(store, pump_id, as_of="2026-06-01")
+    assert worn["state"] == "flow_below_rating"
+    assert worn["flow_share"] == pytest.approx(0.667)
+    _run(store, pump_id, measured_on="2026-02-01", vibration_mm_s=9.0)
+    assert pumps.pump_assessment(store, pump_id, as_of="2026-06-01")["state"] == "vibration_high"
+    _run(store, pump_id, measured_on="2026-03-01", starts_per_hour=14.0)
+    assert (
+        pumps.pump_assessment(store, pump_id, as_of="2026-06-01")["state"] == "starts_per_hour_high"
+    )
+    _run(store, pump_id, measured_on="2026-04-01")
+    assert pumps.pump_assessment(store, pump_id, as_of="2026-06-01")["state"] == "sound"
+
+
+def test_pump_attention_and_renewal(store: Store) -> None:
+    bridge = make_bridge(store)
+    worn = _pump(store, int(bridge["id"]), code="DP-1", installed_on="2005-01-01")
+    sound = _pump(store, int(bridge["id"]), code="DP-2")
+    _run(store, int(worn["id"]), flow_l_s=70.0)
+    _run(store, int(sound["id"]))
+    attention = pumps.pump_attention(store, as_of="2026-06-01")
+    assert attention["pumps_checked"] == 2
+    assert [row["code"] for row in attention["items"]] == ["DP-1"]
+    programme = pumps.renewal_programme(store, as_of="2026-06-01", horizon_years=10)
+    assert programme["pumps_due"] >= 1
