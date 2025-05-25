@@ -20,6 +20,7 @@ from spanmark import (
     lighting,
     machinery,
     navmarks,
+    pumps,
     sensors,
     surfacing,
     tide_gauges,
@@ -403,3 +404,37 @@ forward_register_tail(
 forward_programme("tide_programme", tide_gauges.renewal_programme)
 forward("tide_flood", tide_gauges.flood_readiness, ".bridge_id", "as_of")
 forward("tide_fleet", tide_gauges.fleet_flood_readiness, "as_of")
+
+
+def add_pump_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "pump")
+    add = _add_leaf(group, "pump_add", extra=("--renewal-cost",))
+    _choice(add, "--pump-type", pumps.PUMP_TYPES, required=True)
+    _required_float(add, "--rated-flow-l-s", "--rated-head-m", "--motor-kw")
+    _required_int(add, "--design-life-years")
+    reading = _reading_leaf(group, "pump_reading", "pump_id")
+    _required_float(
+        reading,
+        "--flow-l-s",
+        "--head-m",
+        "--current-a",
+        "--vibration-mm-s",
+        "--starts-per-hour",
+    )
+    _tail_leaves(group, "pump", "pump_id", as_of=True, programme=True)
+
+
+forward_register_add(
+    "pump_add", pumps.register_pump, cents={"renewal_cost_cents": "renewal_cost"}
+)
+forward_register_reading("pump_reading", pumps.record_run)
+forward_register_tail(
+    "pump",
+    "pump_id",
+    pumps.list_pumps,
+    pumps.pump_assessment,
+    pumps.pump_attention,
+    pumps.transition_pump,
+    as_of=True,
+)
+forward_programme("pump_programme", pumps.renewal_programme)
