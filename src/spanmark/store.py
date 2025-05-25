@@ -89,6 +89,8 @@ TABLES = frozenset(
         "openings",
         "tide_gauges",
         "tide_readings",
+        "drainage_pumps",
+        "pump_readings",
         "audit_log",
     }
 )
