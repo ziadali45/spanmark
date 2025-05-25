@@ -26,6 +26,7 @@ from spanmark import (
     lighting,
     machinery,
     navmarks,
+    pumps,
     registers,
     seismic,
     sensors,
@@ -73,6 +74,7 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
         ("machinery", machinery.machinery_attention, True),
         ("navmarks", navmarks.navmark_attention, True),
         ("tide", tide_gauges.tide_attention, True),
+        ("pumps", pumps.pump_attention, True),
     )
     grouped: list[tuple[str, list[dict[str, Any]], str]] = [
         (
@@ -267,6 +269,11 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
             "tide",
             "gauges_due",
             tide_gauges.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+        (
+            "pumps",
+            "pumps_due",
+            pumps.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
     )
     years = sorted(
