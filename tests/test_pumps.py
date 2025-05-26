@@ -103,6 +103,24 @@ def test_pump_attention_and_renewal(store: Store) -> None:
     assert programme["pumps_due"] >= 1
 
 
+def test_station_readiness_verdicts(store: Store) -> None:
+    bridge = make_bridge(store)
+    bridge_id = int(bridge["id"])
+    assert pumps.station_readiness(store, bridge_id, as_of="2026-06-01")["verdict"] == "no_pumps"
+    worn = _pump(store, bridge_id, code="DP-1")
+    assert pumps.station_readiness(store, bridge_id, as_of="2026-06-01")["verdict"] == "unproven"
+    _run(store, int(worn["id"]), flow_l_s=70.0)
+    assert pumps.station_readiness(store, bridge_id, as_of="2026-06-01")["verdict"] == "not_ready"
+    sound = _pump(store, bridge_id, code="DP-2")
+    _run(store, int(sound["id"]))
+    readiness = pumps.station_readiness(store, bridge_id, as_of="2026-06-01")
+    assert readiness["verdict"] == "degraded"
+    assert readiness["failed"] == ["DP-1"]
+    fleet = pumps.fleet_station_readiness(store, as_of="2026-06-01")
+    assert fleet["bridges_checked"] == 1
+    assert len(fleet["degraded"]) == 1
+
+
 def test_pump_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "pumps.db"
     base = ["--db", str(db), "--actor", "alice", "--json"]

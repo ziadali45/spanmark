@@ -185,3 +185,54 @@ def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> d
         id_key="pump_id",
         summary_key="pumps_due",
     )
+
+
+def station_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
+    """Whether this bridge's pumps can still clear a storm.
+
+    One sound pump is a station; every pump worn or shaking
+    is a flood waiting for weather. A pump with no run
+    recorded is unproven, not standby, because a seized
+    impeller also reports nothing.
+    """
+    pumps = list_pumps(store, bridge_id)
+    assessed = [pump_assessment(store, int(pump["id"]), as_of=as_of) for pump in pumps]
+    sound = [row for row in assessed if row["state"] == "sound"]
+    failed = [row for row in assessed if row["state"] in ("flow_below_rating", "vibration_high")]
+    unproven = [row for row in assessed if row["state"] == "no_run_recorded"]
+    if not assessed:
+        verdict = "no_pumps"
+    elif sound and not failed:
+        verdict = "ready"
+    elif sound:
+        verdict = "degraded"
+    elif unproven and not failed:
+        verdict = "unproven"
+    else:
+        verdict = "not_ready"
+    return {
+        "bridge_id": bridge_id,
+        "as_of": as_of,
+        "verdict": verdict,
+        "pumps_checked": len(assessed),
+        "sound": [row["code"] for row in sound],
+        "failed": [row["code"] for row in failed],
+        "unproven": [row["code"] for row in unproven],
+    }
+
+
+def fleet_station_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Station readiness for every bridge that has pumps."""
+    rows, without_pumps = registers.fleet_verdicts(
+        store, as_of, station_readiness, skip_verdict="no_pumps"
+    )
+    return {
+        "as_of": as_of,
+        "bridges_checked": len(rows),
+        "ready": len(registers.verdict_codes(rows, "ready")),
+        "degraded": registers.verdict_codes(rows, "degraded"),
+        "not_ready": registers.verdict_codes(rows, "not_ready"),
+        "unproven": registers.verdict_codes(rows, "unproven"),
+        "without_pumps": without_pumps,
+        "bridges": rows,
+    }
