@@ -422,6 +422,9 @@ def add_pump_commands(subparsers: Subparsers) -> None:
         "--starts-per-hour",
     )
     _tail_leaves(group, "pump", "pump_id", as_of=True, programme=True)
+    readiness = _dated_leaf(group, "readiness", "pump_readiness")
+    _ids(readiness, "bridge_id")
+    _dated_leaf(group, "fleet", "pump_fleet")
 
 
 forward_register_add(
@@ -438,3 +441,5 @@ forward_register_tail(
     as_of=True,
 )
 forward_programme("pump_programme", pumps.renewal_programme)
+forward("pump_readiness", pumps.station_readiness, ".bridge_id", "as_of")
+forward("pump_fleet", pumps.fleet_station_readiness, "as_of")
