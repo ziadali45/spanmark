@@ -447,4 +447,26 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "starts_per_hour REAL NOT NULL",
         ),
     ),
+    component_migration(
+        31,
+        "standby_generators",
+        "generator_readings",
+        "generator_id",
+        (
+            "location TEXT NOT NULL",
+            "fuel_type TEXT NOT NULL",
+            "rated_kw REAL NOT NULL",
+            "tank_litres REAL NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "renewal_cost_cents INTEGER NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "load_kw REAL NOT NULL",
+            "fuel_litres REAL NOT NULL",
+            "battery_voltage_v REAL NOT NULL",
+            "run_hours REAL NOT NULL",
+            "starts_failed INTEGER NOT NULL",
+        ),
+    ),
 )
