@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from spanmark import generators
+from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
@@ -101,3 +104,44 @@ def test_generator_attention_and_renewal(store: Store) -> None:
     assert [row["code"] for row in attention["items"]] == ["GEN-1"]
     programme = generators.renewal_programme(store, as_of="2026-06-01", horizon_years=10)
     assert programme["generators_due"] >= 1
+
+
+def test_generator_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "generators.db"
+    base = ["--db", str(db), "--actor", "alice", "--json"]
+    assert main([*base, "demo", "seed"]) == 0
+    capsys.readouterr()
+    assert (
+        main(
+            [
+                *base,
+                "generator",
+                "add",
+                "1",
+                "--code",
+                "GEN-CLI",
+                "--location",
+                "north plant room",
+                "--fuel-type",
+                "diesel",
+                "--rated-kw",
+                "250",
+                "--tank-litres",
+                "1000",
+                "--design-life-years",
+                "20",
+                "--renewal-cost",
+                "80000",
+                "--installed-on",
+                "2024-01-01",
+                "--condition",
+                "8",
+            ]
+        )
+        == 0
+    )
+    generator = json.loads(capsys.readouterr().out)
+    assert generator["code"] == "GEN-CLI"
+    assert main([*base, "generator", "attention", "--as-of", "2026-01-01"]) == 0
+    attention = json.loads(capsys.readouterr().out)
+    assert attention["generators_checked"] >= 1

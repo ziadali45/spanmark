@@ -16,6 +16,7 @@ from spanmark import (
     components,
     dehumidification,
     drainage,
+    generators,
     joints,
     lighting,
     machinery,
@@ -443,3 +444,33 @@ forward_register_tail(
 forward_programme("pump_programme", pumps.renewal_programme)
 forward("pump_readiness", pumps.station_readiness, ".bridge_id", "as_of")
 forward("pump_fleet", pumps.fleet_station_readiness, "as_of")
+
+
+def add_generator_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "generator")
+    add = _add_leaf(group, "generator_add", extra=("--renewal-cost",))
+    _choice(add, "--fuel-type", generators.FUEL_TYPES, required=True)
+    _required_float(add, "--rated-kw", "--tank-litres")
+    _required_int(add, "--design-life-years")
+    reading = _reading_leaf(group, "generator_reading", "generator_id")
+    _required_float(
+        reading, "--load-kw", "--fuel-litres", "--battery-voltage-v", "--run-hours"
+    )
+    _required_int(reading, "--starts-failed")
+    _tail_leaves(group, "generator", "generator_id", as_of=True, programme=True)
+
+
+forward_register_add(
+    "generator_add", generators.register_generator, cents={"renewal_cost_cents": "renewal_cost"}
+)
+forward_register_reading("generator_reading", generators.record_test_run)
+forward_register_tail(
+    "generator",
+    "generator_id",
+    generators.list_generators,
+    generators.generator_assessment,
+    generators.generator_attention,
+    generators.transition_generator,
+    as_of=True,
+)
+forward_programme("generator_programme", generators.renewal_programme)
