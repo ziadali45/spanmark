@@ -277,6 +277,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "navmarks": 0,
             "tide": 0,
             "pumps": 0,
+            "generators": 0,
             "total": 11,
         }
     ]
