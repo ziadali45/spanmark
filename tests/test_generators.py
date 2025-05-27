@@ -56,3 +56,48 @@ def test_register_record_list_and_retire_generator(store: Store) -> None:
     assert retired["status"] == "replaced"
     with pytest.raises(ValidationError):
         _generator(store, int(bridge["id"]), code="GEN-2", fuel_type="steam")
+
+
+def test_generator_assessment_states(store: Store) -> None:
+    bridge = make_bridge(store)
+    generator = _generator(store, int(bridge["id"]))
+    generator_id = int(generator["id"])
+    assert generators.generator_assessment(store, generator_id, as_of="2026-06-01")["state"] == (
+        "no_test_run"
+    )
+    _test_run(store, generator_id, starts_failed=2)
+    assert (
+        generators.generator_assessment(store, generator_id, as_of="2026-06-01")["state"]
+        == "failed_to_start"
+    )
+    _test_run(store, generator_id, measured_on="2026-02-01", fuel_litres=300.0)
+    low = generators.generator_assessment(store, generator_id, as_of="2026-06-01")
+    assert low["state"] == "fuel_low"
+    assert low["fuel_share"] == pytest.approx(0.3)
+    _test_run(store, generator_id, measured_on="2026-03-01", battery_voltage_v=21.0)
+    assert (
+        generators.generator_assessment(store, generator_id, as_of="2026-06-01")["state"]
+        == "battery_low"
+    )
+    _test_run(store, generator_id, measured_on="2026-04-01", load_kw=50.0)
+    assert (
+        generators.generator_assessment(store, generator_id, as_of="2026-06-01")["state"]
+        == "test_load_light"
+    )
+    _test_run(store, generator_id, measured_on="2026-05-01")
+    assert generators.generator_assessment(store, generator_id, as_of="2026-06-01")["state"] == (
+        "ready"
+    )
+
+
+def test_generator_attention_and_renewal(store: Store) -> None:
+    bridge = make_bridge(store)
+    old = _generator(store, int(bridge["id"]), code="GEN-1", installed_on="2000-01-01")
+    sound = _generator(store, int(bridge["id"]), code="GEN-2")
+    _test_run(store, int(old["id"]), fuel_litres=200.0)
+    _test_run(store, int(sound["id"]))
+    attention = generators.generator_attention(store, as_of="2026-06-01")
+    assert attention["generators_checked"] == 2
+    assert [row["code"] for row in attention["items"]] == ["GEN-1"]
+    programme = generators.renewal_programme(store, as_of="2026-06-01", horizon_years=10)
+    assert programme["generators_due"] >= 1
