@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import registers
+from spanmark import planning, registers
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -93,3 +94,97 @@ def transition_generator(
 ) -> dict[str, Any]:
     """Retire a generator as replaced or removed; no return."""
     return registers.transition_register(store, _SPEC, generator_id, actor, status)
+
+
+# Fuel below this share of tank capacity will not ride out a
+# long outage at full load.
+FUEL_SHARE_MIN = 0.5
+# Cranking battery below this voltage may not turn the engine
+# over on a cold morning.
+BATTERY_LOW_V = 23.0
+# Test load below this share of rating does not prove the set
+# can carry the bridge; wet stacking follows light running.
+TEST_LOAD_SHARE_MIN = 0.3
+
+_LATEST_SQL = registers.latest_reading_sql(
+    _SPEC,
+    "generator_id",
+    ("load_kw", "fuel_litres", "battery_voltage_v", "run_hours", "starts_failed"),
+)
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    age_years = registers.age_years_on(row, as_of, "installed_on")
+    design_life = int(row["design_life_years"])
+    rated = float(row["rated_kw"])
+    tank = float(row["tank_litres"])
+    load = row["load_kw"]
+    carried = float(load) if load is not None else None
+    load_share = carried / rated if carried is not None else None
+    fuel_share = float(row["fuel_litres"]) / tank if load is not None else None
+    voltage = float(row["battery_voltage_v"]) if load is not None else None
+    failed = int(row["starts_failed"]) if load is not None else None
+    state = first_failure_state(
+        (load is None, "no_test_run"),
+        (failed is not None and failed > 0, "failed_to_start"),
+        (fuel_share is not None and fuel_share < FUEL_SHARE_MIN, "fuel_low"),
+        (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
+        (load_share is not None and load_share < TEST_LOAD_SHARE_MIN, "test_load_light"),
+        (age_years > design_life, "end_of_life"),
+        ok_state="ready",
+    )
+    return registers.assessed_result(
+        row,
+        "generator_id",
+        "fuel_type",
+        age_years,
+        design_life,
+        state,
+        {
+            "rated_kw": rated,
+            "load_kw": carried,
+            "load_share": round(load_share, 3) if load_share is not None else None,
+            "fuel_share": round(fuel_share, 3) if fuel_share is not None else None,
+            "fuel_margin": round(fuel_share - FUEL_SHARE_MIN, 3)
+            if fuel_share is not None
+            else None,
+            "battery_voltage_v": voltage,
+            "run_hours": float(row["run_hours"]) if load is not None else None,
+            "starts_failed": failed,
+        },
+    )
+
+
+def generator_assessment(store: Store, generator_id: int, *, as_of: str) -> dict[str, Any]:
+    return registers.assessment_on(store, _SPEC, _LATEST_SQL, _assess, generator_id, as_of)
+
+
+def generator_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Generators that may not start or endure, least fuel first."""
+    return registers.dated_attention(
+        store,
+        _LATEST_SQL,
+        _assess,
+        as_of,
+        checked_key="generators_checked",
+        healthy_states=("ready", "no_test_run"),
+        margin_key="fuel_margin",
+        id_key="generator_id",
+    )
+
+
+def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Generators to renew within the horizon, costed by year."""
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_SQL,
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=_assess,
+        failed_states=("failed_to_start", "battery_low"),
+        due_key="renewal_due_on",
+        cents_key="renewal_cents",
+        cost_field="renewal_cost_cents",
+        id_key="generator_id",
+        summary_key="generators_due",
+    )
