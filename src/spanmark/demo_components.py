@@ -27,10 +27,12 @@ from spanmark import (
     drainage,
     fatigue,
     fenders,
+    generators,
     joints,
     lighting,
     machinery,
     navmarks,
+    pumps,
     seismic,
     sensors,
     settlement,
@@ -442,6 +444,49 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         battery_voltage_v=12.6,
         signal_pct=88.0,
     )
+    pump = seed.register(
+        pumps.register_pump,
+        code="DP-DEMO-1",
+        location="south underpass sump",
+        pump_type="submersible",
+        rated_flow_l_s=120.0,
+        rated_head_m=8.0,
+        motor_kw=15.0,
+        design_life_years=15,
+        renewal_cost_cents=2_500_000,
+        installed_on="2022-06-01",
+        condition=7,
+    )
+    seed.reading(
+        pumps.record_run,
+        pump_id=int(pump["id"]),
+        flow_l_s=110.0,
+        head_m=7.5,
+        current_a=28.0,
+        vibration_mm_s=2.1,
+        starts_per_hour=4.0,
+    )
+    generator = seed.register(
+        generators.register_generator,
+        code="GEN-DEMO-1",
+        location="south plant room",
+        fuel_type="diesel",
+        rated_kw=250.0,
+        tank_litres=1_000.0,
+        design_life_years=20,
+        renewal_cost_cents=8_000_000,
+        installed_on="2021-03-01",
+        condition=8,
+    )
+    seed.reading(
+        generators.record_test_run,
+        generator_id=int(generator["id"]),
+        load_kw=150.0,
+        fuel_litres=800.0,
+        battery_voltage_v=26.0,
+        run_hours=420.0,
+        starts_failed=0,
+    )
     return [
         point["code"],
         layer["code"],
@@ -454,4 +499,6 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         drive["code"],
         mark["code"],
         gauge["code"],
+        pump["code"],
+        generator["code"],
     ]

@@ -49,6 +49,18 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
     # Tide gauge battery voltage sags toward the same low
     # threshold; water level itself is weather, not wear.
     "tide": ("tide_gauges", "tide_readings", "gauge_id", "battery_voltage_v", 11.8),
+    # Pump vibration climbs toward the bearing-damage velocity
+    # as impellers wear and mounts loosen.
+    "pumps": ("drainage_pumps", "pump_readings", "pump_id", "vibration_mm_s", 7.1),
+    # Generator cranking voltage sags toward the no-start
+    # threshold as the battery bank ages between test runs.
+    "generators": (
+        "standby_generators",
+        "generator_readings",
+        "generator_id",
+        "battery_voltage_v",
+        23.0,
+    ),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
 # A fit needs at least three readings spread over a month before a
