@@ -93,6 +93,8 @@ TABLES = frozenset(
         "pump_readings",
         "standby_generators",
         "generator_readings",
+        "wim_stations",
+        "wim_readings",
         "audit_log",
     }
 )

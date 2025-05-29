@@ -469,4 +469,24 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "starts_failed INTEGER NOT NULL",
         ),
     ),
+    component_migration(
+        32,
+        "wim_stations",
+        "wim_readings",
+        "station_id",
+        (
+            "location TEXT NOT NULL",
+            "sensor_type TEXT NOT NULL",
+            "lanes INTEGER NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "renewal_cost_cents INTEGER NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "vehicles_per_day INTEGER NOT NULL",
+            "overloaded_share REAL NOT NULL",
+            "calibration_error_pct REAL NOT NULL",
+            "uptime_pct REAL NOT NULL",
+        ),
+    ),
 )
