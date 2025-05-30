@@ -61,6 +61,9 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
         "battery_voltage_v",
         23.0,
     ),
+    # WIM calibration error drifts toward the limit that makes
+    # overload counts evidence of the sensor, not the traffic.
+    "wim": ("wim_stations", "wim_readings", "station_id", "calibration_error_pct", 10.0),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
 # A fit needs at least three readings spread over a month before a
