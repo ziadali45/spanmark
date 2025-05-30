@@ -39,6 +39,7 @@ from spanmark import (
     surfacing,
     tendons,
     tide_gauges,
+    wim,
 )
 from spanmark.store import Store
 
@@ -487,6 +488,25 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         run_hours=420.0,
         starts_failed=0,
     )
+    station = seed.register(
+        wim.register_station,
+        code="WIM-DEMO-1",
+        location="north approach lane 1",
+        sensor_type="quartz",
+        lanes=2,
+        design_life_years=10,
+        renewal_cost_cents=4_000_000,
+        installed_on="2023-09-01",
+        condition=8,
+    )
+    seed.reading(
+        wim.record_survey,
+        station_id=int(station["id"]),
+        vehicles_per_day=18_000,
+        overloaded_share=0.02,
+        calibration_error_pct=4.0,
+        uptime_pct=97.0,
+    )
     return [
         point["code"],
         layer["code"],
@@ -501,4 +521,5 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         gauge["code"],
         pump["code"],
         generator["code"],
+        station["code"],
     ]
