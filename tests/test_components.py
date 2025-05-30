@@ -278,6 +278,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "tide": 0,
             "pumps": 0,
             "generators": 0,
+            "wim": 0,
             "total": 11,
         }
     ]
