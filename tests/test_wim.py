@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from spanmark import wim
+from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
@@ -85,3 +88,42 @@ def test_wim_attention_and_renewal(store: Store) -> None:
     assert [row["code"] for row in attention["items"]] == ["WIM-1"]
     programme = wim.renewal_programme(store, as_of="2026-06-01", horizon_years=10)
     assert programme["stations_due"] >= 1
+
+
+def test_wim_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "wim.db"
+    base = ["--db", str(db), "--actor", "alice", "--json"]
+    assert main([*base, "demo", "seed"]) == 0
+    capsys.readouterr()
+    assert (
+        main(
+            [
+                *base,
+                "wim",
+                "add",
+                "1",
+                "--code",
+                "WIM-CLI",
+                "--location",
+                "south approach",
+                "--sensor-type",
+                "piezo",
+                "--lanes",
+                "2",
+                "--design-life-years",
+                "10",
+                "--renewal-cost",
+                "40000",
+                "--installed-on",
+                "2024-01-01",
+                "--condition",
+                "8",
+            ]
+        )
+        == 0
+    )
+    station = json.loads(capsys.readouterr().out)
+    assert station["code"] == "WIM-CLI"
+    assert main([*base, "wim", "attention", "--as-of", "2026-01-01"]) == 0
+    attention = json.loads(capsys.readouterr().out)
+    assert attention["stations_checked"] >= 1

@@ -26,6 +26,7 @@ from spanmark import (
     surfacing,
     tide_gauges,
     trends,
+    wim,
 )
 from spanmark.cli import (
     Subparsers,
@@ -474,3 +475,28 @@ forward_register_tail(
     as_of=True,
 )
 forward_programme("generator_programme", generators.renewal_programme)
+
+
+def add_wim_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "wim")
+    add = _add_leaf(group, "wim_add", extra=("--renewal-cost",))
+    _choice(add, "--sensor-type", wim.SENSOR_TYPES, required=True)
+    _required_int(add, "--lanes", "--design-life-years")
+    reading = _reading_leaf(group, "wim_reading", "station_id")
+    _required_int(reading, "--vehicles-per-day")
+    _required_float(reading, "--overloaded-share", "--calibration-error-pct", "--uptime-pct")
+    _tail_leaves(group, "wim", "station_id", as_of=True, programme=True)
+
+
+forward_register_add("wim_add", wim.register_station, cents={"renewal_cost_cents": "renewal_cost"})
+forward_register_reading("wim_reading", wim.record_survey)
+forward_register_tail(
+    "wim",
+    "station_id",
+    wim.list_stations,
+    wim.station_assessment,
+    wim.wim_attention,
+    wim.transition_station,
+    as_of=True,
+)
+forward_programme("wim_programme", wim.renewal_programme)
