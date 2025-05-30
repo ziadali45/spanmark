@@ -12,9 +12,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import registers
+from spanmark import planning, registers
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -98,3 +99,83 @@ def list_stations(store: Store, bridge_id: int) -> list[dict[str, Any]]:
 def transition_station(store: Store, *, actor: str, station_id: int, status: str) -> dict[str, Any]:
     """Retire a station as replaced or removed; no return."""
     return registers.transition_register(store, _SPEC, station_id, actor, status)
+
+
+_LATEST_SQL = registers.latest_reading_sql(
+    _SPEC,
+    "station_id",
+    ("vehicles_per_day", "overloaded_share", "calibration_error_pct", "uptime_pct"),
+)
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    age_years = registers.age_years_on(row, as_of, "installed_on")
+    design_life = int(row["design_life_years"])
+    vehicles = row["vehicles_per_day"]
+    counted = int(vehicles) if vehicles is not None else None
+    overloaded = float(row["overloaded_share"]) if vehicles is not None else None
+    error = float(row["calibration_error_pct"]) if vehicles is not None else None
+    uptime = float(row["uptime_pct"]) if vehicles is not None else None
+    state = first_failure_state(
+        (vehicles is None, "no_survey"),
+        (error is not None and error > CALIBRATION_ERROR_LIMIT_PCT, "calibration_drift"),
+        (uptime is not None and uptime < UPTIME_MIN_PCT, "uptime_low"),
+        (overloaded is not None and overloaded > OVERLOADED_SHARE_LIMIT, "overloading_high"),
+        (age_years > design_life, "end_of_life"),
+        ok_state="sound",
+    )
+    return registers.assessed_result(
+        row,
+        "station_id",
+        "sensor_type",
+        age_years,
+        design_life,
+        state,
+        {
+            "vehicles_per_day": counted,
+            "overloaded_share": overloaded,
+            "overloaded_per_day": round(counted * overloaded)
+            if counted is not None and overloaded is not None
+            else None,
+            "calibration_error_pct": error,
+            "error_margin": round(CALIBRATION_ERROR_LIMIT_PCT - error, 2)
+            if error is not None
+            else None,
+            "uptime_pct": uptime,
+        },
+    )
+
+
+def station_assessment(store: Store, station_id: int, *, as_of: str) -> dict[str, Any]:
+    return registers.assessment_on(store, _SPEC, _LATEST_SQL, _assess, station_id, as_of)
+
+
+def wim_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Stations drifting, dark, or watching overloads, worst drift first."""
+    return registers.dated_attention(
+        store,
+        _LATEST_SQL,
+        _assess,
+        as_of,
+        checked_key="stations_checked",
+        healthy_states=("sound", "no_survey"),
+        margin_key="error_margin",
+        id_key="station_id",
+    )
+
+
+def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Stations to renew within the horizon, costed by year."""
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_SQL,
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=_assess,
+        failed_states=("calibration_drift", "uptime_low"),
+        due_key="renewal_due_on",
+        cents_key="renewal_cents",
+        cost_field="renewal_cost_cents",
+        id_key="station_id",
+        summary_key="stations_due",
+    )
