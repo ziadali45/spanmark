@@ -489,4 +489,24 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "uptime_pct REAL NOT NULL",
         ),
     ),
+    component_migration(
+        33,
+        "traffic_signals",
+        "signal_readings",
+        "signal_id",
+        (
+            "location TEXT NOT NULL",
+            "signal_type TEXT NOT NULL",
+            "aspects INTEGER NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "renewal_cost_cents INTEGER NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "lamp_failures INTEGER NOT NULL",
+            "conflict_faults INTEGER NOT NULL",
+            "battery_voltage_v REAL NOT NULL",
+            "uptime_pct REAL NOT NULL",
+        ),
+    ),
 )
