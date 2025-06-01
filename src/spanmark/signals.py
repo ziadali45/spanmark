@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import registers
+from spanmark import planning, registers
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -95,3 +96,79 @@ def list_signals(store: Store, bridge_id: int) -> list[dict[str, Any]]:
 def transition_signal(store: Store, *, actor: str, signal_id: int, status: str) -> dict[str, Any]:
     """Retire a signal as replaced or removed; no return."""
     return registers.transition_register(store, _SPEC, signal_id, actor, status)
+
+
+_LATEST_SQL = registers.latest_reading_sql(
+    _SPEC,
+    "signal_id",
+    ("lamp_failures", "conflict_faults", "battery_voltage_v", "uptime_pct"),
+)
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    age_years = registers.age_years_on(row, as_of, "installed_on")
+    design_life = int(row["design_life_years"])
+    failures = row["lamp_failures"]
+    lamps = int(failures) if failures is not None else None
+    conflicts = int(row["conflict_faults"]) if failures is not None else None
+    voltage = float(row["battery_voltage_v"]) if failures is not None else None
+    uptime = float(row["uptime_pct"]) if failures is not None else None
+    state = first_failure_state(
+        (failures is None, "no_inspection"),
+        (conflicts is not None and conflicts > 0, "conflict_fault"),
+        (uptime is not None and uptime < UPTIME_MIN_PCT, "uptime_low"),
+        (lamps is not None and lamps > LAMP_FAILURE_LIMIT, "lamp_failures_high"),
+        (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
+        (age_years > design_life, "end_of_life"),
+        ok_state="sound",
+    )
+    return registers.assessed_result(
+        row,
+        "signal_id",
+        "signal_type",
+        age_years,
+        design_life,
+        state,
+        {
+            "lamp_failures": lamps,
+            "conflict_faults": conflicts,
+            "battery_voltage_v": voltage,
+            "uptime_pct": uptime,
+            "uptime_margin": round(uptime - UPTIME_MIN_PCT, 2) if uptime is not None else None,
+        },
+    )
+
+
+def signal_assessment(store: Store, signal_id: int, *, as_of: str) -> dict[str, Any]:
+    return registers.assessment_on(store, _SPEC, _LATEST_SQL, _assess, signal_id, as_of)
+
+
+def signal_attention(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Signals with conflicts, darkness, or dead lamps, worst uptime first."""
+    return registers.dated_attention(
+        store,
+        _LATEST_SQL,
+        _assess,
+        as_of,
+        checked_key="signals_checked",
+        healthy_states=("sound", "no_inspection"),
+        margin_key="uptime_margin",
+        id_key="signal_id",
+    )
+
+
+def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+    """Signals to renew within the horizon, costed by year."""
+    return planning.renewal_programme_for(
+        store,
+        _LATEST_SQL,
+        as_of=as_of,
+        horizon_years=horizon_years,
+        assess=_assess,
+        failed_states=("conflict_fault", "uptime_low"),
+        due_key="renewal_due_on",
+        cents_key="renewal_cents",
+        cost_field="renewal_cost_cents",
+        id_key="signal_id",
+        summary_key="signals_due",
+    )
