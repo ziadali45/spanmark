@@ -32,6 +32,7 @@ from spanmark import (
     seismic,
     sensors,
     settlement,
+    signals,
     surfacing,
     tendons,
     tide_gauges,
@@ -79,6 +80,7 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
         ("pumps", pumps.pump_attention, True),
         ("generators", generators.generator_attention, True),
         ("wim", wim.wim_attention, True),
+        ("signals", signals.signal_attention, True),
     )
     grouped: list[tuple[str, list[dict[str, Any]], str]] = [
         (
@@ -288,6 +290,11 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
             "wim",
             "stations_due",
             wim.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
+        ),
+        (
+            "signals",
+            "signals_due",
+            signals.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
     )
     years = sorted(

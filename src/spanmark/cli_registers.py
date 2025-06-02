@@ -23,6 +23,7 @@ from spanmark import (
     navmarks,
     pumps,
     sensors,
+    signals,
     surfacing,
     tide_gauges,
     trends,
@@ -500,3 +501,30 @@ forward_register_tail(
     as_of=True,
 )
 forward_programme("wim_programme", wim.renewal_programme)
+
+
+def add_signal_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "signal")
+    add = _add_leaf(group, "signal_add", extra=("--renewal-cost",))
+    _choice(add, "--signal-type", signals.SIGNAL_TYPES, required=True)
+    _required_int(add, "--aspects", "--design-life-years")
+    reading = _reading_leaf(group, "signal_reading", "signal_id")
+    _required_int(reading, "--lamp-failures", "--conflict-faults")
+    _required_float(reading, "--battery-voltage-v", "--uptime-pct")
+    _tail_leaves(group, "signal", "signal_id", as_of=True, programme=True)
+
+
+forward_register_add(
+    "signal_add", signals.register_signal, cents={"renewal_cost_cents": "renewal_cost"}
+)
+forward_register_reading("signal_reading", signals.record_inspection)
+forward_register_tail(
+    "signal",
+    "signal_id",
+    signals.list_signals,
+    signals.signal_assessment,
+    signals.signal_attention,
+    signals.transition_signal,
+    as_of=True,
+)
+forward_programme("signal_programme", signals.renewal_programme)
