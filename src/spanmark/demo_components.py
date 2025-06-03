@@ -36,6 +36,7 @@ from spanmark import (
     seismic,
     sensors,
     settlement,
+    signals,
     surfacing,
     tendons,
     tide_gauges,
@@ -507,6 +508,25 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         calibration_error_pct=4.0,
         uptime_pct=97.0,
     )
+    signal = seed.register(
+        signals.register_signal,
+        code="SIG-DEMO-1",
+        location="south approach",
+        signal_type="span",
+        aspects=3,
+        design_life_years=15,
+        renewal_cost_cents=3_000_000,
+        installed_on="2022-04-01",
+        condition=8,
+    )
+    seed.reading(
+        signals.record_inspection,
+        signal_id=int(signal["id"]),
+        lamp_failures=0,
+        conflict_faults=0,
+        battery_voltage_v=26.0,
+        uptime_pct=99.9,
+    )
     return [
         point["code"],
         layer["code"],
@@ -522,4 +542,5 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         pump["code"],
         generator["code"],
         station["code"],
+        signal["code"],
     ]
