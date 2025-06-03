@@ -509,4 +509,24 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "uptime_pct REAL NOT NULL",
         ),
     ),
+    component_migration(
+        34,
+        "barrier_machines",
+        "barrier_machine_readings",
+        "machine_id",
+        (
+            "location TEXT NOT NULL",
+            "drive_type TEXT NOT NULL",
+            "boom_length_m REAL NOT NULL",
+            "design_life_years INTEGER NOT NULL",
+            "renewal_cost_cents INTEGER NOT NULL",
+            "installed_on TEXT NOT NULL",
+        ),
+        (
+            "cycle_seconds REAL NOT NULL",
+            "motor_current_a REAL NOT NULL",
+            "skirt_damage_pct REAL NOT NULL",
+            "faults INTEGER NOT NULL",
+        ),
+    ),
 )
