@@ -97,6 +97,8 @@ TABLES = frozenset(
         "wim_readings",
         "traffic_signals",
         "signal_readings",
+        "barrier_machines",
+        "barrier_machine_readings",
         "audit_log",
     }
 )
