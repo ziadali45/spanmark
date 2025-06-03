@@ -85,15 +85,7 @@ def record_test_run(
     return registers.record_reading(store, _SPEC, generator_id, values, actor, detail)
 
 
-def list_generators(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("standby_generators", bridge_id)
-
-
-def transition_generator(
-    store: Store, *, actor: str, generator_id: int, status: str
-) -> dict[str, Any]:
-    """Retire a generator as replaced or removed; no return."""
-    return registers.transition_register(store, _SPEC, generator_id, actor, status)
+list_generators, transition_generator = registers.list_and_transition(_SPEC, "generator_id")
 
 
 # Fuel below this share of tank capacity will not ride out a

@@ -224,6 +224,30 @@ def transition_register(
     )
 
 
+def list_and_transition(
+    spec: RegisterSpec, id_key: str
+) -> tuple[Callable[[Store, int], list[dict[str, Any]]], Callable[..., dict[str, Any]]]:
+    """List and retire functions for one register, built once.
+
+    Every register lists its entries on a bridge and retires
+    them by id under its own id name (pump_id, gauge_id);
+    stating that pair per module repeats the same two bodies
+    with only the noun changed. The transition keeps the
+    register's id keyword and refuses any other, so callers
+    cannot retire by a misspelled name and silently miss.
+    """
+
+    def list_entries(store: Store, bridge_id: int) -> list[dict[str, Any]]:
+        return store.rows_on_bridge(spec.table, bridge_id)
+
+    def transition_entry(store: Store, *, actor: str, status: str, **ids: int) -> dict[str, Any]:
+        if set(ids) != {id_key}:
+            raise ValidationError(f"transition requires {id_key}")
+        return transition_register(store, spec, ids[id_key], actor, status)
+
+    return list_entries, transition_entry
+
+
 def latest_reading_sql(
     spec: RegisterSpec,
     foreign_key: str,
