@@ -88,17 +88,9 @@ def record_run(
     return registers.record_reading(store, _SPEC, pump_id, values, actor, detail)
 
 
-def list_pumps(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("drainage_pumps", bridge_id)
-
-
-def transition_pump(store: Store, *, actor: str, pump_id: int, status: str) -> dict[str, Any]:
-    """Retire a pump as replaced or removed; no return.
-
-    A replacement pump earns its own run history; the worn
-    impeller's flow readings say nothing about the new unit.
-    """
-    return registers.transition_register(store, _SPEC, pump_id, actor, status)
+# A replacement pump earns its own run history; the worn
+# impeller's flow readings say nothing about the new unit.
+list_pumps, transition_pump = registers.list_and_transition(_SPEC, "pump_id")
 
 
 # Delivered flow below this share of rating at comparable
