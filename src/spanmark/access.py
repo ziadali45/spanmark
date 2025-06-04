@@ -93,17 +93,9 @@ def record_proof(
     return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
 
 
-def list_units(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("access_units", bridge_id)
-
-
-def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> dict[str, Any]:
-    """Retire a unit as replaced or removed; no return.
-
-    A replacement unit earns its own proof record; the load
-    tests of the old boom say nothing about the new steel.
-    """
-    return registers.transition_register(store, _SPEC, unit_id, actor, status)
+# A replacement unit earns its own proof record; the load
+# tests of the old boom say nothing about the new steel.
+list_units, transition_unit = registers.list_and_transition(_SPEC, "unit_id")
 
 
 _LATEST_PROOF_SQL = registers.latest_reading_sql(

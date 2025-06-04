@@ -99,18 +99,9 @@ def record_offset(
     return registers.record_reading(store, _SPEC, bearing_id, values, actor, detail)
 
 
-def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("bearings", bridge_id)
-
-
-def transition_bearing(store: Store, *, actor: str, bearing_id: int, status: str) -> dict[str, Any]:
-    """Retire a bearing as replaced or removed; it cannot return.
-
-    A replaced bearing leaves the replacement programme and stops
-    accepting offset readings; its successor is a new register
-    entry with its own design life.
-    """
-    return registers.transition_register(store, _SPEC, bearing_id, actor, status)
+# A replaced bearing leaves the replacement programme; its
+# successor is a new register entry with its own design life.
+list_bearings, transition_bearing = registers.list_and_transition(_SPEC, "bearing_id")
 
 
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:

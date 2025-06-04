@@ -94,18 +94,9 @@ def record_lift_off(
     return registers.record_reading(store, _SPEC, anchor_id, values, actor, detail)
 
 
-def list_anchors(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("ground_anchors", bridge_id)
-
-
-def transition_anchor(store: Store, *, actor: str, anchor_id: int, status: str) -> dict[str, Any]:
-    """Retire an anchor as replaced or removed; no return.
-
-    A de-stressed anchor's bonded length stays in the ground as
-    dead steel; its successor is drilled and grouted fresh, with
-    its own lock-off load and lift-off history.
-    """
-    return registers.transition_register(store, _SPEC, anchor_id, actor, status)
+# A de-stressed anchor's bonded length stays in the ground as
+# dead steel; its successor is drilled and grouted fresh.
+list_anchors, transition_anchor = registers.list_and_transition(_SPEC, "anchor_id")
 
 
 _LATEST_LIFT_OFF_SQL = registers.latest_reading_sql(
