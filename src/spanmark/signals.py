@@ -89,13 +89,7 @@ def record_inspection(
     return registers.record_reading(store, _SPEC, signal_id, values, actor, detail)
 
 
-def list_signals(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("traffic_signals", bridge_id)
-
-
-def transition_signal(store: Store, *, actor: str, signal_id: int, status: str) -> dict[str, Any]:
-    """Retire a signal as replaced or removed; no return."""
-    return registers.transition_register(store, _SPEC, signal_id, actor, status)
+list_signals, transition_signal = registers.list_and_transition(_SPEC, "signal_id")
 
 
 _LATEST_SQL = registers.latest_reading_sql(

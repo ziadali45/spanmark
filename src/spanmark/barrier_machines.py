@@ -86,10 +86,4 @@ def record_cycle(
     return registers.record_reading(store, _SPEC, machine_id, values, actor, detail)
 
 
-def list_machines(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("barrier_machines", bridge_id)
-
-
-def transition_machine(store: Store, *, actor: str, machine_id: int, status: str) -> dict[str, Any]:
-    """Retire a machine as replaced or removed; no return."""
-    return registers.transition_register(store, _SPEC, machine_id, actor, status)
+list_machines, transition_machine = registers.list_and_transition(_SPEC, "machine_id")
