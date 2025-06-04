@@ -88,12 +88,7 @@ def record_level(
     return registers.record_reading(store, _SPEC, gauge_id, values, actor, detail)
 
 
-def list_gauges(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("tide_gauges", bridge_id)
-
-
-def transition_gauge(store: Store, *, actor: str, gauge_id: int, status: str) -> dict[str, Any]:
-    return registers.transition_register(store, _SPEC, gauge_id, actor, status)
+list_gauges, transition_gauge = registers.list_and_transition(_SPEC, "gauge_id")
 
 
 _LATEST_SQL = registers.latest_reading_sql(
