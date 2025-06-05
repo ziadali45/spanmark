@@ -112,18 +112,9 @@ def record_potential(
     return registers.record_reading(store, _SPEC, system_id, values, actor, detail)
 
 
-def list_systems(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("cathodic_systems", bridge_id)
-
-
-def transition_system(store: Store, *, actor: str, system_id: int, status: str) -> dict[str, Any]:
-    """Retire a cathodic system as replaced or removed; no return.
-
-    A renewed anode set is registered fresh so its anode-life clock
-    and design current describe the new installation, while the old
-    system's potential history stays attached to the old entry.
-    """
-    return registers.transition_register(store, _SPEC, system_id, actor, status)
+# A renewed anode set is registered fresh so its anode-life
+# clock describes the new installation, not the old entry.
+list_systems, transition_system = registers.list_and_transition(_SPEC, "system_id")
 
 
 # Anodes inside two years of their design life join the renewal
