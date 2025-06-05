@@ -85,20 +85,9 @@ def record_blockage(
     return registers.record_reading(store, _SPEC, drainage_id, values, actor, detail)
 
 
-def list_drainage(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("drainage_assets", bridge_id)
-
-
-def transition_drainage(
-    store: Store, *, actor: str, drainage_id: int, status: str
-) -> dict[str, Any]:
-    """Retire a drainage asset as replaced or removed; no return.
-
-    A retired gully or pipe leaves the design-storm attention list
-    and stops accepting blockage readings; its replacement carries
-    its own catchment and capacity figures.
-    """
-    return registers.transition_register(store, _SPEC, drainage_id, actor, status)
+# A retired gully leaves the design-storm attention list; its
+# replacement carries its own catchment and capacity figures.
+list_drainage, transition_drainage = registers.list_and_transition(_SPEC, "drainage_id")
 
 
 def design_flow_l_s(catchment_m2: float, runoff_coefficient: float) -> float:

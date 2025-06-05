@@ -102,18 +102,9 @@ def record_climate(
     return registers.record_reading(store, _SPEC, system_id, values, actor, detail)
 
 
-def list_systems(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("dehumidification_systems", bridge_id)
-
-
-def transition_system(store: Store, *, actor: str, system_id: int, status: str) -> dict[str, Any]:
-    """Retire a plant as replaced or removed; no return.
-
-    A replacement plant starts its own reliability record; the
-    idle hours of the old machine say nothing about whether the
-    new one will hold the space dry through winter.
-    """
-    return registers.transition_register(store, _SPEC, system_id, actor, status)
+# A replacement plant starts its own reliability record; the
+# old machine's idle hours say nothing about the new one.
+list_systems, transition_system = registers.list_and_transition(_SPEC, "system_id")
 
 
 _LATEST_CLIMATE_SQL = registers.latest_reading_sql(

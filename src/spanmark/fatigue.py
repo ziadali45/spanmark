@@ -113,18 +113,9 @@ def record_crack(
     return registers.record_reading(store, _SPEC, detail_id, values, actor, detail)
 
 
-def list_details(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("fatigue_details", bridge_id)
-
-
-def transition_detail(store: Store, *, actor: str, detail_id: int, status: str) -> dict[str, Any]:
-    """Retire a fatigue detail as replaced or removed; no return.
-
-    A retrofitted detail is registered fresh with its new category
-    or stress range, because its remaining-life arithmetic starts
-    from the retrofit, not from the cracked original.
-    """
-    return registers.transition_register(store, _SPEC, detail_id, actor, status)
+# A retrofitted detail is registered fresh; remaining-life
+# arithmetic starts from the retrofit, not the cracked original.
+list_details, transition_detail = registers.list_and_transition(_SPEC, "detail_id")
 
 
 def _crack_growth(

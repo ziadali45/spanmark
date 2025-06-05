@@ -225,7 +225,10 @@ def transition_register(
 
 
 def list_and_transition(
-    spec: RegisterSpec, id_key: str
+    spec: RegisterSpec,
+    id_key: str,
+    statuses: tuple[str, ...] = COMPONENT_STATUSES,
+    transitions: dict[str, tuple[str, ...]] = COMPONENT_TRANSITIONS,
 ) -> tuple[Callable[[Store, int], list[dict[str, Any]]], Callable[..., dict[str, Any]]]:
     """List and retire functions for one register, built once.
 
@@ -243,7 +246,7 @@ def list_and_transition(
     def transition_entry(store: Store, *, actor: str, status: str, **ids: int) -> dict[str, Any]:
         if set(ids) != {id_key}:
             raise ValidationError(f"transition requires {id_key}")
-        return transition_register(store, spec, ids[id_key], actor, status)
+        return transition_register(store, spec, ids[id_key], actor, status, statuses, transitions)
 
     return list_entries, transition_entry
 
