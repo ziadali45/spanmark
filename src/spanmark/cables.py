@@ -90,18 +90,9 @@ def record_tension(
     return registers.record_reading(store, _SPEC, cable_id, values, actor, detail)
 
 
-def list_cables(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("stay_cables", bridge_id)
-
-
-def transition_cable(store: Store, *, actor: str, cable_id: int, status: str) -> dict[str, Any]:
-    """Retire a stay cable as replaced or removed; no return.
-
-    A replaced stay is registered fresh with its own design
-    tension, because re-tensioning targets belong to the new
-    cable, not to the distressed one it succeeds.
-    """
-    return registers.transition_register(store, _SPEC, cable_id, actor, status)
+# A replaced stay is registered fresh with its own design
+# tension; re-tensioning targets belong to the new cable.
+list_cables, transition_cable = registers.list_and_transition(_SPEC, "cable_id")
 
 
 def tension_deviation_pct(design_tension_kn: float, measured_tension_kn: float) -> float:
