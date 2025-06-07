@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from spanmark import planning
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
@@ -531,3 +532,62 @@ def fleet_verdicts(
 
 def verdict_codes(rows: list[dict[str, Any]], verdict: str) -> list[str]:
     return [str(row["bridge_code"]) for row in rows if row["verdict"] == verdict]
+
+
+def dated_views(
+    spec: RegisterSpec,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    *,
+    id_key: str,
+    checked_key: str,
+    healthy_states: tuple[str, ...],
+    margin_key: str,
+    failed_states: tuple[str, ...],
+    summary_key: str,
+) -> tuple[
+    Callable[..., dict[str, Any]],
+    Callable[..., dict[str, Any]],
+    Callable[..., dict[str, Any]],
+]:
+    """Assessment, attention, and renewal views for one register.
+
+    Dated registers differ in their measured judgement, which
+    stays in the module's own assess function; the three views
+    around it — one entry judged, the fleet swept worst-first,
+    renewals costed by year — are the same shape in each, so
+    they are built here from the register's own keys and
+    states instead of restated per module.
+    """
+
+    def assessment(store: Store, component_id: int, *, as_of: str) -> dict[str, Any]:
+        return assessment_on(store, spec, latest_sql, assess, component_id, as_of)
+
+    def attention(store: Store, *, as_of: str) -> dict[str, Any]:
+        return dated_attention(
+            store,
+            latest_sql,
+            assess,
+            as_of,
+            checked_key=checked_key,
+            healthy_states=healthy_states,
+            margin_key=margin_key,
+            id_key=id_key,
+        )
+
+    def renewal(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+        return planning.renewal_programme_for(
+            store,
+            latest_sql,
+            as_of=as_of,
+            horizon_years=horizon_years,
+            assess=assess,
+            failed_states=failed_states,
+            due_key="renewal_due_on",
+            cents_key="renewal_cents",
+            cost_field="renewal_cost_cents",
+            id_key=id_key,
+            summary_key=summary_key,
+        )
+
+    return assessment, attention, renewal
