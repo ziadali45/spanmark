@@ -116,18 +116,9 @@ def record_survey(
     return registers.record_reading(store, _SPEC, layer_id, values, actor, detail)
 
 
-def list_layers(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("surfacing_layers", bridge_id)
-
-
-def transition_layer(store: Store, *, actor: str, layer_id: int, status: str) -> dict[str, Any]:
-    """Retire a layer as replaced or removed; no return.
-
-    A resurfaced deck is a new layer with its own laying date and
-    skid history; splicing the old surveys onto it would credit
-    the new aggregate with the old aggregate's polishing curve.
-    """
-    return registers.transition_register(store, _SPEC, layer_id, actor, status)
+# A resurfaced deck is a new layer with its own laying date;
+# old surveys must not credit new aggregate with old polishing.
+list_layers, transition_layer = registers.list_and_transition(_SPEC, "layer_id")
 
 
 _LATEST_SURVEY_SQL = registers.latest_reading_sql(

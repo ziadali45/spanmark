@@ -101,18 +101,9 @@ def record_health(
     return registers.record_reading(store, _SPEC, sensor_id, values, actor, detail)
 
 
-def list_sensors(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("sensors", bridge_id)
-
-
-def transition_sensor(store: Store, *, actor: str, sensor_id: int, status: str) -> dict[str, Any]:
-    """Retire a sensor as replaced or removed; no return.
-
-    A replacement instrument starts its own calibration clock
-    and drift history; splicing the old unit's health record
-    onto it would hide exactly the ageing being watched for.
-    """
-    return registers.transition_register(store, _SPEC, sensor_id, actor, status)
+# A replacement instrument starts its own calibration clock;
+# splicing old health records would hide the ageing watched for.
+list_sensors, transition_sensor = registers.list_and_transition(_SPEC, "sensor_id")
 
 
 _LATEST_HEALTH_SQL = registers.latest_reading_sql(

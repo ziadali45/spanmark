@@ -101,17 +101,9 @@ def record_levelling(
     return registers.record_reading(store, _SPEC, point_id, values, actor, detail)
 
 
-def list_points(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("settlement_points", bridge_id)
-
-
-def transition_point(store: Store, *, actor: str, point_id: int, status: str) -> dict[str, Any]:
-    """Retire a monitoring point as replaced or removed; no return.
-
-    A replaced stud starts a new baseline, so its levelling history
-    must not be spliced onto the point it replaced.
-    """
-    return registers.transition_register(store, _SPEC, point_id, actor, status)
+# A replaced stud starts a new baseline; levelling history
+# must not be spliced onto the point it replaced.
+list_points, transition_point = registers.list_and_transition(_SPEC, "point_id")
 
 
 _LATEST_LEVELLING_SQL = """
