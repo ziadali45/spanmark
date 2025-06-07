@@ -119,18 +119,9 @@ def record_lift_off(
     return registers.record_reading(store, _SPEC, tendon_id, values, actor, detail)
 
 
-def list_tendons(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("tendons", bridge_id)
-
-
-def transition_tendon(store: Store, *, actor: str, tendon_id: int, status: str) -> dict[str, Any]:
-    """Retire a tendon as replaced or removed; no return.
-
-    A tendon whose strands have failed is de-stressed and replaced
-    whole, so its lift-off history stays with the steel that
-    actually carried the load.
-    """
-    return registers.transition_register(store, _SPEC, tendon_id, actor, status)
+# A failed tendon is de-stressed and replaced whole, so its
+# lift-off history stays with the steel that carried the load.
+list_tendons, transition_tendon = registers.list_and_transition(_SPEC, "tendon_id")
 
 
 _LATEST_LIFT_OFF_SQL = registers.latest_reading_sql(
