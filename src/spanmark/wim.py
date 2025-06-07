@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning, registers
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -140,36 +140,14 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
 
 
-def station_assessment(store: Store, station_id: int, *, as_of: str) -> dict[str, Any]:
-    return registers.assessment_on(store, _SPEC, _LATEST_SQL, _assess, station_id, as_of)
-
-
-def wim_attention(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Stations drifting, dark, or watching overloads, worst drift first."""
-    return registers.dated_attention(
-        store,
-        _LATEST_SQL,
-        _assess,
-        as_of,
-        checked_key="stations_checked",
-        healthy_states=("sound", "no_survey"),
-        margin_key="error_margin",
-        id_key="station_id",
-    )
-
-
-def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Stations to renew within the horizon, costed by year."""
-    return planning.renewal_programme_for(
-        store,
-        _LATEST_SQL,
-        as_of=as_of,
-        horizon_years=horizon_years,
-        assess=_assess,
-        failed_states=("calibration_drift", "uptime_low"),
-        due_key="renewal_due_on",
-        cents_key="renewal_cents",
-        cost_field="renewal_cost_cents",
-        id_key="station_id",
-        summary_key="stations_due",
-    )
+station_assessment, wim_attention, renewal_programme = registers.dated_views(
+    _SPEC,
+    _LATEST_SQL,
+    _assess,
+    id_key="station_id",
+    checked_key="stations_checked",
+    healthy_states=("sound", "no_survey"),
+    margin_key="error_margin",
+    failed_states=("calibration_drift", "uptime_low"),
+    summary_key="stations_due",
+)
