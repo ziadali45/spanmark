@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning, registers
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -147,36 +147,14 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
 
 
-def generator_assessment(store: Store, generator_id: int, *, as_of: str) -> dict[str, Any]:
-    return registers.assessment_on(store, _SPEC, _LATEST_SQL, _assess, generator_id, as_of)
-
-
-def generator_attention(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Generators that may not start or endure, least fuel first."""
-    return registers.dated_attention(
-        store,
-        _LATEST_SQL,
-        _assess,
-        as_of,
-        checked_key="generators_checked",
-        healthy_states=("ready", "no_test_run"),
-        margin_key="fuel_margin",
-        id_key="generator_id",
-    )
-
-
-def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Generators to renew within the horizon, costed by year."""
-    return planning.renewal_programme_for(
-        store,
-        _LATEST_SQL,
-        as_of=as_of,
-        horizon_years=horizon_years,
-        assess=_assess,
-        failed_states=("failed_to_start", "battery_low"),
-        due_key="renewal_due_on",
-        cents_key="renewal_cents",
-        cost_field="renewal_cost_cents",
-        id_key="generator_id",
-        summary_key="generators_due",
-    )
+generator_assessment, generator_attention, renewal_programme = registers.dated_views(
+    _SPEC,
+    _LATEST_SQL,
+    _assess,
+    id_key="generator_id",
+    checked_key="generators_checked",
+    healthy_states=("ready", "no_test_run"),
+    margin_key="fuel_margin",
+    failed_states=("failed_to_start", "battery_low"),
+    summary_key="generators_due",
+)
