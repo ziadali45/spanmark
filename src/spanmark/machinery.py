@@ -111,18 +111,9 @@ def record_health(
     return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
 
 
-def list_units(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("machinery_units", bridge_id)
-
-
-def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> dict[str, Any]:
-    """Retire a unit as replaced or removed; no return.
-
-    A replacement drive earns its own current and vibration
-    history; the old gearbox's wear readings must not be
-    read as the new unit's condition.
-    """
-    return registers.transition_register(store, _SPEC, unit_id, actor, status)
+# A replacement drive earns its own current and vibration
+# history; old gearbox wear is not the new unit's condition.
+list_units, transition_unit = registers.list_and_transition(_SPEC, "unit_id")
 
 
 _LATEST_HEALTH_SQL = registers.latest_reading_sql(

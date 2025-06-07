@@ -91,18 +91,9 @@ def record_movement(
     return registers.record_reading(store, _SPEC, device_id, values, actor, detail)
 
 
-def list_devices(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("seismic_devices", bridge_id)
-
-
-def transition_device(store: Store, *, actor: str, device_id: int, status: str) -> dict[str, Any]:
-    """Retire a seismic device as replaced or removed; no return.
-
-    A device that has absorbed a design event is replaced and
-    registered fresh, so its movement history stays with the unit
-    that actually took the load.
-    """
-    return registers.transition_register(store, _SPEC, device_id, actor, status)
+# A device that absorbed a design event is replaced fresh, so
+# movement history stays with the unit that took the load.
+list_devices, transition_device = registers.list_and_transition(_SPEC, "device_id")
 
 
 _LATEST_MOVEMENT_SQL = registers.latest_reading_sql(

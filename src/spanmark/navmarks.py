@@ -90,13 +90,7 @@ def record_observation(
     return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
 
 
-def list_marks(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("navmark_units", bridge_id)
-
-
-def transition_mark(store: Store, *, actor: str, unit_id: int, status: str) -> dict[str, Any]:
-    """Retire a mark as replaced or removed; no return."""
-    return registers.transition_register(store, _SPEC, unit_id, actor, status)
+list_marks, transition_mark = registers.list_and_transition(_SPEC, "unit_id")
 
 
 _LATEST_SQL = registers.latest_reading_sql(
