@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning, registers
+from spanmark import registers
 from spanmark.pump_station import STARTS_LIMIT_PER_HOUR
 from spanmark.store import Store
 from spanmark.validation import (
@@ -144,39 +144,17 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
 
 
-def pump_assessment(store: Store, pump_id: int, *, as_of: str) -> dict[str, Any]:
-    return registers.assessment_on(store, _SPEC, _LATEST_SQL, _assess, pump_id, as_of)
-
-
-def pump_attention(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Pumps short on flow, shaking, or short-cycling, worst flow first."""
-    return registers.dated_attention(
-        store,
-        _LATEST_SQL,
-        _assess,
-        as_of,
-        checked_key="pumps_checked",
-        healthy_states=("sound", "no_run_recorded"),
-        margin_key="flow_margin",
-        id_key="pump_id",
-    )
-
-
-def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Pumps to renew within the horizon, costed by year."""
-    return planning.renewal_programme_for(
-        store,
-        _LATEST_SQL,
-        as_of=as_of,
-        horizon_years=horizon_years,
-        assess=_assess,
-        failed_states=("flow_below_rating", "vibration_high"),
-        due_key="renewal_due_on",
-        cents_key="renewal_cents",
-        cost_field="renewal_cost_cents",
-        id_key="pump_id",
-        summary_key="pumps_due",
-    )
+pump_assessment, pump_attention, renewal_programme = registers.dated_views(
+    _SPEC,
+    _LATEST_SQL,
+    _assess,
+    id_key="pump_id",
+    checked_key="pumps_checked",
+    healthy_states=("sound", "no_run_recorded"),
+    margin_key="flow_margin",
+    failed_states=("flow_below_rating", "vibration_high"),
+    summary_key="pumps_due",
+)
 
 
 def station_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
