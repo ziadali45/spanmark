@@ -100,19 +100,11 @@ def record_reading(
     return registers.record_reading(store, _SPEC, joint_id, values, actor, detail)
 
 
-def list_joints(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("expansion_joints", bridge_id)
-
-
-def transition_joint(store: Store, *, actor: str, joint_id: int, status: str) -> dict[str, Any]:
-    """Seal, unseal, replace, or remove a joint under its table.
-
-    A sealed joint stops accepting gap readings until it returns
-    to service; replaced and removed joints are terminal.
-    """
-    return registers.transition_register(
-        store, _SPEC, joint_id, actor, status, JOINT_STATUSES, JOINT_TRANSITIONS
-    )
+# A sealed joint stops accepting gap readings until it returns
+# to service; replaced and removed joints are terminal.
+list_joints, transition_joint = registers.list_and_transition(
+    _SPEC, "joint_id", JOINT_STATUSES, JOINT_TRANSITIONS
+)
 
 
 def _growth_mm(length_m: float, temperature_change_c: float) -> float:

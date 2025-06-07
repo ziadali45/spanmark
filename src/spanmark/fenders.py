@@ -94,18 +94,9 @@ def record_deflection(
     return registers.record_reading(store, _SPEC, fender_id, values, actor, detail)
 
 
-def list_fenders(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("fenders", bridge_id)
-
-
-def transition_fender(store: Store, *, actor: str, fender_id: int, status: str) -> dict[str, Any]:
-    """Retire a fender as replaced or removed; no return.
-
-    A replacement unit carries its own rating plate and rubber
-    age; the old unit's permanent-set history must not be read
-    as the new unit's condition.
-    """
-    return registers.transition_register(store, _SPEC, fender_id, actor, status)
+# A replacement fender carries its own rating plate; the old
+# unit's permanent-set history is not the new unit's condition.
+list_fenders, transition_fender = registers.list_and_transition(_SPEC, "fender_id")
 
 
 def berthing_energy_kj(

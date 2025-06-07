@@ -94,18 +94,9 @@ def record_survey(
     return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
 
 
-def list_units(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("lighting_units", bridge_id)
-
-
-def transition_unit(store: Store, *, actor: str, unit_id: int, status: str) -> dict[str, Any]:
-    """Retire a lighting unit as replaced or removed; no return.
-
-    A replacement column starts its own lamp-life clock; carrying
-    the old unit's survey history across would credit new lamps
-    with light they have not yet been measured delivering.
-    """
-    return registers.transition_register(store, _SPEC, unit_id, actor, status)
+# A replacement column starts its own lamp-life clock; old
+# survey history must not credit new lamps with measured light.
+list_units, transition_unit = registers.list_and_transition(_SPEC, "unit_id")
 
 
 _LATEST_SURVEY_SQL = registers.latest_reading_sql(
