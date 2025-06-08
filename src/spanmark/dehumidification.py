@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark import planning, registers
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -145,45 +145,19 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
 
 
-def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:
-    return registers.assessment_on(store, _SPEC, _LATEST_CLIMATE_SQL, _assess, system_id, as_of)
-
-
-def dehumidification_attention(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Spaces too humid or plants unreliable, wettest first."""
-    return registers.dated_attention(
-        store,
-        _LATEST_CLIMATE_SQL,
-        _assess,
-        as_of,
-        checked_key="systems_checked",
-        healthy_states=("dry", "no_reading"),
-        margin_key="humidity_margin_pct",
-        id_key="system_id",
-    )
-
-
-def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Plants to renew within the horizon, costed by year.
-
-    A plant enters when its design life runs out inside the
-    horizon, or at once when the space it guards is already
-    humid or the plant itself unreliable: corrosion does not
-    wait for the machine's birthday.
-    """
-    return planning.renewal_programme_for(
-        store,
-        _LATEST_CLIMATE_SQL,
-        as_of=as_of,
-        horizon_years=horizon_years,
-        assess=_assess,
-        failed_states=("corrosion_risk", "above_target", "plant_unreliable"),
-        due_key="renewal_due_on",
-        cents_key="renewal_cents",
-        cost_field="renewal_cost_cents",
-        id_key="system_id",
-        summary_key="systems_due",
-    )
+# Renewal enters at design-life end, or at once when the
+# guarded space is humid or the plant itself unreliable.
+system_assessment, dehumidification_attention, renewal_programme = registers.dated_views(
+    _SPEC,
+    _LATEST_CLIMATE_SQL,
+    _assess,
+    id_key="system_id",
+    checked_key="systems_checked",
+    healthy_states=("dry", "no_reading"),
+    margin_key="humidity_margin_pct",
+    failed_states=("corrosion_risk", "above_target", "plant_unreliable"),
+    summary_key="systems_due",
+)
 
 
 def dew_point_c(*, temperature_c: float, relative_humidity_pct: float) -> float:
