@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning, registers
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -147,45 +147,19 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
 
 
-def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
-    return registers.assessment_on(store, _SPEC, _LATEST_PROOF_SQL, _assess, unit_id, as_of)
-
-
-def access_attention(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Units grounded, under-proved, or too flexible, weakest proof first."""
-    return registers.dated_attention(
-        store,
-        _LATEST_PROOF_SQL,
-        _assess,
-        as_of,
-        checked_key="units_checked",
-        healthy_states=("proved", "no_proof"),
-        margin_key="proof_margin",
-        id_key="unit_id",
-    )
-
-
-def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Units to renew within the horizon, costed by year.
-
-    A unit enters when its design life runs out inside the
-    horizon, or at once when corrosion grounds it or its proof
-    falls short: crews do not wait for a birthday to stop
-    trusting a boom.
-    """
-    return planning.renewal_programme_for(
-        store,
-        _LATEST_PROOF_SQL,
-        as_of=as_of,
-        horizon_years=horizon_years,
-        assess=_assess,
-        failed_states=("grounded_corrosion", "under_proved", "excess_deflection"),
-        due_key="renewal_due_on",
-        cents_key="renewal_cents",
-        cost_field="renewal_cost_cents",
-        id_key="unit_id",
-        summary_key="units_due",
-    )
+# Renewal enters at design-life end, or at once when corrosion
+# grounds a unit or its proof falls short.
+unit_assessment, access_attention, renewal_programme = registers.dated_views(
+    _SPEC,
+    _LATEST_PROOF_SQL,
+    _assess,
+    id_key="unit_id",
+    checked_key="units_checked",
+    healthy_states=("proved", "no_proof"),
+    margin_key="proof_margin",
+    failed_states=("grounded_corrosion", "under_proved", "excess_deflection"),
+    summary_key="units_due",
+)
 
 
 # Overturning margin an access platform must keep against wind
