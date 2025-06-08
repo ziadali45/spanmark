@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning, registers
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -142,36 +142,14 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
 
 
-def mark_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
-    return registers.assessment_on(store, _SPEC, _LATEST_SQL, _assess, unit_id, as_of)
-
-
-def navmark_attention(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Marks dark, short of range, or low on battery, least margin first."""
-    return registers.dated_attention(
-        store,
-        _LATEST_SQL,
-        _assess,
-        as_of,
-        checked_key="marks_checked",
-        healthy_states=("sound", "no_reading"),
-        margin_key="range_margin_nm",
-        id_key="unit_id",
-    )
-
-
-def renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Marks to renew within the horizon, costed by year."""
-    return planning.renewal_programme_for(
-        store,
-        _LATEST_SQL,
-        as_of=as_of,
-        horizon_years=horizon_years,
-        assess=_assess,
-        failed_states=("lamp_dark", "range_short", "battery_low"),
-        due_key="renewal_due_on",
-        cents_key="renewal_cents",
-        cost_field="renewal_cost_cents",
-        id_key="unit_id",
-        summary_key="marks_due",
-    )
+mark_assessment, navmark_attention, renewal_programme = registers.dated_views(
+    _SPEC,
+    _LATEST_SQL,
+    _assess,
+    id_key="unit_id",
+    checked_key="marks_checked",
+    healthy_states=("sound", "no_reading"),
+    margin_key="range_margin_nm",
+    failed_states=("lamp_dark", "range_short", "battery_low"),
+    summary_key="marks_due",
+)
