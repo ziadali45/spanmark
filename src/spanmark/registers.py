@@ -545,6 +545,10 @@ def dated_views(
     margin_key: str,
     failed_states: tuple[str, ...],
     summary_key: str,
+    due_key: str = "renewal_due_on",
+    cents_key: str = "renewal_cents",
+    cost_field: str = "renewal_cost_cents",
+    sort_key: Callable[[dict[str, Any]], tuple[Any, ...]] | None = None,
 ) -> tuple[
     Callable[..., dict[str, Any]],
     Callable[..., dict[str, Any]],
@@ -564,6 +568,16 @@ def dated_views(
         return assessment_on(store, spec, latest_sql, assess, component_id, as_of)
 
     def attention(store: Store, *, as_of: str) -> dict[str, Any]:
+        if sort_key is not None:
+            return attention_on(
+                store,
+                latest_sql,
+                assess,
+                as_of,
+                checked_key=checked_key,
+                healthy_states=healthy_states,
+                sort_key=sort_key,
+            )
         return dated_attention(
             store,
             latest_sql,
@@ -583,9 +597,9 @@ def dated_views(
             horizon_years=horizon_years,
             assess=assess,
             failed_states=failed_states,
-            due_key="renewal_due_on",
-            cents_key="renewal_cents",
-            cost_field="renewal_cost_cents",
+            due_key=due_key,
+            cents_key=cents_key,
+            cost_field=cost_field,
             id_key=id_key,
             summary_key=summary_key,
         )

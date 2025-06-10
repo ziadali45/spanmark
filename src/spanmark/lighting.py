@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning, registers
+from spanmark import registers
 from spanmark.readings import reading_summary, validated_readings
 from spanmark.store import Store
 from spanmark.validation import (
@@ -144,48 +144,27 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
 
 
-def unit_assessment(store: Store, unit_id: int, *, as_of: str) -> dict[str, Any]:
-    return registers.assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, unit_id, as_of)
-
-
-def lighting_attention(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Units dark, dim, uneven, or past life, worst lux margin first."""
-    return registers.attention_on(
-        store,
-        _LATEST_SURVEY_SQL,
-        _assess,
-        as_of,
-        checked_key="units_checked",
-        healthy_states=("acceptable", "no_reading"),
-        sort_key=lambda row: (
-            registers.margin_or_zero(row, "lux_margin"),
-            -int(row["outages"] or 0),
-            int(row["unit_id"]),
-        ),
-    )
-
-
-def relamp_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Units to relamp within the horizon, costed by year.
-
-    A unit enters when its design life runs out inside the
-    horizon, or at once when a survey already shows it dark,
-    under-lit, or uneven: failed light does not wait for the
-    lamp's birthday, so that money lands in the current year.
-    """
-    return planning.renewal_programme_for(
-        store,
-        _LATEST_SURVEY_SQL,
-        as_of=as_of,
-        horizon_years=horizon_years,
-        assess=_assess,
-        failed_states=("lamp_outage", "under_lit", "uneven_lighting"),
-        due_key="relamp_due_on",
-        cents_key="relamp_cents",
-        cost_field="relamp_cost_cents",
-        id_key="unit_id",
-        summary_key="units_due",
-    )
+# Relamp enters at design-life end, or at once when a survey
+# shows a unit dark, under-lit, or uneven.
+unit_assessment, lighting_attention, relamp_programme = registers.dated_views(
+    _SPEC,
+    _LATEST_SURVEY_SQL,
+    _assess,
+    id_key="unit_id",
+    checked_key="units_checked",
+    healthy_states=("acceptable", "no_reading"),
+    margin_key="lux_margin",
+    failed_states=("lamp_outage", "under_lit", "uneven_lighting"),
+    summary_key="units_due",
+    due_key="relamp_due_on",
+    cents_key="relamp_cents",
+    cost_field="relamp_cost_cents",
+    sort_key=lambda row: (
+        registers.margin_or_zero(row, "lux_margin"),
+        -int(row["outages"] or 0),
+        int(row["unit_id"]),
+    ),
+)
 
 
 def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[str, Any]:
