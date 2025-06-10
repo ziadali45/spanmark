@@ -280,6 +280,7 @@ def test_component_attention_groups_by_bridge(store: Store) -> None:
             "generators": 0,
             "wim": 0,
             "signals": 0,
+            "barrier_machines": 0,
             "total": 11,
         }
     ]
