@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from spanmark import (
     access,
+    barrier_machines,
     bearings,
     cathodic,
     coatings,
@@ -528,3 +529,33 @@ forward_register_tail(
     as_of=True,
 )
 forward_programme("signal_programme", signals.renewal_programme)
+
+
+def add_barrier_machine_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "barrier-machine")
+    add = _add_leaf(group, "barrier_machine_add", extra=("--renewal-cost",))
+    _choice(add, "--drive-type", barrier_machines.DRIVE_TYPES, required=True)
+    _required_float(add, "--boom-length-m")
+    _required_int(add, "--design-life-years")
+    reading = _reading_leaf(group, "barrier_machine_reading", "machine_id")
+    _required_float(reading, "--cycle-seconds", "--motor-current-a", "--skirt-damage-pct")
+    _required_int(reading, "--faults")
+    _tail_leaves(group, "barrier_machine", "machine_id", as_of=True, programme=True)
+
+
+forward_register_add(
+    "barrier_machine_add",
+    barrier_machines.register_machine,
+    cents={"renewal_cost_cents": "renewal_cost"},
+)
+forward_register_reading("barrier_machine_reading", barrier_machines.record_cycle)
+forward_register_tail(
+    "barrier_machine",
+    "machine_id",
+    barrier_machines.list_machines,
+    barrier_machines.machine_assessment,
+    barrier_machines.barrier_attention,
+    barrier_machines.transition_machine,
+    as_of=True,
+)
+forward_programme("barrier_machine_programme", barrier_machines.renewal_programme)

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from spanmark import barrier_machines
+from spanmark.cli import main
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge
@@ -88,3 +91,44 @@ def test_barrier_attention_and_renewal(store: Store) -> None:
     assert [row["code"] for row in attention["items"]] == ["BM-1"]
     programme = barrier_machines.renewal_programme(store, as_of="2026-06-01", horizon_years=10)
     assert programme["machines_due"] >= 1
+
+
+def test_barrier_machine_cli_round_trip(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "barrier.db"
+    base = ["--db", str(db), "--actor", "alice", "--json"]
+    assert main([*base, "demo", "seed"]) == 0
+    capsys.readouterr()
+    assert (
+        main(
+            [
+                *base,
+                "barrier-machine",
+                "add",
+                "1",
+                "--code",
+                "BM-CLI",
+                "--location",
+                "north approach",
+                "--drive-type",
+                "hydraulic",
+                "--boom-length-m",
+                "6",
+                "--design-life-years",
+                "20",
+                "--renewal-cost",
+                "20000",
+                "--installed-on",
+                "2024-01-01",
+                "--condition",
+                "8",
+            ]
+        )
+        == 0
+    )
+    machine = json.loads(capsys.readouterr().out)
+    assert machine["code"] == "BM-CLI"
+    assert main([*base, "barrier-machine", "attention", "--as-of", "2026-01-01"]) == 0
+    attention = json.loads(capsys.readouterr().out)
+    assert attention["machines_checked"] >= 1
