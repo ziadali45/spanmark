@@ -14,6 +14,7 @@ from typing import Any
 from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -87,3 +88,57 @@ def record_cycle(
 
 
 list_machines, transition_machine = registers.list_and_transition(_SPEC, "machine_id")
+
+_LATEST_SQL = registers.latest_reading_sql(
+    _SPEC,
+    "machine_id",
+    ("cycle_seconds", "motor_current_a", "skirt_damage_pct", "faults"),
+)
+
+
+def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
+    age_years = registers.age_years_on(row, as_of, "installed_on")
+    design_life = int(row["design_life_years"])
+    cycle = row["cycle_seconds"]
+    seconds = float(cycle) if cycle is not None else None
+    skirt = float(row["skirt_damage_pct"]) if cycle is not None else None
+    faults = int(row["faults"]) if cycle is not None else None
+    state = first_failure_state(
+        (cycle is None, "no_cycle_recorded"),
+        (faults is not None and faults > 0, "cycle_faults"),
+        (seconds is not None and seconds > CYCLE_LIMIT_SECONDS, "cycle_slow"),
+        (skirt is not None and skirt > SKIRT_DAMAGE_LIMIT_PCT, "skirt_damaged"),
+        (age_years > design_life, "end_of_life"),
+        ok_state="sound",
+    )
+    return registers.assessed_result(
+        row,
+        "machine_id",
+        "drive_type",
+        age_years,
+        design_life,
+        state,
+        {
+            "boom_length_m": float(row["boom_length_m"]),
+            "cycle_seconds": seconds,
+            "cycle_margin": round(CYCLE_LIMIT_SECONDS - seconds, 2)
+            if seconds is not None
+            else None,
+            "motor_current_a": float(row["motor_current_a"]) if cycle is not None else None,
+            "skirt_damage_pct": skirt,
+            "faults": faults,
+        },
+    )
+
+
+machine_assessment, barrier_attention, renewal_programme = registers.dated_views(
+    _SPEC,
+    _LATEST_SQL,
+    _assess,
+    id_key="machine_id",
+    checked_key="machines_checked",
+    healthy_states=("sound", "no_cycle_recorded"),
+    margin_key="cycle_margin",
+    failed_states=("cycle_faults", "cycle_slow"),
+    summary_key="machines_due",
+)

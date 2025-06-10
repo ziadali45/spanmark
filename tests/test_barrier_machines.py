@@ -54,3 +54,37 @@ def test_register_record_list_and_retire_machine(store: Store) -> None:
     assert retired["status"] == "replaced"
     with pytest.raises(ValidationError):
         _machine(store, int(bridge["id"]), code="BM-2", drive_type="hand_crank")
+
+
+def test_machine_assessment_states(store: Store) -> None:
+    bridge = make_bridge(store)
+    machine = _machine(store, int(bridge["id"]))
+    machine_id = int(machine["id"])
+    assessed = barrier_machines.machine_assessment(store, machine_id, as_of="2026-06-01")
+    assert assessed["state"] == "no_cycle_recorded"
+    _cycle(store, machine_id, faults=2)
+    assessed = barrier_machines.machine_assessment(store, machine_id, as_of="2026-06-01")
+    assert assessed["state"] == "cycle_faults"
+    _cycle(store, machine_id, measured_on="2026-02-01", cycle_seconds=16.0)
+    slow = barrier_machines.machine_assessment(store, machine_id, as_of="2026-06-01")
+    assert slow["state"] == "cycle_slow"
+    assert slow["cycle_margin"] == pytest.approx(-4.0)
+    _cycle(store, machine_id, measured_on="2026-03-01", skirt_damage_pct=40.0)
+    assessed = barrier_machines.machine_assessment(store, machine_id, as_of="2026-06-01")
+    assert assessed["state"] == "skirt_damaged"
+    _cycle(store, machine_id, measured_on="2026-04-01")
+    assessed = barrier_machines.machine_assessment(store, machine_id, as_of="2026-06-01")
+    assert assessed["state"] == "sound"
+
+
+def test_barrier_attention_and_renewal(store: Store) -> None:
+    bridge = make_bridge(store)
+    old = _machine(store, int(bridge["id"]), code="BM-1", installed_on="2000-01-01")
+    sound = _machine(store, int(bridge["id"]), code="BM-2")
+    _cycle(store, int(old["id"]), faults=3)
+    _cycle(store, int(sound["id"]))
+    attention = barrier_machines.barrier_attention(store, as_of="2026-06-01")
+    assert attention["machines_checked"] == 2
+    assert [row["code"] for row in attention["items"]] == ["BM-1"]
+    programme = barrier_machines.renewal_programme(store, as_of="2026-06-01", horizon_years=10)
+    assert programme["machines_due"] >= 1
