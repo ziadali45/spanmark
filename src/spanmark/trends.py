@@ -67,6 +67,15 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
     # Signal battery voltage sags toward the level that will
     # not hold the aspects through a grid outage.
     "signals": ("traffic_signals", "signal_readings", "signal_id", "battery_voltage_v", 22.0),
+    # Barrier cycle time lengthens toward the advisory limit
+    # as drives wear and booms sag out of balance.
+    "barrier_machines": (
+        "barrier_machines",
+        "barrier_machine_readings",
+        "machine_id",
+        "cycle_seconds",
+        12.0,
+    ),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
 # A fit needs at least three readings spread over a month before a

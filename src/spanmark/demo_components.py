@@ -18,6 +18,7 @@ from typing import Any
 from spanmark import (
     access,
     anchors,
+    barrier_machines,
     barriers,
     bearings,
     cables,
@@ -527,6 +528,25 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         battery_voltage_v=26.0,
         uptime_pct=99.9,
     )
+    machine = seed.register(
+        barrier_machines.register_machine,
+        code="BM-DEMO-1",
+        location="south approach",
+        drive_type="electric",
+        boom_length_m=6.0,
+        design_life_years=20,
+        renewal_cost_cents=2_000_000,
+        installed_on="2021-07-01",
+        condition=8,
+    )
+    seed.reading(
+        barrier_machines.record_cycle,
+        machine_id=int(machine["id"]),
+        cycle_seconds=6.0,
+        motor_current_a=4.0,
+        skirt_damage_pct=5.0,
+        faults=0,
+    )
     return [
         point["code"],
         layer["code"],
@@ -543,4 +563,5 @@ def seed_monitoring_components(store: Store, actor: str, bridge_id: int) -> list
         generator["code"],
         station["code"],
         signal["code"],
+        machine["code"],
     ]
