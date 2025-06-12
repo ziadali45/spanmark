@@ -410,22 +410,58 @@ forward("tide_flood", tide_gauges.flood_readiness, ".bridge_id", "as_of")
 forward("tide_fleet", tide_gauges.fleet_flood_readiness, "as_of")
 
 
+def _dated_register_group(
+    subparsers: Subparsers,
+    *,
+    group_name: str,
+    prefix: str,
+    id_name: str,
+    choice_flag: str,
+    choice_values: tuple[str, ...],
+    add_floats: tuple[str, ...],
+    add_ints: tuple[str, ...],
+    reading_floats: tuple[str, ...],
+    reading_ints: tuple[str, ...] = (),
+) -> Subparsers:
+    """One dated register group: add, reading, and tail leaves.
+
+    Registers added since the pump group share one CLI shape;
+    each states only its flags, and the forwards below bind
+    the same shape to its domain functions.
+    """
+    group = _group(subparsers, group_name)
+    add = _add_leaf(group, f"{prefix}_add", extra=("--renewal-cost",))
+    _choice(add, choice_flag, choice_values, required=True)
+    if add_floats:
+        _required_float(add, *add_floats)
+    _required_int(add, *add_ints)
+    reading = _reading_leaf(group, f"{prefix}_reading", id_name)
+    if reading_floats:
+        _required_float(reading, *reading_floats)
+    if reading_ints:
+        _required_int(reading, *reading_ints)
+    _tail_leaves(group, prefix, id_name, as_of=True, programme=True)
+    return group
+
+
 def add_pump_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "pump")
-    add = _add_leaf(group, "pump_add", extra=("--renewal-cost",))
-    _choice(add, "--pump-type", pumps.PUMP_TYPES, required=True)
-    _required_float(add, "--rated-flow-l-s", "--rated-head-m", "--motor-kw")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "pump_reading", "pump_id")
-    _required_float(
-        reading,
-        "--flow-l-s",
-        "--head-m",
-        "--current-a",
-        "--vibration-mm-s",
-        "--starts-per-hour",
+    group = _dated_register_group(
+        subparsers,
+        group_name="pump",
+        prefix="pump",
+        id_name="pump_id",
+        choice_flag="--pump-type",
+        choice_values=pumps.PUMP_TYPES,
+        add_floats=("--rated-flow-l-s", "--rated-head-m", "--motor-kw"),
+        add_ints=("--design-life-years",),
+        reading_floats=(
+            "--flow-l-s",
+            "--head-m",
+            "--current-a",
+            "--vibration-mm-s",
+            "--starts-per-hour",
+        ),
     )
-    _tail_leaves(group, "pump", "pump_id", as_of=True, programme=True)
     readiness = _dated_leaf(group, "readiness", "pump_readiness")
     _ids(readiness, "bridge_id")
     _dated_leaf(group, "fleet", "pump_fleet")
