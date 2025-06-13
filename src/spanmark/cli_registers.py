@@ -8,6 +8,9 @@ derivations stay in the domain layer.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
 from spanmark import (
     access,
     barrier_machines,
@@ -444,6 +447,28 @@ def _dated_register_group(
     return group
 
 
+def _forward_dated_register(
+    prefix: str,
+    id_name: str,
+    register: Callable[..., Any],
+    record: Callable[..., Any],
+    list_entries: Callable[..., Any],
+    assess: Callable[..., Any],
+    attention: Callable[..., Any],
+    transition: Callable[..., Any],
+    renewal: Callable[..., Any],
+) -> None:
+    """Bind one dated register group's commands to its functions."""
+    forward_register_add(
+        f"{prefix}_add", register, cents={"renewal_cost_cents": "renewal_cost"}
+    )
+    forward_register_reading(f"{prefix}_reading", record)
+    forward_register_tail(
+        prefix, id_name, list_entries, assess, attention, transition, as_of=True
+    )
+    forward_programme(f"{prefix}_programme", renewal)
+
+
 def add_pump_commands(subparsers: Subparsers) -> None:
     group = _dated_register_group(
         subparsers,
@@ -467,20 +492,17 @@ def add_pump_commands(subparsers: Subparsers) -> None:
     _dated_leaf(group, "fleet", "pump_fleet")
 
 
-forward_register_add(
-    "pump_add", pumps.register_pump, cents={"renewal_cost_cents": "renewal_cost"}
-)
-forward_register_reading("pump_reading", pumps.record_run)
-forward_register_tail(
+_forward_dated_register(
     "pump",
     "pump_id",
+    pumps.register_pump,
+    pumps.record_run,
     pumps.list_pumps,
     pumps.pump_assessment,
     pumps.pump_attention,
     pumps.transition_pump,
-    as_of=True,
+    pumps.renewal_programme,
 )
-forward_programme("pump_programme", pumps.renewal_programme)
 forward("pump_readiness", pumps.station_readiness, ".bridge_id", "as_of")
 forward("pump_fleet", pumps.fleet_station_readiness, "as_of")
 
@@ -500,20 +522,17 @@ def add_generator_commands(subparsers: Subparsers) -> None:
     )
 
 
-forward_register_add(
-    "generator_add", generators.register_generator, cents={"renewal_cost_cents": "renewal_cost"}
-)
-forward_register_reading("generator_reading", generators.record_test_run)
-forward_register_tail(
+_forward_dated_register(
     "generator",
     "generator_id",
+    generators.register_generator,
+    generators.record_test_run,
     generators.list_generators,
     generators.generator_assessment,
     generators.generator_attention,
     generators.transition_generator,
-    as_of=True,
+    generators.renewal_programme,
 )
-forward_programme("generator_programme", generators.renewal_programme)
 
 
 def add_wim_commands(subparsers: Subparsers) -> None:
@@ -531,18 +550,17 @@ def add_wim_commands(subparsers: Subparsers) -> None:
     )
 
 
-forward_register_add("wim_add", wim.register_station, cents={"renewal_cost_cents": "renewal_cost"})
-forward_register_reading("wim_reading", wim.record_survey)
-forward_register_tail(
+_forward_dated_register(
     "wim",
     "station_id",
+    wim.register_station,
+    wim.record_survey,
     wim.list_stations,
     wim.station_assessment,
     wim.wim_attention,
     wim.transition_station,
-    as_of=True,
+    wim.renewal_programme,
 )
-forward_programme("wim_programme", wim.renewal_programme)
 
 
 def add_signal_commands(subparsers: Subparsers) -> None:
@@ -560,20 +578,17 @@ def add_signal_commands(subparsers: Subparsers) -> None:
     )
 
 
-forward_register_add(
-    "signal_add", signals.register_signal, cents={"renewal_cost_cents": "renewal_cost"}
-)
-forward_register_reading("signal_reading", signals.record_inspection)
-forward_register_tail(
+_forward_dated_register(
     "signal",
     "signal_id",
+    signals.register_signal,
+    signals.record_inspection,
     signals.list_signals,
     signals.signal_assessment,
     signals.signal_attention,
     signals.transition_signal,
-    as_of=True,
+    signals.renewal_programme,
 )
-forward_programme("signal_programme", signals.renewal_programme)
 
 
 def add_barrier_machine_commands(subparsers: Subparsers) -> None:
@@ -591,19 +606,14 @@ def add_barrier_machine_commands(subparsers: Subparsers) -> None:
     )
 
 
-forward_register_add(
-    "barrier_machine_add",
-    barrier_machines.register_machine,
-    cents={"renewal_cost_cents": "renewal_cost"},
-)
-forward_register_reading("barrier_machine_reading", barrier_machines.record_cycle)
-forward_register_tail(
+_forward_dated_register(
     "barrier_machine",
     "machine_id",
+    barrier_machines.register_machine,
+    barrier_machines.record_cycle,
     barrier_machines.list_machines,
     barrier_machines.machine_assessment,
     barrier_machines.barrier_attention,
     barrier_machines.transition_machine,
-    as_of=True,
+    barrier_machines.renewal_programme,
 )
-forward_programme("barrier_machine_programme", barrier_machines.renewal_programme)
