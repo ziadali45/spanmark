@@ -373,3 +373,34 @@ def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
         "unproven": registers.verdict_codes(rows, "unproven"),
         "channels": rows,
     }
+
+
+def register_health_summary(store: Store, *, as_of: str) -> dict[str, Any]:
+    """Urgent counts per register with the worst register named.
+
+    The attention sweep already counts urgent states register by
+    register; this view ranks those counts so a manager sees at
+    a glance whether trouble concentrates in one register (a
+    systemic cause, like a missed relamp cycle) or spreads thin
+    across many (ordinary wear). A register holding half or
+    more of all urgent states is flagged concentrated.
+    """
+    grouped = _urgent_rows(store, as_of)
+    counts = [
+        {"register": name, "urgent": len(rows), "count_key": count_key}
+        for name, rows, count_key in grouped
+    ]
+    counts.sort(key=lambda row: (-int(row["urgent"]), str(row["register"])))
+    total = sum(int(row["urgent"]) for row in counts)
+    worst = counts[0] if counts and int(counts[0]["urgent"]) > 0 else None
+    worst_share = round(int(worst["urgent"]) / total, 4) if worst and total else 0.0
+    return {
+        "as_of": as_of,
+        "registers_checked": len(counts),
+        "urgent_total": total,
+        "registers_with_urgent": sum(1 for row in counts if int(row["urgent"]) > 0),
+        "worst_register": worst["register"] if worst else None,
+        "worst_share": worst_share,
+        "concentrated": worst_share >= 0.5 and total > 0,
+        "registers": counts,
+    }

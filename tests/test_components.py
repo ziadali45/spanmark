@@ -312,3 +312,23 @@ def test_bridge_component_risk_weights_severity(store: Store) -> None:
     assert entry["heaviest_weight"] >= 20
     assert result["total_risk_score"] == entry["risk_score"]
     assert entry["registers_affected"] == sorted(entry["registers_affected"])
+
+
+def test_register_health_summary_ranks_registers(store: Store) -> None:
+    _seed(store)
+    result = components.register_health_summary(store, as_of="2026-01-01")
+    assert result["registers_checked"] >= 20
+    assert result["urgent_total"] == sum(row["urgent"] for row in result["registers"])
+    assert result["urgent_total"] > 0
+    assert result["worst_register"] == result["registers"][0]["register"]
+    assert 0.0 < result["worst_share"] <= 1.0
+    urgents = [row["urgent"] for row in result["registers"]]
+    assert urgents == sorted(urgents, reverse=True)
+
+
+def test_register_health_summary_quiet_fleet(store: Store) -> None:
+    result = components.register_health_summary(store, as_of="2026-01-01")
+    assert result["urgent_total"] == 0
+    assert result["worst_register"] is None
+    assert result["worst_share"] == 0.0
+    assert result["concentrated"] is False
