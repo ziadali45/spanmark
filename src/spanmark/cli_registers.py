@@ -127,6 +127,7 @@ def add_component_commands(subparsers: Subparsers) -> None:
     channel = _dated_leaf(group, "channel", "component_channel")
     _ids(channel, "bridge_id")
     _dated_leaf(group, "channels", "component_channels")
+    _dated_leaf(group, "health", "component_health")
 
 
 forward("component_attention", components.component_attention, "as_of")
@@ -136,6 +137,7 @@ forward("component_trend", trends.component_trend, ".register", ".component_id")
 forward_programme("component_crossings", trends.fleet_crossings)
 forward("component_channel", components.channel_readiness, ".bridge_id", "as_of")
 forward("component_channels", components.fleet_channel_readiness, "as_of")
+forward("component_health", components.register_health_summary, "as_of")
 
 
 def add_drainage_commands(subparsers: Subparsers) -> None:
