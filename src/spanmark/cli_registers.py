@@ -486,17 +486,18 @@ forward("pump_fleet", pumps.fleet_station_readiness, "as_of")
 
 
 def add_generator_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "generator")
-    add = _add_leaf(group, "generator_add", extra=("--renewal-cost",))
-    _choice(add, "--fuel-type", generators.FUEL_TYPES, required=True)
-    _required_float(add, "--rated-kw", "--tank-litres")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "generator_reading", "generator_id")
-    _required_float(
-        reading, "--load-kw", "--fuel-litres", "--battery-voltage-v", "--run-hours"
+    _dated_register_group(
+        subparsers,
+        group_name="generator",
+        prefix="generator",
+        id_name="generator_id",
+        choice_flag="--fuel-type",
+        choice_values=generators.FUEL_TYPES,
+        add_floats=("--rated-kw", "--tank-litres"),
+        add_ints=("--design-life-years",),
+        reading_floats=("--load-kw", "--fuel-litres", "--battery-voltage-v", "--run-hours"),
+        reading_ints=("--starts-failed",),
     )
-    _required_int(reading, "--starts-failed")
-    _tail_leaves(group, "generator", "generator_id", as_of=True, programme=True)
 
 
 forward_register_add(
@@ -516,14 +517,18 @@ forward_programme("generator_programme", generators.renewal_programme)
 
 
 def add_wim_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "wim")
-    add = _add_leaf(group, "wim_add", extra=("--renewal-cost",))
-    _choice(add, "--sensor-type", wim.SENSOR_TYPES, required=True)
-    _required_int(add, "--lanes", "--design-life-years")
-    reading = _reading_leaf(group, "wim_reading", "station_id")
-    _required_int(reading, "--vehicles-per-day")
-    _required_float(reading, "--overloaded-share", "--calibration-error-pct", "--uptime-pct")
-    _tail_leaves(group, "wim", "station_id", as_of=True, programme=True)
+    _dated_register_group(
+        subparsers,
+        group_name="wim",
+        prefix="wim",
+        id_name="station_id",
+        choice_flag="--sensor-type",
+        choice_values=wim.SENSOR_TYPES,
+        add_floats=(),
+        add_ints=("--lanes", "--design-life-years"),
+        reading_floats=("--overloaded-share", "--calibration-error-pct", "--uptime-pct"),
+        reading_ints=("--vehicles-per-day",),
+    )
 
 
 forward_register_add("wim_add", wim.register_station, cents={"renewal_cost_cents": "renewal_cost"})
@@ -541,14 +546,18 @@ forward_programme("wim_programme", wim.renewal_programme)
 
 
 def add_signal_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "signal")
-    add = _add_leaf(group, "signal_add", extra=("--renewal-cost",))
-    _choice(add, "--signal-type", signals.SIGNAL_TYPES, required=True)
-    _required_int(add, "--aspects", "--design-life-years")
-    reading = _reading_leaf(group, "signal_reading", "signal_id")
-    _required_int(reading, "--lamp-failures", "--conflict-faults")
-    _required_float(reading, "--battery-voltage-v", "--uptime-pct")
-    _tail_leaves(group, "signal", "signal_id", as_of=True, programme=True)
+    _dated_register_group(
+        subparsers,
+        group_name="signal",
+        prefix="signal",
+        id_name="signal_id",
+        choice_flag="--signal-type",
+        choice_values=signals.SIGNAL_TYPES,
+        add_floats=(),
+        add_ints=("--aspects", "--design-life-years"),
+        reading_floats=("--battery-voltage-v", "--uptime-pct"),
+        reading_ints=("--lamp-failures", "--conflict-faults"),
+    )
 
 
 forward_register_add(
@@ -568,15 +577,18 @@ forward_programme("signal_programme", signals.renewal_programme)
 
 
 def add_barrier_machine_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "barrier-machine")
-    add = _add_leaf(group, "barrier_machine_add", extra=("--renewal-cost",))
-    _choice(add, "--drive-type", barrier_machines.DRIVE_TYPES, required=True)
-    _required_float(add, "--boom-length-m")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "barrier_machine_reading", "machine_id")
-    _required_float(reading, "--cycle-seconds", "--motor-current-a", "--skirt-damage-pct")
-    _required_int(reading, "--faults")
-    _tail_leaves(group, "barrier_machine", "machine_id", as_of=True, programme=True)
+    _dated_register_group(
+        subparsers,
+        group_name="barrier-machine",
+        prefix="barrier_machine",
+        id_name="machine_id",
+        choice_flag="--drive-type",
+        choice_values=barrier_machines.DRIVE_TYPES,
+        add_floats=("--boom-length-m",),
+        add_ints=("--design-life-years",),
+        reading_floats=("--cycle-seconds", "--motor-current-a", "--skirt-damage-pct"),
+        reading_ints=("--faults",),
+    )
 
 
 forward_register_add(
