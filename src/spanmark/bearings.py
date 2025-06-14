@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning, registers
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.thermal import expansion_mm as thermal_expansion_mm
 from spanmark.validation import (
@@ -152,23 +152,15 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
 
 
-def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str, Any]:
-    row = registers.in_service_row(store, "bearings", bearing_id, _LATEST_OFFSET_SQL, "bearing")
-    return _assess(row, as_of)
-
-
-def replacement_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Bearings due within the horizon, costed by due year."""
-    rows = store.fetch_all(_LATEST_OFFSET_SQL, (None, None))
-    return planning.due_programme(
-        [_assess(row, as_of) for row in rows],
-        as_of=as_of,
-        horizon_years=horizon_years,
-        remaining_key="remaining_days",
-        due_key="replacement_due_on",
-        cents_key="replacement_cents",
-        summary_key="bearings_due",
-    )
+bearing_assessment, replacement_programme = registers.due_views(
+    _SPEC,
+    _LATEST_OFFSET_SQL,
+    _assess,
+    remaining_key="remaining_days",
+    due_key="replacement_due_on",
+    cents_key="replacement_cents",
+    summary_key="bearings_due",
+)
 
 
 # Share of movement capacity that must remain unused at the

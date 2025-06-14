@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark import planning, registers
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     HOURS_PER_YEAR,
@@ -165,11 +165,15 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
 
 
-def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:
-    row = registers.in_service_row(
-        store, "cathodic_systems", system_id, _LATEST_POTENTIAL_SQL, "cathodic system"
-    )
-    return _assess(row, as_of)
+system_assessment, anode_renewal_programme = registers.due_views(
+    _SPEC,
+    _LATEST_POTENTIAL_SQL,
+    _assess,
+    remaining_key="anode_remaining_days",
+    due_key="anode_due_on",
+    cents_key="renewal_cents",
+    summary_key="systems_due",
+)
 
 
 def cathodic_attention(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -186,20 +190,6 @@ def cathodic_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     urgent = [row for row in assessed if row["state"] in rank]
     urgent.sort(key=lambda row: (rank[str(row["state"])], int(row["system_id"])))
     return registers.attention_summary("systems_checked", assessed, urgent)
-
-
-def anode_renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Anode renewals due within the horizon, costed by due year."""
-    rows = store.fetch_all(_LATEST_POTENTIAL_SQL, (None, None))
-    return planning.due_programme(
-        [_assess(row, as_of) for row in rows],
-        as_of=as_of,
-        horizon_years=horizon_years,
-        remaining_key="anode_remaining_days",
-        due_key="anode_due_on",
-        cents_key="renewal_cents",
-        summary_key="systems_due",
-    )
 
 
 # Current density bare steel demands in seawater and in soil,
