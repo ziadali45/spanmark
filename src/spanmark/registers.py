@@ -605,3 +605,42 @@ def dated_views(
         )
 
     return assessment, attention, renewal
+
+
+def due_views(
+    spec: RegisterSpec,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    *,
+    remaining_key: str,
+    due_key: str,
+    cents_key: str,
+    summary_key: str,
+) -> tuple[
+    Callable[..., dict[str, Any]],
+    Callable[..., dict[str, Any]],
+]:
+    """Assessment and due programme for a remaining-days register.
+
+    Bearings and cathodic anodes judge by days left rather than
+    design-life years: one entry assessed on its latest reading,
+    and the fleet costed by the year each entry falls due.
+    """
+
+    def assessment(store: Store, component_id: int, *, as_of: str) -> dict[str, Any]:
+        row = in_service_row(store, spec.table, component_id, latest_sql, spec.label)
+        return assess(row, as_of)
+
+    def programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+        rows = store.fetch_all(latest_sql, (None, None))
+        return planning.due_programme(
+            [assess(row, as_of) for row in rows],
+            as_of=as_of,
+            horizon_years=horizon_years,
+            remaining_key=remaining_key,
+            due_key=due_key,
+            cents_key=cents_key,
+            summary_key=summary_key,
+        )
+
+    return assessment, programme
