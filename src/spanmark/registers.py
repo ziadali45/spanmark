@@ -12,6 +12,7 @@ validated fields.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -22,9 +23,12 @@ from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
     parse_date,
+    require_cents,
     require_choice,
     require_code,
+    require_finite_range,
     require_int_range,
+    require_positive,
     require_text,
 )
 
@@ -178,6 +182,123 @@ def create_component(
     """
     entity = spec.transition_entity or spec.entity
     return store.create_on_bridge(spec.table, values, actor, entity, label=label or spec.label)
+
+
+# One register field: its name and a validator taking the raw
+# value and field name, returning the stored value.
+FieldSpec = tuple[str, Callable[[Any, str], Any]]
+
+
+def choice_field(values: tuple[str, ...]) -> Callable[[Any, str], Any]:
+    return lambda value, field: require_choice(value, field, values)
+
+
+def positive_field(max_value: float) -> Callable[[Any, str], Any]:
+    return lambda value, field: require_positive(value, field, max_value=max_value)
+
+
+def int_field(low: int, high: int) -> Callable[[Any, str], Any]:
+    return lambda value, field: require_int_range(value, field, low, high)
+
+
+def finite_field(low: float, high: float) -> Callable[[Any, str], Any]:
+    return lambda value, field: require_finite_range(value, field, low, high)
+
+
+def cents_field() -> Callable[[Any, str], Any]:
+    return lambda value, field: require_cents(value, field)
+
+
+def _signed(
+    function: Callable[..., dict[str, Any]], names: tuple[str, ...]
+) -> Callable[..., dict[str, Any]]:
+    """Give a factory-built function its register's signature.
+
+    The CLI forwards fields by inspecting signatures, so a
+    factory product must present the same parameter names a
+    hand-written register function would.
+    """
+    parameters = [inspect.Parameter("store", inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+    parameters.extend(
+        inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY) for name in names
+    )
+    function.__signature__ = inspect.Signature(parameters)  # type: ignore[attr-defined]
+    return function
+
+
+def component_register(
+    spec: RegisterSpec,
+    fields: tuple[FieldSpec, ...],
+    *,
+    place_key: str = "location",
+    dated_key: str = "installed_on",
+) -> Callable[..., dict[str, Any]]:
+    """Register function for one component register.
+
+    Every register creation carries actor, bridge, code, a
+    place, its own validated fields, an installation day, and
+    condition; only the field list differs per register.
+    """
+
+    def register(store: Store, **kwargs: Any) -> dict[str, Any]:
+        values = component_values(
+            kwargs["bridge_id"],
+            kwargs["code"],
+            kwargs["condition"],
+            kwargs[place_key],
+            kwargs[dated_key],
+            place_key=place_key,
+            dated_key=dated_key,
+            **{name: validate(kwargs[name], name) for name, validate in fields},
+        )
+        return create_component(store, spec, values, kwargs["actor"])
+
+    names = (
+        "actor",
+        "bridge_id",
+        "code",
+        place_key,
+        *(name for name, _validate in fields),
+        dated_key,
+        "condition",
+    )
+    return _signed(register, names)
+
+
+def reading_recorder(
+    spec: RegisterSpec,
+    id_key: str,
+    fields: tuple[FieldSpec, ...],
+    detail: Callable[[int, dict[str, Any]], str],
+) -> Callable[..., dict[str, Any]]:
+    """Reading function for one component register.
+
+    Every reading carries actor, component, day, its own
+    validated quantities, and measurer; the audit detail line
+    is the register's own wording over the validated values.
+    """
+
+    def record(store: Store, **kwargs: Any) -> dict[str, Any]:
+        validated = {name: validate(kwargs[name], name) for name, validate in fields}
+        values = reading_values(
+            id_key,
+            kwargs[id_key],
+            kwargs["measured_on"],
+            kwargs["measured_by"],
+            **validated,
+        )
+        return record_reading(
+            store, spec, kwargs[id_key], values, kwargs["actor"], detail(kwargs[id_key], validated)
+        )
+
+    names = (
+        "actor",
+        id_key,
+        "measured_on",
+        *(name for name, _validate in fields),
+        "measured_by",
+    )
+    return _signed(record, names)
 
 
 def transition_component(
