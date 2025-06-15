@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning, registers
+from spanmark import registers
 from spanmark.geometry import braking_distance_m
 from spanmark.store import Store
 from spanmark.validation import (
@@ -164,52 +164,30 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
 
 
-def layer_assessment(store: Store, layer_id: int, *, as_of: str) -> dict[str, Any]:
-    return registers.assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, layer_id, as_of)
-
-
-def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Layers failing skid, rut, bond, or life limits, worst skid first."""
-    return registers.attention_on(
-        store,
-        _LATEST_SURVEY_SQL,
-        _assess,
-        as_of,
-        checked_key="layers_checked",
-        healthy_states=("sound", "no_reading"),
-        sort_key=lambda row: (
-            registers.margin_or_zero(row, "skid_margin"),
-            -float(row["rut_depth_mm"] or 0.0),
-            int(row["layer_id"]),
-        ),
-    )
-
-
-def resurfacing_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Layers to resurface within the horizon, costed by year.
-
-    A layer enters the programme when its design life runs out
-    inside the horizon, or sooner when a survey already shows it
-    skid-deficient, rutted, or debonded: a failed surface does
-    not wait for its birthday, so those layers fall due at once
-    and their money lands in the current year.
-    """
-    return planning.register_programme(
-        store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
-        as_of=as_of,
-        horizon_years=horizon_years,
-        assess=_assess,
-        failed_states=("skid_deficient", "rutting_alert", "delamination_alert"),
-        start_field="laid_on",
-        life_field="design_life_years",
-        due_key="resurface_due_on",
-        cents_key="resurface_cents",
-        cost_cents=lambda row: round(
-            float(row["area_m2"]) * RESURFACE_CENTS_PER_M2[str(row["surface_type"])]
-        ),
-        id_key="layer_id",
-        summary_key="layers_due",
-    )
+# Resurfacing enters at design-life end, or at once when a
+# survey shows skid deficiency, rutting, or debonding.
+layer_assessment, surfacing_attention, resurfacing_programme = registers.dated_views(
+    _SPEC,
+    _LATEST_SURVEY_SQL,
+    _assess,
+    id_key="layer_id",
+    checked_key="layers_checked",
+    healthy_states=("sound", "no_reading"),
+    margin_key="skid_margin",
+    failed_states=("skid_deficient", "rutting_alert", "delamination_alert"),
+    summary_key="layers_due",
+    due_key="resurface_due_on",
+    cents_key="resurface_cents",
+    sort_key=lambda row: (
+        registers.margin_or_zero(row, "skid_margin"),
+        -float(row["rut_depth_mm"] or 0.0),
+        int(row["layer_id"]),
+    ),
+    cost_cents=lambda row: round(
+        float(row["area_m2"]) * RESURFACE_CENTS_PER_M2[str(row["surface_type"])]
+    ),
+    start_field="laid_on",
+)
 
 
 def wet_braking_distance_m(*, speed_kmh: float, skid_resistance: float) -> float:

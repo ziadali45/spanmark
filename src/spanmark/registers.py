@@ -549,6 +549,9 @@ def dated_views(
     cents_key: str = "renewal_cents",
     cost_field: str = "renewal_cost_cents",
     sort_key: Callable[[dict[str, Any]], tuple[Any, ...]] | None = None,
+    cost_cents: Callable[[dict[str, Any]], int] | None = None,
+    start_field: str = "installed_on",
+    life_field: str = "design_life_years",
 ) -> tuple[
     Callable[..., dict[str, Any]],
     Callable[..., dict[str, Any]],
@@ -590,6 +593,21 @@ def dated_views(
         )
 
     def renewal(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+        if cost_cents is not None:
+            return planning.register_programme(
+                store.fetch_all(latest_sql, (None, None)),
+                as_of=as_of,
+                horizon_years=horizon_years,
+                assess=assess,
+                failed_states=failed_states,
+                start_field=start_field,
+                life_field=life_field,
+                due_key=due_key,
+                cents_key=cents_key,
+                cost_cents=cost_cents,
+                id_key=id_key,
+                summary_key=summary_key,
+            )
         return planning.renewal_programme_for(
             store,
             latest_sql,
