@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from spanmark.galloping import SCRUTON_ALERT
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
@@ -181,7 +182,7 @@ def galloping_assessment(
     reduced_velocity = wind / max(iced_diameter / 1000.0, 0.01)
     state = first_failure_state(
         (thickness == 0, "no_ice_no_galloping"),
-        (scruton < 10.0 and wind > 8.0, "galloping_likely"),
+        (scruton < SCRUTON_ALERT and wind > 8.0, "galloping_likely"),
         (scruton < 20.0 and wind > 12.0, "galloping_possible"),
         ok_state="galloping_unlikely",
     )
