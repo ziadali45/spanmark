@@ -13,14 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.store import Store
-from spanmark.validation import (
-    first_failure_state,
-    require_cents,
-    require_choice,
-    require_finite_range,
-    require_int_range,
-)
+from spanmark.validation import first_failure_state
 
 SENSOR_TYPES = ("piezo", "quartz", "bending_plate", "fibre_optic")
 _SPEC = registers.RegisterSpec("wim_stations", "wim_readings", "wim station")
@@ -35,61 +28,27 @@ UPTIME_MIN_PCT = 90.0
 OVERLOADED_SHARE_LIMIT = 0.05
 
 
-def register_station(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    sensor_type: str,
-    lanes: int,
-    design_life_years: int,
-    renewal_cost_cents: int,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        sensor_type=require_choice(sensor_type, "sensor_type", SENSOR_TYPES),
-        lanes=require_int_range(lanes, "lanes", 1, 20),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
-        renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_station = registers.component_register(
+    _SPEC,
+    (
+        ("sensor_type", registers.choice_field(SENSOR_TYPES)),
+        ("lanes", registers.int_field(1, 20)),
+        ("design_life_years", registers.int_field(1, 60)),
+        ("renewal_cost_cents", registers.cents_field()),
+    ),
+)
 
-
-def record_survey(
-    store: Store,
-    *,
-    actor: str,
-    station_id: int,
-    measured_on: str,
-    vehicles_per_day: int,
-    overloaded_share: float,
-    calibration_error_pct: float,
-    uptime_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    vehicles = require_int_range(vehicles_per_day, "vehicles_per_day", 0, 1_000_000)
-    values = registers.reading_values(
-        "station_id",
-        station_id,
-        measured_on,
-        measured_by,
-        vehicles_per_day=vehicles,
-        overloaded_share=require_finite_range(overloaded_share, "overloaded_share", 0.0, 1.0),
-        calibration_error_pct=require_finite_range(
-            calibration_error_pct, "calibration_error_pct", 0.0, 100.0
-        ),
-        uptime_pct=require_finite_range(uptime_pct, "uptime_pct", 0.0, 100.0),
-    )
-    detail = f"wim station {station_id} counted {vehicles} vehicles a day"
-    return registers.record_reading(store, _SPEC, station_id, values, actor, detail)
+record_survey = registers.reading_recorder(
+    _SPEC,
+    "station_id",
+    (
+        ("vehicles_per_day", registers.int_field(0, 1_000_000)),
+        ("overloaded_share", registers.finite_field(0.0, 1.0)),
+        ("calibration_error_pct", registers.finite_field(0.0, 100.0)),
+        ("uptime_pct", registers.finite_field(0.0, 100.0)),
+    ),
+    lambda sid, values: f"wim station {sid} counted {values['vehicles_per_day']} vehicles a day",
+)
 
 
 list_stations, transition_station = registers.list_and_transition(_SPEC, "station_id")
