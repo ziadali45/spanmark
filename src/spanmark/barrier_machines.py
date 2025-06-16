@@ -12,15 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.store import Store
-from spanmark.validation import (
-    first_failure_state,
-    require_cents,
-    require_choice,
-    require_finite_range,
-    require_int_range,
-    require_positive,
-)
+from spanmark.validation import first_failure_state
 
 DRIVE_TYPES = ("electric", "hydraulic", "counterweight")
 _SPEC = registers.RegisterSpec("barrier_machines", "barrier_machine_readings", "barrier machine")
@@ -32,59 +24,27 @@ CYCLE_LIMIT_SECONDS = 12.0
 SKIRT_DAMAGE_LIMIT_PCT = 25.0
 
 
-def register_machine(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    drive_type: str,
-    boom_length_m: float,
-    design_life_years: int,
-    renewal_cost_cents: int,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        drive_type=require_choice(drive_type, "drive_type", DRIVE_TYPES),
-        boom_length_m=require_positive(boom_length_m, "boom_length_m", max_value=100.0),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
-        renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_machine = registers.component_register(
+    _SPEC,
+    (
+        ("drive_type", registers.choice_field(DRIVE_TYPES)),
+        ("boom_length_m", registers.positive_field(100.0)),
+        ("design_life_years", registers.int_field(1, 60)),
+        ("renewal_cost_cents", registers.cents_field()),
+    ),
+)
 
-
-def record_cycle(
-    store: Store,
-    *,
-    actor: str,
-    machine_id: int,
-    measured_on: str,
-    cycle_seconds: float,
-    motor_current_a: float,
-    skirt_damage_pct: float,
-    faults: int,
-    measured_by: str,
-) -> dict[str, Any]:
-    cycle = require_finite_range(cycle_seconds, "cycle_seconds", 0.0, 600.0)
-    values = registers.reading_values(
-        "machine_id",
-        machine_id,
-        measured_on,
-        measured_by,
-        cycle_seconds=cycle,
-        motor_current_a=require_finite_range(motor_current_a, "motor_current_a", 0.0, 1_000.0),
-        skirt_damage_pct=require_finite_range(skirt_damage_pct, "skirt_damage_pct", 0.0, 100.0),
-        faults=require_int_range(faults, "faults", 0, 1_000),
-    )
-    detail = f"barrier machine {machine_id} cycled in {cycle:g} s"
-    return registers.record_reading(store, _SPEC, machine_id, values, actor, detail)
+record_cycle = registers.reading_recorder(
+    _SPEC,
+    "machine_id",
+    (
+        ("cycle_seconds", registers.finite_field(0.0, 600.0)),
+        ("motor_current_a", registers.finite_field(0.0, 1_000.0)),
+        ("skirt_damage_pct", registers.finite_field(0.0, 100.0)),
+        ("faults", registers.int_field(0, 1_000)),
+    ),
+    lambda mid, values: f"barrier machine {mid} cycled in {values['cycle_seconds']:g} s",
+)
 
 
 list_machines, transition_machine = registers.list_and_transition(_SPEC, "machine_id")
