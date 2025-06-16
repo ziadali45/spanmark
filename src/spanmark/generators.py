@@ -12,77 +12,35 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.store import Store
-from spanmark.validation import (
-    first_failure_state,
-    require_cents,
-    require_choice,
-    require_finite_range,
-    require_int_range,
-    require_positive,
-)
+from spanmark.validation import first_failure_state
 
 FUEL_TYPES = ("diesel", "gas", "hybrid")
 _SPEC = registers.RegisterSpec("standby_generators", "generator_readings", "standby generator")
 
 
-def register_generator(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    fuel_type: str,
-    rated_kw: float,
-    tank_litres: float,
-    design_life_years: int,
-    renewal_cost_cents: int,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        fuel_type=require_choice(fuel_type, "fuel_type", FUEL_TYPES),
-        rated_kw=require_positive(rated_kw, "rated_kw", max_value=100_000.0),
-        tank_litres=require_positive(tank_litres, "tank_litres", max_value=1_000_000.0),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
-        renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_generator = registers.component_register(
+    _SPEC,
+    (
+        ("fuel_type", registers.choice_field(FUEL_TYPES)),
+        ("rated_kw", registers.positive_field(100_000.0)),
+        ("tank_litres", registers.positive_field(1_000_000.0)),
+        ("design_life_years", registers.int_field(1, 60)),
+        ("renewal_cost_cents", registers.cents_field()),
+    ),
+)
 
-
-def record_test_run(
-    store: Store,
-    *,
-    actor: str,
-    generator_id: int,
-    measured_on: str,
-    load_kw: float,
-    fuel_litres: float,
-    battery_voltage_v: float,
-    run_hours: float,
-    starts_failed: int,
-    measured_by: str,
-) -> dict[str, Any]:
-    load = require_finite_range(load_kw, "load_kw", 0.0, 100_000.0)
-    values = registers.reading_values(
-        "generator_id",
-        generator_id,
-        measured_on,
-        measured_by,
-        load_kw=load,
-        fuel_litres=require_finite_range(fuel_litres, "fuel_litres", 0.0, 1_000_000.0),
-        battery_voltage_v=require_finite_range(battery_voltage_v, "battery_voltage_v", 0.0, 100.0),
-        run_hours=require_finite_range(run_hours, "run_hours", 0.0, 1_000_000.0),
-        starts_failed=require_int_range(starts_failed, "starts_failed", 0, 1_000),
-    )
-    detail = f"standby generator {generator_id} tested at {load:g} kW"
-    return registers.record_reading(store, _SPEC, generator_id, values, actor, detail)
+record_test_run = registers.reading_recorder(
+    _SPEC,
+    "generator_id",
+    (
+        ("load_kw", registers.finite_field(0.0, 100_000.0)),
+        ("fuel_litres", registers.finite_field(0.0, 1_000_000.0)),
+        ("battery_voltage_v", registers.finite_field(0.0, 100.0)),
+        ("run_hours", registers.finite_field(0.0, 1_000_000.0)),
+        ("starts_failed", registers.int_field(0, 1_000)),
+    ),
+    lambda gid, values: f"standby generator {gid} tested at {values['load_kw']:g} kW",
+)
 
 
 list_generators, transition_generator = registers.list_and_transition(_SPEC, "generator_id")
