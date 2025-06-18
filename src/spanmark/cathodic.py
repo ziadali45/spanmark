@@ -28,7 +28,6 @@ from spanmark.validation import (
     parse_date,
     require_choice,
     require_finite_range,
-    require_int_range,
     require_positive,
 )
 
@@ -59,57 +58,26 @@ def protection_margin_mv(potential_mv: float) -> float:
     return round(PROTECTION_POTENTIAL_MV - potential_mv, 1)
 
 
-def register_system(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    zone: str,
-    system_type: str,
-    protected_area_m2: float,
-    design_current_a: float,
-    anode_life_years: int,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        zone,
-        installed_on,
-        system_type=require_choice(system_type, "system_type", SYSTEM_TYPES),
-        protected_area_m2=require_positive(protected_area_m2, "protected_area_m2"),
-        design_current_a=require_positive(design_current_a, "design_current_a", max_value=500.0),
-        anode_life_years=require_int_range(anode_life_years, "anode_life_years", 1, 60),
-        place_key="zone",
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_system = registers.component_register(
+    _SPEC,
+    (
+        ("system_type", registers.choice_field(SYSTEM_TYPES)),
+        ("protected_area_m2", registers.positive_field(1_000_000.0)),
+        ("design_current_a", registers.positive_field(500.0)),
+        ("anode_life_years", registers.int_field(1, 60)),
+    ),
+    place_key="zone",
+)
 
-
-def record_potential(
-    store: Store,
-    *,
-    actor: str,
-    system_id: int,
-    measured_on: str,
-    potential_mv: float,
-    current_a: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    potential_mv = require_finite_range(potential_mv, "potential_mv", -3000.0, 1000.0)
-    current_a = require_finite_range(current_a, "current_a", 0.0, 500.0)
-    values = registers.reading_values(
-        "system_id",
-        system_id,
-        measured_on,
-        measured_by,
-        potential_mv=float(potential_mv),
-        current_a=float(current_a),
-    )
-    detail = f"system {system_id} potential {potential_mv:g} mV at {current_a:g} A"
-    return registers.record_reading(store, _SPEC, system_id, values, actor, detail)
+record_potential = registers.reading_recorder(
+    _SPEC,
+    "system_id",
+    (
+        ("potential_mv", registers.finite_field(-3000.0, 1000.0)),
+        ("current_a", registers.finite_field(0.0, 500.0)),
+    ),
+    lambda sid, v: f"system {sid} potential {v['potential_mv']:g} mV at {v['current_a']:g} A",
+)
 
 
 # A renewed anode set is registered fresh so its anode-life
