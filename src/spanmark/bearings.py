@@ -12,17 +12,14 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.store import Store
 from spanmark.thermal import expansion_mm as thermal_expansion_mm
 from spanmark.validation import (
     circle_area,
     first_failure_state,
     life_due_on,
     parse_date,
-    require_choice,
     require_count,
     require_finite_range,
-    require_int_range,
     require_positive,
     state_result,
     utilisation_state,
@@ -47,56 +44,24 @@ _SPEC = registers.RegisterSpec(
 )
 
 
-def register_bearing(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    bearing_type: str,
-    installed_on: str,
-    design_life_years: int,
-    vertical_capacity_kn: float,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        bearing_type=require_choice(bearing_type, "bearing_type", BEARING_TYPES),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 5, 100),
-        vertical_capacity_kn=require_positive(
-            vertical_capacity_kn, "vertical_capacity_kn", max_value=200_000.0
-        ),
-    )
-    return store.create_on_bridge("bearings", values, actor, "bearing", label="bearing")
+register_bearing = registers.component_register(
+    _SPEC,
+    (
+        ("bearing_type", registers.choice_field(BEARING_TYPES)),
+        ("design_life_years", registers.int_field(5, 100)),
+        ("vertical_capacity_kn", registers.positive_field(200_000.0)),
+    ),
+)
 
-
-def record_offset(
-    store: Store,
-    *,
-    actor: str,
-    bearing_id: int,
-    measured_on: str,
-    offset_mm: float,
-    rotation_mrad: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    offset_mm = require_finite_range(offset_mm, "offset_mm", -500, 500)
-    rotation_mrad = require_finite_range(rotation_mrad, "rotation_mrad", -100, 100)
-    values = registers.reading_values(
-        "bearing_id",
-        bearing_id,
-        measured_on,
-        measured_by,
-        offset_mm=float(offset_mm),
-        rotation_mrad=float(rotation_mrad),
-    )
-    detail = f"offset {offset_mm:g} mm"
-    return registers.record_reading(store, _SPEC, bearing_id, values, actor, detail)
+record_offset = registers.reading_recorder(
+    _SPEC,
+    "bearing_id",
+    (
+        ("offset_mm", registers.finite_field(-500.0, 500.0)),
+        ("rotation_mrad", registers.finite_field(-100.0, 100.0)),
+    ),
+    lambda _bid, values: f"offset {values['offset_mm']:g} mm",
+)
 
 
 # A replaced bearing leaves the replacement programme; its
