@@ -20,7 +20,6 @@ from spanmark.validation import (
     first_failure_state,
     percent_change,
     require_choice,
-    require_finite_range,
     require_positive,
 )
 
@@ -37,61 +36,27 @@ CORROSION_ALERT_PCT = 10.0
 _SPEC = registers.RegisterSpec("ground_anchors", "anchor_readings", "ground anchor")
 
 
-def register_anchor(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    anchor_type: str,
-    design_load_kn: float,
-    lock_off_load_kn: float,
-    free_length_m: float,
-    bonded_length_m: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        anchor_type=require_choice(anchor_type, "anchor_type", ANCHOR_TYPES),
-        design_load_kn=require_positive(design_load_kn, "design_load_kn", max_value=20_000.0),
-        lock_off_load_kn=require_positive(lock_off_load_kn, "lock_off_load_kn", max_value=20_000.0),
-        free_length_m=require_positive(free_length_m, "free_length_m", max_value=200.0),
-        bonded_length_m=require_positive(bonded_length_m, "bonded_length_m", max_value=100.0),
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_anchor = registers.component_register(
+    _SPEC,
+    (
+        ("anchor_type", registers.choice_field(ANCHOR_TYPES)),
+        ("design_load_kn", registers.positive_field(20_000.0)),
+        ("lock_off_load_kn", registers.positive_field(20_000.0)),
+        ("free_length_m", registers.positive_field(200.0)),
+        ("bonded_length_m", registers.positive_field(100.0)),
+    ),
+)
 
-
-def record_lift_off(
-    store: Store,
-    *,
-    actor: str,
-    anchor_id: int,
-    measured_on: str,
-    lift_off_load_kn: float,
-    head_displacement_mm: float,
-    corrosion_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    load = require_finite_range(lift_off_load_kn, "lift_off_load_kn", 0.0, 20_000.0)
-    values = registers.reading_values(
-        "anchor_id",
-        anchor_id,
-        measured_on,
-        measured_by,
-        lift_off_load_kn=load,
-        head_displacement_mm=require_finite_range(
-            head_displacement_mm, "head_displacement_mm", 0.0, 500.0
-        ),
-        corrosion_pct=require_finite_range(corrosion_pct, "corrosion_pct", 0.0, 100.0),
-    )
-    detail = f"ground anchor {anchor_id} lifted off at {load:g} kN"
-    return registers.record_reading(store, _SPEC, anchor_id, values, actor, detail)
+record_lift_off = registers.reading_recorder(
+    _SPEC,
+    "anchor_id",
+    (
+        ("lift_off_load_kn", registers.finite_field(0.0, 20_000.0)),
+        ("head_displacement_mm", registers.finite_field(0.0, 500.0)),
+        ("corrosion_pct", registers.finite_field(0.0, 100.0)),
+    ),
+    lambda aid, values: f"ground anchor {aid} lifted off at {values['lift_off_load_kn']:g} kN",
+)
 
 
 # A de-stressed anchor's bonded length stays in the ground as
