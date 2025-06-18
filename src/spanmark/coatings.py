@@ -18,9 +18,6 @@ from spanmark.validation import (
     first_failure_state,
     life_due_on,
     parse_date,
-    require_choice,
-    require_finite_range,
-    require_int_range,
     require_positive,
     state_result,
     utilisation_state,
@@ -49,54 +46,24 @@ RECOAT_SOON_DAYS = 730
 _SPEC = registers.RegisterSpec("coatings", "coating_readings", "coating")
 
 
-def register_coating(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    zone: str,
-    system: str,
-    applied_on: str,
-    expected_life_years: int,
-    area_m2: float,
-    dry_film_um: int,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        zone,
-        applied_on,
-        system=require_choice(system, "system", COATING_SYSTEMS),
-        expected_life_years=require_int_range(expected_life_years, "expected_life_years", 1, 60),
-        area_m2=require_positive(area_m2, "area_m2"),
-        dry_film_um=require_int_range(dry_film_um, "dry_film_um", 20, 2000),
-        place_key="zone",
-        dated_key="applied_on",
-    )
-    return store.create_on_bridge("coatings", values, actor, "coating", label="coating")
+register_coating = registers.component_register(
+    _SPEC,
+    (
+        ("system", registers.choice_field(COATING_SYSTEMS)),
+        ("expected_life_years", registers.int_field(1, 60)),
+        ("area_m2", registers.positive_field(1_000_000.0)),
+        ("dry_film_um", registers.int_field(20, 2000)),
+    ),
+    place_key="zone",
+    dated_key="applied_on",
+)
 
-
-def record_breakdown(
-    store: Store,
-    *,
-    actor: str,
-    coating_id: int,
-    measured_on: str,
-    breakdown_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    values = registers.reading_values(
-        "coating_id",
-        coating_id,
-        measured_on,
-        measured_by,
-        breakdown_pct=require_finite_range(breakdown_pct, "breakdown_pct", 0.0, 100.0),
-    )
-    detail = f"coating {coating_id} breakdown {values['breakdown_pct']}%"
-    return registers.record_reading(store, _SPEC, coating_id, values, actor, detail)
+record_breakdown = registers.reading_recorder(
+    _SPEC,
+    "coating_id",
+    (("breakdown_pct", registers.finite_field(0.0, 100.0)),),
+    lambda cid, values: f"coating {cid} breakdown {values['breakdown_pct']}%",
+)
 
 
 # Recoating registers a fresh entry with its own applied
