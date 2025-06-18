@@ -13,13 +13,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
-    require_cents,
-    require_choice,
     require_finite_range,
-    require_int_range,
     require_positive,
     weight_moment_knm,
 )
@@ -38,59 +34,27 @@ CORROSION_GROUND_PCT = 10.0
 _SPEC = registers.RegisterSpec("access_units", "access_readings", "access unit")
 
 
-def register_unit(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    unit_type: str,
-    rated_load_kg: float,
-    reach_m: float,
-    design_life_years: int,
-    renewal_cost_cents: int,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        unit_type=require_choice(unit_type, "unit_type", UNIT_TYPES),
-        rated_load_kg=require_positive(rated_load_kg, "rated_load_kg", max_value=50_000.0),
-        reach_m=require_positive(reach_m, "reach_m", max_value=200.0),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
-        renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_unit = registers.component_register(
+    _SPEC,
+    (
+        ("unit_type", registers.choice_field(UNIT_TYPES)),
+        ("rated_load_kg", registers.positive_field(50_000.0)),
+        ("reach_m", registers.positive_field(200.0)),
+        ("design_life_years", registers.int_field(1, 60)),
+        ("renewal_cost_cents", registers.cents_field()),
+    ),
+)
 
-
-def record_proof(
-    store: Store,
-    *,
-    actor: str,
-    unit_id: int,
-    measured_on: str,
-    load_test_kg: float,
-    deflection_mm: float,
-    corrosion_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    load = require_finite_range(load_test_kg, "load_test_kg", 0.0, 100_000.0)
-    values = registers.reading_values(
-        "unit_id",
-        unit_id,
-        measured_on,
-        measured_by,
-        load_test_kg=load,
-        deflection_mm=require_finite_range(deflection_mm, "deflection_mm", 0.0, 1_000.0),
-        corrosion_pct=require_finite_range(corrosion_pct, "corrosion_pct", 0.0, 100.0),
-    )
-    detail = f"access unit {unit_id} proof-tested at {load:g} kg"
-    return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
+record_proof = registers.reading_recorder(
+    _SPEC,
+    "unit_id",
+    (
+        ("load_test_kg", registers.finite_field(0.0, 100_000.0)),
+        ("deflection_mm", registers.finite_field(0.0, 1_000.0)),
+        ("corrosion_pct", registers.finite_field(0.0, 100.0)),
+    ),
+    lambda uid, values: f"access unit {uid} proof-tested at {values['load_test_kg']:g} kg",
+)
 
 
 # A replacement unit earns its own proof record; the load
