@@ -15,15 +15,11 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.readings import reading_summary, validated_readings
-from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
     require_below,
-    require_cents,
-    require_choice,
     require_count,
     require_finite_range,
-    require_int_range,
     require_positive,
 )
 
@@ -35,63 +31,31 @@ UNIFORMITY_ALERT = 0.4
 _SPEC = registers.RegisterSpec("lighting_units", "lighting_readings", "lighting unit")
 
 
-def register_unit(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    lamp_type: str,
-    column_height_m: float,
-    wattage_w: int,
-    required_lux: float,
-    design_life_years: int,
-    relamp_cost_cents: int,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        lamp_type=require_choice(lamp_type, "lamp_type", LAMP_TYPES),
-        column_height_m=require_positive(column_height_m, "column_height_m", max_value=60.0),
-        wattage_w=require_int_range(wattage_w, "wattage_w", 1, 2_000),
-        required_lux=require_positive(required_lux, "required_lux", max_value=500.0),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
-        relamp_cost_cents=require_cents(relamp_cost_cents, "relamp_cost_cents"),
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_unit = registers.component_register(
+    _SPEC,
+    (
+        ("lamp_type", registers.choice_field(LAMP_TYPES)),
+        ("column_height_m", registers.positive_field(60.0)),
+        ("wattage_w", registers.int_field(1, 2_000)),
+        ("required_lux", registers.positive_field(500.0)),
+        ("design_life_years", registers.int_field(1, 60)),
+        ("relamp_cost_cents", registers.cents_field()),
+    ),
+)
 
-
-def record_survey(
-    store: Store,
-    *,
-    actor: str,
-    unit_id: int,
-    measured_on: str,
-    average_lux: float,
-    minimum_lux: float,
-    outages: int,
-    measured_by: str,
-) -> dict[str, Any]:
-    average = require_finite_range(average_lux, "average_lux", 0.0, 1_000.0)
-    minimum = require_finite_range(minimum_lux, "minimum_lux", 0.0, 1_000.0)
-    require_below(minimum, "minimum_lux", average, "average_lux", allow_equal=True)
-    values = registers.reading_values(
-        "unit_id",
-        unit_id,
-        measured_on,
-        measured_by,
-        average_lux=average,
-        minimum_lux=minimum,
-        outages=require_int_range(outages, "outages", 0, 1_000),
-    )
-    detail = f"lighting unit {unit_id} surveyed at {average:g} lux average"
-    return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
+record_survey = registers.reading_recorder(
+    _SPEC,
+    "unit_id",
+    (
+        ("average_lux", registers.finite_field(0.0, 1_000.0)),
+        ("minimum_lux", registers.finite_field(0.0, 1_000.0)),
+        ("outages", registers.int_field(0, 1_000)),
+    ),
+    lambda uid, values: f"lighting unit {uid} surveyed at {values['average_lux']:g} lux average",
+    check=lambda values: require_below(
+        values["minimum_lux"], "minimum_lux", values["average_lux"], "average_lux", allow_equal=True
+    ),
+)
 
 
 # A replacement column starts its own lamp-life clock; old
