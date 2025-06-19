@@ -219,9 +219,7 @@ def _signed(
     hand-written register function would.
     """
     parameters = [inspect.Parameter("store", inspect.Parameter.POSITIONAL_OR_KEYWORD)]
-    parameters.extend(
-        inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY) for name in names
-    )
+    parameters.extend(inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY) for name in names)
     function.__signature__ = inspect.Signature(parameters)  # type: ignore[attr-defined]
     return function
 
@@ -232,6 +230,7 @@ def component_register(
     *,
     place_key: str = "location",
     dated_key: str = "installed_on",
+    label: str | None = None,
 ) -> Callable[..., dict[str, Any]]:
     """Register function for one component register.
 
@@ -251,7 +250,7 @@ def component_register(
             dated_key=dated_key,
             **{name: validate(kwargs[name], name) for name, validate in fields},
         )
-        return create_component(store, spec, values, kwargs["actor"])
+        return create_component(store, spec, values, kwargs["actor"], label=label)
 
     names = (
         "actor",

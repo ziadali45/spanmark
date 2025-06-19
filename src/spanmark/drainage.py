@@ -18,7 +18,6 @@ from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
-    require_choice,
     require_count,
     require_finite_range,
     require_positive,
@@ -33,56 +32,23 @@ BLOCKAGE_ALERT_PCT = 40.0
 _SPEC = registers.RegisterSpec("drainage_assets", "drainage_readings", "drainage asset")
 
 
-def register_drainage(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    kind: str,
-    location: str,
-    catchment_m2: float,
-    runoff_coefficient: float,
-    capacity_l_s: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        kind=require_choice(kind, "kind", DRAINAGE_KINDS),
-        catchment_m2=require_positive(catchment_m2, "catchment_m2"),
-        runoff_coefficient=require_finite_range(
-            runoff_coefficient, "runoff_coefficient", 0.05, 1.0
-        ),
-        capacity_l_s=require_positive(capacity_l_s, "capacity_l_s"),
-    )
-    return store.create_on_bridge(
-        "drainage_assets", values, actor, "drainage_asset", label="drainage"
-    )
+register_drainage = registers.component_register(
+    _SPEC,
+    (
+        ("kind", registers.choice_field(DRAINAGE_KINDS)),
+        ("catchment_m2", registers.positive_field(1_000_000.0)),
+        ("runoff_coefficient", registers.finite_field(0.05, 1.0)),
+        ("capacity_l_s", registers.positive_field(1_000_000.0)),
+    ),
+    label="drainage",
+)
 
-
-def record_blockage(
-    store: Store,
-    *,
-    actor: str,
-    drainage_id: int,
-    measured_on: str,
-    blockage_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    values = registers.reading_values(
-        "drainage_id",
-        drainage_id,
-        measured_on,
-        measured_by,
-        blockage_pct=require_finite_range(blockage_pct, "blockage_pct", 0.0, 100.0),
-    )
-    detail = f"drainage {drainage_id} blockage {values['blockage_pct']}%"
-    return registers.record_reading(store, _SPEC, drainage_id, values, actor, detail)
+record_blockage = registers.reading_recorder(
+    _SPEC,
+    "drainage_id",
+    (("blockage_pct", registers.finite_field(0.0, 100.0)),),
+    lambda did, values: f"drainage {did} blockage {values['blockage_pct']}%",
+)
 
 
 # A retired gully leaves the design-storm attention list; its
