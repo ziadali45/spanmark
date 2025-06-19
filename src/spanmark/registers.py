@@ -269,6 +269,7 @@ def reading_recorder(
     id_key: str,
     fields: tuple[FieldSpec, ...],
     detail: Callable[[int, dict[str, Any]], str],
+    check: Callable[[dict[str, Any]], None] | None = None,
 ) -> Callable[..., dict[str, Any]]:
     """Reading function for one component register.
 
@@ -279,6 +280,8 @@ def reading_recorder(
 
     def record(store: Store, **kwargs: Any) -> dict[str, Any]:
         validated = {name: validate(kwargs[name], name) for name, validate in fields}
+        if check is not None:
+            check(validated)
         values = reading_values(
             id_key,
             kwargs[id_key],
