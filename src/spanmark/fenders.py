@@ -35,63 +35,27 @@ PANEL_DAMAGE_ALERT_PCT = 20.0
 _SPEC = registers.RegisterSpec("fenders", "fender_readings", "fender")
 
 
-def register_fender(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    fender_type: str,
-    rated_energy_kj: float,
-    rated_reaction_kn: float,
-    rated_deflection_mm: float,
-    design_vessel_tonnes: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        fender_type=require_choice(fender_type, "fender_type", FENDER_TYPES),
-        rated_energy_kj=require_positive(rated_energy_kj, "rated_energy_kj", max_value=100_000.0),
-        rated_reaction_kn=require_positive(
-            rated_reaction_kn, "rated_reaction_kn", max_value=100_000.0
-        ),
-        rated_deflection_mm=require_positive(
-            rated_deflection_mm, "rated_deflection_mm", max_value=5_000.0
-        ),
-        design_vessel_tonnes=require_positive(design_vessel_tonnes, "design_vessel_tonnes"),
-    )
-    return store.create_on_bridge("fenders", values, actor, "fender", label="fender")
+register_fender = registers.component_register(
+    _SPEC,
+    (
+        ("fender_type", registers.choice_field(FENDER_TYPES)),
+        ("rated_energy_kj", registers.positive_field(100_000.0)),
+        ("rated_reaction_kn", registers.positive_field(100_000.0)),
+        ("rated_deflection_mm", registers.positive_field(5_000.0)),
+        ("design_vessel_tonnes", registers.positive_field(1_000_000.0)),
+    ),
+)
 
-
-def record_deflection(
-    store: Store,
-    *,
-    actor: str,
-    fender_id: int,
-    measured_on: str,
-    deflection_mm: float,
-    permanent_set_mm: float,
-    panel_damage_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    deflection = require_finite_range(deflection_mm, "deflection_mm", 0.0, 5_000.0)
-    values = registers.reading_values(
-        "fender_id",
-        fender_id,
-        measured_on,
-        measured_by,
-        deflection_mm=deflection,
-        permanent_set_mm=require_finite_range(permanent_set_mm, "permanent_set_mm", 0.0, 5_000.0),
-        panel_damage_pct=require_finite_range(panel_damage_pct, "panel_damage_pct", 0.0, 100.0),
-    )
-    detail = f"fender {fender_id} deflected {deflection:g} mm"
-    return registers.record_reading(store, _SPEC, fender_id, values, actor, detail)
+record_deflection = registers.reading_recorder(
+    _SPEC,
+    "fender_id",
+    (
+        ("deflection_mm", registers.finite_field(0.0, 5_000.0)),
+        ("permanent_set_mm", registers.finite_field(0.0, 5_000.0)),
+        ("panel_damage_pct", registers.finite_field(0.0, 100.0)),
+    ),
+    lambda fid, values: f"fender {fid} deflected {values['deflection_mm']:g} mm",
+)
 
 
 # A replacement fender carries its own rating plate; the old
