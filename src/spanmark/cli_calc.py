@@ -130,6 +130,7 @@ from spanmark import (
     spectrum,
     stay_vibration,
     stud_fatigue,
+    sulfate,
     surfacing,
     surge,
     suspension,
@@ -356,6 +357,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("flutter", flutter.flutter_assessment),
     ("creep", creep.creep_assessment),
     ("seepage", seepage.seepage_assessment),
+    ("sulfate", sulfate.sulfate_assessment),
     ("nesting", birds.nesting_assessment),
     ("carbonation", carbonation.carbonation_assessment),
     ("guano", birds.guano_assessment),
@@ -382,6 +384,7 @@ _CHOICE_FIELDS = {
     "working_width_class": tuple(barriers.WORKING_WIDTH_CLASSES_M),
     "sign_kind": tuple(signs.MIN_RETROREFLECTIVITY),
     "soil": tuple(frost.HEAVE_SHARE),
+    "cement_type": sulfate.CEMENT_TYPES,
 }
 
 
