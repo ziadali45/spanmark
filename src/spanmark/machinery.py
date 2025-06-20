@@ -16,14 +16,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import (
-    first_failure_state,
-    require_cents,
-    require_choice,
-    require_finite_range,
-    require_int_range,
-    require_positive,
-)
+from spanmark.validation import first_failure_state
 
 UNIT_TYPES = (
     "main_drive",
@@ -48,67 +41,29 @@ BLOCKING_STATES = ("motor_overloaded", "vibration_alert", "oil_overheated")
 _SPEC = registers.RegisterSpec("machinery_units", "machinery_readings", "machinery unit")
 
 
-def register_unit(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    unit_type: str,
-    rated_torque_knm: float,
-    rated_power_kw: float,
-    rated_current_a: float,
-    design_life_years: int,
-    renewal_cost_cents: int,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        unit_type=require_choice(unit_type, "unit_type", UNIT_TYPES),
-        rated_torque_knm=require_positive(
-            rated_torque_knm, "rated_torque_knm", max_value=10_000_000.0
-        ),
-        rated_power_kw=require_positive(rated_power_kw, "rated_power_kw", max_value=100_000.0),
-        rated_current_a=require_positive(rated_current_a, "rated_current_a", max_value=100_000.0),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 80),
-        renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_unit = registers.component_register(
+    _SPEC,
+    (
+        ("unit_type", registers.choice_field(UNIT_TYPES)),
+        ("rated_torque_knm", registers.positive_field(10_000_000.0)),
+        ("rated_power_kw", registers.positive_field(100_000.0)),
+        ("rated_current_a", registers.positive_field(100_000.0)),
+        ("design_life_years", registers.int_field(1, 80)),
+        ("renewal_cost_cents", registers.cents_field()),
+    ),
+)
 
-
-def record_health(
-    store: Store,
-    *,
-    actor: str,
-    unit_id: int,
-    measured_on: str,
-    current_a: float,
-    vibration_mm_s: float,
-    oil_temperature_c: float,
-    operating_hours: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    current = require_finite_range(current_a, "current_a", 0.0, 100_000.0)
-    values = registers.reading_values(
-        "unit_id",
-        unit_id,
-        measured_on,
-        measured_by,
-        current_a=current,
-        vibration_mm_s=require_finite_range(vibration_mm_s, "vibration_mm_s", 0.0, 200.0),
-        oil_temperature_c=require_finite_range(
-            oil_temperature_c, "oil_temperature_c", -40.0, 200.0
-        ),
-        operating_hours=require_finite_range(operating_hours, "operating_hours", 0.0, 1_000_000.0),
-    )
-    detail = f"machinery unit {unit_id} drew {current:g} A"
-    return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
+record_health = registers.reading_recorder(
+    _SPEC,
+    "unit_id",
+    (
+        ("current_a", registers.finite_field(0.0, 100_000.0)),
+        ("vibration_mm_s", registers.finite_field(0.0, 200.0)),
+        ("oil_temperature_c", registers.finite_field(-40.0, 200.0)),
+        ("operating_hours", registers.finite_field(0.0, 1_000_000.0)),
+    ),
+    lambda uid, values: f"machinery unit {uid} drew {values['current_a']:g} A",
+)
 
 
 # A replacement drive earns its own current and vibration
