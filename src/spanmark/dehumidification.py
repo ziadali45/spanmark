@@ -16,16 +16,7 @@ import math
 from typing import Any
 
 from spanmark import registers
-from spanmark.store import Store
-from spanmark.validation import (
-    first_failure_state,
-    require_cents,
-    require_choice,
-    require_finite_range,
-    require_int_range,
-    require_positive,
-    state_result,
-)
+from spanmark.validation import first_failure_state, require_finite_range, state_result
 
 PROTECTED_SPACES = ("box_girder", "cable_anchorage", "tower_interior", "saddle_chamber")
 # Above this relative humidity, corrosion of enclosed steel
@@ -41,65 +32,29 @@ _SPEC = registers.RegisterSpec(
 )
 
 
-def register_system(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    protected_space: str,
-    capacity_kg_day: float,
-    target_rh_pct: float,
-    design_life_years: int,
-    renewal_cost_cents: int,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        protected_space=require_choice(protected_space, "protected_space", PROTECTED_SPACES),
-        capacity_kg_day=require_positive(capacity_kg_day, "capacity_kg_day", max_value=10_000.0),
-        target_rh_pct=require_finite_range(target_rh_pct, "target_rh_pct", 10.0, 80.0),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
-        renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
-    )
-    return store.create_on_bridge(
-        "dehumidification_systems",
-        values,
-        actor,
-        "dehumidification_system",
-        label="dehumidification system",
-    )
+register_system = registers.component_register(
+    _SPEC,
+    (
+        ("protected_space", registers.choice_field(PROTECTED_SPACES)),
+        ("capacity_kg_day", registers.positive_field(10_000.0)),
+        ("target_rh_pct", registers.finite_field(10.0, 80.0)),
+        ("design_life_years", registers.int_field(1, 60)),
+        ("renewal_cost_cents", registers.cents_field()),
+    ),
+)
 
-
-def record_climate(
-    store: Store,
-    *,
-    actor: str,
-    system_id: int,
-    measured_on: str,
-    relative_humidity_pct: float,
-    temperature_c: float,
-    downtime_hours: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    humidity = require_finite_range(relative_humidity_pct, "relative_humidity_pct", 0.0, 100.0)
-    values = registers.reading_values(
-        "system_id",
-        system_id,
-        measured_on,
-        measured_by,
-        relative_humidity_pct=humidity,
-        temperature_c=require_finite_range(temperature_c, "temperature_c", -40.0, 60.0),
-        downtime_hours=require_finite_range(downtime_hours, "downtime_hours", 0.0, 8_760.0),
-    )
-    detail = f"dehumidification system {system_id} at {humidity:g}% relative humidity"
-    return registers.record_reading(store, _SPEC, system_id, values, actor, detail)
+record_climate = registers.reading_recorder(
+    _SPEC,
+    "system_id",
+    (
+        ("relative_humidity_pct", registers.finite_field(0.0, 100.0)),
+        ("temperature_c", registers.finite_field(-40.0, 60.0)),
+        ("downtime_hours", registers.finite_field(0.0, 8_760.0)),
+    ),
+    lambda sid, v: (
+        f"dehumidification system {sid} at {v['relative_humidity_pct']:g}% relative humidity"
+    ),
+)
 
 
 # A replacement plant starts its own reliability record; the
