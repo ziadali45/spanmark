@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark import (
     algae,
+    alkali_silica,
     anchor_test,
     anchorage,
     anode,
@@ -362,6 +363,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("sulfate", sulfate.sulfate_assessment),
     ("consolidation", consolidation.consolidation_assessment),
     ("overturning", overturning.overturning_assessment),
+    ("alkali-silica", alkali_silica.alkali_silica_assessment),
     ("nesting", birds.nesting_assessment),
     ("carbonation", carbonation.carbonation_assessment),
     ("guano", birds.guano_assessment),
@@ -389,6 +391,7 @@ _CHOICE_FIELDS = {
     "sign_kind": tuple(signs.MIN_RETROREFLECTIVITY),
     "soil": tuple(frost.HEAVE_SHARE),
     "cement_type": sulfate.CEMENT_TYPES,
+    "reactivity": alkali_silica.REACTIVITY_CLASSES,
 }
 
 
