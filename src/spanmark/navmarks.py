@@ -12,15 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.store import Store
-from spanmark.validation import (
-    first_failure_state,
-    require_cents,
-    require_choice,
-    require_finite_range,
-    require_int_range,
-    require_positive,
-)
+from spanmark.validation import first_failure_state
 
 MARK_TYPES = ("channel_light", "pier_light", "dayboard", "racon", "fog_signal", "leading_light")
 _SPEC = registers.RegisterSpec("navmark_units", "navmark_readings", "navigation mark")
@@ -29,65 +21,29 @@ OUTAGE_ALERT_HOURS = 24.0
 RANGE_MARGIN_SHARE = 1.10
 
 
-def register_mark(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    mark_type: str,
-    required_range_nm: float,
-    lamp_watts: float,
-    battery_capacity_ah: float,
-    design_life_years: int,
-    renewal_cost_cents: int,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        mark_type=require_choice(mark_type, "mark_type", MARK_TYPES),
-        required_range_nm=require_positive(required_range_nm, "required_range_nm", max_value=50.0),
-        lamp_watts=require_finite_range(lamp_watts, "lamp_watts", 0.0, 10_000.0),
-        battery_capacity_ah=require_finite_range(
-            battery_capacity_ah, "battery_capacity_ah", 0.0, 100_000.0
-        ),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
-        renewal_cost_cents=require_cents(renewal_cost_cents, "renewal_cost_cents"),
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_mark = registers.component_register(
+    _SPEC,
+    (
+        ("mark_type", registers.choice_field(MARK_TYPES)),
+        ("required_range_nm", registers.positive_field(50.0)),
+        ("lamp_watts", registers.finite_field(0.0, 10_000.0)),
+        ("battery_capacity_ah", registers.finite_field(0.0, 100_000.0)),
+        ("design_life_years", registers.int_field(1, 60)),
+        ("renewal_cost_cents", registers.cents_field()),
+    ),
+)
 
-
-def record_observation(
-    store: Store,
-    *,
-    actor: str,
-    unit_id: int,
-    measured_on: str,
-    visible_range_nm: float,
-    battery_voltage_v: float,
-    lamp_current_a: float,
-    outage_hours: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    visible = require_finite_range(visible_range_nm, "visible_range_nm", 0.0, 50.0)
-    values = registers.reading_values(
-        "unit_id",
-        unit_id,
-        measured_on,
-        measured_by,
-        visible_range_nm=visible,
-        battery_voltage_v=require_finite_range(battery_voltage_v, "battery_voltage_v", 0.0, 100.0),
-        lamp_current_a=require_finite_range(lamp_current_a, "lamp_current_a", 0.0, 1_000.0),
-        outage_hours=require_finite_range(outage_hours, "outage_hours", 0.0, 100_000.0),
-    )
-    detail = f"navigation mark {unit_id} seen at {visible:g} nm"
-    return registers.record_reading(store, _SPEC, unit_id, values, actor, detail)
+record_observation = registers.reading_recorder(
+    _SPEC,
+    "unit_id",
+    (
+        ("visible_range_nm", registers.finite_field(0.0, 50.0)),
+        ("battery_voltage_v", registers.finite_field(0.0, 100.0)),
+        ("lamp_current_a", registers.finite_field(0.0, 1_000.0)),
+        ("outage_hours", registers.finite_field(0.0, 100_000.0)),
+    ),
+    lambda uid, values: f"navigation mark {uid} seen at {values['visible_range_nm']:g} nm",
+)
 
 
 list_marks, transition_mark = registers.list_and_transition(_SPEC, "unit_id")
