@@ -209,6 +209,10 @@ def cents_field() -> Callable[[Any, str], Any]:
     return lambda value, field: require_cents(value, field)
 
 
+def date_field() -> Callable[[Any, str], Any]:
+    return lambda value, field: parse_date(value, field).isoformat()
+
+
 def _signed(
     function: Callable[..., dict[str, Any]], names: tuple[str, ...]
 ) -> Callable[..., dict[str, Any]]:

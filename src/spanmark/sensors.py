@@ -19,7 +19,6 @@ from spanmark.validation import (
     add_months,
     first_failure_state,
     parse_date,
-    require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
@@ -46,59 +45,26 @@ DRIFT_ALERT_PCT = 5.0
 _SPEC = registers.RegisterSpec("sensors", "sensor_readings", "sensor")
 
 
-def register_sensor(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    sensor_type: str,
-    sampling_hz: float,
-    calibration_interval_months: int,
-    last_calibrated_on: str,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        sensor_type=require_choice(sensor_type, "sensor_type", SENSOR_TYPES),
-        sampling_hz=require_positive(sampling_hz, "sampling_hz", max_value=10_000.0),
-        calibration_interval_months=require_int_range(
-            calibration_interval_months, "calibration_interval_months", 1, 120
-        ),
-        last_calibrated_on=parse_date(last_calibrated_on, "last_calibrated_on").isoformat(),
-    )
-    return store.create_on_bridge("sensors", values, actor, "sensor", label="sensor")
+register_sensor = registers.component_register(
+    _SPEC,
+    (
+        ("sensor_type", registers.choice_field(SENSOR_TYPES)),
+        ("sampling_hz", registers.positive_field(10_000.0)),
+        ("calibration_interval_months", registers.int_field(1, 120)),
+        ("last_calibrated_on", registers.date_field()),
+    ),
+)
 
-
-def record_health(
-    store: Store,
-    *,
-    actor: str,
-    sensor_id: int,
-    measured_on: str,
-    battery_pct: float,
-    completeness_pct: float,
-    drift_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    battery = require_finite_range(battery_pct, "battery_pct", 0.0, 100.0)
-    values = registers.reading_values(
-        "sensor_id",
-        sensor_id,
-        measured_on,
-        measured_by,
-        battery_pct=battery,
-        completeness_pct=require_finite_range(completeness_pct, "completeness_pct", 0.0, 100.0),
-        drift_pct=require_finite_range(drift_pct, "drift_pct", -100.0, 100.0),
-    )
-    detail = f"sensor {sensor_id} health check at {battery:g}% battery"
-    return registers.record_reading(store, _SPEC, sensor_id, values, actor, detail)
+record_health = registers.reading_recorder(
+    _SPEC,
+    "sensor_id",
+    (
+        ("battery_pct", registers.finite_field(0.0, 100.0)),
+        ("completeness_pct", registers.finite_field(0.0, 100.0)),
+        ("drift_pct", registers.finite_field(-100.0, 100.0)),
+    ),
+    lambda sid, values: f"sensor {sid} health check at {values['battery_pct']:g}% battery",
+)
 
 
 # A replacement instrument starts its own calibration clock;
