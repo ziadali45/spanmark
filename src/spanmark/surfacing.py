@@ -16,13 +16,10 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.geometry import braking_distance_m
-from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
-    require_choice,
     require_finite_range,
-    require_int_range,
     require_positive,
     utilisation_state,
 )
@@ -58,62 +55,28 @@ RESURFACE_CENTS_PER_M2 = {
 _SPEC = registers.RegisterSpec("surfacing_layers", "surfacing_readings", "surfacing layer")
 
 
-def register_layer(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    surface_type: str,
-    area_m2: float,
-    thickness_mm: float,
-    design_life_years: int,
-    required_skid: float,
-    laid_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        laid_on,
-        surface_type=require_choice(surface_type, "surface_type", SURFACE_TYPES),
-        area_m2=require_positive(area_m2, "area_m2", max_value=1_000_000.0),
-        thickness_mm=require_positive(thickness_mm, "thickness_mm", max_value=500.0),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
-        required_skid=require_finite_range(required_skid, "required_skid", 20.0, 80.0),
-        dated_key="laid_on",
-    )
-    return store.create_on_bridge(
-        "surfacing_layers", values, actor, "surfacing_layer", label="surfacing layer"
-    )
+register_layer = registers.component_register(
+    _SPEC,
+    (
+        ("surface_type", registers.choice_field(SURFACE_TYPES)),
+        ("area_m2", registers.positive_field(1_000_000.0)),
+        ("thickness_mm", registers.positive_field(500.0)),
+        ("design_life_years", registers.int_field(1, 60)),
+        ("required_skid", registers.finite_field(20.0, 80.0)),
+    ),
+    dated_key="laid_on",
+)
 
-
-def record_survey(
-    store: Store,
-    *,
-    actor: str,
-    layer_id: int,
-    measured_on: str,
-    skid_resistance: float,
-    rut_depth_mm: float,
-    delamination_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    skid = require_finite_range(skid_resistance, "skid_resistance", 0.0, 100.0)
-    values = registers.reading_values(
-        "layer_id",
-        layer_id,
-        measured_on,
-        measured_by,
-        skid_resistance=skid,
-        rut_depth_mm=require_finite_range(rut_depth_mm, "rut_depth_mm", 0.0, 100.0),
-        delamination_pct=require_finite_range(delamination_pct, "delamination_pct", 0.0, 100.0),
-    )
-    detail = f"surfacing layer {layer_id} surveyed at skid {skid:g}"
-    return registers.record_reading(store, _SPEC, layer_id, values, actor, detail)
+record_survey = registers.reading_recorder(
+    _SPEC,
+    "layer_id",
+    (
+        ("skid_resistance", registers.finite_field(0.0, 100.0)),
+        ("rut_depth_mm", registers.finite_field(0.0, 100.0)),
+        ("delamination_pct", registers.finite_field(0.0, 100.0)),
+    ),
+    lambda lid, values: f"surfacing layer {lid} surveyed at skid {values['skid_resistance']:g}",
+)
 
 
 # A resurfaced deck is a new layer with its own laying date;
