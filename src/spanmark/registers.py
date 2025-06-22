@@ -235,6 +235,7 @@ def component_register(
     place_key: str = "location",
     dated_key: str = "installed_on",
     label: str | None = None,
+    check: Callable[[dict[str, Any]], None] | None = None,
 ) -> Callable[..., dict[str, Any]]:
     """Register function for one component register.
 
@@ -244,6 +245,9 @@ def component_register(
     """
 
     def register(store: Store, **kwargs: Any) -> dict[str, Any]:
+        validated = {name: validate(kwargs[name], name) for name, validate in fields}
+        if check is not None:
+            check(validated)
         values = component_values(
             kwargs["bridge_id"],
             kwargs["code"],
@@ -252,7 +256,7 @@ def component_register(
             kwargs[dated_key],
             place_key=place_key,
             dated_key=dated_key,
-            **{name: validate(kwargs[name], name) for name, validate in fields},
+            **validated,
         )
         return create_component(store, spec, values, kwargs["actor"], label=label)
 

@@ -21,7 +21,6 @@ from spanmark.validation import (
     deviation_state,
     first_failure_state,
     percent_change,
-    require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
@@ -41,49 +40,32 @@ LOSS_ALERT_PCT = 15.0
 VOID_ALERT_PCT = 5.0
 
 
-def register_tendon(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    duct_type: str,
-    strand_count: int,
-    strand_area_mm2: float,
-    ultimate_strength_mpa: float,
-    jacking_force_kn: float,
-    length_m: float,
-    grouted_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    strands = require_int_range(strand_count, "strand_count", 1, 100)
-    area = require_positive(strand_area_mm2, "strand_area_mm2", max_value=500.0)
-    ultimate = require_positive(ultimate_strength_mpa, "ultimate_strength_mpa", max_value=3000.0)
-    jacking = require_positive(jacking_force_kn, "jacking_force_kn", max_value=50_000.0)
+def _check_jacking(values: dict[str, Any]) -> None:
     # Jacking past 85 percent of ultimate risks strand rupture on
     # the stressing bed, so such a record is refused, not stored.
-    breaking_kn = strands * area * ultimate / 1000.0
+    strands = int(values["strand_count"])
+    breaking_kn = strands * values["strand_area_mm2"] * values["ultimate_strength_mpa"] / 1000.0
+    jacking = float(values["jacking_force_kn"])
     if jacking > 0.85 * breaking_kn:
         raise ValidationError(
             f"jacking_force_kn {jacking:g} exceeds 85 percent of the "
             f"breaking force {breaking_kn:.0f} kN for {strands} strands"
         )
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        grouted_on,
-        duct_type=require_choice(duct_type, "duct_type", DUCT_TYPES),
-        strand_count=strands,
-        strand_area_mm2=area,
-        ultimate_strength_mpa=ultimate,
-        jacking_force_kn=jacking,
-        length_m=require_positive(length_m, "length_m", max_value=2000.0),
-        dated_key="grouted_on",
-    )
-    return store.create_on_bridge("tendons", values, actor, "tendon", label="tendon")
+
+
+register_tendon = registers.component_register(
+    _SPEC,
+    (
+        ("duct_type", registers.choice_field(DUCT_TYPES)),
+        ("strand_count", registers.int_field(1, 100)),
+        ("strand_area_mm2", registers.positive_field(500.0)),
+        ("ultimate_strength_mpa", registers.positive_field(3000.0)),
+        ("jacking_force_kn", registers.positive_field(50_000.0)),
+        ("length_m", registers.positive_field(2000.0)),
+    ),
+    dated_key="grouted_on",
+    check=_check_jacking,
+)
 
 
 def record_lift_off(
