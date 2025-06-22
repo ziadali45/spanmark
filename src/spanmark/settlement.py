@@ -19,7 +19,6 @@ from spanmark.validation import (
     DAYS_PER_YEAR,
     first_failure_state,
     parse_date,
-    require_choice,
     require_finite_range,
     require_positive,
 )
@@ -40,65 +39,26 @@ TILT_ALERT_MM_PER_M = 2.0
 _SPEC = registers.RegisterSpec("settlement_points", "settlement_readings", "settlement point")
 
 
-def register_point(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    support: str,
-    support_type: str,
-    baseline_elevation_m: float,
-    allowable_settlement_mm: float,
-    span_to_adjacent_m: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        support,
-        installed_on,
-        support_type=require_choice(support_type, "support_type", SUPPORT_TYPES),
-        baseline_elevation_m=require_finite_range(
-            baseline_elevation_m, "baseline_elevation_m", -100.0, 5000.0
-        ),
-        allowable_settlement_mm=require_positive(
-            allowable_settlement_mm, "allowable_settlement_mm", max_value=1000.0
-        ),
-        span_to_adjacent_m=require_positive(
-            span_to_adjacent_m, "span_to_adjacent_m", max_value=2000.0
-        ),
-        place_key="support",
-    )
-    return store.create_on_bridge(
-        "settlement_points", values, actor, "settlement_point", label="settlement point"
-    )
+register_point = registers.component_register(
+    _SPEC,
+    (
+        ("support_type", registers.choice_field(SUPPORT_TYPES)),
+        ("baseline_elevation_m", registers.finite_field(-100.0, 5000.0)),
+        ("allowable_settlement_mm", registers.positive_field(1000.0)),
+        ("span_to_adjacent_m", registers.positive_field(2000.0)),
+    ),
+    place_key="support",
+)
 
-
-def record_levelling(
-    store: Store,
-    *,
-    actor: str,
-    point_id: int,
-    measured_on: str,
-    elevation_m: float,
-    tilt_mm_per_m: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    elevation = require_finite_range(elevation_m, "elevation_m", -100.0, 5000.0)
-    tilt = require_finite_range(tilt_mm_per_m, "tilt_mm_per_m", -50.0, 50.0)
-    values = registers.reading_values(
-        "point_id",
-        point_id,
-        measured_on,
-        measured_by,
-        elevation_m=elevation,
-        tilt_mm_per_m=tilt,
-    )
-    detail = f"settlement point {point_id} levelled at {elevation:g} m"
-    return registers.record_reading(store, _SPEC, point_id, values, actor, detail)
+record_levelling = registers.reading_recorder(
+    _SPEC,
+    "point_id",
+    (
+        ("elevation_m", registers.finite_field(-100.0, 5000.0)),
+        ("tilt_mm_per_m", registers.finite_field(-50.0, 50.0)),
+    ),
+    lambda pid, values: f"settlement point {pid} levelled at {values['elevation_m']:g} m",
+)
 
 
 # A replaced stud starts a new baseline; levelling history
