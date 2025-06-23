@@ -30,7 +30,6 @@ from spanmark.validation import (
     require_choice,
     require_count,
     require_finite_range,
-    require_int_range,
     require_positive,
 )
 
@@ -63,54 +62,22 @@ def allowable_cycles(detail_category: str, stress_range_mpa: float) -> float | N
     return constant / stress_range_mpa**3
 
 
-def register_detail(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    detail_category: str,
-    stress_range_mpa: float,
-    cycles_per_year: int,
-    critical_crack_mm: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        detail_category=require_choice(
-            detail_category, "detail_category", tuple(DETAIL_CATEGORIES)
-        ),
-        stress_range_mpa=require_positive(stress_range_mpa, "stress_range_mpa", max_value=500.0),
-        cycles_per_year=require_int_range(cycles_per_year, "cycles_per_year", 1, 10_000_000),
-        critical_crack_mm=require_positive(critical_crack_mm, "critical_crack_mm"),
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_detail = registers.component_register(
+    _SPEC,
+    (
+        ("detail_category", registers.choice_field(tuple(DETAIL_CATEGORIES))),
+        ("stress_range_mpa", registers.positive_field(500.0)),
+        ("cycles_per_year", registers.int_field(1, 10_000_000)),
+        ("critical_crack_mm", registers.positive_field(1_000_000.0)),
+    ),
+)
 
-
-def record_crack(
-    store: Store,
-    *,
-    actor: str,
-    detail_id: int,
-    measured_on: str,
-    crack_length_mm: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    values = registers.reading_values(
-        "detail_id",
-        detail_id,
-        measured_on,
-        measured_by,
-        crack_length_mm=require_finite_range(crack_length_mm, "crack_length_mm", 0.0, 10_000.0),
-    )
-    detail = f"detail {detail_id} crack {values['crack_length_mm']:g} mm"
-    return registers.record_reading(store, _SPEC, detail_id, values, actor, detail)
+record_crack = registers.reading_recorder(
+    _SPEC,
+    "detail_id",
+    (("crack_length_mm", registers.finite_field(0.0, 10_000.0)),),
+    lambda did, values: f"detail {did} crack {values['crack_length_mm']:g} mm",
+)
 
 
 # A retrofitted detail is registered fresh; remaining-life
