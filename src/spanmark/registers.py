@@ -232,7 +232,7 @@ def component_register(
     spec: RegisterSpec,
     fields: tuple[FieldSpec, ...],
     *,
-    place_key: str = "location",
+    place_key: str | None = "location",
     dated_key: str = "installed_on",
     label: str | None = None,
     check: Callable[[dict[str, Any]], None] | None = None,
@@ -241,7 +241,9 @@ def component_register(
 
     Every register creation carries actor, bridge, code, a
     place, its own validated fields, an installation day, and
-    condition; only the field list differs per register.
+    condition; only the field list differs per register. A
+    barrier's place is a side choice among its own fields, so
+    it passes no separate place.
     """
 
     def register(store: Store, **kwargs: Any) -> dict[str, Any]:
@@ -252,9 +254,9 @@ def component_register(
             kwargs["bridge_id"],
             kwargs["code"],
             kwargs["condition"],
-            kwargs[place_key],
+            kwargs[place_key] if place_key else None,
             kwargs[dated_key],
-            place_key=place_key,
+            place_key=place_key or "location",
             dated_key=dated_key,
             **validated,
         )
@@ -264,7 +266,7 @@ def component_register(
         "actor",
         "bridge_id",
         "code",
-        place_key,
+        *((place_key,) if place_key else ()),
         *(name for name, _validate in fields),
         dated_key,
         "condition",
