@@ -20,7 +20,6 @@ from spanmark.validation import (
     first_failure_state,
     parse_date,
     require_below,
-    require_choice,
     require_finite_range,
     require_positive,
 )
@@ -48,56 +47,24 @@ _SPEC = registers.RegisterSpec(
 )
 
 
-def register_joint(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    joint_type: str,
-    movement_capacity_mm: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        joint_type=require_choice(joint_type, "joint_type", JOINT_TYPES),
-        movement_capacity_mm=require_positive(
-            movement_capacity_mm, "movement_capacity_mm", max_value=2_000.0
-        ),
-    )
-    return store.create_on_bridge(
-        "expansion_joints", values, actor, "expansion_joint", label="joint"
-    )
+register_joint = registers.component_register(
+    _SPEC,
+    (
+        ("joint_type", registers.choice_field(JOINT_TYPES)),
+        ("movement_capacity_mm", registers.positive_field(2_000.0)),
+    ),
+    label="joint",
+)
 
-
-def record_reading(
-    store: Store,
-    *,
-    actor: str,
-    joint_id: int,
-    measured_on: str,
-    gap_mm: float,
-    temperature_c: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    gap_mm = require_finite_range(gap_mm, "gap_mm", 0, 2_000)
-    temperature_c = require_finite_range(temperature_c, "temperature_c", -40, 60)
-    values = registers.reading_values(
-        "joint_id",
-        joint_id,
-        measured_on,
-        measured_by,
-        gap_mm=float(gap_mm),
-        temperature_c=float(temperature_c),
-    )
-    detail = f"gap {gap_mm:g} mm at {temperature_c:g} C"
-    return registers.record_reading(store, _SPEC, joint_id, values, actor, detail)
+record_reading = registers.reading_recorder(
+    _SPEC,
+    "joint_id",
+    (
+        ("gap_mm", registers.finite_field(0.0, 2_000.0)),
+        ("temperature_c", registers.finite_field(-40.0, 60.0)),
+    ),
+    lambda _jid, values: f"gap {values['gap_mm']:g} mm at {values['temperature_c']:g} C",
+)
 
 
 # A sealed joint stops accepting gap readings until it returns
