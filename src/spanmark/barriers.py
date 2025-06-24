@@ -31,35 +31,20 @@ SIDES = ("north", "south", "east", "west", "median", "both")
 # EN 1317 containment classes in rising order of severity.
 CONTAINMENT = ("N1", "N2", "H1", "H2", "H3", "H4a", "H4b")
 CONTAINMENT_RANK = {name: rank for rank, name in enumerate(CONTAINMENT)}
+_SPEC = registers.RegisterSpec("barriers", "barrier_impacts", "barrier")
 
 
-def register_barrier(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    side: str,
-    barrier_type: str,
-    containment: str,
-    length_m: float,
-    height_m: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        None,
-        installed_on,
-        side=require_choice(side, "side", SIDES),
-        barrier_type=require_choice(barrier_type, "barrier_type", BARRIER_TYPES),
-        containment=require_choice(containment, "containment", CONTAINMENT),
-        length_m=require_positive(length_m, "length_m"),
-        height_m=require_positive(height_m, "height_m", max_value=3.0),
-    )
-    return store.create_on_bridge("barriers", values, actor, "barrier", label="barrier")
+register_barrier = registers.component_register(
+    _SPEC,
+    (
+        ("side", registers.choice_field(SIDES)),
+        ("barrier_type", registers.choice_field(BARRIER_TYPES)),
+        ("containment", registers.choice_field(CONTAINMENT)),
+        ("length_m", registers.positive_field(1_000_000.0)),
+        ("height_m", registers.positive_field(3.0)),
+    ),
+    place_key=None,
+)
 
 
 def record_impact(
