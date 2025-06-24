@@ -382,7 +382,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("shrinkage", shrinkage.shrinkage_assessment),
     ("freeze-thaw", freeze_thaw.freeze_thaw_assessment),
     ("thermal-gradient", thermal_gradient.thermal_gradient_assessment),
-    ("pile-group", pile_group.pile_group_assessment),
+    ("pile-group-efficiency", pile_group.pile_group_assessment),
     ("bearing-pressure", bearing_pressure.bearing_pressure_assessment),
     ("uplift", uplift.uplift_assessment),
     ("modal-mass", modal_mass.modal_mass_assessment),
