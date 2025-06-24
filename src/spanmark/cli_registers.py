@@ -55,6 +55,58 @@ from spanmark.cli import (
 )
 
 
+def _dated_register_group(
+    subparsers: Subparsers,
+    *,
+    group_name: str,
+    prefix: str,
+    id_name: str,
+    choice_flag: str,
+    choice_values: tuple[str, ...],
+    add_floats: tuple[str, ...],
+    add_ints: tuple[str, ...],
+    reading_floats: tuple[str, ...],
+    reading_ints: tuple[str, ...] = (),
+) -> Subparsers:
+    """One dated register group: add, reading, and tail leaves.
+
+    Dated registers share one CLI shape; each states only its
+    flags, and the forwards bind the same shape to its domain
+    functions.
+    """
+    group = _group(subparsers, group_name)
+    add = _add_leaf(group, f"{prefix}_add", extra=("--renewal-cost",))
+    _choice(add, choice_flag, choice_values, required=True)
+    if add_floats:
+        _required_float(add, *add_floats)
+    _required_int(add, *add_ints)
+    reading = _reading_leaf(group, f"{prefix}_reading", id_name)
+    if reading_floats:
+        _required_float(reading, *reading_floats)
+    if reading_ints:
+        _required_int(reading, *reading_ints)
+    _tail_leaves(group, prefix, id_name, as_of=True, programme=True)
+    return group
+
+
+def _forward_dated_register(
+    prefix: str,
+    id_name: str,
+    register: Callable[..., Any],
+    record: Callable[..., Any],
+    list_entries: Callable[..., Any],
+    assess: Callable[..., Any],
+    attention: Callable[..., Any],
+    transition: Callable[..., Any],
+    renewal: Callable[..., Any],
+) -> None:
+    """Bind one dated register group's commands to its functions."""
+    forward_register_add(f"{prefix}_add", register, cents={"renewal_cost_cents": "renewal_cost"})
+    forward_register_reading(f"{prefix}_reading", record)
+    forward_register_tail(prefix, id_name, list_entries, assess, attention, transition, as_of=True)
+    forward_programme(f"{prefix}_programme", renewal)
+
+
 def add_joint_commands(subparsers: Subparsers) -> None:
     group = _group(subparsers, "joint")
     add = _add_leaf(group, "joint_add")
@@ -294,30 +346,30 @@ forward(
 
 
 def add_access_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "access")
-    add = _add_leaf(group, "access_add", extra=("--renewal-cost",))
-    _choice(add, "--unit-type", access.UNIT_TYPES, required=True)
-    _required_float(add, "--rated-load-kg", "--reach-m")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "access_reading", "unit_id")
-    _required_float(reading, "--load-test-kg", "--deflection-mm", "--corrosion-pct")
-    _tail_leaves(group, "access", "unit_id", as_of=True, programme=True)
+    _dated_register_group(
+        subparsers,
+        group_name="access",
+        prefix="access",
+        id_name="unit_id",
+        choice_flag="--unit-type",
+        choice_values=access.UNIT_TYPES,
+        add_floats=("--rated-load-kg", "--reach-m"),
+        add_ints=("--design-life-years",),
+        reading_floats=("--load-test-kg", "--deflection-mm", "--corrosion-pct"),
+    )
 
 
-forward_register_add(
-    "access_add", access.register_unit, cents={"renewal_cost_cents": "renewal_cost"}
-)
-forward_register_reading("access_reading", access.record_proof)
-forward_register_tail(
+_forward_dated_register(
     "access",
     "unit_id",
+    access.register_unit,
+    access.record_proof,
     access.list_units,
     access.unit_assessment,
     access.access_attention,
     access.transition_unit,
-    as_of=True,
+    access.renewal_programme,
 )
-forward_programme("access_programme", access.renewal_programme)
 
 
 def add_machinery_commands(subparsers: Subparsers) -> None:
@@ -353,32 +405,35 @@ forward("machinery_readiness", machinery.opening_readiness, ".bridge_id", "as_of
 
 
 def add_navmark_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "navmark")
-    add = _add_leaf(group, "navmark_add", extra=("--renewal-cost",))
-    _choice(add, "--mark-type", navmarks.MARK_TYPES, required=True)
-    _required_float(add, "--required-range-nm", "--lamp-watts", "--battery-capacity-ah")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "navmark_reading", "unit_id")
-    _required_float(
-        reading, "--visible-range-nm", "--battery-voltage-v", "--lamp-current-a", "--outage-hours"
+    _dated_register_group(
+        subparsers,
+        group_name="navmark",
+        prefix="navmark",
+        id_name="unit_id",
+        choice_flag="--mark-type",
+        choice_values=navmarks.MARK_TYPES,
+        add_floats=("--required-range-nm", "--lamp-watts", "--battery-capacity-ah"),
+        add_ints=("--design-life-years",),
+        reading_floats=(
+            "--visible-range-nm",
+            "--battery-voltage-v",
+            "--lamp-current-a",
+            "--outage-hours",
+        ),
     )
-    _tail_leaves(group, "navmark", "unit_id", as_of=True, programme=True)
 
 
-forward_register_add(
-    "navmark_add", navmarks.register_mark, cents={"renewal_cost_cents": "renewal_cost"}
-)
-forward_register_reading("navmark_reading", navmarks.record_observation)
-forward_register_tail(
+_forward_dated_register(
     "navmark",
     "unit_id",
+    navmarks.register_mark,
+    navmarks.record_observation,
     navmarks.list_marks,
     navmarks.mark_assessment,
     navmarks.navmark_attention,
     navmarks.transition_mark,
-    as_of=True,
+    navmarks.renewal_programme,
 )
-forward_programme("navmark_programme", navmarks.renewal_programme)
 
 
 def add_tide_commands(subparsers: Subparsers) -> None:
@@ -413,62 +468,6 @@ forward_register_tail(
 forward_programme("tide_programme", tide_gauges.renewal_programme)
 forward("tide_flood", tide_gauges.flood_readiness, ".bridge_id", "as_of")
 forward("tide_fleet", tide_gauges.fleet_flood_readiness, "as_of")
-
-
-def _dated_register_group(
-    subparsers: Subparsers,
-    *,
-    group_name: str,
-    prefix: str,
-    id_name: str,
-    choice_flag: str,
-    choice_values: tuple[str, ...],
-    add_floats: tuple[str, ...],
-    add_ints: tuple[str, ...],
-    reading_floats: tuple[str, ...],
-    reading_ints: tuple[str, ...] = (),
-) -> Subparsers:
-    """One dated register group: add, reading, and tail leaves.
-
-    Registers added since the pump group share one CLI shape;
-    each states only its flags, and the forwards below bind
-    the same shape to its domain functions.
-    """
-    group = _group(subparsers, group_name)
-    add = _add_leaf(group, f"{prefix}_add", extra=("--renewal-cost",))
-    _choice(add, choice_flag, choice_values, required=True)
-    if add_floats:
-        _required_float(add, *add_floats)
-    _required_int(add, *add_ints)
-    reading = _reading_leaf(group, f"{prefix}_reading", id_name)
-    if reading_floats:
-        _required_float(reading, *reading_floats)
-    if reading_ints:
-        _required_int(reading, *reading_ints)
-    _tail_leaves(group, prefix, id_name, as_of=True, programme=True)
-    return group
-
-
-def _forward_dated_register(
-    prefix: str,
-    id_name: str,
-    register: Callable[..., Any],
-    record: Callable[..., Any],
-    list_entries: Callable[..., Any],
-    assess: Callable[..., Any],
-    attention: Callable[..., Any],
-    transition: Callable[..., Any],
-    renewal: Callable[..., Any],
-) -> None:
-    """Bind one dated register group's commands to its functions."""
-    forward_register_add(
-        f"{prefix}_add", register, cents={"renewal_cost_cents": "renewal_cost"}
-    )
-    forward_register_reading(f"{prefix}_reading", record)
-    forward_register_tail(
-        prefix, id_name, list_entries, assess, attention, transition, as_of=True
-    )
-    forward_programme(f"{prefix}_programme", renewal)
 
 
 def add_pump_commands(subparsers: Subparsers) -> None:
