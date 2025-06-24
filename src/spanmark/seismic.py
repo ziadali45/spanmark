@@ -15,12 +15,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import (
-    first_failure_state,
-    require_choice,
-    require_finite_range,
-    require_positive,
-)
+from spanmark.validation import first_failure_state
 
 DEVICE_TYPES = (
     "viscous_damper",
@@ -35,60 +30,25 @@ HIGH_UTILISATION = 0.8
 _SPEC = registers.RegisterSpec("seismic_devices", "seismic_readings", "seismic device")
 
 
-def register_device(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    device_type: str,
-    design_displacement_mm: float,
-    force_capacity_kn: float,
-    gap_mm: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = registers.component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        device_type=require_choice(device_type, "device_type", DEVICE_TYPES),
-        design_displacement_mm=require_positive(
-            design_displacement_mm, "design_displacement_mm", max_value=5000.0
-        ),
-        force_capacity_kn=require_positive(
-            force_capacity_kn, "force_capacity_kn", max_value=100_000.0
-        ),
-        gap_mm=require_finite_range(gap_mm, "gap_mm", 0.0, 1000.0),
-    )
-    return registers.create_component(store, _SPEC, values, actor)
+register_device = registers.component_register(
+    _SPEC,
+    (
+        ("device_type", registers.choice_field(DEVICE_TYPES)),
+        ("design_displacement_mm", registers.positive_field(5000.0)),
+        ("force_capacity_kn", registers.positive_field(100_000.0)),
+        ("gap_mm", registers.finite_field(0.0, 1000.0)),
+    ),
+)
 
-
-def record_movement(
-    store: Store,
-    *,
-    actor: str,
-    device_id: int,
-    measured_on: str,
-    displacement_mm: float,
-    force_kn: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    displacement_mm = require_finite_range(displacement_mm, "displacement_mm", -5000.0, 5000.0)
-    force_kn = require_finite_range(force_kn, "force_kn", 0.0, 100_000.0)
-    values = registers.reading_values(
-        "device_id",
-        device_id,
-        measured_on,
-        measured_by,
-        displacement_mm=float(displacement_mm),
-        force_kn=float(force_kn),
-    )
-    detail = f"device {device_id} moved {displacement_mm:g} mm at {force_kn:g} kN"
-    return registers.record_reading(store, _SPEC, device_id, values, actor, detail)
+record_movement = registers.reading_recorder(
+    _SPEC,
+    "device_id",
+    (
+        ("displacement_mm", registers.finite_field(-5000.0, 5000.0)),
+        ("force_kn", registers.finite_field(0.0, 100_000.0)),
+    ),
+    lambda did, v: f"device {did} moved {v['displacement_mm']:g} mm at {v['force_kn']:g} kN",
+)
 
 
 # A device that absorbed a design event is replaced fresh, so
