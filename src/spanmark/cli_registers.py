@@ -67,6 +67,7 @@ def _dated_register_group(
     add_ints: tuple[str, ...],
     reading_floats: tuple[str, ...],
     reading_ints: tuple[str, ...] = (),
+    cost_flag: str = "--renewal-cost",
 ) -> Subparsers:
     """One dated register group: add, reading, and tail leaves.
 
@@ -75,7 +76,7 @@ def _dated_register_group(
     functions.
     """
     group = _group(subparsers, group_name)
-    add = _add_leaf(group, f"{prefix}_add", extra=("--renewal-cost",))
+    add = _add_leaf(group, f"{prefix}_add", extra=(cost_flag,))
     _choice(add, choice_flag, choice_values, required=True)
     if add_floats:
         _required_float(add, *add_floats)
@@ -99,9 +100,13 @@ def _forward_dated_register(
     attention: Callable[..., Any],
     transition: Callable[..., Any],
     renewal: Callable[..., Any],
+    cents: dict[str, str] | None = None,
+    **renames: str,
 ) -> None:
     """Bind one dated register group's commands to its functions."""
-    forward_register_add(f"{prefix}_add", register, cents={"renewal_cost_cents": "renewal_cost"})
+    if cents is None:
+        cents = {"renewal_cost_cents": "renewal_cost"}
+    forward_register_add(f"{prefix}_add", register, cents=cents, **renames)
     forward_register_reading(f"{prefix}_reading", record)
     forward_register_tail(prefix, id_name, list_entries, assess, attention, transition, as_of=True)
     forward_programme(f"{prefix}_programme", renewal)
@@ -280,68 +285,61 @@ forward_register_tail(
 
 
 def add_lighting_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "lighting")
-    add = _add_leaf(group, "lighting_add", extra=("--relamp-cost",))
-    _choice(add, "--type", lighting.LAMP_TYPES, required=True)
-    _required_float(add, "--column-height-m", "--required-lux")
-    _required_int(add, "--wattage-w", "--design-life-years")
-    reading = _reading_leaf(group, "lighting_reading", "unit_id")
-    _required_float(reading, "--average-lux", "--minimum-lux")
-    _required_int(reading, "--outages")
-    _tail_leaves(group, "lighting", "unit_id", as_of=True, programme=True)
+    _dated_register_group(
+        subparsers,
+        group_name="lighting",
+        prefix="lighting",
+        id_name="unit_id",
+        choice_flag="--type",
+        choice_values=lighting.LAMP_TYPES,
+        add_floats=("--column-height-m", "--required-lux"),
+        add_ints=("--wattage-w", "--design-life-years"),
+        reading_floats=("--average-lux", "--minimum-lux"),
+        reading_ints=("--outages",),
+        cost_flag="--relamp-cost",
+    )
 
 
-forward_register_add(
-    "lighting_add",
-    lighting.register_unit,
-    cents={"relamp_cost_cents": "relamp_cost"},
-    lamp_type="type",
-)
-forward_register_reading("lighting_reading", lighting.record_survey)
-forward_register_tail(
+_forward_dated_register(
     "lighting",
     "unit_id",
+    lighting.register_unit,
+    lighting.record_survey,
     lighting.list_units,
     lighting.unit_assessment,
     lighting.lighting_attention,
     lighting.transition_unit,
-    as_of=True,
+    lighting.relamp_programme,
+    cents={"relamp_cost_cents": "relamp_cost"},
+    lamp_type="type",
 )
-forward_programme("lighting_programme", lighting.relamp_programme)
 
 
 def add_dehumidification_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "dehumidification")
-    add = _add_leaf(group, "dehumidification_add", extra=("--renewal-cost",))
-    _choice(add, "--space", dehumidification.PROTECTED_SPACES, required=True)
-    _required_float(add, "--capacity-kg-day", "--target-rh-pct")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "dehumidification_reading", "system_id")
-    _required_float(reading, "--relative-humidity-pct", "--temperature-c", "--downtime-hours")
-    _tail_leaves(group, "dehumidification", "system_id", as_of=True, programme=True)
+    _dated_register_group(
+        subparsers,
+        group_name="dehumidification",
+        prefix="dehumidification",
+        id_name="system_id",
+        choice_flag="--space",
+        choice_values=dehumidification.PROTECTED_SPACES,
+        add_floats=("--capacity-kg-day", "--target-rh-pct"),
+        add_ints=("--design-life-years",),
+        reading_floats=("--relative-humidity-pct", "--temperature-c", "--downtime-hours"),
+    )
 
 
-forward_register_add(
-    "dehumidification_add",
-    dehumidification.register_system,
-    cents={"renewal_cost_cents": "renewal_cost"},
-    protected_space="space",
-)
-forward_register_reading("dehumidification_reading", dehumidification.record_climate)
-forward_register_tail(
+_forward_dated_register(
     "dehumidification",
     "system_id",
+    dehumidification.register_system,
+    dehumidification.record_climate,
     dehumidification.list_systems,
     dehumidification.system_assessment,
     dehumidification.dehumidification_attention,
     dehumidification.transition_system,
-    as_of=True,
-)
-forward(
-    "dehumidification_programme",
     dehumidification.renewal_programme,
-    "as_of",
-    "horizon_years",
+    protected_space="space",
 )
 
 

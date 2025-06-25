@@ -158,6 +158,7 @@ from spanmark import (
     wildfire,
     wildlife,
     wind,
+    wind_uplift,
     work_zone,
 )
 from spanmark.cli import (
@@ -386,6 +387,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("bearing-pressure", bearing_pressure.bearing_pressure_assessment),
     ("uplift", uplift.uplift_assessment),
     ("modal-mass", modal_mass.modal_mass_assessment),
+    ("wind-uplift", wind_uplift.wind_uplift_assessment),
     ("nesting", birds.nesting_assessment),
     ("carbonation", carbonation.carbonation_assessment),
     ("guano", birds.guano_assessment),
