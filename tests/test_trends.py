@@ -242,3 +242,49 @@ def test_tide_battery_trend_projects_low_crossing(store: Store) -> None:
     assert result["threshold"] == pytest.approx(11.8)
     assert result["latest_value"] == pytest.approx(12.0)
     assert result["state"] == "approaching"
+
+
+def test_fleet_crossings_queries_do_not_grow_with_fleet(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    for index in range(5):
+        unit = access.register_unit(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge_id,
+            code=f"AU-{index}",
+            location="north fascia rail",
+            unit_type="underbridge_unit",
+            rated_load_kg=500.0,
+            reach_m=20.0,
+            design_life_years=25,
+            renewal_cost_cents=45_000_000,
+            installed_on="2020-01-01",
+            condition=7,
+        )
+        for measured_on, corrosion in (
+            ("2024-01-20", 4.0),
+            ("2025-01-20", 6.0),
+            ("2026-01-20", 8.0),
+        ):
+            access.record_proof(
+                store,
+                actor=ACTOR,
+                unit_id=int(unit["id"]),
+                measured_on=measured_on,
+                load_test_kg=550.0,
+                deflection_mm=120.0,
+                corrosion_pct=corrosion,
+                measured_by="sam",
+            )
+    statements: list[str] = []
+    store.conn.set_trace_callback(statements.append)
+    try:
+        result = trends.fleet_crossings(store, as_of="2026-01-20", horizon_years=10)
+    finally:
+        store.conn.set_trace_callback(None)
+    selects = [text for text in statements if text.lstrip().upper().startswith("SELECT")]
+    assert result["components_checked"] == 5
+    assert result["crossings_due"] == 5
+    # Two queries per register at most, however many components it
+    # holds: five access units cost the same as one.
+    assert len(selects) <= 2 * len(trends.REGISTERS)
