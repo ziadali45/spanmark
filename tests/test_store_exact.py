@@ -80,6 +80,12 @@ def test_write_transaction_excludes_second_writer(tmp_path: Path) -> None:
         second.close()
 
 
+def test_store_waits_for_a_busy_writer(store: Store) -> None:
+    row = store.conn.execute("PRAGMA busy_timeout").fetchone()
+    assert row is not None
+    assert row[0] == 5000
+
+
 def test_blank_actor_rolls_back_mutation(store: Store) -> None:
     with pytest.raises(ValidationError):
         bridges.create_bridge(

@@ -129,6 +129,10 @@ class Store:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.execute("PRAGMA journal_mode = WAL")
+        # A second writer waits for the lock instead of failing
+        # on first contact; five seconds covers a slow commit
+        # without hiding a genuinely stuck holder.
+        self.conn.execute("PRAGMA busy_timeout = 5000")
         self._depth = 0
         self._migrate()
         if str(path) != ":memory:":
