@@ -196,6 +196,16 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
     """
     require_choice(register, "register", REGISTERS)
     points, threshold = _series_points(store, register, component_id)
+    return _trend_result(register, component_id, points, threshold)
+
+
+def _trend_result(
+    register: str,
+    component_id: int,
+    points: list[tuple[date, float]],
+    threshold: float,
+) -> dict[str, Any]:
+    """Fit one series and judge its threshold crossing."""
     result: dict[str, Any] = {
         "register": register,
         "component_id": component_id,
@@ -254,6 +264,92 @@ def component_trend(store: Store, register: str, component_id: int) -> dict[str,
     return result
 
 
+# Registers whose threshold is stated per component: the parent
+# column carrying it and the factor applied to that column.
+_THRESHOLD_COLUMNS = {
+    "cable": ("design_tension_kn", 1.10),
+    "lighting": ("required_lux", 1.0),
+    "dehumidification": ("target_rh_pct", 1.0),
+}
+
+
+def _fleet_trends(store: Store, register: str) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Trend for every in-service component of one register.
+
+    Two queries per register however large the fleet: the parents,
+    then every reading for those parents in one set, grouped in
+    memory. The single-component path keeps its own queries; the
+    fit itself is shared, so both paths judge identically.
+    """
+    if register == "joint":
+        parents = store.fetch_all(
+            "SELECT j.id, j.code, j.bridge_id, b.length_m FROM expansion_joints j "
+            "JOIN bridges b ON b.id = j.bridge_id "
+            "WHERE j.status = 'in_service' ORDER BY j.id"
+        )
+        if not parents:
+            return []
+        marks = ", ".join("?" for _ in parents)
+        readings = store.fetch_all(
+            "SELECT joint_id AS component_id, measured_on, gap_mm, temperature_c "
+            f"FROM joint_readings WHERE joint_id IN ({marks}) "
+            "ORDER BY joint_id, measured_on, id",
+            tuple(int(row["id"]) for row in parents),
+        )
+        lengths = {int(row["id"]): float(row["length_m"]) for row in parents}
+        grouped: dict[int, list[tuple[date, float]]] = {int(row["id"]): [] for row in parents}
+        for row in readings:
+            owner = int(row["component_id"])
+            grouped[owner].append(
+                (
+                    parse_date(str(row["measured_on"]), "measured_on"),
+                    joints.reference_gap_mm(
+                        float(row["gap_mm"]), float(row["temperature_c"]), lengths[owner]
+                    ),
+                )
+            )
+        return [
+            (
+                dict(row),
+                _trend_result(
+                    "joint", int(row["id"]), grouped[int(row["id"])], joints.MARGIN_ALERT_MM
+                ),
+            )
+            for row in parents
+        ]
+    parent, readings_table, foreign_key, column, threshold = _SERIES[register]
+    stated = _THRESHOLD_COLUMNS.get(register)
+    extra = f", {stated[0]}" if stated else ""
+    parents = store.fetch_all(
+        f"SELECT id, code, bridge_id{extra} FROM {parent} WHERE status = 'in_service' ORDER BY id"
+    )
+    if not parents:
+        return []
+    marks = ", ".join("?" for _ in parents)
+    readings = store.fetch_all(
+        f"SELECT {foreign_key} AS component_id, measured_on, {column} AS value "
+        f"FROM {readings_table} WHERE {foreign_key} IN ({marks}) "
+        f"ORDER BY {foreign_key}, measured_on, id",
+        tuple(int(row["id"]) for row in parents),
+    )
+    grouped = {int(row["id"]): [] for row in parents}
+    for row in readings:
+        value = float(row["value"])
+        grouped[int(row["component_id"])].append(
+            (
+                parse_date(str(row["measured_on"]), "measured_on"),
+                abs(value) if register == "bearing" else value,
+            )
+        )
+    answer = []
+    for row in parents:
+        limit = float(row[stated[0]]) * stated[1] if stated else threshold
+        answer.append(
+            (dict(row), _trend_result(register, int(row["id"]), grouped[int(row["id"])], limit))
+        )
+    return answer
+
+
 def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
     """Components projected to cross their alert threshold in time.
 
@@ -270,19 +366,12 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
         raise ValidationError("horizon_years must be between 1 and 50")
     start = parse_date(as_of, "as_of")
     horizon_end = start.replace(year=start.year + horizon_years)
-    parents = {name: spec[0] for name, spec in _SERIES.items()}
-    parents["joint"] = "expansion_joints"
     crossings: list[dict[str, Any]] = []
     checked = 0
     insufficient = 0
     for register in REGISTERS:
-        rows = store.fetch_all(
-            f"SELECT id, code, bridge_id FROM {parents[register]} "
-            "WHERE status = 'in_service' ORDER BY id"
-        )
-        for row in rows:
+        for row, trend in _fleet_trends(store, register):
             checked += 1
-            trend = component_trend(store, register, int(row["id"]))
             if trend["state"] == "insufficient_data":
                 insufficient += 1
                 continue
