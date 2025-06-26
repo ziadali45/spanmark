@@ -71,7 +71,7 @@ def seasons_to_replace(*, member_depth_mm: float, gallery_depth_mm: float, faces
     replace_depth = depth * REPLACE_RATIO**0.5
     if sound <= replace_depth:
         return 0.0
-    return round((sound - replace_depth) / (faces * ADVANCE_MM_YEAR), 2)
+    return float(round((sound - replace_depth) / (faces * ADVANCE_MM_YEAR), 2))
 
 
 def termite_assessment(

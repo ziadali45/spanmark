@@ -93,9 +93,7 @@ def test_barrier_attention_and_renewal(store: Store) -> None:
     assert programme["machines_due"] >= 1
 
 
-def test_barrier_machine_cli_round_trip(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_barrier_machine_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "barrier.db"
     base = ["--db", str(db), "--actor", "alice", "--json"]
     assert main([*base, "demo", "seed"]) == 0
