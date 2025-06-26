@@ -8,6 +8,7 @@ when bearing replacements and recoats fall in the same years.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from spanmark import (
@@ -60,7 +61,7 @@ def _urgent_rows(store: Store, as_of: str) -> tuple[tuple[str, list[dict[str, An
     urgent states are programme states, not attention states.
     """
     # Presentation order; the flag says whether the sweep is dated.
-    sweeps = (
+    sweeps: tuple[tuple[str, Callable[..., dict[str, Any]], bool], ...] = (
         ("drainage", drainage.drainage_attention, False),
         ("barriers", barriers.barrier_attention, False),
         ("fatigue", fatigue.fatigue_attention, True),
@@ -301,9 +302,7 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
         (
             "barrier_machines",
             "machines_due",
-            barrier_machines.renewal_programme(
-                store, as_of=as_of, horizon_years=horizon_years
-            ),
+            barrier_machines.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
         ),
     )
     years = sorted(
@@ -386,7 +385,7 @@ def register_health_summary(store: Store, *, as_of: str) -> dict[str, Any]:
     more of all urgent states is flagged concentrated.
     """
     grouped = _urgent_rows(store, as_of)
-    counts = [
+    counts: list[dict[str, Any]] = [
         {"register": name, "urgent": len(rows), "count_key": count_key}
         for name, rows, count_key in grouped
     ]

@@ -43,6 +43,13 @@ register_unit = registers.component_register(
     ),
 )
 
+
+def _check_survey(values: dict[str, Any]) -> None:
+    require_below(
+        values["minimum_lux"], "minimum_lux", values["average_lux"], "average_lux", allow_equal=True
+    )
+
+
 record_survey = registers.reading_recorder(
     _SPEC,
     "unit_id",
@@ -52,9 +59,7 @@ record_survey = registers.reading_recorder(
         ("outages", registers.int_field(0, 1_000)),
     ),
     lambda uid, values: f"lighting unit {uid} surveyed at {values['average_lux']:g} lux average",
-    check=lambda values: require_below(
-        values["minimum_lux"], "minimum_lux", values["average_lux"], "average_lux", allow_equal=True
-    ),
+    check=_check_survey,
 )
 
 

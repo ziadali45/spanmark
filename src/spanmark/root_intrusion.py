@@ -42,7 +42,7 @@ def remaining_bore_mm(*, pipe_diameter_mm: float, root_occupancy_share: float) -
     """
     diameter = require_positive(pipe_diameter_mm, "pipe_diameter_mm", max_value=3_000.0)
     occupancy = require_finite_range(root_occupancy_share, "root_occupancy_share", 0.0, 1.0)
-    return round(diameter * (1.0 - occupancy) ** 0.5, 2)
+    return float(round(diameter * (1.0 - occupancy) ** 0.5, 2))
 
 
 def flow_share(*, root_occupancy_share: float) -> float:
@@ -55,7 +55,7 @@ def flow_share(*, root_occupancy_share: float) -> float:
     occupancy = require_finite_range(root_occupancy_share, "root_occupancy_share", 0.0, 1.0)
     free = 1.0 - occupancy
     roughness = CLEAN_ROUGHNESS + occupancy * (ROOT_ROUGHNESS - CLEAN_ROUGHNESS)
-    return round(free * free ** (1.0 / 3.0) * CLEAN_ROUGHNESS / roughness, 4)
+    return float(round(free * free ** (1.0 / 3.0) * CLEAN_ROUGHNESS / roughness, 4))
 
 
 def root_intrusion_assessment(

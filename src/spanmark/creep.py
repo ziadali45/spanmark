@@ -41,7 +41,7 @@ def creep_coefficient(
     age_factor = 1.0 / (0.1 + age**0.2)
     humidity_factor = 1.0 + (100.0 - humidity) / 100.0
     thickness_factor = 1.0 + 100.0 / (100.0 + thickness)
-    return round(1.8 * age_factor * humidity_factor * thickness_factor, 4)
+    return float(round(1.8 * age_factor * humidity_factor * thickness_factor, 4))
 
 
 def creep_strain_microstrain(*, stress_mpa: float, modulus_gpa: float, coefficient: float) -> float:
