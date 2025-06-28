@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_deck_length_m,
+    require_finite_range,
+    require_positive,
+)
 
 # Sliding friction above this on PTFE pads means the pads
 # are contaminated or the stainless sheet is scored.
@@ -82,7 +87,6 @@ def launching_assessment(
         (moment > moment_capacity, "nose_moment_exceeded"),
         (friction_coefficient > FRICTION_LIMIT, "sliding_friction_high"),
         (pressure > BEARING_PRESSURE_LIMIT_MPA, "temporary_bearing_pressure_high"),
-        ok_state="acceptable",
     )
     return {
         "launch_force_kn": push,
@@ -112,12 +116,11 @@ def lateral_guide_assessment(
     offset = require_finite_range(lateral_offset_mm, "lateral_offset_mm", 0.0, 5_000.0)
     tolerance = require_positive(offset_tolerance_mm, "offset_tolerance_mm", max_value=5_000.0)
     skew = require_finite_range(skew_angle_deg, "skew_angle_deg", 0.0, 90.0)
-    length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+    length = require_deck_length_m(deck_length_m)
     drift_mm = length * 1_000.0 * math.tan(math.radians(skew)) * 0.01
     state = first_failure_state(
         (wind > capacity, "guide_capacity_exceeded"),
         (offset > tolerance, "lateral_offset_excessive"),
         (drift_mm > tolerance, "skew_drift_excessive"),
-        ok_state="acceptable",
     )
     return {"skew_drift_mm": round(drift_mm, 4), "state": state}

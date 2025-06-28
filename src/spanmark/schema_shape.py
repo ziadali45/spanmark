@@ -37,13 +37,24 @@ def component_migration(
     parent_key: str,
     columns: tuple[str, ...],
     reading_columns: tuple[str, ...],
-    bridge_index: str,
-    readings_index: str,
+    bridge_index: str | None = None,
+    readings_index: str | None = None,
 ) -> tuple[int, str]:
-    """One register migration: entry table, readings table, indexes."""
+    """One register migration: entry table, readings table, indexes.
+
+    Index names derive from the tables they index, following
+    the naming shipped migrations already use; the two
+    registers whose historical names break that pattern
+    state theirs explicitly, because a shipped migration's
+    index names never change.
+    """
     table = _identifier(table)
     readings_table = _identifier(readings_table)
     parent_key = _identifier(parent_key)
+    bridge_index = _identifier(bridge_index or f"idx_{table}_bridge")
+    readings_index = _identifier(
+        readings_index or f"idx_{readings_table}_{parent_key.removesuffix('_id')}"
+    )
     own = ",\n            ".join(columns)
     measured = ",\n            ".join(reading_columns)
     sql = f"""

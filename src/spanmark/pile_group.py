@@ -1,0 +1,67 @@
+"""Pile group efficiency and load distribution.
+
+Piles in a group carry less each than a single pile alone,
+and overturning moment loads corner piles hardest. Screening
+estimates group efficiency from spacing and the extreme
+pile load under vertical load plus moment.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
+
+# Spacing below this many diameters wastes pile capacity
+# through overlapping stress bulbs.
+SPACING_MIN_DIAMETERS = 3.0
+
+
+def group_efficiency(*, rows: float, columns: float, spacing_diameters: float) -> float:
+    """Converse-Labarre group efficiency estimate."""
+    checked_rows = require_positive(rows, "rows", max_value=50.0)
+    checked_columns = require_positive(columns, "columns", max_value=50.0)
+    spacing = require_positive(spacing_diameters, "spacing_diameters", max_value=20.0)
+    theta = math.degrees(math.atan(1.0 / spacing))
+    loss = theta * ((checked_rows - 1.0) * checked_columns + (checked_columns - 1.0) * checked_rows)
+    return round(max(1.0 - loss / (90.0 * checked_rows * checked_columns), 0.0), 4)
+
+
+def pile_group_assessment(
+    *,
+    pile_count: float,
+    rows: float,
+    columns: float,
+    spacing_diameters: float,
+    vertical_load_kn: float,
+    moment_knm: float,
+    group_width_m: float,
+    single_capacity_kn: float,
+) -> dict[str, Any]:
+    """Judge group capacity and extreme pile load."""
+    count = require_positive(pile_count, "pile_count", max_value=2_500.0)
+    efficiency = group_efficiency(rows=rows, columns=columns, spacing_diameters=spacing_diameters)
+    load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=10_000_000.0)
+    moment = require_finite_range(moment_knm, "moment_knm", 0.0, 10_000_000.0)
+    width = require_positive(group_width_m, "group_width_m", max_value=200.0)
+    capacity = require_positive(single_capacity_kn, "single_capacity_kn", max_value=100_000.0)
+    group_capacity = round(count * capacity * efficiency, 3)
+    extreme = round(load / count + moment * (width / 2.0) / (count * (width / 2.0) ** 2 / 2.0), 3)
+    state = first_failure_state(
+        (load > group_capacity, "group_overloaded"),
+        (extreme > capacity, "corner_pile_overloaded"),
+        (spacing_diameters < SPACING_MIN_DIAMETERS, "piles_too_close"),
+        (efficiency < 0.7, "efficiency_low"),
+    )
+    return state_result(
+        state,
+        group_efficiency=efficiency,
+        group_capacity_kn=group_capacity,
+        extreme_pile_kn=extreme,
+    )

@@ -56,7 +56,6 @@ def geotextile_assessment(
         (permeability_ratio < PERMEABILITY_RATIO_MIN, "permeability_too_low"),
         (gradient > 3.0, "clogging_risk"),
         (load > strength, "installation_strength_exceeded"),
-        ok_state="acceptable",
     )
     return {
         "retention_ratio": retention,

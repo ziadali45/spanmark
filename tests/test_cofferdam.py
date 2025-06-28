@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import cofferdam
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "head_difference_m": 6.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return cofferdam.cofferdam_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, cofferdam.cofferdam_assessment)
 
 
 def test_critical_gradient_and_darcy_inflow() -> None:

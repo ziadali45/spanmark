@@ -14,8 +14,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_above,
+    require_cover_mm,
+    require_finite_range,
+    require_positive,
+)
 
 # Chloride content at the steel, by mass of cement, at which the
 # passive film breaks down and corrosion can initiate.
@@ -39,7 +44,7 @@ def carbonation_coefficient(depth_mm: float, age_years: float) -> float:
 
 def years_for_front_to_reach(cover_mm: float, coefficient: float) -> float:
     """Age at which a square-root front reaches the reinforcement."""
-    cover = require_positive(cover_mm, "cover_mm", max_value=200.0)
+    cover = require_cover_mm(cover_mm)
     rate = require_positive(coefficient, "carbonation_coefficient", max_value=50.0)
     return (cover / rate) ** 2
 
@@ -127,7 +132,7 @@ def remaining_initiation_life(
     names itself, because propagation, not initiation, is then
     the question planning has to answer.
     """
-    cover = require_positive(cover_mm, "cover_mm", max_value=200.0)
+    cover = require_cover_mm(cover_mm)
     age = require_positive(age_years, "age_years", max_value=200.0)
     coefficient = carbonation_coefficient(carbonation_depth_mm, age)
     carbonation_age = years_for_front_to_reach(cover, coefficient)
@@ -137,14 +142,12 @@ def remaining_initiation_life(
         candidates["chloride"] = chloride_age
     governing = min(candidates, key=lambda route: candidates[route])
     remaining = max(0.0, candidates[governing] - age)
-    if remaining == 0.0:
-        state = "depassivated"
-    elif remaining <= 5.0:
-        state = "initiation_imminent"
-    elif remaining <= 15.0:
-        state = "initiation_within_planning_horizon"
-    else:
-        state = "passive"
+    state = first_failure_state(
+        (remaining == 0.0, "depassivated"),
+        (remaining <= 5.0, "initiation_imminent"),
+        (remaining <= 15.0, "initiation_within_planning_horizon"),
+        ok_state="passive",
+    )
     return {
         "cover_mm": cover,
         "age_years": age,
@@ -159,7 +162,5 @@ def remaining_initiation_life(
 
 def check_survey_age(cast_on_year: int, surveyed_on_year: int) -> int:
     """Whole years between casting and survey, refused if negative."""
-    age = surveyed_on_year - cast_on_year
-    if age <= 0:
-        raise ValidationError("survey must fall after the element was cast")
-    return age
+    require_above(surveyed_on_year, "surveyed_on_year", cast_on_year, "cast_on_year")
+    return surveyed_on_year - cast_on_year

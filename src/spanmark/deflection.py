@@ -14,7 +14,9 @@ from typing import Any
 from spanmark.validation import (
     first_failure_state,
     require_finite_range,
+    require_modulus_gpa,
     require_positive,
+    require_span_m,
 )
 
 
@@ -27,8 +29,8 @@ def simply_supported_deflection_mm(
 ) -> float:
     """Midspan deflection under uniform load, millimetres."""
     load = require_finite_range(load_kn_per_m, "load_kn_per_m", 0.0, 10_000.0)
-    span = require_positive(span_m, "span_m", max_value=2_000.0)
-    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+    span = require_span_m(span_m)
+    modulus = require_modulus_gpa(modulus_gpa)
     inertia = require_positive(second_moment_m4, "second_moment_m4", max_value=10_000.0)
     # 5 w L^4 / (384 E I); kN/m, GPa, and m4 give millimetres.
     return round(5.0 * load * span**4 / (384.0 * modulus * 1_000_000.0 * inertia) * 1000.0, 2)
@@ -43,7 +45,7 @@ def deflection_assessment(
     limit_ratio: float = 800.0,
 ) -> dict[str, Any]:
     """Judge deflection against a span-ratio limit."""
-    span = require_positive(span_m, "span_m", max_value=2_000.0)
+    span = require_span_m(span_m)
     ratio_limit = require_positive(limit_ratio, "limit_ratio", max_value=5_000.0)
     deflection = simply_supported_deflection_mm(
         load_kn_per_m=load_kn_per_m,
@@ -94,8 +96,8 @@ def point_load_deflection_mm(
     load spreads.
     """
     load = require_finite_range(load_kn, "load_kn", 0.0, 100_000.0)
-    span = require_positive(span_m, "span_m", max_value=2_000.0)
-    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+    span = require_span_m(span_m)
+    modulus = require_modulus_gpa(modulus_gpa)
     inertia = require_positive(second_moment_m4, "second_moment_m4", max_value=10_000.0)
     return round(load * span**3 / (48.0 * modulus * 1_000_000.0 * inertia) * 1000.0, 2)
 
@@ -113,9 +115,9 @@ def natural_frequency_hz(
     deflects little under load also vibrates fast, away
     from pacing and traffic excitation bands.
     """
-    span = require_positive(span_m, "span_m", max_value=2_000.0)
+    span = require_span_m(span_m)
     mass = require_positive(mass_per_m_kg, "mass_per_m_kg", max_value=1_000_000.0)
-    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+    modulus = require_modulus_gpa(modulus_gpa)
     inertia = require_positive(second_moment_m4, "second_moment_m4", max_value=10_000.0)
     stiffness = modulus * 1e9 * inertia
     return round(math.pi / (2.0 * span**2) * math.sqrt(stiffness / mass), 3)

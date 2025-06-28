@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Guide gap beyond this lets lateral impact build before
@@ -60,9 +61,8 @@ def guide_assessment(
         (force > capacity, "guide_capacity_exceeded"),
         (thermal > anchor, "anchor_capacity_exceeded"),
         (gap > GAP_LIMIT_MM, "guide_gap_excessive"),
-        ok_state="acceptable",
     )
-    return {"guide_force_kn": force, "state": state}
+    return state_result(state, guide_force_kn=force)
 
 
 def seismic_stop_assessment(
@@ -95,10 +95,9 @@ def seismic_stop_assessment(
         (gap < thermal, "stop_gap_below_thermal"),
         (seismic_force > capacity, "stop_capacity_exceeded"),
         (impact > capacity, "bumper_impact_exceeded"),
-        ok_state="acceptable",
     )
-    return {
-        "seismic_force_kn": round(seismic_force, 4),
-        "impact_force_kn": round(impact, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        seismic_force_kn=round(seismic_force, 4),
+        impact_force_kn=round(impact, 4),
+    )

@@ -11,14 +11,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.settlement import angular_distortion
 from spanmark.validation import (
     circle_area,
     cylindrical_area_m2,
     first_failure_state,
+    require_count,
     require_finite_range,
+    require_pile_length_m,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -69,12 +71,12 @@ def foundation_assessment(
     )
     utilisation = peak / allowable
     state = utilisation_state(utilisation, over_state="bearing_exceeded")
-    return {
-        "peak_pressure_kpa": peak,
-        "allowable_pressure_kpa": allowable,
-        "utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        peak_pressure_kpa=peak,
+        allowable_pressure_kpa=allowable,
+        utilisation=round(utilisation, 4),
+    )
 
 
 def differential_settlement_assessment(
@@ -100,11 +102,11 @@ def differential_settlement_assessment(
         (differential > DIFFERENTIAL_ALERT_MM * 2, "settlement_severe"),
         (differential > DIFFERENTIAL_ALERT_MM, "differential_alert"),
     )
-    return {
-        "differential_mm": round(differential, 2),
-        "one_in_n": one_in_n,
-        "state": state,
-    }
+    return state_result(
+        state,
+        differential_mm=round(differential, 2),
+        one_in_n=one_in_n,
+    )
 
 
 def pile_capacity_kn(
@@ -123,7 +125,7 @@ def pile_capacity_kn(
     """
     friction = require_finite_range(shaft_friction_kpa, "shaft_friction_kpa", 0.0, 1_000.0)
     diameter = require_positive(pile_diameter_m, "pile_diameter_m", max_value=10.0)
-    length = require_positive(pile_length_m, "pile_length_m", max_value=200.0)
+    length = require_pile_length_m(pile_length_m)
     bearing = require_finite_range(end_bearing_kpa, "end_bearing_kpa", 0.0, 100_000.0)
     shaft = friction * cylindrical_area_m2(diameter_m=diameter, length_m=length)
     toe = bearing * circle_area(diameter)
@@ -143,17 +145,16 @@ def pile_group_assessment(
     being asked twice; ignoring it overstates capacity by
     exactly the margin that matters.
     """
-    if pile_count < 1 or pile_count > 10_000:
-        raise ValidationError("pile_count must be between 1 and 10000")
+    piles = require_count(pile_count, "pile_count", max_count=10_000)
     single = require_positive(single_capacity_kn, "single_capacity_kn", max_value=1e7)
     efficiency = require_finite_range(group_efficiency, "group_efficiency", 0.1, 1.0)
     load = require_positive(applied_load_kn, "applied_load_kn", max_value=1e8)
-    capacity = pile_count * single * efficiency
+    capacity = piles * single * efficiency
     utilisation = load / capacity
     state = utilisation_state(utilisation, over_state="group_overloaded")
-    return {
-        "group_capacity_kn": round(capacity, 2),
-        "applied_load_kn": load,
-        "utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        group_capacity_kn=round(capacity, 2),
+        applied_load_kn=load,
+        utilisation=round(utilisation, 4),
+    )

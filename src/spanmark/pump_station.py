@@ -64,7 +64,6 @@ def pump_station_assessment(
         (standby < design, "standby_capacity_insufficient"),
         (storage < outage, "outage_storage_insufficient"),
         (starts > STARTS_LIMIT_PER_HOUR, "starts_per_hour_high"),
-        ok_state="acceptable",
     )
     return {
         "cycle_time_minutes": cycle,

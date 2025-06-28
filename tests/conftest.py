@@ -13,6 +13,20 @@ from spanmark.store import Store
 ACTOR = "alice"
 
 
+def assess_with(base: dict[str, Any], function: Any) -> Any:
+    """Assessment callable over one base case plus overrides.
+
+    Screening tests state one acceptable base and vary a
+    single input per failure state; the merge lives here
+    so each test file states only its base values.
+    """
+
+    def assess(**overrides: Any) -> dict[str, Any]:
+        return function(**{**base, **overrides})
+
+    return assess
+
+
 def run_cli_fields(db: Path, *argv: str, **fields: object) -> int:
     """Run the CLI with named inputs; flags are dashed field names."""
     flags: list[str] = []

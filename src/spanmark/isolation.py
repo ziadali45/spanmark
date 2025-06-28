@@ -19,6 +19,7 @@ from spanmark.validation import (
     natural_period_s,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Effective damping beyond this, isolator heating and
@@ -79,14 +80,13 @@ def isolation_assessment(
         (displacement_mm > capacity, "bearing_displacement_exceeded"),
         (displacement_mm > moat, "moat_clearance_insufficient"),
         (damping_ratio > DAMPING_LIMIT, "damping_claim_excessive"),
-        ok_state="acceptable",
     )
-    return {
-        "isolated_period_s": period,
-        "damping_reduction": reduction,
-        "displacement_demand_mm": round(displacement_mm, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        isolated_period_s=period,
+        damping_reduction=reduction,
+        displacement_demand_mm=round(displacement_mm, 3),
+    )
 
 
 def recentering_assessment(
@@ -104,12 +104,8 @@ def recentering_assessment(
     a deck left offset closes joints on one side and
     overloads bearings on the other.
     """
-    strength = require_positive(
-        characteristic_strength_kn, "characteristic_strength_kn", max_value=1_000_000.0
-    )
-    stiffness = require_positive(
-        post_yield_stiffness_kn_m, "post_yield_stiffness_kn_m", max_value=1_000_000.0
-    )
+    strength = require_positive(characteristic_strength_kn, "characteristic_strength_kn")
+    stiffness = require_positive(post_yield_stiffness_kn_m, "post_yield_stiffness_kn_m")
     displacement = require_positive(displacement_mm, "displacement_mm", max_value=5_000.0)
     weight = require_positive(weight_kn, "weight_kn", max_value=10_000_000.0)
     limit = require_positive(residual_limit_mm, "residual_limit_mm", max_value=5_000.0)
@@ -120,10 +116,9 @@ def recentering_assessment(
         (strength / weight > 0.15, "characteristic_strength_high"),
         (ratio < 1.0, "recentering_insufficient"),
         (residual > limit, "residual_displacement_excessive"),
-        ok_state="acceptable",
     )
-    return {
-        "restoring_force_kn": round(restoring, 4),
-        "recentering_ratio": round(ratio, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        restoring_force_kn=round(restoring, 4),
+        recentering_ratio=round(ratio, 4),
+    )

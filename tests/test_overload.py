@@ -72,5 +72,5 @@ def test_permit_conditions_follow_the_factors() -> None:
 
 
 def test_axle_group_needs_axles() -> None:
-    with pytest.raises(ValidationError, match="at least one axle"):
+    with pytest.raises(ValidationError, match="axle_loads_kn must be between 1 and 100"):
         overload.axle_group_load_kn([], spacing_m=1.4, span_m=20.0)

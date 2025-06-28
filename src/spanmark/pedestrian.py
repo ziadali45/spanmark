@@ -14,8 +14,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_deck_length_m,
+    require_finite_range,
+    require_positive,
+)
 
 # Vertical pacing band where walking crowds can synchronise with
 # a deck mode; lateral sway synchronises near half this rate,
@@ -63,13 +68,12 @@ def resonant_acceleration_m_s2(
     is why a few tenths of a percent of damping is the whole
     difference between a lively deck and a closed one.
     """
-    if crowd_count < 0:
-        raise ValidationError("crowd_count must not be negative")
+    crowd = require_count(crowd_count, "crowd_count", max_count=1_000_000, min_count=0)
     force = require_positive(force_per_person_n, "force_per_person_n", max_value=2_000.0)
     synchronised = require_finite_range(synchronisation_factor, "synchronisation_factor", 0.0, 1.0)
     mass = require_positive(modal_mass_kg_value, "modal_mass_kg", max_value=10_000_000.0)
     damping = require_finite_range(damping_ratio, "damping_ratio", 0.001, 0.2)
-    crowd_force = crowd_count * force * synchronised
+    crowd_force = crowd * force * synchronised
     return round(crowd_force / (2.0 * damping * mass), 4)
 
 
@@ -163,11 +167,10 @@ def crowd_density_assessment(
     behaviour; a deck that is structurally fine can still be
     a crowd hazard at event discharge.
     """
-    length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+    length = require_deck_length_m(deck_length_m)
     width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
-    if people_count < 0 or people_count > 1_000_000:
-        raise ValidationError("people_count must be between 0 and 1000000")
-    density = people_count / (length * width)
+    people = require_count(people_count, "people_count", max_count=1_000_000, min_count=0)
+    density = people / (length * width)
     state = "crush_risk"
     for limit, label in DENSITY_CLASSES:
         if density <= limit:
@@ -175,7 +178,7 @@ def crowd_density_assessment(
             break
     return {
         "deck_area_m2": round(length * width, 2),
-        "people_count": people_count,
+        "people_count": people,
         "density_per_m2": round(density, 3),
         "state": state,
     }

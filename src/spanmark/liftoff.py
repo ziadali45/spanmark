@@ -51,7 +51,6 @@ def liftoff_assessment(
         (measured / design < FORCE_SHARE_MIN, "force_below_design_share"),
         (deviation > 0.1, "elongation_deviation_high"),
         (seating > 6.0, "wedge_seating_excessive"),
-        ok_state="acceptable",
     )
     return {
         "force_share": round(measured / design, 4),
@@ -89,6 +88,5 @@ def restress_assessment(
         (target > 0.8 * yield_force, "target_above_yield_share"),
         (target > jack, "jack_capacity_insufficient"),
         (deficit <= 0, "no_restress_needed"),
-        ok_state="acceptable",
     )
     return {"force_deficit_kn": round(deficit, 4), "state": state}

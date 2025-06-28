@@ -66,7 +66,6 @@ def geofoam_assessment(
         (uplift > ballast, "buoyancy_exceeds_ballast"),
         (cover < 0.6, "cover_depth_insufficient"),
         (stress / resistance > CREEP_SHARE_LIMIT, "creep_stress_high"),
-        ok_state="acceptable",
     )
     return {
         "stress_share": round(stress / resistance, 4),
@@ -104,6 +103,5 @@ def sliding_assessment(
         (factor < 1.0, "sliding_expected"),
         (slope > 5.0 and key < 100.0, "slope_unkeyed"),
         (factor < 1.5, "sliding_factor_low"),
-        ok_state="acceptable",
     )
     return {"sliding_factor": round(factor, 4), "state": state}

@@ -10,7 +10,13 @@ from typing import Any
 from spanmark import budgets, inspections, ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import life_due_on, parse_date, require_horizon_years, require_window
+from spanmark.validation import (
+    life_due_on,
+    parse_date,
+    require_count,
+    require_horizon_years,
+    require_window,
+)
 
 
 def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str, Any]]:
@@ -72,8 +78,7 @@ def route_closure_days(store: Store, *, starts_on: str, ends_on: str) -> list[di
 
 def due_digest(store: Store, *, as_of: str, horizon_days: int = 90) -> dict[str, Any]:
     """Everything falling due inside the horizon, in one answer."""
-    if horizon_days < 0 or horizon_days > 730:
-        raise ValidationError("horizon_days must be between 0 and 730")
+    horizon_days = require_count(horizon_days, "horizon_days", max_count=730, min_count=0)
     day = parse_date(as_of, "as_of")
     horizon = (day + timedelta(days=horizon_days)).isoformat()
     overdue = inspections.overdue_inspections(store, as_of=day.isoformat())

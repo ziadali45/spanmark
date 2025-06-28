@@ -21,25 +21,15 @@ import json
 import math
 from typing import Any
 
-from spanmark import trends
-from spanmark.errors import ValidationError
-from spanmark.registers import (
-    RegisterSpec,
-    attention_summary,
-    component_values,
-    create_component,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers, trends
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
     first_failure_state,
     parse_date,
     require_choice,
+    require_count,
     require_finite_range,
-    require_int_range,
     require_positive,
 )
 
@@ -56,7 +46,7 @@ DETAIL_CATEGORIES: dict[str, tuple[float, float]] = {
 # Remaining life below this many years needs retrofit planning now,
 # not at the next routine cycle.
 RETROFIT_HORIZON_YEARS = 10.0
-_SPEC = RegisterSpec("fatigue_details", "crack_readings", "fatigue detail", "fatigue_detail")
+_SPEC = registers.RegisterSpec("fatigue_details", "crack_readings", "fatigue detail")
 
 
 def allowable_cycles(detail_category: str, stress_range_mpa: float) -> float | None:
@@ -72,68 +62,27 @@ def allowable_cycles(detail_category: str, stress_range_mpa: float) -> float | N
     return constant / stress_range_mpa**3
 
 
-def register_detail(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    detail_category: str,
-    stress_range_mpa: float,
-    cycles_per_year: int,
-    critical_crack_mm: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        detail_category=require_choice(
-            detail_category, "detail_category", tuple(DETAIL_CATEGORIES)
-        ),
-        stress_range_mpa=require_positive(stress_range_mpa, "stress_range_mpa", max_value=500.0),
-        cycles_per_year=require_int_range(cycles_per_year, "cycles_per_year", 1, 10_000_000),
-        critical_crack_mm=require_positive(critical_crack_mm, "critical_crack_mm"),
-    )
-    return create_component(store, _SPEC, values, actor)
+register_detail = registers.component_register(
+    _SPEC,
+    (
+        ("detail_category", registers.choice_field(tuple(DETAIL_CATEGORIES))),
+        ("stress_range_mpa", registers.positive_field(500.0)),
+        ("cycles_per_year", registers.int_field(1, 10_000_000)),
+        ("critical_crack_mm", registers.positive_field(1_000_000.0)),
+    ),
+)
+
+record_crack = registers.reading_recorder(
+    _SPEC,
+    "detail_id",
+    (("crack_length_mm", registers.finite_field(0.0, 10_000.0)),),
+    lambda did, values: f"detail {did} crack {values['crack_length_mm']:g} mm",
+)
 
 
-def record_crack(
-    store: Store,
-    *,
-    actor: str,
-    detail_id: int,
-    measured_on: str,
-    crack_length_mm: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    values = reading_values(
-        "detail_id",
-        detail_id,
-        measured_on,
-        measured_by,
-        crack_length_mm=require_finite_range(crack_length_mm, "crack_length_mm", 0.0, 10_000.0),
-    )
-    detail = f"detail {detail_id} crack {values['crack_length_mm']:g} mm"
-    return record_reading(store, _SPEC, detail_id, values, actor, detail)
-
-
-def list_details(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("fatigue_details", bridge_id)
-
-
-def transition_detail(store: Store, *, actor: str, detail_id: int, status: str) -> dict[str, Any]:
-    """Retire a fatigue detail as replaced or removed; no return.
-
-    A retrofitted detail is registered fresh with its new category
-    or stress range, because its remaining-life arithmetic starts
-    from the retrofit, not from the cracked original.
-    """
-    return transition_register(store, _SPEC, detail_id, actor, status)
+# A retrofitted detail is registered fresh; remaining-life
+# arithmetic starts from the retrofit, not the cracked original.
+list_details, transition_detail = registers.list_and_transition(_SPEC, "detail_id")
 
 
 def _crack_growth(
@@ -258,7 +207,7 @@ def fatigue_attention(store: Store, *, as_of: str) -> dict[str, Any]:
         return min(clocks) if clocks else float("inf")
 
     urgent.sort(key=lambda row: (fuse(row), int(row["detail_id"])))
-    return attention_summary("details_checked", assessed, urgent)
+    return registers.attention_summary("details_checked", assessed, urgent)
 
 
 def miner_damage(
@@ -273,8 +222,7 @@ def miner_damage(
     shows which band is spending the detail's life.
     """
     require_choice(detail_category, "detail_category", DETAIL_CATEGORIES)
-    if not spectrum:
-        raise ValidationError("spectrum must name at least one stress band")
+    require_count(len(spectrum), "spectrum", max_count=1000)
     bands: list[dict[str, Any]] = []
     damage_per_year = 0.0
     for stress_range, cycles_per_year in spectrum:

@@ -19,19 +19,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark import planning
-from spanmark.registers import (
-    RegisterSpec,
-    assessed_identity,
-    attention_summary,
-    component_values,
-    create_component,
-    in_service_row,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     HOURS_PER_YEAR,
@@ -40,7 +28,6 @@ from spanmark.validation import (
     parse_date,
     require_choice,
     require_finite_range,
-    require_int_range,
     require_positive,
 )
 
@@ -49,7 +36,7 @@ SYSTEM_TYPES = ("impressed_current", "galvanic", "hybrid")
 PROTECTION_POTENTIAL_MV = -850.0
 # Potential below which overprotection damage becomes the concern.
 OVERPROTECTION_POTENTIAL_MV = -1100.0
-_SPEC = RegisterSpec("cathodic_systems", "cathodic_readings", "cathodic system", "cathodic_system")
+_SPEC = registers.RegisterSpec("cathodic_systems", "cathodic_readings", "cathodic system")
 # Anode renewal planning cost per system type, cents, including
 # access and recommissioning readings.
 RENEWAL_CENTS: dict[str, int] = {
@@ -71,78 +58,40 @@ def protection_margin_mv(potential_mv: float) -> float:
     return round(PROTECTION_POTENTIAL_MV - potential_mv, 1)
 
 
-def register_system(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    zone: str,
-    system_type: str,
-    protected_area_m2: float,
-    design_current_a: float,
-    anode_life_years: int,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = component_values(
-        bridge_id,
-        code,
-        condition,
-        zone,
-        installed_on,
-        system_type=require_choice(system_type, "system_type", SYSTEM_TYPES),
-        protected_area_m2=require_positive(protected_area_m2, "protected_area_m2"),
-        design_current_a=require_positive(design_current_a, "design_current_a", max_value=500.0),
-        anode_life_years=require_int_range(anode_life_years, "anode_life_years", 1, 60),
-        place_key="zone",
-    )
-    return create_component(store, _SPEC, values, actor)
+register_system = registers.component_register(
+    _SPEC,
+    (
+        ("system_type", registers.choice_field(SYSTEM_TYPES)),
+        ("protected_area_m2", registers.positive_field(1_000_000.0)),
+        ("design_current_a", registers.positive_field(500.0)),
+        ("anode_life_years", registers.int_field(1, 60)),
+    ),
+    place_key="zone",
+)
+
+record_potential = registers.reading_recorder(
+    _SPEC,
+    "system_id",
+    (
+        ("potential_mv", registers.finite_field(-3000.0, 1000.0)),
+        ("current_a", registers.finite_field(0.0, 500.0)),
+    ),
+    lambda sid, v: f"system {sid} potential {v['potential_mv']:g} mV at {v['current_a']:g} A",
+)
 
 
-def record_potential(
-    store: Store,
-    *,
-    actor: str,
-    system_id: int,
-    measured_on: str,
-    potential_mv: float,
-    current_a: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    potential_mv = require_finite_range(potential_mv, "potential_mv", -3000.0, 1000.0)
-    current_a = require_finite_range(current_a, "current_a", 0.0, 500.0)
-    values = reading_values(
-        "system_id",
-        system_id,
-        measured_on,
-        measured_by,
-        potential_mv=float(potential_mv),
-        current_a=float(current_a),
-    )
-    detail = f"system {system_id} potential {potential_mv:g} mV at {current_a:g} A"
-    return record_reading(store, _SPEC, system_id, values, actor, detail)
-
-
-def list_systems(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("cathodic_systems", bridge_id)
-
-
-def transition_system(store: Store, *, actor: str, system_id: int, status: str) -> dict[str, Any]:
-    """Retire a cathodic system as replaced or removed; no return.
-
-    A renewed anode set is registered fresh so its anode-life clock
-    and design current describe the new installation, while the old
-    system's potential history stays attached to the old entry.
-    """
-    return transition_register(store, _SPEC, system_id, actor, status)
+# A renewed anode set is registered fresh so its anode-life
+# clock describes the new installation, not the old entry.
+list_systems, transition_system = registers.list_and_transition(_SPEC, "system_id")
 
 
 # Anodes inside two years of their design life join the renewal
 # programme conversation before they stop delivering current.
 ANODE_DUE_SOON_DAYS = 730
 
-_LATEST_POTENTIAL_SQL = latest_reading_sql(_SPEC, "system_id", ("potential_mv", "current_a"))
+_LATEST_POTENTIAL_SQL = registers.latest_reading_sql(
+    _SPEC, "system_id", ("potential_mv", "current_a")
+)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -159,8 +108,10 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         ok_state="protected",
     )
     area = float(row["protected_area_m2"])
-    assessed = assessed_identity(row, "system_id", "system_type")
-    assessed.update(
+    return registers.identity_result(
+        row,
+        "system_id",
+        "system_type",
         {
             "zone": row["zone"],
             "anode_due_on": due,
@@ -178,16 +129,19 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
             ),
             "state": state,
             "renewal_cents": RENEWAL_CENTS[str(row["system_type"])],
-        }
+        },
     )
-    return assessed
 
 
-def system_assessment(store: Store, system_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(
-        store, "cathodic_systems", system_id, _LATEST_POTENTIAL_SQL, "cathodic system"
-    )
-    return _assess(row, as_of)
+system_assessment, anode_renewal_programme = registers.due_views(
+    _SPEC,
+    _LATEST_POTENTIAL_SQL,
+    _assess,
+    remaining_key="anode_remaining_days",
+    due_key="anode_due_on",
+    cents_key="renewal_cents",
+    summary_key="systems_due",
+)
 
 
 def cathodic_attention(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -203,21 +157,7 @@ def cathodic_attention(store: Store, *, as_of: str) -> dict[str, Any]:
     rank = {"underprotected": 0, "overprotected": 1, "anode_overdue": 2}
     urgent = [row for row in assessed if row["state"] in rank]
     urgent.sort(key=lambda row: (rank[str(row["state"])], int(row["system_id"])))
-    return attention_summary("systems_checked", assessed, urgent)
-
-
-def anode_renewal_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Anode renewals due within the horizon, costed by due year."""
-    rows = store.fetch_all(_LATEST_POTENTIAL_SQL, (None, None))
-    return planning.due_programme(
-        [_assess(row, as_of) for row in rows],
-        as_of=as_of,
-        horizon_years=horizon_years,
-        remaining_key="anode_remaining_days",
-        due_key="anode_due_on",
-        cents_key="renewal_cents",
-        summary_key="systems_due",
-    )
+    return registers.attention_summary("systems_checked", assessed, urgent)
 
 
 # Current density bare steel demands in seawater and in soil,

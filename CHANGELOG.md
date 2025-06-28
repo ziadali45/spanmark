@@ -5,6 +5,39 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-28
+
+### Added
+
+- Drainage pump, standby generator, weigh-in-motion, traffic
+  signal, and barrier machine registers with readings, dated
+  assessment, attention sweeps, renewal programmes, demo
+  seeding, and trend series.
+- Screening calculations for wind galloping and flutter,
+  vortex lock-in, gust response, rain-wind stay vibration,
+  creep, shrinkage, chloride and carbonation fronts,
+  freeze-thaw scaling, thermal gradient, seepage, sulfate
+  and alkali-silica exposure, consolidation, overturning,
+  bearing pressure, uplift, pile-group efficiency, modal
+  mass, and wind uplift on light decks.
+- Cross-register health summary across every component
+  register.
+
+### Changed
+
+- Component registers share register, reading, assessment,
+  attention, and renewal factories; duplicated register
+  wrappers deleted into the shared spine.
+- Fleet trend crossings batch to two queries per register
+  instead of one trend query set per component.
+- The store waits up to five seconds for a busy writer
+  instead of failing on a locked database.
+
+### Fixed
+
+- Duplicate `pile-group` calculation leaf renamed
+  `pile-group-efficiency`; the parser builds cleanly again.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added

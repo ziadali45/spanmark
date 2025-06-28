@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import geotextile
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "fabric_opening_mm": 0.15,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return geotextile.geotextile_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, geotextile.geotextile_assessment)
 
 
 def test_retention_ratio() -> None:

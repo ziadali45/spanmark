@@ -78,12 +78,49 @@ def modular_joint_assessment(
         (opening > GAP_OPENING_LIMIT_MM, "gap_opening_excessive"),
         (strain > GLAND_STRAIN_LIMIT, "gland_strain_high"),
         (beam_load > capacity, "centre_beam_overloaded"),
-        ok_state="acceptable",
     )
     return {
         "movement_per_gap_mm": per_gap,
         "maximum_gap_opening_mm": round(opening, 4),
         "gland_strain": strain,
         "centre_beam_moment_knm": round(beam_load, 4),
+        "state": state,
+    }
+
+
+def plough_assessment(
+    *,
+    beam_height_above_deck_mm: float,
+    plough_speed_kmh: float,
+    impact_capacity_kn: float,
+    blade_mass_kg: float,
+    spring_rate_kn_mm: float,
+    deflection_mm: float,
+) -> dict[str, Any]:
+    """Screen snowplough strikes on raised centre beams.
+
+    A beam standing proud of the deck catches plough
+    blades all winter; spring trip force and impact
+    capacity decide whether the blade rides over or
+    tears the beam from its supports.
+    """
+    height = require_finite_range(
+        beam_height_above_deck_mm, "beam_height_above_deck_mm", -50.0, 100.0
+    )
+    speed = require_positive(plough_speed_kmh, "plough_speed_kmh", max_value=100.0)
+    capacity = require_positive(impact_capacity_kn, "impact_capacity_kn", max_value=10_000.0)
+    mass = require_positive(blade_mass_kg, "blade_mass_kg", max_value=10_000.0)
+    spring = require_positive(spring_rate_kn_mm, "spring_rate_kn_mm", max_value=100.0)
+    deflection = require_positive(deflection_mm, "deflection_mm", max_value=500.0)
+    trip_force = spring * deflection
+    kinetic = 0.5 * mass * (speed / 3.6) ** 2 / 1_000.0
+    state = first_failure_state(
+        (height > 10.0, "beam_proud_of_deck"),
+        (trip_force > capacity, "trip_force_exceeds_capacity"),
+        (kinetic > capacity * deflection / 1_000.0, "impact_energy_excessive"),
+    )
+    return {
+        "trip_force_kn": round(trip_force, 4),
+        "blade_kinetic_energy_kj": round(kinetic, 4),
         "state": state,
     }

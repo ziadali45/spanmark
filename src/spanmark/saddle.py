@@ -62,7 +62,6 @@ def saddle_assessment(
         (pressure > limit, "contact_pressure_exceeded"),
         (factor < 1.0, "cable_slip_expected"),
         (factor < SLIP_FACTOR_MIN, "slip_factor_low"),
-        ok_state="acceptable",
     )
     return {
         "friction_capacity_kn": capacity,
@@ -97,7 +96,6 @@ def deviator_assessment(
         (radial > capacity, "deviator_capacity_exceeded"),
         (radius_ratio < 20.0, "bend_radius_too_tight"),
         (radial / capacity > 0.85, "deviator_share_high"),
-        ok_state="acceptable",
     )
     return {
         "radial_force_kn": round(radial, 4),

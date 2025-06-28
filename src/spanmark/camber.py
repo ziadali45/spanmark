@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Camber beyond this share of span reads as a hump in the
 # road profile no surfacing thickness can honestly hide.
@@ -102,13 +107,12 @@ def camber_assessment(
         (long_term < 0.0, "net_sag_long_term"),
         (long_term / span_mm > CAMBER_RATIO_LIMIT, "camber_excessive"),
         (abs(long_term - adjacent) > DIFFERENTIAL_LIMIT_MM, "differential_camber_high"),
-        ok_state="acceptable",
     )
-    return {
-        "prestress_camber_mm": hog,
-        "self_weight_deflection_mm": self_sag,
-        "camber_at_transfer_mm": round(at_transfer, 3),
-        "long_term_camber_mm": round(long_term, 3),
-        "differential_mm": round(abs(long_term - adjacent), 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        prestress_camber_mm=hog,
+        self_weight_deflection_mm=self_sag,
+        camber_at_transfer_mm=round(at_transfer, 3),
+        long_term_camber_mm=round(long_term, 3),
+        differential_mm=round(abs(long_term - adjacent), 3),
+    )

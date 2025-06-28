@@ -68,7 +68,6 @@ def earthing_assessment(
         (touch > TOUCH_VOLTAGE_LIMIT_V, "touch_voltage_exceeded"),
         (resistance > 10.0, "earth_resistance_high"),
         (density > 0.01, "stray_current_density_high"),
-        ok_state="acceptable",
     )
     return {
         "earth_resistance_ohm": resistance,
@@ -105,6 +104,5 @@ def down_conductor_assessment(
         (per_conductor > capacity, "conductor_capacity_exceeded"),
         (separation < required, "separation_distance_insufficient"),
         (bend < 200.0, "bend_radius_too_tight"),
-        ok_state="acceptable",
     )
     return {"current_per_conductor_ka": round(per_conductor, 4), "state": state}

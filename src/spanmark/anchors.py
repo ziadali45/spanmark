@@ -13,24 +13,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import (
-    RegisterSpec,
-    assessed_attention,
-    assessed_identity,
-    component_values,
-    create_component,
-    in_service_row,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     cylindrical_area_m2,
     first_failure_state,
+    percent_change,
     require_choice,
-    require_finite_range,
     require_positive,
 )
 
@@ -44,81 +33,38 @@ DISPLACEMENT_ALERT_MM = 25.0
 # Section loss beyond this share at the head leaves too little
 # strand to trust the design load on the next lift-off.
 CORROSION_ALERT_PCT = 10.0
-_SPEC = RegisterSpec("ground_anchors", "anchor_readings", "ground anchor", "ground_anchor")
+_SPEC = registers.RegisterSpec("ground_anchors", "anchor_readings", "ground anchor")
 
 
-def register_anchor(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    anchor_type: str,
-    design_load_kn: float,
-    lock_off_load_kn: float,
-    free_length_m: float,
-    bonded_length_m: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        anchor_type=require_choice(anchor_type, "anchor_type", ANCHOR_TYPES),
-        design_load_kn=require_positive(design_load_kn, "design_load_kn", max_value=20_000.0),
-        lock_off_load_kn=require_positive(lock_off_load_kn, "lock_off_load_kn", max_value=20_000.0),
-        free_length_m=require_positive(free_length_m, "free_length_m", max_value=200.0),
-        bonded_length_m=require_positive(bonded_length_m, "bonded_length_m", max_value=100.0),
-    )
-    return create_component(store, _SPEC, values, actor)
+register_anchor = registers.component_register(
+    _SPEC,
+    (
+        ("anchor_type", registers.choice_field(ANCHOR_TYPES)),
+        ("design_load_kn", registers.positive_field(20_000.0)),
+        ("lock_off_load_kn", registers.positive_field(20_000.0)),
+        ("free_length_m", registers.positive_field(200.0)),
+        ("bonded_length_m", registers.positive_field(100.0)),
+    ),
+)
+
+record_lift_off = registers.reading_recorder(
+    _SPEC,
+    "anchor_id",
+    (
+        ("lift_off_load_kn", registers.finite_field(0.0, 20_000.0)),
+        ("head_displacement_mm", registers.finite_field(0.0, 500.0)),
+        ("corrosion_pct", registers.finite_field(0.0, 100.0)),
+    ),
+    lambda aid, values: f"ground anchor {aid} lifted off at {values['lift_off_load_kn']:g} kN",
+)
 
 
-def record_lift_off(
-    store: Store,
-    *,
-    actor: str,
-    anchor_id: int,
-    measured_on: str,
-    lift_off_load_kn: float,
-    head_displacement_mm: float,
-    corrosion_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    load = require_finite_range(lift_off_load_kn, "lift_off_load_kn", 0.0, 20_000.0)
-    values = reading_values(
-        "anchor_id",
-        anchor_id,
-        measured_on,
-        measured_by,
-        lift_off_load_kn=load,
-        head_displacement_mm=require_finite_range(
-            head_displacement_mm, "head_displacement_mm", 0.0, 500.0
-        ),
-        corrosion_pct=require_finite_range(corrosion_pct, "corrosion_pct", 0.0, 100.0),
-    )
-    detail = f"ground anchor {anchor_id} lifted off at {load:g} kN"
-    return record_reading(store, _SPEC, anchor_id, values, actor, detail)
+# A de-stressed anchor's bonded length stays in the ground as
+# dead steel; its successor is drilled and grouted fresh.
+list_anchors, transition_anchor = registers.list_and_transition(_SPEC, "anchor_id")
 
 
-def list_anchors(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("ground_anchors", bridge_id)
-
-
-def transition_anchor(store: Store, *, actor: str, anchor_id: int, status: str) -> dict[str, Any]:
-    """Retire an anchor as replaced or removed; no return.
-
-    A de-stressed anchor's bonded length stays in the ground as
-    dead steel; its successor is drilled and grouted fresh, with
-    its own lock-off load and lift-off history.
-    """
-    return transition_register(store, _SPEC, anchor_id, actor, status)
-
-
-_LATEST_LIFT_OFF_SQL = latest_reading_sql(
+_LATEST_LIFT_OFF_SQL = registers.latest_reading_sql(
     _SPEC, "anchor_id", ("lift_off_load_kn", "head_displacement_mm", "corrosion_pct")
 )
 
@@ -135,7 +81,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         corrosion = None
     else:
         load = float(lift_off)
-        load_loss_pct = 100.0 * (lock_off - load) / lock_off if lock_off > 0 else 0.0
+        load_loss_pct = -percent_change(load, lock_off) if lock_off > 0 else 0.0
         design_utilisation = load / design if design > 0 else 0.0
         displacement = float(row["head_displacement_mm"])
         corrosion = float(row["corrosion_pct"])
@@ -146,8 +92,10 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             (displacement > DISPLACEMENT_ALERT_MM, "displacement_alert"),
             ok_state="sound",
         )
-    assessed = assessed_identity(row, "anchor_id", "anchor_type")
-    assessed.update(
+    return registers.identity_result(
+        row,
+        "anchor_id",
+        "anchor_type",
         {
             "location": row["location"],
             "design_load_kn": design,
@@ -163,19 +111,20 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             "corrosion_pct": corrosion,
             "reading_on": row["reading_on"],
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def anchor_assessment(store: Store, anchor_id: int) -> dict[str, Any]:
-    row = in_service_row(store, "ground_anchors", anchor_id, _LATEST_LIFT_OFF_SQL, "ground anchor")
+    row = registers.in_service_row(
+        store, "ground_anchors", anchor_id, _LATEST_LIFT_OFF_SQL, "ground anchor"
+    )
     return _assess(row)
 
 
 def anchor_attention(store: Store) -> dict[str, Any]:
     """Anchors losing load or section, largest load loss first."""
-    return assessed_attention(
+    return registers.assessed_attention(
         store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None)),
         assess=_assess,
         checked_key="anchors_checked",

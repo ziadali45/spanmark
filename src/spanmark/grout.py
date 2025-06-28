@@ -11,10 +11,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
     circle_area,
     first_failure_state,
+    require_below,
     require_finite_range,
     require_positive,
 )
@@ -36,9 +36,8 @@ def duct_volume_litres(
     length = require_positive(duct_length_m, "duct_length_m", max_value=1_000.0)
     strand = require_finite_range(strand_area_mm2, "strand_area_mm2", 0.0, 20_000.0)
     duct_area_mm2 = circle_area(diameter)
+    require_below(strand, "strand_area_mm2", duct_area_mm2, "duct area")
     net_mm2 = duct_area_mm2 - strand
-    if net_mm2 <= 0:
-        raise ValidationError("strand_area_mm2 exceeds duct area")
     return round(net_mm2 * length / 1000.0, 2)
 
 

@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_modulus_gpa,
+    require_positive,
+    state_result,
+)
 
 # Remaining thickness below this share of original, section
 # loss has eaten the margin the buckling check assumed.
@@ -42,7 +47,7 @@ def strip_buckling_mpa(
     over root twelve; slenderness from the longest
     unbraced diagonal path sets the critical stress.
     """
-    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+    modulus = require_modulus_gpa(modulus_gpa)
     thickness = require_positive(thickness_mm, "thickness_mm", max_value=200.0)
     length = require_positive(unbraced_length_mm, "unbraced_length_mm", max_value=5_000.0)
     slenderness = length / (thickness / math.sqrt(12.0))
@@ -76,15 +81,14 @@ def gusset_assessment(
         (stress > yield_strength, "whitmore_yielding"),
         (stress > buckling, "strip_buckling"),
         (thickness / original < THICKNESS_SHARE_LIMIT, "section_loss_high"),
-        ok_state="acceptable",
     )
-    return {
-        "whitmore_width_mm": width,
-        "plate_stress_mpa": round(stress, 3),
-        "buckling_stress_mpa": buckling,
-        "thickness_share": round(thickness / original, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        whitmore_width_mm=width,
+        plate_stress_mpa=round(stress, 3),
+        buckling_stress_mpa=buckling,
+        thickness_share=round(thickness / original, 4),
+    )
 
 
 def block_shear_assessment(
@@ -115,6 +119,5 @@ def block_shear_assessment(
         (applied > capacity, "block_shear_capacity_exceeded"),
         (edge < 1.5 * bolt, "edge_distance_insufficient"),
         (applied / capacity > 0.85, "block_shear_share_high"),
-        ok_state="acceptable",
     )
-    return {"block_shear_capacity_kn": round(capacity, 4), "state": state}
+    return state_result(state, block_shear_capacity_kn=round(capacity, 4))

@@ -60,7 +60,6 @@ def liquefaction_assessment(
         (factor < 1.0, "liquefaction_triggered"),
         (factor < FACTOR_MIN, "factor_of_safety_low"),
         (fines > 0.35, "fines_content_high"),
-        ok_state="acceptable",
     )
     return {
         "cyclic_stress_ratio": demand,

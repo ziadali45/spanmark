@@ -14,7 +14,6 @@ from spanmark import (
     cables,
     fatigue,
     fenders,
-    registers,
     seismic,
     settlement,
     tendons,
@@ -22,18 +21,15 @@ from spanmark import (
 from spanmark.cli import (
     Subparsers,
     _add_leaf,
-    _assess_leaf,
-    _attention_leaf,
     _choice,
     _group,
     _ids,
     _leaf,
-    _list_leaf,
     _reading_leaf,
     _required,
     _required_float,
     _required_int,
-    _status_leaf,
+    _tail_leaves,
     forward,
     forward_register_add,
     forward_register_reading,
@@ -55,21 +51,10 @@ def add_barrier_commands(subparsers: Subparsers) -> None:
     repair = _leaf(group, "repair", "barrier_repair")
     _ids(repair, "impact_id")
     _required(repair, "--repaired-on")
-    _list_leaf(group, "barrier_list")
-    _assess_leaf(group, "barrier_assess", "barrier_id")
-    _attention_leaf(group, "barrier_attention")
-    _status_leaf(group, "barrier_status", "barrier_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "barrier", "barrier_id")
 
 
-forward_register_add(
-    "barrier_add",
-    barriers.register_barrier,
-    "containment",
-    "length_m",
-    "height_m",
-    place="side",
-    barrier_type="type",
-)
+forward_register_add("barrier_add", barriers.register_barrier, barrier_type="type")
 forward(
     "barrier_impact",
     barriers.record_impact,
@@ -99,25 +84,13 @@ def add_cable_commands(subparsers: Subparsers) -> None:
     reading = _reading_leaf(group, "cable_reading", "cable_id")
     _required_float(reading, "--tension-kn")
     _required_int(reading, "--broken-wires")
-    _list_leaf(group, "cable_list")
-    _assess_leaf(group, "cable_assess", "cable_id")
-    _attention_leaf(group, "cable_attention")
+    _tail_leaves(group, "cable", "cable_id")
     fan = _leaf(group, "fan", "cable_fan")
     _ids(fan, "bridge_id")
-    _status_leaf(group, "cable_status", "cable_id", registers.COMPONENT_STATUSES)
 
 
-forward_register_add(
-    "cable_add",
-    cables.register_cable,
-    "plane",
-    "strand_count",
-    "design_tension_kn",
-    place="anchor_location",
-)
-forward_register_reading(
-    "cable_reading", cables.record_tension, "cable_id", "tension_kn", "broken_wires"
-)
+forward_register_add("cable_add", cables.register_cable)
+forward_register_reading("cable_reading", cables.record_tension)
 forward("cable_fan", cables.fan_summary, ".bridge_id")
 forward_register_tail(
     "cable",
@@ -137,21 +110,11 @@ def add_fatigue_commands(subparsers: Subparsers) -> None:
     _required_int(add, "--cycles-per-year")
     reading = _reading_leaf(group, "fatigue_reading", "detail_id")
     _required_float(reading, "--crack-length-mm")
-    _list_leaf(group, "fatigue_list")
-    _assess_leaf(group, "fatigue_assess", "detail_id", as_of=True)
-    _attention_leaf(group, "fatigue_attention", as_of=True)
-    _status_leaf(group, "fatigue_status", "detail_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "fatigue", "detail_id", as_of=True)
 
 
-forward_register_add(
-    "fatigue_add",
-    fatigue.register_detail,
-    "stress_range_mpa",
-    "cycles_per_year",
-    "critical_crack_mm",
-    detail_category="category",
-)
-forward_register_reading("fatigue_reading", fatigue.record_crack, "detail_id", "crack_length_mm")
+forward_register_add("fatigue_add", fatigue.register_detail, detail_category="category")
+forward_register_reading("fatigue_reading", fatigue.record_crack)
 forward_register_tail(
     "fatigue",
     "detail_id",
@@ -170,23 +133,11 @@ def add_seismic_commands(subparsers: Subparsers) -> None:
     _required_float(add, "--design-displacement-mm", "--force-capacity-kn", "--gap-mm")
     reading = _reading_leaf(group, "seismic_reading", "device_id")
     _required_float(reading, "--displacement-mm", "--force-kn")
-    _list_leaf(group, "seismic_list")
-    _assess_leaf(group, "seismic_assess", "device_id")
-    _attention_leaf(group, "seismic_attention")
-    _status_leaf(group, "seismic_status", "device_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "seismic", "device_id")
 
 
-forward_register_add(
-    "seismic_add",
-    seismic.register_device,
-    "design_displacement_mm",
-    "force_capacity_kn",
-    "gap_mm",
-    device_type="type",
-)
-forward_register_reading(
-    "seismic_reading", seismic.record_movement, "device_id", "displacement_mm", "force_kn"
-)
+forward_register_add("seismic_add", seismic.register_device, device_type="type")
+forward_register_reading("seismic_reading", seismic.record_movement)
 forward_register_tail(
     "seismic",
     "device_id",
@@ -212,31 +163,11 @@ def add_tendon_commands(subparsers: Subparsers) -> None:
     reading = _reading_leaf(group, "tendon_reading", "tendon_id")
     _required_float(reading, "--lift-off-force-kn", "--grout-void-pct")
     _required_int(reading, "--broken-strands")
-    _list_leaf(group, "tendon_list")
-    _assess_leaf(group, "tendon_assess", "tendon_id")
-    _attention_leaf(group, "tendon_attention")
-    _status_leaf(group, "tendon_status", "tendon_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "tendon", "tendon_id")
 
 
-forward_register_add(
-    "tendon_add",
-    tendons.register_tendon,
-    "duct_type",
-    "strand_count",
-    "strand_area_mm2",
-    "ultimate_strength_mpa",
-    "jacking_force_kn",
-    "length_m",
-    dated="grouted_on",
-)
-forward_register_reading(
-    "tendon_reading",
-    tendons.record_lift_off,
-    "tendon_id",
-    "lift_off_force_kn",
-    "broken_strands",
-    "grout_void_pct",
-)
+forward_register_add("tendon_add", tendons.register_tendon)
+forward_register_reading("tendon_reading", tendons.record_lift_off)
 forward_register_tail(
     "tendon",
     "tendon_id",
@@ -259,24 +190,11 @@ def add_settlement_commands(subparsers: Subparsers) -> None:
     )
     reading = _reading_leaf(group, "settlement_reading", "point_id")
     _required_float(reading, "--elevation-m", "--tilt-mm-per-m")
-    _list_leaf(group, "settlement_list")
-    _assess_leaf(group, "settlement_assess", "point_id")
-    _attention_leaf(group, "settlement_attention")
-    _status_leaf(group, "settlement_status", "point_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "settlement", "point_id")
 
 
-forward_register_add(
-    "settlement_add",
-    settlement.register_point,
-    "support_type",
-    "baseline_elevation_m",
-    "allowable_settlement_mm",
-    "span_to_adjacent_m",
-    place="support",
-)
-forward_register_reading(
-    "settlement_reading", settlement.record_levelling, "point_id", "elevation_m", "tilt_mm_per_m"
-)
+forward_register_add("settlement_add", settlement.register_point)
+forward_register_reading("settlement_reading", settlement.record_levelling)
 forward_register_tail(
     "settlement",
     "point_id",
@@ -300,29 +218,11 @@ def add_fender_commands(subparsers: Subparsers) -> None:
     )
     reading = _reading_leaf(group, "fender_reading", "fender_id")
     _required_float(reading, "--deflection-mm", "--permanent-set-mm", "--panel-damage-pct")
-    _list_leaf(group, "fender_list")
-    _assess_leaf(group, "fender_assess", "fender_id")
-    _attention_leaf(group, "fender_attention")
-    _status_leaf(group, "fender_status", "fender_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "fender", "fender_id")
 
 
-forward_register_add(
-    "fender_add",
-    fenders.register_fender,
-    "rated_energy_kj",
-    "rated_reaction_kn",
-    "rated_deflection_mm",
-    "design_vessel_tonnes",
-    fender_type="type",
-)
-forward_register_reading(
-    "fender_reading",
-    fenders.record_deflection,
-    "fender_id",
-    "deflection_mm",
-    "permanent_set_mm",
-    "panel_damage_pct",
-)
+forward_register_add("fender_add", fenders.register_fender, fender_type="type")
+forward_register_reading("fender_reading", fenders.record_deflection)
 forward_register_tail(
     "fender",
     "fender_id",
@@ -346,29 +246,11 @@ def add_anchor_commands(subparsers: Subparsers) -> None:
     )
     reading = _reading_leaf(group, "anchor_reading", "anchor_id")
     _required_float(reading, "--lift-off-load-kn", "--head-displacement-mm", "--corrosion-pct")
-    _list_leaf(group, "anchor_list")
-    _assess_leaf(group, "anchor_assess", "anchor_id")
-    _attention_leaf(group, "anchor_attention")
-    _status_leaf(group, "anchor_status", "anchor_id", registers.COMPONENT_STATUSES)
+    _tail_leaves(group, "anchor", "anchor_id")
 
 
-forward_register_add(
-    "anchor_add",
-    anchors.register_anchor,
-    "design_load_kn",
-    "lock_off_load_kn",
-    "free_length_m",
-    "bonded_length_m",
-    anchor_type="type",
-)
-forward_register_reading(
-    "anchor_reading",
-    anchors.record_lift_off,
-    "anchor_id",
-    "lift_off_load_kn",
-    "head_displacement_mm",
-    "corrosion_pct",
-)
+forward_register_add("anchor_add", anchors.register_anchor, anchor_type="type")
+forward_register_reading("anchor_reading", anchors.record_lift_off)
 forward_register_tail(
     "anchor",
     "anchor_id",

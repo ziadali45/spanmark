@@ -14,29 +14,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning
+from spanmark import registers
 from spanmark.geometry import braking_distance_m
-from spanmark.registers import (
-    RegisterSpec,
-    age_years_on,
-    assessed_identity,
-    assessment_on,
-    attention_on,
-    component_values,
-    latest_reading_sql,
-    life_fields,
-    margin_or_zero,
-    reading_values,
-    record_reading,
-    transition_register,
-)
-from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
-    require_choice,
     require_finite_range,
-    require_int_range,
     require_positive,
     utilisation_state,
 )
@@ -69,88 +52,45 @@ RESURFACE_CENTS_PER_M2 = {
     "epoxy_overlay": 9_800,
     "polymer_modified_asphalt": 8_600,
 }
-_SPEC = RegisterSpec("surfacing_layers", "surfacing_readings", "surfacing layer", "surfacing_layer")
+_SPEC = registers.RegisterSpec("surfacing_layers", "surfacing_readings", "surfacing layer")
 
 
-def register_layer(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    surface_type: str,
-    area_m2: float,
-    thickness_mm: float,
-    design_life_years: int,
-    required_skid: float,
-    laid_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        laid_on,
-        surface_type=require_choice(surface_type, "surface_type", SURFACE_TYPES),
-        area_m2=require_positive(area_m2, "area_m2", max_value=1_000_000.0),
-        thickness_mm=require_positive(thickness_mm, "thickness_mm", max_value=500.0),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 1, 60),
-        required_skid=require_finite_range(required_skid, "required_skid", 20.0, 80.0),
-        dated_key="laid_on",
-    )
-    return store.create_on_bridge(
-        "surfacing_layers", values, actor, "surfacing_layer", label="surfacing layer"
-    )
+register_layer = registers.component_register(
+    _SPEC,
+    (
+        ("surface_type", registers.choice_field(SURFACE_TYPES)),
+        ("area_m2", registers.positive_field(1_000_000.0)),
+        ("thickness_mm", registers.positive_field(500.0)),
+        ("design_life_years", registers.int_field(1, 60)),
+        ("required_skid", registers.finite_field(20.0, 80.0)),
+    ),
+    dated_key="laid_on",
+)
+
+record_survey = registers.reading_recorder(
+    _SPEC,
+    "layer_id",
+    (
+        ("skid_resistance", registers.finite_field(0.0, 100.0)),
+        ("rut_depth_mm", registers.finite_field(0.0, 100.0)),
+        ("delamination_pct", registers.finite_field(0.0, 100.0)),
+    ),
+    lambda lid, values: f"surfacing layer {lid} surveyed at skid {values['skid_resistance']:g}",
+)
 
 
-def record_survey(
-    store: Store,
-    *,
-    actor: str,
-    layer_id: int,
-    measured_on: str,
-    skid_resistance: float,
-    rut_depth_mm: float,
-    delamination_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    skid = require_finite_range(skid_resistance, "skid_resistance", 0.0, 100.0)
-    values = reading_values(
-        "layer_id",
-        layer_id,
-        measured_on,
-        measured_by,
-        skid_resistance=skid,
-        rut_depth_mm=require_finite_range(rut_depth_mm, "rut_depth_mm", 0.0, 100.0),
-        delamination_pct=require_finite_range(delamination_pct, "delamination_pct", 0.0, 100.0),
-    )
-    detail = f"surfacing layer {layer_id} surveyed at skid {skid:g}"
-    return record_reading(store, _SPEC, layer_id, values, actor, detail)
+# A resurfaced deck is a new layer with its own laying date;
+# old surveys must not credit new aggregate with old polishing.
+list_layers, transition_layer = registers.list_and_transition(_SPEC, "layer_id")
 
 
-def list_layers(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("surfacing_layers", bridge_id)
-
-
-def transition_layer(store: Store, *, actor: str, layer_id: int, status: str) -> dict[str, Any]:
-    """Retire a layer as replaced or removed; no return.
-
-    A resurfaced deck is a new layer with its own laying date and
-    skid history; splicing the old surveys onto it would credit
-    the new aggregate with the old aggregate's polishing curve.
-    """
-    return transition_register(store, _SPEC, layer_id, actor, status)
-
-
-_LATEST_SURVEY_SQL = latest_reading_sql(
+_LATEST_SURVEY_SQL = registers.latest_reading_sql(
     _SPEC, "layer_id", ("skid_resistance", "rut_depth_mm", "delamination_pct")
 )
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
-    age_years = age_years_on(row, as_of, "laid_on")
+    age_years = registers.age_years_on(row, as_of, "laid_on")
     design_life = int(row["design_life_years"])
     required = float(row["required_skid"])
     skid = row["skid_resistance"]
@@ -165,14 +105,16 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (skid is not None and float(skid) < required + SKID_WATCH_MARGIN, "polishing_watch"),
         ok_state="sound",
     )
-    assessed = assessed_identity(row, "layer_id", "surface_type")
-    assessed.update(
+    return registers.identity_result(
+        row,
+        "layer_id",
+        "surface_type",
         {
             "location": row["location"],
             "area_m2": float(row["area_m2"]),
             "thickness_mm": float(row["thickness_mm"]),
             "laid_on": row["laid_on"],
-            **life_fields(age_years, design_life),
+            **registers.life_fields(age_years, design_life),
             "design_life_years": design_life,
             "required_skid": required,
             "skid_resistance": float(skid) if skid is not None else None,
@@ -181,57 +123,34 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
             "delamination_pct": delamination,
             "reading_on": row["reading_on"],
             "state": state,
-        }
-    )
-    return assessed
-
-
-def layer_assessment(store: Store, layer_id: int, *, as_of: str) -> dict[str, Any]:
-    return assessment_on(store, _SPEC, _LATEST_SURVEY_SQL, _assess, layer_id, as_of)
-
-
-def surfacing_attention(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Layers failing skid, rut, bond, or life limits, worst skid first."""
-    return attention_on(
-        store,
-        _LATEST_SURVEY_SQL,
-        _assess,
-        as_of,
-        checked_key="layers_checked",
-        healthy_states=("sound", "no_reading"),
-        sort_key=lambda row: (
-            margin_or_zero(row, "skid_margin"),
-            -float(row["rut_depth_mm"] or 0.0),
-            int(row["layer_id"]),
-        ),
+        },
     )
 
 
-def resurfacing_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Layers to resurface within the horizon, costed by year.
-
-    A layer enters the programme when its design life runs out
-    inside the horizon, or sooner when a survey already shows it
-    skid-deficient, rutted, or debonded: a failed surface does
-    not wait for its birthday, so those layers fall due at once
-    and their money lands in the current year.
-    """
-    return planning.register_programme(
-        store.fetch_all(_LATEST_SURVEY_SQL, (None, None)),
-        as_of=as_of,
-        horizon_years=horizon_years,
-        assess=_assess,
-        failed_states=("skid_deficient", "rutting_alert", "delamination_alert"),
-        start_field="laid_on",
-        life_field="design_life_years",
-        due_key="resurface_due_on",
-        cents_key="resurface_cents",
-        cost_cents=lambda row: round(
-            float(row["area_m2"]) * RESURFACE_CENTS_PER_M2[str(row["surface_type"])]
-        ),
-        id_key="layer_id",
-        summary_key="layers_due",
-    )
+# Resurfacing enters at design-life end, or at once when a
+# survey shows skid deficiency, rutting, or debonding.
+layer_assessment, surfacing_attention, resurfacing_programme = registers.dated_views(
+    _SPEC,
+    _LATEST_SURVEY_SQL,
+    _assess,
+    id_key="layer_id",
+    checked_key="layers_checked",
+    healthy_states=("sound", "no_reading"),
+    margin_key="skid_margin",
+    failed_states=("skid_deficient", "rutting_alert", "delamination_alert"),
+    summary_key="layers_due",
+    due_key="resurface_due_on",
+    cents_key="resurface_cents",
+    sort_key=lambda row: (
+        registers.margin_or_zero(row, "skid_margin"),
+        -float(row["rut_depth_mm"] or 0.0),
+        int(row["layer_id"]),
+    ),
+    cost_cents=lambda row: round(
+        float(row["area_m2"]) * RESURFACE_CENTS_PER_M2[str(row["surface_type"])]
+    ),
+    start_field="laid_on",
+)
 
 
 def wet_braking_distance_m(*, speed_kmh: float, skid_resistance: float) -> float:

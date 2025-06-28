@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark.errors import ConflictError, StateError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import optional_text, require_int_range, require_text
+from spanmark.validation import optional_text, require_count, require_int_range, require_text
 
 
 def record_finding(
@@ -84,8 +84,7 @@ def list_findings(store: Store, inspection_id: int) -> list[dict[str, Any]]:
 
 def worst_elements(store: Store, *, limit: int = 20) -> list[dict[str, Any]]:
     """Elements whose latest finding is poorest, across the network."""
-    if limit < 1 or limit > 200:
-        raise ValidationError("limit must be between 1 and 200")
+    rows = require_count(limit, "limit", max_count=200)
     return store.fetch_all(
         """
         SELECT f.element_id, f.condition, e.kind AS element_kind,
@@ -103,5 +102,5 @@ def worst_elements(store: Store, *, limit: int = 20) -> list[dict[str, Any]]:
         ORDER BY f.condition, b.code
         LIMIT ?
         """,
-        (limit,),
+        (rows,),
     )

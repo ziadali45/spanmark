@@ -12,6 +12,7 @@ import re
 from collections.abc import Collection
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from spanmark.errors import ValidationError
 
@@ -98,6 +99,46 @@ def require_positive(value: float, field: str, *, max_value: float = 1_000_000.0
     return number
 
 
+def require_span_m(span_m: float) -> float:
+    """A bridge span in metres, bounded once for every screen."""
+    return require_positive(span_m, "span_m", max_value=2_000.0)
+
+
+def require_concrete_strength_mpa(concrete_strength_mpa: float) -> float:
+    """Concrete strength in MPa, bounded once for every screen."""
+    return require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+
+
+def require_deck_area_m2(deck_area_m2: float) -> float:
+    """Deck area in square metres, bounded once for every screen."""
+    return require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
+
+
+def require_modulus_gpa(modulus_gpa: float) -> float:
+    """Elastic modulus in GPa, bounded once for every screen."""
+    return require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+
+
+def require_deck_length_m(deck_length_m: float) -> float:
+    """Deck length in metres, bounded once for every screen."""
+    return require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
+
+
+def require_cover_mm(cover_mm: float) -> float:
+    """Concrete cover in millimetres, bounded once for every screen."""
+    return require_positive(cover_mm, "cover_mm", max_value=200.0)
+
+
+def require_pile_length_m(pile_length_m: float) -> float:
+    """Pile length in metres, bounded once for every screen."""
+    return require_positive(pile_length_m, "pile_length_m", max_value=200.0)
+
+
+def require_pier_width_m(pier_width_m: float) -> float:
+    """Pier width in metres, bounded once for every screen."""
+    return require_positive(pier_width_m, "pier_width_m", max_value=50.0)
+
+
 def parse_date(value: str, field: str) -> date:
     try:
         return date.fromisoformat(value.strip())
@@ -165,12 +206,20 @@ def life_due_on(start_on: str, field: str, life_years: int) -> str:
     return add_months(parse_date(start_on, field), life_years * 12).isoformat()
 
 
-def require_window(starts_on: str, ends_on: str) -> tuple[date, date]:
+def require_window(
+    starts_on: str,
+    ends_on: str,
+    *,
+    start_field: str = "starts_on",
+    end_field: str = "ends_on",
+    strict: bool = False,
+) -> tuple[date, date]:
     """Parse a date window and refuse an end before its start."""
-    starts = parse_date(starts_on, "starts_on")
-    ends = parse_date(ends_on, "ends_on")
-    if ends < starts:
-        raise ValidationError("ends_on must not be before starts_on")
+    starts = parse_date(starts_on, start_field)
+    ends = parse_date(ends_on, end_field)
+    if ends < starts or (strict and ends == starts):
+        wording = "must be after" if strict else "must not be before"
+        raise ValidationError(f"{end_field} {wording} {start_field}")
     return starts, ends
 
 
@@ -249,6 +298,42 @@ def deviation_state(
     return ok_state
 
 
+def percent_change(value: float, base: float) -> float:
+    """Signed percentage change of a value against its base.
+
+    Tension deviation, prestress loss, estimate variance,
+    and drag increase are the same signed ratio; one
+    definition so the sign convention cannot drift between
+    registers. Callers round and guard a zero base.
+    """
+    return 100.0 * (value - base) / base
+
+
+def dynamic_pressure_kpa(
+    *, density_kg_m3: float, speed_m_s: float, coefficient: float = 1.0
+) -> float:
+    """Dynamic pressure of a moving fluid, kilopascals.
+
+    Powder snow, debris flow, tsunami water, and river
+    current all load a face with half density times speed
+    squared; one definition so the drag coefficient is the
+    only thing each screen states for itself.
+    """
+    return 0.5 * density_kg_m3 * coefficient * speed_m_s**2 / 1000.0
+
+
+def runout_distance_m(*, vertical_drop_m: float, runout_ratio: float) -> float:
+    """Horizontal reach of a gravity flow from its drop.
+
+    Avalanche snow and landslide debris both state reach as
+    a ratio over vertical drop (the angle of reach); one
+    definition so both screens measure the same geometry.
+    """
+    drop = require_positive(vertical_drop_m, "vertical_drop_m", max_value=5_000.0)
+    ratio = require_positive(runout_ratio, "runout_ratio", max_value=20.0)
+    return drop * ratio
+
+
 def cylindrical_area_m2(*, diameter_m: float, length_m: float) -> float:
     """Wall area of a cylinder: pile shaft, anchor bond, borehole.
 
@@ -292,6 +377,18 @@ def natural_period_s(*, mass_tonnes: float, stiffness_kn_per_m: float) -> float:
     return 2.0 * math.pi * math.sqrt(mass / stiffness)
 
 
+def weight_moment_knm(*, mass_tonnes: float, centre_distance_m: float) -> float:
+    """Moment of a mass about a pivot, in kilonewton-metres.
+
+    Bascule leaves and access platforms resist overturning
+    with the same weight-times-lever arithmetic; one
+    definition so both screens balance alike.
+    """
+    mass = require_positive(mass_tonnes, "mass_tonnes", max_value=100_000.0)
+    distance = require_positive(centre_distance_m, "centre_distance_m", max_value=200.0)
+    return round(mass * GRAVITY_M_S2 * distance, 4)
+
+
 def elastic_extension_mm(
     *, force_kn: float, length_m: float, area_mm2: float, modulus_gpa: float
 ) -> float:
@@ -306,6 +403,43 @@ def elastic_extension_mm(
     area = require_positive(area_mm2, "area_mm2", max_value=100_000.0)
     modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
     return round(force * 1_000.0 * length * 1_000.0 / (area * modulus * 1_000.0), 4)
+
+
+def require_above(value: float, field: str, threshold: float, threshold_field: str) -> float:
+    """A validated measurement strictly above another quantity."""
+    if value <= threshold:
+        raise ValidationError(f"{field} must exceed {threshold_field}")
+    return value
+
+
+def require_below(
+    value: float,
+    field: str,
+    limit: float,
+    limit_field: str,
+    *,
+    allow_equal: bool = False,
+) -> float:
+    """A validated measurement below another quantity."""
+    if value > limit or (value == limit and not allow_equal):
+        wording = "must not exceed" if allow_equal else "must be below"
+        raise ValidationError(f"{field} {wording} {limit_field}")
+    return value
+
+
+def require_active(row: dict[str, Any], kind: str) -> None:
+    """Refuse work for an inactive contractor or crew.
+
+    Both registers carry an ``active`` flag and a code; the
+    refusal wording is shared so callers name only the kind.
+    """
+    if not row["active"]:
+        raise ValidationError(f"{kind} {row['code']} is inactive")
+
+
+def state_result(state: str, **fields: Any) -> dict[str, Any]:
+    """A screening answer: measured fields plus their verdict state."""
+    return {**fields, "state": state}
 
 
 def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:

@@ -12,7 +12,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_code, require_text
+from spanmark.validation import parse_date, require_active, require_code, require_text
 
 
 def create_contractor(
@@ -55,8 +55,7 @@ def set_contractor_active(
 def require_assignable(store: Store, contractor_id: int, start: date) -> dict[str, Any]:
     """Return the contractor if they may start work on ``start``."""
     contractor = store.require_row("contractors", contractor_id)
-    if not contractor["active"]:
-        raise ValidationError(f"contractor {contractor['code']} is inactive")
+    require_active(contractor, "contractor")
     expiry = date.fromisoformat(str(contractor["insurance_expiry"]))
     if expiry < start:
         raise ValidationError(

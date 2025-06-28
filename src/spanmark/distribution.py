@@ -11,12 +11,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
     first_failure_state,
+    require_below,
     require_finite_range,
     require_int_range,
     require_positive,
+    require_span_m,
 )
 
 
@@ -33,7 +34,7 @@ def girder_distribution_factor(
     loaded together share more evenly than one lane alone.
     """
     spacing = require_positive(girder_spacing_m, "girder_spacing_m", max_value=10.0)
-    span = require_positive(span_m, "span_m", max_value=2_000.0)
+    span = require_span_m(span_m)
     lanes = require_int_range(lanes_loaded, "lanes_loaded", 1, 10)
     base = 0.35 + 0.18 * spacing
     span_relief = min(0.15, span / 400.0)
@@ -97,10 +98,9 @@ def slab_strip_width_m(
     The strip widens away from supports, where the slab can
     spread load longitudinally in both directions.
     """
-    span = require_positive(span_m, "span_m", max_value=2_000.0)
+    span = require_span_m(span_m)
     position = require_finite_range(load_position_m, "load_position_m", 0.0, 2_000.0)
-    if position > span:
-        raise ValidationError("load_position_m exceeds span_m")
+    require_below(position, "load_position_m", span, "span_m", allow_equal=True)
     return round(0.66 + 0.55 * min(position, span - position), 3)
 
 
@@ -118,7 +118,7 @@ def crossbeam_share(
     """
     girders = require_int_range(girder_count, "girder_count", 2, 50)
     spacing = require_positive(crossbeam_spacing_m, "crossbeam_spacing_m", max_value=200.0)
-    span = require_positive(span_m, "span_m", max_value=2_000.0)
+    span = require_span_m(span_m)
     bays = span / spacing
     share = round(min(0.9, 0.25 + 0.08 * bays + 0.02 * girders), 4)
     state = first_failure_state(

@@ -42,17 +42,7 @@ BRIDGE_IMPORT_SCHEMA: dict[str, Any] = {
             "type": "array",
             "items": {
                 "type": "object",
-                "required": [
-                    "code",
-                    "name",
-                    "route",
-                    "crossing",
-                    "year_built",
-                    "length_m",
-                    "width_m",
-                    "lanes",
-                    "owner",
-                ],
+                "required": list(bridges.BRIDGE_FIELDS),
                 "additionalProperties": False,
                 "properties": {
                     "code": {"type": "string"},
@@ -121,11 +111,7 @@ def backup_database(store: Store, destination: str | Path) -> Path:
         raise ValidationError(f"backup destination already exists: {target}")
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        replica = sqlite3.connect(str(target))
-        try:
-            store.conn.backup(replica)
-        finally:
-            replica.close()
+        store.backup_to(target)
         os.chmod(target, 0o600)
     except (OSError, sqlite3.Error) as exc:
         raise EnvironmentError_(f"backup failed: {exc}") from exc

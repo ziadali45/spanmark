@@ -16,9 +16,11 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
+    first_failure_state,
     natural_period_s,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Ductility demand beyond this on ordinary reinforced concrete
@@ -112,22 +114,20 @@ def seismic_assessment(
     shear = base_shear_kn(seismic_weight_kn=seismic_weight_kn, spectral_acceleration=spectrum)
     displacement = displacement_demand_mm(spectral_acceleration=spectrum, period_s=period_s)
     ductility = ductility_demand(displacement, yield_displacement_mm)
-    if displacement > seat:
-        state = "unseating_risk"
-    elif ductility > DUCTILITY_ALERT:
-        state = "ductility_alert"
-    elif ductility > 1.0:
-        state = "yielding_expected"
-    else:
-        state = "elastic"
-    return {
-        "spectral_acceleration_g": spectrum,
-        "base_shear_kn": shear,
-        "displacement_demand_mm": displacement,
-        "seat_width_mm": seat,
-        "ductility_demand": ductility,
-        "state": state,
-    }
+    state = first_failure_state(
+        (displacement > seat, "unseating_risk"),
+        (ductility > DUCTILITY_ALERT, "ductility_alert"),
+        (ductility > 1.0, "yielding_expected"),
+        ok_state="elastic",
+    )
+    return state_result(
+        state,
+        spectral_acceleration_g=spectrum,
+        base_shear_kn=shear,
+        displacement_demand_mm=displacement,
+        seat_width_mm=seat,
+        ductility_demand=ductility,
+    )
 
 
 def damping_reduction_factor(damping_ratio: float) -> float:

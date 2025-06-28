@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import formwork
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "concrete_density_kn_m3": 24.0,
@@ -20,8 +21,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return formwork.formwork_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, formwork.formwork_assessment)
 
 
 def test_pressure_and_tie_load() -> None:

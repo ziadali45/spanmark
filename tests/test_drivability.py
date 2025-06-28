@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import drivability
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "hammer_energy_kj": 60.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return drivability.drivability_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, drivability.drivability_assessment)
 
 
 def test_blow_count() -> None:

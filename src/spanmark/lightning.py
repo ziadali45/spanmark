@@ -13,8 +13,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Collection area of a structure is taken as the footprint plus
 # a border three times its height on every side, the standard
@@ -77,11 +81,10 @@ def earth_rod_resistance_ohm(
     )
     length = require_positive(rod_length_m, "rod_length_m", max_value=60.0)
     diameter = require_positive(rod_diameter_m, "rod_diameter_m", max_value=0.5)
-    if rod_count < 1 or rod_count > 64:
-        raise ValidationError("rod_count must be between 1 and 64")
+    rods = require_count(rod_count, "rod_count", max_count=64)
     single = resistivity / (2.0 * math.pi * length) * (math.log(8.0 * length / diameter) - 1.0)
-    utilisation = 1.0 / (1.0 + 0.15 * (rod_count - 1))
-    return round(single / (rod_count * utilisation), 2)
+    utilisation = 1.0 / (1.0 + 0.15 * (rods - 1))
+    return round(single / (rods * utilisation), 2)
 
 
 def lightning_assessment(

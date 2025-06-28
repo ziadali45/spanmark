@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import hanger
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "hanger_load_kn": 1_200.0,
@@ -19,8 +20,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return hanger.hanger_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, hanger.hanger_assessment)
 
 
 def test_transferred_load() -> None:

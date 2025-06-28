@@ -19,6 +19,24 @@ def test_migrations_contiguous_and_applied(store: Store) -> None:
     assert [row["version"] for row in applied] == versions
 
 
+def test_latest_register_tables_exist(store: Store) -> None:
+    rows = store.fetch_all(
+        "SELECT name FROM sqlite_master WHERE type = 'table' "
+        "AND name IN ('machinery_units', 'machinery_readings', "
+        "'navmark_units', 'navmark_readings', 'openings', "
+        "'tide_gauges', 'tide_readings') ORDER BY name"
+    )
+    assert [row["name"] for row in rows] == [
+        "machinery_readings",
+        "machinery_units",
+        "navmark_readings",
+        "navmark_units",
+        "openings",
+        "tide_gauges",
+        "tide_readings",
+    ]
+
+
 def test_transaction_rolls_back_on_error(store: Store) -> None:
     with pytest.raises(ValidationError), store.transaction():
         make_bridge(store)
@@ -60,6 +78,12 @@ def test_write_transaction_excludes_second_writer(tmp_path: Path) -> None:
     finally:
         first.close()
         second.close()
+
+
+def test_store_waits_for_a_busy_writer(store: Store) -> None:
+    row = store.conn.execute("PRAGMA busy_timeout").fetchone()
+    assert row is not None
+    assert row[0] == 5000
 
 
 def test_blank_actor_rolls_back_mutation(store: Store) -> None:

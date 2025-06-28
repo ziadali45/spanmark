@@ -13,9 +13,14 @@ import json
 from typing import Any
 
 from spanmark import inspections
-from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_actor, require_choice, require_text
+from spanmark.validation import (
+    parse_date,
+    require_actor,
+    require_choice,
+    require_text,
+    require_window,
+)
 
 _DUE_SQL = """
 SELECT b.id AS bridge_id, b.code AS bridge_code,
@@ -57,10 +62,9 @@ def schedule_programme(
 ) -> dict[str, Any]:
     actor = require_actor(actor)
     inspector = require_text(inspector, "inspector", max_length=120)
-    scheduled = parse_date(scheduled_on, "scheduled_on")
-    due = parse_date(due_on, "due_on")
-    if due < scheduled:
-        raise ValidationError("due_on must not be before scheduled_on")
+    scheduled, due = require_window(
+        scheduled_on, due_on, start_field="scheduled_on", end_field="due_on"
+    )
     created: list[dict[str, Any]] = []
     with store.transaction():
         for row in due_bridges(store, kind=kind, as_of=scheduled.isoformat()):

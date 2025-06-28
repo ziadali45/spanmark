@@ -10,13 +10,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
+    require_below,
     require_choice,
+    require_count,
     require_positive,
     require_text,
+    require_window,
 )
 
 RATING_METHODS = ("lrfd", "lfr", "asr", "engineering_judgement")
@@ -37,17 +39,18 @@ def record_rating(
 ) -> dict[str, Any]:
     inventory = require_positive(inventory_t, "inventory_t", max_value=1000.0)
     operating = require_positive(operating_t, "operating_t", max_value=1000.0)
-    if inventory > operating:
-        raise ValidationError("inventory_t must not exceed operating_t")
+    require_below(inventory, "inventory_t", operating, "operating_t", allow_equal=True)
     posted = None
     if posted_t is not None:
         posted = require_positive(posted_t, "posted_t", max_value=1000.0)
-        if posted > operating:
-            raise ValidationError("posted_t must not exceed operating_t")
-    effective = parse_date(effective_on, "effective_on")
-    expires = parse_date(expires_on, "expires_on")
-    if expires <= effective:
-        raise ValidationError("expires_on must be after effective_on")
+        require_below(posted, "posted_t", operating, "operating_t", allow_equal=True)
+    effective, expires = require_window(
+        effective_on,
+        expires_on,
+        start_field="effective_on",
+        end_field="expires_on",
+        strict=True,
+    )
     values: dict[str, Any] = {
         "bridge_id": bridge_id,
         "method": require_choice(method, "method", RATING_METHODS),
@@ -83,8 +86,7 @@ def list_ratings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
 
 
 def expiring_ratings(store: Store, *, as_of: str, within_days: int = 90) -> list[dict[str, Any]]:
-    if within_days < 0:
-        raise ValidationError("within_days must not be negative")
+    window = require_count(within_days, "within_days", max_count=36_500, min_count=0)
     day = parse_date(as_of, "as_of").isoformat()
     return store.fetch_all(
         """
@@ -99,5 +101,5 @@ def expiring_ratings(store: Store, *, as_of: str, within_days: int = 90) -> list
           )
         ORDER BY r.expires_on, r.id
         """,
-        (day, day, day, within_days, day),
+        (day, day, day, window, day),
     )

@@ -13,22 +13,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import (
-    RegisterSpec,
-    assessed_identity,
-    attention_summary,
-    component_values,
-    in_service_row,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
     first_failure_state,
     parse_date,
-    require_choice,
     require_finite_range,
     require_positive,
 )
@@ -46,83 +36,34 @@ DISTORTION_LIMIT = 1.0 / DISTORTION_SERVICEABILITY
 # Tilt beyond this on a support face suggests rotation, not just
 # vertical settlement, and changes the remedy entirely.
 TILT_ALERT_MM_PER_M = 2.0
-_SPEC = RegisterSpec(
-    "settlement_points", "settlement_readings", "settlement point", "settlement_point"
+_SPEC = registers.RegisterSpec("settlement_points", "settlement_readings", "settlement point")
+
+
+register_point = registers.component_register(
+    _SPEC,
+    (
+        ("support_type", registers.choice_field(SUPPORT_TYPES)),
+        ("baseline_elevation_m", registers.finite_field(-100.0, 5000.0)),
+        ("allowable_settlement_mm", registers.positive_field(1000.0)),
+        ("span_to_adjacent_m", registers.positive_field(2000.0)),
+    ),
+    place_key="support",
+)
+
+record_levelling = registers.reading_recorder(
+    _SPEC,
+    "point_id",
+    (
+        ("elevation_m", registers.finite_field(-100.0, 5000.0)),
+        ("tilt_mm_per_m", registers.finite_field(-50.0, 50.0)),
+    ),
+    lambda pid, values: f"settlement point {pid} levelled at {values['elevation_m']:g} m",
 )
 
 
-def register_point(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    support: str,
-    support_type: str,
-    baseline_elevation_m: float,
-    allowable_settlement_mm: float,
-    span_to_adjacent_m: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = component_values(
-        bridge_id,
-        code,
-        condition,
-        support,
-        installed_on,
-        support_type=require_choice(support_type, "support_type", SUPPORT_TYPES),
-        baseline_elevation_m=require_finite_range(
-            baseline_elevation_m, "baseline_elevation_m", -100.0, 5000.0
-        ),
-        allowable_settlement_mm=require_positive(
-            allowable_settlement_mm, "allowable_settlement_mm", max_value=1000.0
-        ),
-        span_to_adjacent_m=require_positive(
-            span_to_adjacent_m, "span_to_adjacent_m", max_value=2000.0
-        ),
-        place_key="support",
-    )
-    return store.create_on_bridge(
-        "settlement_points", values, actor, "settlement_point", label="settlement point"
-    )
-
-
-def record_levelling(
-    store: Store,
-    *,
-    actor: str,
-    point_id: int,
-    measured_on: str,
-    elevation_m: float,
-    tilt_mm_per_m: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    elevation = require_finite_range(elevation_m, "elevation_m", -100.0, 5000.0)
-    tilt = require_finite_range(tilt_mm_per_m, "tilt_mm_per_m", -50.0, 50.0)
-    values = reading_values(
-        "point_id",
-        point_id,
-        measured_on,
-        measured_by,
-        elevation_m=elevation,
-        tilt_mm_per_m=tilt,
-    )
-    detail = f"settlement point {point_id} levelled at {elevation:g} m"
-    return record_reading(store, _SPEC, point_id, values, actor, detail)
-
-
-def list_points(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("settlement_points", bridge_id)
-
-
-def transition_point(store: Store, *, actor: str, point_id: int, status: str) -> dict[str, Any]:
-    """Retire a monitoring point as replaced or removed; no return.
-
-    A replaced stud starts a new baseline, so its levelling history
-    must not be spliced onto the point it replaced.
-    """
-    return transition_register(store, _SPEC, point_id, actor, status)
+# A replaced stud starts a new baseline; levelling history
+# must not be spliced onto the point it replaced.
+list_points, transition_point = registers.list_and_transition(_SPEC, "point_id")
 
 
 _LATEST_LEVELLING_SQL = """
@@ -185,8 +126,10 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             state = "heaving"
         else:
             state = "stable"
-    assessed = assessed_identity(row, "point_id", "support_type")
-    assessed.update(
+    return registers.identity_result(
+        row,
+        "point_id",
+        "support_type",
         {
             "support": row["support"],
             "baseline_elevation_m": baseline,
@@ -197,13 +140,12 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             "angular_distortion": round(distortion, 5) if distortion is not None else None,
             "tilt_mm_per_m": tilt,
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def point_assessment(store: Store, point_id: int) -> dict[str, Any]:
-    row = in_service_row(
+    row = registers.in_service_row(
         store, "settlement_points", point_id, _LATEST_LEVELLING_SQL, "settlement point"
     )
     return _assess(row)
@@ -215,7 +157,7 @@ def settlement_attention(store: Store) -> dict[str, Any]:
     assessed = [_assess(row) for row in rows]
     urgent = [row for row in assessed if row["state"] not in ("stable", "no_reading")]
     urgent.sort(key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])))
-    return attention_summary("points_checked", assessed, urgent)
+    return registers.attention_summary("points_checked", assessed, urgent)
 
 
 def angular_distortion(

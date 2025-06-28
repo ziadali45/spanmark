@@ -13,7 +13,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.ice import ICE_DENSITY_KG_M3
-from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    require_deck_area_m2,
+    require_finite_range,
+    require_positive,
+)
 
 # Density of settled snow and of wind-packed drift, kg/m3.
 SETTLED_SNOW_DENSITY_KG_M3 = 300.0
@@ -69,7 +74,7 @@ def winter_assessment(
     salt_stock_kg: float,
 ) -> dict[str, Any]:
     """Screen one winter event: load on deck, salt in stock."""
-    area = require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
+    area = require_deck_area_m2(deck_area_m2)
     stock = require_finite_range(salt_stock_kg, "salt_stock_kg", 0.0, 10_000_000.0)
     load = snow_load_kn_per_m2(depth_m=snow_depth_m)
     spread = salt_spread_g_per_m2(ice_thickness_mm=ice_thickness_mm, temperature_c=temperature_c)

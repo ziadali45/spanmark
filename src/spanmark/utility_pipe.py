@@ -84,7 +84,6 @@ def utility_pipe_assessment(
         (thrust > thrust_capacity, "thrust_capacity_exceeded"),
         (expansion > loop, "expansion_loop_insufficient"),
         (hanger_load / hanger_capacity > HANGER_SHARE_LIMIT, "hanger_load_high"),
-        ok_state="acceptable",
     )
     return {
         "pressure_thrust_kn": thrust,

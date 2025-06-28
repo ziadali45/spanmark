@@ -13,8 +13,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, require_positive, utilisation_state
+from spanmark.validation import (
+    require_count,
+    require_finite_range,
+    require_positive,
+    require_span_m,
+    utilisation_state,
+)
 
 # Dynamic allowance at crawl speed and at highway speed; impact
 # grows with speed, which is why permits specify both.
@@ -47,11 +52,10 @@ def axle_group_load_kn(axle_loads_kn: list[float], spacing_m: float, span_m: flo
     the influence line: crude, but it refuses the two classic
     errors of counting every axle or only the heaviest.
     """
-    if not axle_loads_kn:
-        raise ValidationError("axle_loads_kn must name at least one axle")
+    require_count(len(axle_loads_kn), "axle_loads_kn", max_count=100)
     loads = [require_positive(load, "axle_load_kn", max_value=1_000.0) for load in axle_loads_kn]
     spacing = require_positive(spacing_m, "spacing_m", max_value=30.0)
-    span = require_positive(span_m, "span_m", max_value=2_000.0)
+    span = require_span_m(span_m)
     group_length = spacing * (len(loads) - 1)
     if group_length <= span:
         return round(sum(loads), 2)

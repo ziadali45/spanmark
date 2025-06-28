@@ -6,21 +6,20 @@ import pytest
 
 from spanmark import jacking
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
+_BASE = {
+    "span_weight_kn": 8_000.0,
+    "jack_count": 8,
+    "load_factor": 1.2,
+    "jack_capacity_kn": 1_500.0,
+    "lift_mm": 15.0,
+    "differential_lift_mm": 1.0,
+    "piston_area_cm2": 200.0,
+    "support_area_m2": 0.25,
+}
 
-def _assess(**overrides: float) -> dict[str, object]:
-    inputs: dict[str, object] = {
-        "span_weight_kn": 8_000.0,
-        "jack_count": 8,
-        "load_factor": 1.2,
-        "jack_capacity_kn": 1_500.0,
-        "lift_mm": 15.0,
-        "differential_lift_mm": 1.0,
-        "piston_area_cm2": 200.0,
-        "support_area_m2": 0.25,
-    }
-    inputs.update(overrides)
-    return jacking.jacking_assessment(**inputs)  # type: ignore[arg-type]
+_assess = assess_with(_BASE, jacking.jacking_assessment)
 
 
 def test_worst_jack_load_and_oil_volume() -> None:

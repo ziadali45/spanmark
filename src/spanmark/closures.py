@@ -44,15 +44,14 @@ def plan_closure(
 ) -> dict[str, Any]:
     kind = require_choice(kind, "kind", CLOSURE_KINDS)
     starts, ends = require_window(starts_on, ends_on)
-    if kind == "full" and not detour.strip():
-        raise ValidationError("a full closure requires a detour description")
+    detour_text = require_text(detour, "detour") if kind == "full" else detour.strip()
     values: dict[str, Any] = {
         "bridge_id": bridge_id,
         "kind": kind,
         "starts_on": starts.isoformat(),
         "ends_on": ends.isoformat(),
         "reason": require_text(reason, "reason"),
-        "detour": detour.strip(),
+        "detour": detour_text,
         "status": "planned",
     }
     with store.transaction():

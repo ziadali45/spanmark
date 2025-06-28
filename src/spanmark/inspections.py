@@ -8,7 +8,6 @@ following cycle.
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from spanmark.errors import StateError, ValidationError
@@ -20,6 +19,7 @@ from spanmark.validation import (
     require_choice,
     require_int_range,
     require_text,
+    require_window,
 )
 
 INSPECTION_KINDS = ("routine", "in_depth", "fracture_critical", "underwater", "damage")
@@ -44,10 +44,9 @@ def schedule_inspection(
     due_on: str,
 ) -> dict[str, Any]:
     kind = require_choice(kind, "kind", INSPECTION_KINDS)
-    scheduled = parse_date(scheduled_on, "scheduled_on")
-    due = parse_date(due_on, "due_on")
-    if due < scheduled:
-        raise ValidationError("due_on must not be before scheduled_on")
+    scheduled, due = require_window(
+        scheduled_on, due_on, start_field="scheduled_on", end_field="due_on"
+    )
     values: dict[str, Any] = {
         "bridge_id": bridge_id,
         "kind": kind,
@@ -100,14 +99,17 @@ def complete_inspection(
     condition: int,
     notes: str = "",
 ) -> dict[str, Any]:
-    completed = parse_date(completed_on, "completed_on")
     condition = require_int_range(condition, "condition", 0, 9)
     with store.transaction():
         inspection = store.require_row("inspections", inspection_id)
         if inspection["status"] not in ("scheduled", "in_progress"):
             raise StateError(f"inspection is {inspection['status']}; cannot complete")
-        if completed < date.fromisoformat(str(inspection["scheduled_on"])):
-            raise ValidationError("completed_on must not be before scheduled_on")
+        _scheduled, completed = require_window(
+            str(inspection["scheduled_on"]),
+            completed_on,
+            start_field="scheduled_on",
+            end_field="completed_on",
+        )
         next_due = add_months(completed, INTERVAL_MONTHS[str(inspection["kind"])])
         values = {
             "status": "completed",

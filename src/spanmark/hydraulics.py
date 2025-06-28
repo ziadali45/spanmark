@@ -13,11 +13,14 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
     GRAVITY_M_S2,
+    first_failure_state,
+    require_below,
     require_finite_range,
+    require_pier_width_m,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -41,8 +44,7 @@ def blockage_pct(pier_area_m2: float, debris_area_m2: float, waterway_area_m2: f
     debris = require_finite_range(debris_area_m2, "debris_area_m2", 0.0, 100_000.0)
     waterway = require_positive(waterway_area_m2, "waterway_area_m2", max_value=1_000_000.0)
     blocked = piers + debris
-    if blocked > waterway:
-        raise ValidationError("pier and debris area exceed the waterway area")
+    require_below(blocked, "pier and debris area", waterway, "waterway area", allow_equal=True)
     return 100.0 * blocked / waterway
 
 
@@ -57,9 +59,8 @@ def contracted_velocity_m_s(
     approach = require_finite_range(approach_velocity_m_s, "approach_velocity_m_s", 0.0, 30.0)
     waterway = require_positive(waterway_area_m2, "waterway_area_m2", max_value=1_000_000.0)
     blocked = require_finite_range(blocked_area_m2, "blocked_area_m2", 0.0, 100_000.0)
+    require_below(blocked, "blocked_area_m2", waterway, "waterway_area_m2")
     opening = waterway - blocked
-    if opening <= 0:
-        raise ValidationError("blocked area leaves no waterway opening")
     return approach * waterway / opening
 
 
@@ -100,23 +101,21 @@ def freeboard_assessment(
     rise = afflux_m(approach_velocity_m_s, contracted)
     nominal = soffit - flood
     effective = nominal - rise
-    if effective <= 0:
-        state = "deck_submerged"
-    elif effective < MIN_FREEBOARD_M:
-        state = "freeboard_inadequate"
-    elif blockage > BLOCKAGE_ALERT_PCT:
-        state = "blockage_alert"
-    else:
-        state = "clear"
-    return {
-        "nominal_freeboard_m": round(nominal, 3),
-        "afflux_m": round(rise, 3),
-        "effective_freeboard_m": round(effective, 3),
-        "blockage_pct": round(blockage, 2),
-        "contracted_velocity_m_s": round(contracted, 3),
-        "velocity_head_m": round(velocity_head_m(contracted), 3),
-        "state": state,
-    }
+    state = first_failure_state(
+        (effective <= 0, "deck_submerged"),
+        (effective < MIN_FREEBOARD_M, "freeboard_inadequate"),
+        (blockage > BLOCKAGE_ALERT_PCT, "blockage_alert"),
+        ok_state="clear",
+    )
+    return state_result(
+        state,
+        nominal_freeboard_m=round(nominal, 3),
+        afflux_m=round(rise, 3),
+        effective_freeboard_m=round(effective, 3),
+        blockage_pct=round(blockage, 2),
+        contracted_velocity_m_s=round(contracted, 3),
+        velocity_head_m=round(velocity_head_m(contracted), 3),
+    )
 
 
 def debris_clearance_gain_m(
@@ -154,7 +153,7 @@ def pier_drag_kn(
     including any raft, not the drawing dimension alone.
     """
     velocity = require_finite_range(velocity_m_s, "velocity_m_s", 0.0, 30.0)
-    width = require_positive(pier_width_m, "pier_width_m", max_value=50.0)
+    width = require_pier_width_m(pier_width_m)
     depth = require_positive(submerged_depth_m, "submerged_depth_m", max_value=100.0)
     coefficient = require_positive(drag_coefficient, "drag_coefficient", max_value=3.0)
     frontal_area = width * depth
@@ -216,9 +215,9 @@ def channel_capacity_assessment(
     state = utilisation_state(
         utilisation, over_state="channel_undersized", low_margin_state="capacity_margin_low"
     )
-    return {
-        "capacity_m3_s": capacity,
-        "design_flood_m3_s": flood,
-        "utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        capacity_m3_s=capacity,
+        design_flood_m3_s=flood,
+        utilisation=round(utilisation, 4),
+    )

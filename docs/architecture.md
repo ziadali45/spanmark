@@ -16,7 +16,8 @@ domain modules        bridges, structure, contractors, inspections,
 component registers   joints, bearings, coatings, drainage, barriers,
                       cables, fatigue, cathodic, seismic, tendons,
                       settlement, surfacing, fenders, anchors,
-                      sensors, lighting, dehumidification, access
+                      sensors, lighting, dehumidification, access,
+                      machinery, navmarks
                       (one shared spine in registers.py)
 screening modules     wind, thermal, ice, navigation, pedestrian,
                       response, spectrum, hydraulics, durability,
@@ -35,7 +36,7 @@ analysis modules      forecast, programme, prioritisation, quality,
                       outlook, audit_report, notifications, health
         |
 store.py              SQLite, migrations, transaction boundary, audit
-schema.py             append-only migrations (currently 1-25)
+schema.py             append-only migrations (currently 1-29)
 validation.py         one home for text/date/money/code rules and
                       shared screening banding
 transitions.py        shared state-transition guard

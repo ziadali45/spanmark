@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import anode
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "current_demand_a": 12.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return anode.anode_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, anode.anode_assessment)
 
 
 def test_required_mass() -> None:
