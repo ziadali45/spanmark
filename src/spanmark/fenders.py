@@ -13,19 +13,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.registers import (
-    RegisterSpec,
-    assessed_attention,
-    assessed_identity,
-    component_values,
-    in_service_row,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import require_choice, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_choice,
+    require_finite_range,
+    require_positive,
+)
 
 FENDER_TYPES = ("cone", "cell", "arch", "cylindrical", "pneumatic", "foam_filled")
 # Deflection beyond this share of the rating leaves too little
@@ -37,82 +32,35 @@ PERMANENT_SET_ALERT = 0.10
 # Frontal panel damage beyond this share concentrates hull
 # pressure on the remaining panel and the rubber behind it.
 PANEL_DAMAGE_ALERT_PCT = 20.0
-_SPEC = RegisterSpec("fenders", "fender_readings", "fender", "fender")
+_SPEC = registers.RegisterSpec("fenders", "fender_readings", "fender")
 
 
-def register_fender(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    fender_type: str,
-    rated_energy_kj: float,
-    rated_reaction_kn: float,
-    rated_deflection_mm: float,
-    design_vessel_tonnes: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        fender_type=require_choice(fender_type, "fender_type", FENDER_TYPES),
-        rated_energy_kj=require_positive(rated_energy_kj, "rated_energy_kj", max_value=100_000.0),
-        rated_reaction_kn=require_positive(
-            rated_reaction_kn, "rated_reaction_kn", max_value=100_000.0
-        ),
-        rated_deflection_mm=require_positive(
-            rated_deflection_mm, "rated_deflection_mm", max_value=5_000.0
-        ),
-        design_vessel_tonnes=require_positive(
-            design_vessel_tonnes, "design_vessel_tonnes", max_value=1_000_000.0
-        ),
-    )
-    return store.create_on_bridge("fenders", values, actor, "fender", label="fender")
+register_fender = registers.component_register(
+    _SPEC,
+    (
+        ("fender_type", registers.choice_field(FENDER_TYPES)),
+        ("rated_energy_kj", registers.positive_field(100_000.0)),
+        ("rated_reaction_kn", registers.positive_field(100_000.0)),
+        ("rated_deflection_mm", registers.positive_field(5_000.0)),
+        ("design_vessel_tonnes", registers.positive_field(1_000_000.0)),
+    ),
+)
+
+record_deflection = registers.reading_recorder(
+    _SPEC,
+    "fender_id",
+    (
+        ("deflection_mm", registers.finite_field(0.0, 5_000.0)),
+        ("permanent_set_mm", registers.finite_field(0.0, 5_000.0)),
+        ("panel_damage_pct", registers.finite_field(0.0, 100.0)),
+    ),
+    lambda fid, values: f"fender {fid} deflected {values['deflection_mm']:g} mm",
+)
 
 
-def record_deflection(
-    store: Store,
-    *,
-    actor: str,
-    fender_id: int,
-    measured_on: str,
-    deflection_mm: float,
-    permanent_set_mm: float,
-    panel_damage_pct: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    deflection = require_finite_range(deflection_mm, "deflection_mm", 0.0, 5_000.0)
-    values = reading_values(
-        "fender_id",
-        fender_id,
-        measured_on,
-        measured_by,
-        deflection_mm=deflection,
-        permanent_set_mm=require_finite_range(permanent_set_mm, "permanent_set_mm", 0.0, 5_000.0),
-        panel_damage_pct=require_finite_range(panel_damage_pct, "panel_damage_pct", 0.0, 100.0),
-    )
-    detail = f"fender {fender_id} deflected {deflection:g} mm"
-    return record_reading(store, _SPEC, fender_id, values, actor, detail)
-
-
-def list_fenders(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("fenders", bridge_id)
-
-
-def transition_fender(store: Store, *, actor: str, fender_id: int, status: str) -> dict[str, Any]:
-    """Retire a fender as replaced or removed; no return.
-
-    A replacement unit carries its own rating plate and rubber
-    age; the old unit's permanent-set history must not be read
-    as the new unit's condition.
-    """
-    return transition_register(store, _SPEC, fender_id, actor, status)
+# A replacement fender carries its own rating plate; the old
+# unit's permanent-set history is not the new unit's condition.
+list_fenders, transition_fender = registers.list_and_transition(_SPEC, "fender_id")
 
 
 def berthing_energy_kj(
@@ -139,7 +87,7 @@ def berthing_energy_kj(
     return round(0.5 * tonnes * velocity**2 * eccentricity * added_mass * softness, 2)
 
 
-_LATEST_DEFLECTION_SQL = latest_reading_sql(
+_LATEST_DEFLECTION_SQL = registers.latest_reading_sql(
     _SPEC, "fender_id", ("deflection_mm", "permanent_set_mm", "panel_damage_pct")
 )
 
@@ -163,18 +111,17 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         absorbed = float(row["rated_energy_kj"]) * utilisation**2
         permanent_set = float(row["permanent_set_mm"])
         panel_damage = float(row["panel_damage_pct"])
-        if utilisation > 1.0:
-            state = "over_deflected"
-        elif permanent_set > PERMANENT_SET_ALERT * rated_deflection:
-            state = "permanent_set_alert"
-        elif panel_damage > PANEL_DAMAGE_ALERT_PCT:
-            state = "panel_damage_alert"
-        elif utilisation > HIGH_UTILISATION:
-            state = "high_utilisation"
-        else:
-            state = "sound"
-    assessed = assessed_identity(row, "fender_id", "fender_type")
-    assessed.update(
+        state = first_failure_state(
+            (utilisation > 1.0, "over_deflected"),
+            (permanent_set > PERMANENT_SET_ALERT * rated_deflection, "permanent_set_alert"),
+            (panel_damage > PANEL_DAMAGE_ALERT_PCT, "panel_damage_alert"),
+            (utilisation > HIGH_UTILISATION, "high_utilisation"),
+            ok_state="sound",
+        )
+    return registers.identity_result(
+        row,
+        "fender_id",
+        "fender_type",
         {
             "location": row["location"],
             "rated_energy_kj": float(row["rated_energy_kj"]),
@@ -189,19 +136,18 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             "panel_damage_pct": panel_damage,
             "reading_on": row["reading_on"],
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def fender_assessment(store: Store, fender_id: int) -> dict[str, Any]:
-    row = in_service_row(store, "fenders", fender_id, _LATEST_DEFLECTION_SQL, "fender")
+    row = registers.in_service_row(store, "fenders", fender_id, _LATEST_DEFLECTION_SQL, "fender")
     return _assess(row)
 
 
 def fender_attention(store: Store) -> dict[str, Any]:
     """Fenders past their rating shares, most utilised first."""
-    return assessed_attention(
+    return registers.assessed_attention(
         store.fetch_all(_LATEST_DEFLECTION_SQL, (None, None)),
         assess=_assess,
         checked_key="fenders_checked",

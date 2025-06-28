@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import earthing
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "soil_resistivity_ohm_m": 100.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return earthing.earthing_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, earthing.earthing_assessment)
 
 
 def test_earth_resistance() -> None:

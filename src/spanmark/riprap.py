@@ -76,7 +76,6 @@ def riprap_assessment(
         (layer / placed < LAYER_DIAMETERS_LIMIT, "layer_too_thin"),
         (placed / filter_stone > FILTER_RATIO_LIMIT, "filter_incompatible"),
         (apron < 2.0 * scour, "apron_too_narrow"),
-        ok_state="acceptable",
     )
     return {
         "required_stone_mm": required,
@@ -114,6 +113,5 @@ def grouted_assessment(
         (net > weight, "panel_uplift_expected"),
         (spacing > 10.0, "joint_spacing_excessive"),
         (area > 500.0 and drainage < 0.5, "large_panel_undrained"),
-        ok_state="acceptable",
     )
     return {"net_uplift_kpa": round(net, 4), "state": state}

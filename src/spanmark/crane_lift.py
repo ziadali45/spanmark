@@ -67,7 +67,6 @@ def crane_lift_assessment(
         (wind > limit, "wind_above_limit"),
         (utilisation > CHART_UTILISATION_LIMIT, "chart_utilisation_high"),
         (pressure > deck, "deck_pressure_exceeded"),
-        ok_state="acceptable",
     )
     return {
         "worst_outrigger_kn": reaction,
@@ -105,7 +104,6 @@ def tandem_lift_assessment(
         (share_a > capacity_a, "crane_a_capacity_exceeded"),
         (share_b > capacity_b, "crane_b_capacity_exceeded"),
         (max(share_a / capacity_a, share_b / capacity_b) > 0.85, "tandem_utilisation_high"),
-        ok_state="acceptable",
     )
     return {
         "crane_a_load_kn": round(share_a, 4),

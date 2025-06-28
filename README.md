@@ -67,6 +67,7 @@ spanmark --db bridges.db report health 1
 | `rating` | load ratings, current rating, expiring ratings |
 | `work` | work orders: approve against budget, assign, complete |
 | `closure` | full/partial/lane closures with overlap conflicts |
+| `opening` | movable-span opening log, vessel passages, road delay summary |
 | `budget` | fiscal-year budgets with committed/spent utilisation |
 | `report` | network summary, condition shares, health, audit |
 | `data` | JSON export, validated import, backup and verification |
@@ -87,7 +88,7 @@ spanmark --db bridges.db report health 1
 | `compare` / `cost` | bridge comparison; inspection cost |
 | `history` / `outlook` | element timeline; budget outlook |
 | `joint` / `bearing` | expansion-joint gaps; bearing offsets and replacement |
-| `coating` / `component` | coating breakdown and recoats; component attention, risk ranking, cashflow, trends |
+| `coating` / `component` | coating breakdown and recoats; component attention, risk, cashflow, trends, channel readiness |
 | `drainage` / `barrier` | deck drainage vs design storm; barrier containment and impacts |
 | `cable` | stay-cable tension drift, broken wires, fan load by plane |
 | `fatigue` / `cathodic` | fatigue detail life and crack growth; cathodic potentials and anode renewal |
@@ -101,6 +102,9 @@ spanmark --db bridges.db report health 1
 | `lighting` | deck lighting lux surveys, uniformity, outages, relamp programme |
 | `dehumidification` | enclosed-space humidity against target, corrosion risk, plant renewal |
 | `access` | underbridge unit proof load, deflection, corrosion grounding, renewal |
+| `machinery` | movable-span drive current, vibration, oil temperature, renewal |
+| `navmark` | navigation mark visible range, battery, outage, renewal |
+| `tide` | tide gauge water level against alert datum, rate of rise, renewal |
 | `calc` | screening calculations over stated inputs, each naming its binding failure mode; run `calc --help` for the leaf list |
 
 Run `spanmark <group> <command> --help` for exact flags.

@@ -12,18 +12,23 @@ validated fields.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from spanmark import planning
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
     parse_date,
+    require_cents,
     require_choice,
     require_code,
+    require_finite_range,
     require_int_range,
+    require_positive,
     require_text,
 )
 
@@ -115,7 +120,10 @@ class RegisterSpec:
     table: str
     readings_table: str
     label: str
-    entity: str
+    # Audit entity defaults to the label underscored; only the
+    # two oldest registers, whose reading entity differs from
+    # their label, state it explicitly.
+    entity: str = ""
     # Most registers audit a reading as "reading"; the two oldest
     # audit it as a plain create against a reading entity, and
     # that history vocabulary is kept rather than rewritten.
@@ -123,6 +131,10 @@ class RegisterSpec:
     # Lifecycle moves audit against the parent entity, which for
     # those same two registers differs from the reading entity.
     transition_entity: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.entity:
+            object.__setattr__(self, "entity", self.label.replace(" ", "_"))
 
 
 def record_reading(
@@ -172,6 +184,135 @@ def create_component(
     return store.create_on_bridge(spec.table, values, actor, entity, label=label or spec.label)
 
 
+# One register field: its name and a validator taking the raw
+# value and field name, returning the stored value.
+FieldSpec = tuple[str, Callable[[Any, str], Any]]
+
+
+def choice_field(values: tuple[str, ...]) -> Callable[[Any, str], Any]:
+    return lambda value, field: require_choice(value, field, values)
+
+
+def positive_field(max_value: float) -> Callable[[Any, str], Any]:
+    return lambda value, field: require_positive(value, field, max_value=max_value)
+
+
+def int_field(low: int, high: int) -> Callable[[Any, str], Any]:
+    return lambda value, field: require_int_range(value, field, low, high)
+
+
+def finite_field(low: float, high: float) -> Callable[[Any, str], Any]:
+    return lambda value, field: require_finite_range(value, field, low, high)
+
+
+def cents_field() -> Callable[[Any, str], Any]:
+    return lambda value, field: require_cents(value, field)
+
+
+def date_field() -> Callable[[Any, str], Any]:
+    return lambda value, field: parse_date(value, field).isoformat()
+
+
+def _signed(
+    function: Callable[..., dict[str, Any]], names: tuple[str, ...]
+) -> Callable[..., dict[str, Any]]:
+    """Give a factory-built function its register's signature.
+
+    The CLI forwards fields by inspecting signatures, so a
+    factory product must present the same parameter names a
+    hand-written register function would.
+    """
+    parameters = [inspect.Parameter("store", inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+    parameters.extend(inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY) for name in names)
+    function.__signature__ = inspect.Signature(parameters)  # type: ignore[attr-defined]
+    return function
+
+
+def component_register(
+    spec: RegisterSpec,
+    fields: tuple[FieldSpec, ...],
+    *,
+    place_key: str | None = "location",
+    dated_key: str = "installed_on",
+    label: str | None = None,
+    check: Callable[[dict[str, Any]], None] | None = None,
+) -> Callable[..., dict[str, Any]]:
+    """Register function for one component register.
+
+    Every register creation carries actor, bridge, code, a
+    place, its own validated fields, an installation day, and
+    condition; only the field list differs per register. A
+    barrier's place is a side choice among its own fields, so
+    it passes no separate place.
+    """
+
+    def register(store: Store, **kwargs: Any) -> dict[str, Any]:
+        validated = {name: validate(kwargs[name], name) for name, validate in fields}
+        if check is not None:
+            check(validated)
+        values = component_values(
+            kwargs["bridge_id"],
+            kwargs["code"],
+            kwargs["condition"],
+            kwargs[place_key] if place_key else None,
+            kwargs[dated_key],
+            place_key=place_key or "location",
+            dated_key=dated_key,
+            **validated,
+        )
+        return create_component(store, spec, values, kwargs["actor"], label=label)
+
+    names = (
+        "actor",
+        "bridge_id",
+        "code",
+        *((place_key,) if place_key else ()),
+        *(name for name, _validate in fields),
+        dated_key,
+        "condition",
+    )
+    return _signed(register, names)
+
+
+def reading_recorder(
+    spec: RegisterSpec,
+    id_key: str,
+    fields: tuple[FieldSpec, ...],
+    detail: Callable[[int, dict[str, Any]], str],
+    check: Callable[[dict[str, Any]], None] | None = None,
+) -> Callable[..., dict[str, Any]]:
+    """Reading function for one component register.
+
+    Every reading carries actor, component, day, its own
+    validated quantities, and measurer; the audit detail line
+    is the register's own wording over the validated values.
+    """
+
+    def record(store: Store, **kwargs: Any) -> dict[str, Any]:
+        validated = {name: validate(kwargs[name], name) for name, validate in fields}
+        if check is not None:
+            check(validated)
+        values = reading_values(
+            id_key,
+            kwargs[id_key],
+            kwargs["measured_on"],
+            kwargs["measured_by"],
+            **validated,
+        )
+        return record_reading(
+            store, spec, kwargs[id_key], values, kwargs["actor"], detail(kwargs[id_key], validated)
+        )
+
+    names = (
+        "actor",
+        id_key,
+        "measured_on",
+        *(name for name, _validate in fields),
+        "measured_by",
+    )
+    return _signed(record, names)
+
+
 def transition_component(
     store: Store,
     table: str,
@@ -215,6 +356,33 @@ def transition_register(
     return transition_component(
         store, spec.table, component_id, actor, status, entity, statuses, transitions
     )
+
+
+def list_and_transition(
+    spec: RegisterSpec,
+    id_key: str,
+    statuses: tuple[str, ...] = COMPONENT_STATUSES,
+    transitions: dict[str, tuple[str, ...]] = COMPONENT_TRANSITIONS,
+) -> tuple[Callable[[Store, int], list[dict[str, Any]]], Callable[..., dict[str, Any]]]:
+    """List and retire functions for one register, built once.
+
+    Every register lists its entries on a bridge and retires
+    them by id under its own id name (pump_id, gauge_id);
+    stating that pair per module repeats the same two bodies
+    with only the noun changed. The transition keeps the
+    register's id keyword and refuses any other, so callers
+    cannot retire by a misspelled name and silently miss.
+    """
+
+    def list_entries(store: Store, bridge_id: int) -> list[dict[str, Any]]:
+        return store.rows_on_bridge(spec.table, bridge_id)
+
+    def transition_entry(store: Store, *, actor: str, status: str, **ids: int) -> dict[str, Any]:
+        if set(ids) != {id_key}:
+            raise ValidationError(f"transition requires {id_key}")
+        return transition_register(store, spec, ids[id_key], actor, status, statuses, transitions)
+
+    return list_entries, transition_entry
 
 
 def latest_reading_sql(
@@ -431,6 +599,34 @@ def assessed_fields(
     return fields
 
 
+def identity_result(
+    row: dict[str, Any], id_key: str, type_key: str, measured: dict[str, Any]
+) -> dict[str, Any]:
+    """Identity block plus the register's own measured fields."""
+    assessed = assessed_identity(row, id_key, type_key)
+    assessed.update(measured)
+    return assessed
+
+
+def assessed_result(
+    row: dict[str, Any],
+    id_key: str,
+    type_key: str,
+    age_years: float,
+    design_life_years: int,
+    state: str,
+    measured: dict[str, Any],
+) -> dict[str, Any]:
+    """Whole dated assessment: identity, measured fields, shared frame.
+
+    Registers differ only in their measured values and the
+    state those values earn; assembling identity and frame
+    around them is one judgement, made here once.
+    """
+    measured_fields = assessed_fields(row, age_years, design_life_years, state, measured)
+    return identity_result(row, id_key, type_key, measured_fields)
+
+
 def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
     """Age of one register entry on a stated day, in years.
 
@@ -441,3 +637,161 @@ def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
     start = parse_date(str(row[start_field]), start_field)
     day = parse_date(as_of, "as_of")
     return (day - start).days / DAYS_PER_YEAR
+
+
+def fleet_verdicts(
+    store: Store,
+    as_of: str,
+    check: Any,
+    *,
+    skip_verdict: str,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Per-bridge verdict rows, with skipped bridges named apart.
+
+    Fleet views judge every bridge the same way and differ only
+    in the check and which verdict means "not applicable here";
+    the sweep and its ordering live here once.
+    """
+    rows: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    for bridge in store.fetch_all("SELECT id, code FROM bridges ORDER BY code"):
+        verdict = check(store, int(bridge["id"]), as_of=as_of)
+        if verdict["verdict"] == skip_verdict:
+            skipped.append(str(bridge["code"]))
+        else:
+            rows.append({"bridge_code": bridge["code"], **verdict})
+    return rows, skipped
+
+
+def verdict_codes(rows: list[dict[str, Any]], verdict: str) -> list[str]:
+    return [str(row["bridge_code"]) for row in rows if row["verdict"] == verdict]
+
+
+def dated_views(
+    spec: RegisterSpec,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    *,
+    id_key: str,
+    checked_key: str,
+    healthy_states: tuple[str, ...],
+    margin_key: str,
+    failed_states: tuple[str, ...],
+    summary_key: str,
+    due_key: str = "renewal_due_on",
+    cents_key: str = "renewal_cents",
+    cost_field: str = "renewal_cost_cents",
+    sort_key: Callable[[dict[str, Any]], tuple[Any, ...]] | None = None,
+    cost_cents: Callable[[dict[str, Any]], int] | None = None,
+    start_field: str = "installed_on",
+    life_field: str = "design_life_years",
+) -> tuple[
+    Callable[..., dict[str, Any]],
+    Callable[..., dict[str, Any]],
+    Callable[..., dict[str, Any]],
+]:
+    """Assessment, attention, and renewal views for one register.
+
+    Dated registers differ in their measured judgement, which
+    stays in the module's own assess function; the three views
+    around it — one entry judged, the fleet swept worst-first,
+    renewals costed by year — are the same shape in each, so
+    they are built here from the register's own keys and
+    states instead of restated per module.
+    """
+
+    def assessment(store: Store, component_id: int, *, as_of: str) -> dict[str, Any]:
+        return assessment_on(store, spec, latest_sql, assess, component_id, as_of)
+
+    def attention(store: Store, *, as_of: str) -> dict[str, Any]:
+        if sort_key is not None:
+            return attention_on(
+                store,
+                latest_sql,
+                assess,
+                as_of,
+                checked_key=checked_key,
+                healthy_states=healthy_states,
+                sort_key=sort_key,
+            )
+        return dated_attention(
+            store,
+            latest_sql,
+            assess,
+            as_of,
+            checked_key=checked_key,
+            healthy_states=healthy_states,
+            margin_key=margin_key,
+            id_key=id_key,
+        )
+
+    def renewal(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+        if cost_cents is not None:
+            return planning.register_programme(
+                store.fetch_all(latest_sql, (None, None)),
+                as_of=as_of,
+                horizon_years=horizon_years,
+                assess=assess,
+                failed_states=failed_states,
+                start_field=start_field,
+                life_field=life_field,
+                due_key=due_key,
+                cents_key=cents_key,
+                cost_cents=cost_cents,
+                id_key=id_key,
+                summary_key=summary_key,
+            )
+        return planning.renewal_programme_for(
+            store,
+            latest_sql,
+            as_of=as_of,
+            horizon_years=horizon_years,
+            assess=assess,
+            failed_states=failed_states,
+            due_key=due_key,
+            cents_key=cents_key,
+            cost_field=cost_field,
+            id_key=id_key,
+            summary_key=summary_key,
+        )
+
+    return assessment, attention, renewal
+
+
+def due_views(
+    spec: RegisterSpec,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    *,
+    remaining_key: str,
+    due_key: str,
+    cents_key: str,
+    summary_key: str,
+) -> tuple[
+    Callable[..., dict[str, Any]],
+    Callable[..., dict[str, Any]],
+]:
+    """Assessment and due programme for a remaining-days register.
+
+    Bearings and cathodic anodes judge by days left rather than
+    design-life years: one entry assessed on its latest reading,
+    and the fleet costed by the year each entry falls due.
+    """
+
+    def assessment(store: Store, component_id: int, *, as_of: str) -> dict[str, Any]:
+        row = in_service_row(store, spec.table, component_id, latest_sql, spec.label)
+        return assess(row, as_of)
+
+    def programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
+        rows = store.fetch_all(latest_sql, (None, None))
+        return planning.due_programme(
+            [assess(row, as_of) for row in rows],
+            as_of=as_of,
+            horizon_years=horizon_years,
+            remaining_key=remaining_key,
+            due_key=due_key,
+            cents_key=cents_key,
+            summary_key=summary_key,
+        )
+
+    return assessment, programme

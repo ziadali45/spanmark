@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.inspections import INSPECTION_KINDS
 from spanmark.store import Store
+from spanmark.validation import require_choice
 
 # Base cost in cents plus cents per metre of bridge length.
 BASE_CENTS: dict[str, int] = {
@@ -32,11 +32,6 @@ PER_METRE_CENTS: dict[str, int] = {
 }
 
 
-def _require_kind(kind: str) -> None:
-    if kind not in INSPECTION_KINDS:
-        raise ValidationError(f"kind must be one of {', '.join(INSPECTION_KINDS)}")
-
-
 def _estimate(bridge: dict[str, Any], kind: str) -> dict[str, Any]:
     length = float(bridge["length_m"])
     base = BASE_CENTS[kind]
@@ -53,12 +48,12 @@ def _estimate(bridge: dict[str, Any], kind: str) -> dict[str, Any]:
 
 
 def estimate_inspection(store: Store, bridge_id: int, *, kind: str) -> dict[str, Any]:
-    _require_kind(kind)
-    return _estimate(store.require_row("bridges", bridge_id), kind)
+    checked = require_choice(kind, "kind", INSPECTION_KINDS)
+    return _estimate(store.require_row("bridges", bridge_id), checked)
 
 
 def programme_cost(store: Store, *, kind: str) -> dict[str, Any]:
-    _require_kind(kind)
+    kind = require_choice(kind, "kind", INSPECTION_KINDS)
     bridges = store.fetch_all(
         "SELECT id, code, length_m FROM bridges WHERE status != 'retired' ORDER BY code"
     )

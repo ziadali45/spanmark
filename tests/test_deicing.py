@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import deicing
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "deck_area_m2": 5_000.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return deicing.deicing_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, deicing.deicing_assessment)
 
 
 def test_freezing_point_and_salt_required() -> None:

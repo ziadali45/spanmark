@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import liftoff
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "measured_force_kn": 3_000.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return liftoff.liftoff_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, liftoff.liftoff_assessment)
 
 
 def test_expected_elongation() -> None:

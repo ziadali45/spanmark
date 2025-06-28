@@ -12,14 +12,14 @@ def test_velocity_head_and_blockage_share() -> None:
     # 4.43 m/s carries about a metre of velocity head.
     assert hydraulics.velocity_head_m(4.43) == pytest.approx(1.0, abs=0.01)
     assert hydraulics.blockage_pct(30.0, 20.0, 400.0) == 12.5
-    with pytest.raises(ValidationError, match="exceed the waterway"):
+    with pytest.raises(ValidationError, match="must not exceed waterway area"):
         hydraulics.blockage_pct(300.0, 200.0, 400.0)
 
 
 def test_contracted_velocity_by_continuity() -> None:
     # Halving the opening doubles the mean velocity.
     assert hydraulics.contracted_velocity_m_s(2.0, 400.0, 200.0) == 4.0
-    with pytest.raises(ValidationError, match="no waterway opening"):
+    with pytest.raises(ValidationError, match="blocked_area_m2 must be below waterway_area_m2"):
         hydraulics.contracted_velocity_m_s(2.0, 400.0, 400.0)
 
 

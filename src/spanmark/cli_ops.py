@@ -14,6 +14,7 @@ from spanmark import (
     findings,
     forecast,
     inspections,
+    openings,
     permits,
     prioritisation,
     programme,
@@ -432,3 +433,40 @@ forward("priority_defects", prioritisation.ranked_defects, "as_of", "limit")
 forward("priority_backlog", prioritisation.backlog_value)
 forward("priority_work", prioritisation.ranked_work, "as_of")
 forward("quality_report", quality.quality_report, "as_of")
+
+
+def add_opening_commands(subparsers: Subparsers) -> None:
+    group = _group(subparsers, "opening")
+    record = _leaf(group, "record", "opening_record")
+    _ids(record, "bridge_id")
+    _required(record, "--opened-on", "--vessel", "--recorded-by")
+    _choice(record, "--direction", openings.DIRECTIONS, required=True)
+    _choice(record, "--reason", openings.REASONS, required=True)
+    _required_float(record, "--duration-minutes", "--delay-minutes")
+    listing = _leaf(group, "list", "opening_list")
+    _ids(listing, "bridge_id")
+    _optional(listing, "--starts-on", "--ends-on")
+    summary = _leaf(group, "summary", "opening_summary")
+    _ids(summary, "bridge_id")
+    _leaf(group, "fleet", "opening_fleet")
+    delay = _leaf(group, "delay", "opening_delay")
+    _ids(delay, "bridge_id")
+
+
+forward(
+    "opening_record",
+    openings.record_opening,
+    "actor",
+    "bridge_id",
+    "opened_on",
+    "vessel",
+    "direction",
+    "duration_minutes",
+    "delay_minutes",
+    "reason",
+    "recorded_by",
+)
+forward("opening_list", openings.list_openings, ".bridge_id", "starts_on", "ends_on")
+forward("opening_summary", openings.opening_summary, ".bridge_id")
+forward("opening_fleet", openings.fleet_opening_summary)
+forward("opening_delay", openings.delay_breakdown, ".bridge_id")

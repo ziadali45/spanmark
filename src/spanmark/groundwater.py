@@ -11,9 +11,16 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive, utilisation_state
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    require_finite_range,
+    require_positive,
+    utilisation_state,
+)
 
-WATER_UNIT_WEIGHT_KN_M3 = 9.81
+# Unit weight of water: density 1000 kg/m3 times gravity,
+# the thousands cancelling into kilonewtons per cubic metre.
+WATER_UNIT_WEIGHT_KN_M3 = GRAVITY_M_S2
 
 
 def uplift_pressure_kpa(*, water_head_m: float) -> float:
@@ -70,9 +77,7 @@ def drawdown_m(
     part of the dewatering design whether invited or not.
     """
     rate = require_positive(pumping_rate_l_s, "pumping_rate_l_s", max_value=10_000.0)
-    transmissivity = require_positive(
-        transmissivity_m2_day, "transmissivity_m2_day", max_value=1_000_000.0
-    )
+    transmissivity = require_positive(transmissivity_m2_day, "transmissivity_m2_day")
     distance = require_positive(distance_m, "distance_m", max_value=100_000.0)
     radius = require_positive(radius_of_influence_m, "radius_of_influence_m", max_value=100_000.0)
     if distance >= radius:

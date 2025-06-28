@@ -11,28 +11,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import planning
-from spanmark.errors import ValidationError
-from spanmark.registers import (
-    RegisterSpec,
-    assessed_identity,
-    component_values,
-    in_service_row,
-    reading_values,
-    record_reading,
-    transition_register,
-)
-from spanmark.store import Store
+from spanmark import registers
 from spanmark.thermal import expansion_mm as thermal_expansion_mm
 from spanmark.validation import (
     circle_area,
     first_failure_state,
     life_due_on,
     parse_date,
-    require_choice,
+    require_count,
     require_finite_range,
-    require_int_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -50,75 +39,34 @@ REPLACEMENT_CENTS: dict[str, int] = {
 # Offset from the plinth centre that raises attention, millimetres.
 OFFSET_ALERT_MM = 25.0
 DUE_SOON_DAYS = 730
-_SPEC = RegisterSpec(
+_SPEC = registers.RegisterSpec(
     "bearings", "bearing_readings", "bearing", "bearing_reading", "create", "bearing"
 )
 
 
-def register_bearing(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    bearing_type: str,
-    installed_on: str,
-    design_life_years: int,
-    vertical_capacity_kn: float,
-    condition: int,
-) -> dict[str, Any]:
-    values = component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        installed_on,
-        bearing_type=require_choice(bearing_type, "bearing_type", BEARING_TYPES),
-        design_life_years=require_int_range(design_life_years, "design_life_years", 5, 100),
-        vertical_capacity_kn=require_positive(
-            vertical_capacity_kn, "vertical_capacity_kn", max_value=200_000.0
-        ),
-    )
-    return store.create_on_bridge("bearings", values, actor, "bearing", label="bearing")
+register_bearing = registers.component_register(
+    _SPEC,
+    (
+        ("bearing_type", registers.choice_field(BEARING_TYPES)),
+        ("design_life_years", registers.int_field(5, 100)),
+        ("vertical_capacity_kn", registers.positive_field(200_000.0)),
+    ),
+)
+
+record_offset = registers.reading_recorder(
+    _SPEC,
+    "bearing_id",
+    (
+        ("offset_mm", registers.finite_field(-500.0, 500.0)),
+        ("rotation_mrad", registers.finite_field(-100.0, 100.0)),
+    ),
+    lambda _bid, values: f"offset {values['offset_mm']:g} mm",
+)
 
 
-def record_offset(
-    store: Store,
-    *,
-    actor: str,
-    bearing_id: int,
-    measured_on: str,
-    offset_mm: float,
-    rotation_mrad: float,
-    measured_by: str,
-) -> dict[str, Any]:
-    offset_mm = require_finite_range(offset_mm, "offset_mm", -500, 500)
-    rotation_mrad = require_finite_range(rotation_mrad, "rotation_mrad", -100, 100)
-    values = reading_values(
-        "bearing_id",
-        bearing_id,
-        measured_on,
-        measured_by,
-        offset_mm=float(offset_mm),
-        rotation_mrad=float(rotation_mrad),
-    )
-    detail = f"offset {offset_mm:g} mm"
-    return record_reading(store, _SPEC, bearing_id, values, actor, detail)
-
-
-def list_bearings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("bearings", bridge_id)
-
-
-def transition_bearing(store: Store, *, actor: str, bearing_id: int, status: str) -> dict[str, Any]:
-    """Retire a bearing as replaced or removed; it cannot return.
-
-    A replaced bearing leaves the replacement programme and stops
-    accepting offset readings; its successor is a new register
-    entry with its own design life.
-    """
-    return transition_register(store, _SPEC, bearing_id, actor, status)
+# A replaced bearing leaves the replacement programme; its
+# successor is a new register entry with its own design life.
+list_bearings, transition_bearing = registers.list_and_transition(_SPEC, "bearing_id")
 
 
 def replacement_due_on(installed_on: str, design_life_years: int) -> str:
@@ -151,8 +99,10 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         (remaining <= DUE_SOON_DAYS, "due_soon"),
         ok_state="in_life",
     )
-    assessed = assessed_identity(row, "bearing_id", "bearing_type")
-    assessed.update(
+    return registers.identity_result(
+        row,
+        "bearing_id",
+        "bearing_type",
         {
             "installed_on": row["installed_on"],
             "replacement_due_on": due,
@@ -163,28 +113,19 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
                 float(row["rotation_mrad"]) if row["rotation_mrad"] is not None else None
             ),
             "replacement_cents": REPLACEMENT_CENTS[str(row["bearing_type"])],
-        }
+        },
     )
-    return assessed
 
 
-def bearing_assessment(store: Store, bearing_id: int, *, as_of: str) -> dict[str, Any]:
-    row = in_service_row(store, "bearings", bearing_id, _LATEST_OFFSET_SQL, "bearing")
-    return _assess(row, as_of)
-
-
-def replacement_programme(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
-    """Bearings due within the horizon, costed by due year."""
-    rows = store.fetch_all(_LATEST_OFFSET_SQL, (None, None))
-    return planning.due_programme(
-        [_assess(row, as_of) for row in rows],
-        as_of=as_of,
-        horizon_years=horizon_years,
-        remaining_key="remaining_days",
-        due_key="replacement_due_on",
-        cents_key="replacement_cents",
-        summary_key="bearings_due",
-    )
+bearing_assessment, replacement_programme = registers.due_views(
+    _SPEC,
+    _LATEST_OFFSET_SQL,
+    _assess,
+    remaining_key="remaining_days",
+    due_key="replacement_due_on",
+    cents_key="replacement_cents",
+    summary_key="bearings_due",
+)
 
 
 # Share of movement capacity that must remain unused at the
@@ -235,13 +176,13 @@ def movement_assessment(
         low_margin_state="reserve_consumed",
         alert=1.0 - MOVEMENT_RESERVE_SHARE,
     )
-    return {
-        "movement_demand_mm": demand,
-        "movement_capacity_mm": capacity,
-        "usable_capacity_mm": round(usable, 2),
-        "utilisation": round(demand / capacity, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        movement_demand_mm=demand,
+        movement_capacity_mm=capacity,
+        usable_capacity_mm=round(usable, 2),
+        utilisation=round(demand / capacity, 4),
+    )
 
 
 # Jacks are rated with this margin over the load they lift,
@@ -266,25 +207,24 @@ def jacking_assessment(
     judged together before the closure is booked.
     """
     reaction = require_positive(bearing_reaction_kn, "bearing_reaction_kn", max_value=100_000.0)
-    if jack_count < 1 or jack_count > 32:
-        raise ValidationError("jack_count must be between 1 and 32")
+    jacks = require_count(jack_count, "jack_count", max_count=32)
     capacity = require_positive(jack_capacity_kn, "jack_capacity_kn", max_value=100_000.0)
     lift = require_positive(lift_mm, "lift_mm", max_value=500.0)
     gap = require_finite_range(plinth_gap_mm, "plinth_gap_mm", 0.0, 500.0)
-    per_jack = reaction / jack_count
+    per_jack = reaction / jacks
     required_capacity = per_jack * JACK_MARGIN
     state = first_failure_state(
         (capacity < required_capacity, "jacks_undersized"),
         (lift <= gap, "insufficient_lift"),
     )
-    return {
-        "load_per_jack_kn": round(per_jack, 2),
-        "required_jack_capacity_kn": round(required_capacity, 2),
-        "lift_mm": lift,
-        "plinth_gap_mm": gap,
-        "clearance_mm": round(lift - gap, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        load_per_jack_kn=round(per_jack, 2),
+        required_jack_capacity_kn=round(required_capacity, 2),
+        lift_mm=lift,
+        plinth_gap_mm=gap,
+        clearance_mm=round(lift - gap, 2),
+    )
 
 
 # Elastomeric bearing shear strain limit: movement over total
@@ -317,11 +257,11 @@ def elastomeric_assessment(
         (strain > SHEAR_STRAIN_LIMIT, "shear_strain_exceeded"),
         (stress_mpa > 15.0, "compressive_stress_high"),
     )
-    return {
-        "shear_strain": round(strain, 4),
-        "compressive_stress_mpa": round(stress_mpa, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        shear_strain=round(strain, 4),
+        compressive_stress_mpa=round(stress_mpa, 3),
+    )
 
 
 def pot_bearing_rotation_assessment(
@@ -343,9 +283,9 @@ def pot_bearing_rotation_assessment(
     diameter = require_positive(pot_diameter_mm, "pot_diameter_mm", max_value=3_000.0)
     pressure_mpa = load * 1000.0 / circle_area(diameter)
     state = utilisation_state(rotation / capacity, over_state="rotation_capacity_exceeded")
-    return {
-        "rotation_rad": rotation,
-        "rotation_capacity_rad": capacity,
-        "contact_pressure_mpa": round(pressure_mpa, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        rotation_rad=rotation,
+        rotation_capacity_rad=capacity,
+        contact_pressure_mpa=round(pressure_mpa, 2),
+    )

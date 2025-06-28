@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Anode utilisation beyond this share means the shape
@@ -71,10 +72,5 @@ def anode_assessment(
         (installed < required, "anode_mass_insufficient"),
         (total_output < current_demand_a, "current_output_insufficient"),
         (utilisation > UTILISATION_LIMIT, "utilisation_assumed_high"),
-        ok_state="acceptable",
     )
-    return {
-        "required_mass_kg": required,
-        "total_output_a": round(total_output, 4),
-        "state": state,
-    }
+    return state_result(state, required_mass_kg=required, total_output_a=round(total_output, 4))

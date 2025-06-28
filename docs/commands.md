@@ -31,6 +31,7 @@ conflict, invalid state), 2 unusable input or environment.
 - `permit issue|use|expire|revoke|list`.
 - `work create|approve|start|cancel|assign|complete|list`.
 - `closure plan|activate|lift|cancel|list`.
+- `opening record|list|summary|fleet|delay` — movable-span passages and delay.
 - `budget create|list`.
 - `material add|list|move|history|value`.
 - `scour record|list|trend|alerts`.
@@ -112,11 +113,24 @@ conflict, invalid state), 2 unusable input or environment.
 - `access add|reading|list|assess|attention|programme|status` —
   underbridge units and gantries, proof load against rated load,
   deflection against reach, corrosion grounding, and renewal.
-- `component attention|risk|cashflow|trend|crossings` — urgent
-  components across all registers, bridges ranked by weighted
-  component risk, combined renewal cashflow across every register
-  programme, reading-trend projection to each register's alert
-  threshold, and fleet threshold crossings inside a horizon.
+- `machinery add|reading|list|assess|attention|programme|status` —
+  movable-span drives, gearboxes, brakes, and span locks, motor
+  current against rating, vibration, oil temperature, operating
+  hours, and the renewal programme costed by due year.
+- `navmark add|reading|list|assess|attention|programme|status` —
+  pier and channel lights, dayboards, and fog signals, visible
+  range against requirement, battery voltage and autonomy,
+  outage hours, and the renewal programme costed by due year.
+- `tide add|reading|list|assess|attention|programme|status` —
+  tide gauges against their alert datum, rate of rise and hours
+  to alert, battery and telemetry signal, and the renewal
+  programme costed by due year.
+- `component attention|risk|cashflow|trend|crossings|channel|channels`
+  — urgent components across all registers, bridges ranked by
+  weighted component risk, combined renewal cashflow across every
+  register programme, reading-trend projection to each register's
+  alert threshold, fleet threshold crossings inside a horizon, and
+  channel readiness from span machinery and navigation marks.
 - `planning allocate --budget <amount>` — exact budget allocation over
   draft work orders.
 

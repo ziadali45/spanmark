@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import downdrag
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "diameter_m": 0.9,
@@ -19,8 +20,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return downdrag.downdrag_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, downdrag.downdrag_assessment)
 
 
 def test_drag_load_and_neutral_plane() -> None:

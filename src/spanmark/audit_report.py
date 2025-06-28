@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_window
+from spanmark.validation import require_count, require_window
 
 
 def actor_activity(store: Store) -> list[dict[str, Any]]:
@@ -42,6 +41,5 @@ def actions_between(store: Store, *, starts_on: str, ends_on: str) -> list[dict[
 
 
 def recent_actions(store: Store, *, limit: int = 50) -> list[dict[str, Any]]:
-    if limit < 1 or limit > 1000:
-        raise ValidationError("limit must be between 1 and 1000")
-    return store.rows("audit_log", "id DESC", limit=limit)
+    rows = require_count(limit, "limit", max_count=1000)
+    return store.rows("audit_log", "id DESC", limit=rows)

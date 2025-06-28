@@ -13,7 +13,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Openness below this deters large mammals whatever the
 # structure's nominal dimensions claim.
@@ -55,9 +60,8 @@ def wildlife_assessment(
         (dry < 1.0, "no_dry_path"),
         (fence < 0.9, "fencing_incomplete"),
         (cover < 0.3, "entrance_cover_sparse"),
-        ok_state="acceptable",
     )
-    return {"openness_ratio": openness, "state": state}
+    return state_result(state, openness_ratio=openness)
 
 
 def fence_assessment(
@@ -90,6 +94,5 @@ def fence_assessment(
         (aperture > max_aperture, "mesh_aperture_too_wide"),
         (buried < 0.3, "burial_depth_insufficient"),
         (completeness < 0.99, "fence_gaps_excessive"),
-        ok_state="acceptable",
     )
-    return {"completeness_share": round(completeness, 4), "state": state}
+    return state_result(state, completeness_share=round(completeness, 4))

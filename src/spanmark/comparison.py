@@ -13,11 +13,11 @@ from typing import Any
 from spanmark import economics, reports, risk
 from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
+from spanmark.validation import require_count
 
 
 def compare_bridges(store: Store, bridge_ids: list[int], *, as_of: str) -> dict[str, Any]:
-    if len(bridge_ids) < 2:
-        raise ValidationError("compare at least two bridges")
+    require_count(len(bridge_ids), "bridge_ids", max_count=1000, min_count=2)
     if len(set(bridge_ids)) != len(bridge_ids):
         raise ValidationError("bridge ids must be distinct")
     bridges = store.fetch_all(

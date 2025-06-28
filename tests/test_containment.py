@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import containment
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "wind_speed_m_s": 25.0,
@@ -18,8 +19,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return containment.containment_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, containment.containment_assessment)
 
 
 def test_wind_pressure() -> None:

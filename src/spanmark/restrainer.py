@@ -56,7 +56,6 @@ def restrainer_assessment(
         (strain > ultimate, "cable_strain_exceeded"),
         (anchor < cable, "anchor_weaker_than_cable"),
         (strain / ultimate > STRAIN_SHARE_LIMIT, "strain_share_high"),
-        ok_state="acceptable",
     )
     return {
         "cable_strain": strain,

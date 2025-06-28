@@ -11,7 +11,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive, utilisation_state
+from spanmark.validation import (
+    require_finite_range,
+    require_positive,
+    state_result,
+    utilisation_state,
+)
 
 # Step at the joint above which impact loading and ride
 # complaints both become structural findings, millimetres.
@@ -41,12 +46,12 @@ def approach_step_assessment(
         low_margin_state="step_alert",
         alert=STEP_ALERT_MM / STEP_SEVERE_MM,
     )
-    return {
-        "settlement_mm": settlement,
-        "gradient_pct": round(gradient_pct, 3),
-        "speed_kmh": speed,
-        "state": state,
-    }
+    return state_result(
+        state,
+        settlement_mm=settlement,
+        gradient_pct=round(gradient_pct, 3),
+        speed_kmh=speed,
+    )
 
 
 def impact_factor(*, step_mm: float, speed_kmh: float) -> float:

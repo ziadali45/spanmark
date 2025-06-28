@@ -13,8 +13,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_above,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Clearance margin below this over the design vessel leaves no
 # room for tide prediction error, wave action, or a vessel
@@ -138,15 +143,15 @@ def navigation_assessment(
         (clearance < CLEARANCE_MARGIN_ALERT_M, "clearance_margin_low"),
         (ratio < CHANNEL_BEAM_RATIO_ALERT, "channel_narrow"),
     )
-    return {
-        "air_draft_clearance_m": clearance,
-        "channel_beam_ratio": ratio,
-        "collision_energy_mj": energy,
-        "impact_force_mn": force,
-        "pier_capacity_mn": capacity,
-        "capacity_utilisation": round(force / capacity, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        air_draft_clearance_m=clearance,
+        channel_beam_ratio=ratio,
+        collision_energy_mj=energy,
+        impact_force_mn=force,
+        pier_capacity_mn=capacity,
+        capacity_utilisation=round(force / capacity, 3),
+    )
 
 
 def vessel_squat_m(
@@ -167,9 +172,8 @@ def vessel_squat_m(
     speed = require_finite_range(speed_knots, "speed_knots", 0.0, 30.0)
     depth = require_positive(channel_depth_m, "channel_depth_m", max_value=100.0)
     draft = require_positive(draft_m, "draft_m", max_value=50.0)
+    require_above(depth, "channel_depth_m", draft, "draft_m")
     depth_ratio = depth / draft
-    if depth_ratio <= 1.0:
-        raise ValidationError("channel_depth_m must exceed draft_m")
     return round(block * speed**2 / (100.0 * depth_ratio), 3)
 
 
@@ -194,8 +198,8 @@ def under_keel_assessment(
         (clearance < 0, "grounding_risk"),
         (clearance < 0.5, "margin_insufficient"),
     )
-    return {
-        "squat_m": squat,
-        "under_keel_clearance_m": round(clearance, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        squat_m=squat,
+        under_keel_clearance_m=round(clearance, 3),
+    )

@@ -10,7 +10,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_positive, utilisation_state
+from spanmark.validation import (
+    first_failure_state,
+    require_positive,
+    require_span_m,
+    state_result,
+    utilisation_state,
+)
 
 # Rise-to-span below which thrust grows punishingly and
 # abutment movement sensitivity dominates.
@@ -29,7 +35,7 @@ def arch_thrust_kn(
     and the abutments feel twice the push for the same load,
     which is the whole structural story of a flat arch.
     """
-    span = require_positive(span_m, "span_m", max_value=2_000.0)
+    span = require_span_m(span_m)
     rise = require_positive(rise_m, "rise_m", max_value=500.0)
     load = require_positive(uniform_load_kn_per_m, "uniform_load_kn_per_m", max_value=10_000.0)
     return round(load * span**2 / (8.0 * rise), 2)
@@ -43,7 +49,7 @@ def arch_assessment(
     abutment_resistance_kn: float,
 ) -> dict[str, Any]:
     """Screen arch thrust against abutment resistance."""
-    span = require_positive(span_m, "span_m", max_value=2_000.0)
+    span = require_span_m(span_m)
     rise = require_positive(rise_m, "rise_m", max_value=500.0)
     resistance = require_positive(
         abutment_resistance_kn, "abutment_resistance_kn", max_value=10_000_000.0
@@ -51,12 +57,15 @@ def arch_assessment(
     thrust = arch_thrust_kn(span_m=span, rise_m=rise, uniform_load_kn_per_m=uniform_load_kn_per_m)
     ratio = rise / span
     utilisation = thrust / resistance
-    state = utilisation_state(utilisation, over_state="abutment_overloaded", alert=0.8)
-    if ratio < FLAT_ARCH_RATIO and state != "abutment_overloaded":
-        state = "flat_arch_sensitive"
-    return {
-        "thrust_kn": thrust,
-        "rise_span_ratio": round(ratio, 4),
-        "utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    banded = utilisation_state(utilisation, over_state="abutment_overloaded", alert=0.8)
+    state = first_failure_state(
+        (banded == "abutment_overloaded", banded),
+        (ratio < FLAT_ARCH_RATIO, "flat_arch_sensitive"),
+        ok_state=banded,
+    )
+    return state_result(
+        state,
+        thrust_kn=thrust,
+        rise_span_ratio=round(ratio, 4),
+        utilisation=round(utilisation, 4),
+    )

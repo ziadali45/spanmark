@@ -55,7 +55,6 @@ def containment_assessment(
         (wind_load > ties, "tie_capacity_exceeded"),
         (capture < CAPTURE_SHARE_MIN, "capture_rate_low"),
         (air_changes < 4.0, "air_changes_insufficient"),
-        ok_state="acceptable",
     )
     return {
         "wind_pressure_kpa": pressure,
@@ -92,6 +91,5 @@ def blast_vent_assessment(
         (release > capacity, "panel_stronger_than_structure"),
         (vent_ratio < ratio, "vent_area_insufficient"),
         (clear < 1.0, "vent_discharge_obstructed"),
-        ok_state="acceptable",
     )
     return {"vent_ratio": round(vent_ratio, 4), "state": state}

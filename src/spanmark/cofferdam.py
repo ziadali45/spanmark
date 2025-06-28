@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
+    require_above,
     require_finite_range,
     require_positive,
 )
@@ -36,8 +36,7 @@ def critical_gradient(*, saturated_unit_weight_kn_m3: float) -> float:
         saturated_unit_weight_kn_m3, "saturated_unit_weight_kn_m3", max_value=30.0
     )
     water = GRAVITY_M_S2
-    if saturated <= water:
-        raise ValidationError("saturated_unit_weight_kn_m3 must exceed water unit weight")
+    require_above(saturated, "saturated_unit_weight_kn_m3", water, "water unit weight")
     return round((saturated - water) / water, 4)
 
 
@@ -90,7 +89,6 @@ def cofferdam_assessment(
         (piping_factor < PIPING_FACTOR_LIMIT, "piping_risk"),
         (inflow > pumps, "pump_capacity_exceeded"),
         (embedment < depth / 2.0, "toe_embedment_low"),
-        ok_state="acceptable",
     )
     return {
         "critical_gradient": critical,
@@ -128,6 +126,5 @@ def dewatering_assessment(
         (inflow > pumps, "pump_capacity_exceeded"),
         (standby < inflow, "standby_capacity_insufficient"),
         (hours_to_overtop < response, "flood_outruns_response"),
-        ok_state="acceptable",
     )
     return {"hours_to_overtop": round(hours_to_overtop, 4), "state": state}

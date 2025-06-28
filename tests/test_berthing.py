@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import berthing
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "displacement_t": 20_000.0,
@@ -21,8 +22,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return berthing.berthing_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, berthing.berthing_assessment)
 
 
 def test_berthing_energy() -> None:

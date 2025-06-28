@@ -15,6 +15,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 
@@ -67,11 +68,11 @@ def embankment_assessment(
         (rate > 25.0, "settlement_active"),
         (rate > 10.0, "settlement_watch"),
     )
-    return {
-        "factor_of_safety": factor,
-        "settlement_rate_mm_year": rate,
-        "state": state,
-    }
+    return state_result(
+        state,
+        factor_of_safety=factor,
+        settlement_rate_mm_year=rate,
+    )
 
 
 def compaction_assessment(
@@ -99,8 +100,8 @@ def compaction_assessment(
         (abs(moisture - optimum) > 3.0, "moisture_off_optimum"),
         (ratio < 97.0, "compaction_marginal"),
     )
-    return {
-        "compaction_pct": ratio,
-        "moisture_deviation_pct": round(moisture - optimum, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        compaction_pct=ratio,
+        moisture_deviation_pct=round(moisture - optimum, 2),
+    )

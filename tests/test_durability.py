@@ -88,5 +88,5 @@ def test_imminent_initiation_within_five_years() -> None:
 
 def test_survey_age_must_follow_casting() -> None:
     assert durability.check_survey_age(1985, 2026) == 41
-    with pytest.raises(ValidationError, match="after the element was cast"):
+    with pytest.raises(ValidationError, match="surveyed_on_year must exceed cast_on_year"):
         durability.check_survey_age(2026, 2026)

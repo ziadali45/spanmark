@@ -11,9 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark import traffic
+from spanmark import registers, traffic
 from spanmark.errors import ValidationError
-from spanmark.registers import attention_summary, component_values, transition_component
 from spanmark.store import Store
 from spanmark.validation import (
     first_failure_state,
@@ -22,6 +21,8 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_text,
+    require_window,
+    state_result,
     utilisation_state,
 )
 
@@ -30,35 +31,20 @@ SIDES = ("north", "south", "east", "west", "median", "both")
 # EN 1317 containment classes in rising order of severity.
 CONTAINMENT = ("N1", "N2", "H1", "H2", "H3", "H4a", "H4b")
 CONTAINMENT_RANK = {name: rank for rank, name in enumerate(CONTAINMENT)}
+_SPEC = registers.RegisterSpec("barriers", "barrier_impacts", "barrier")
 
 
-def register_barrier(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    side: str,
-    barrier_type: str,
-    containment: str,
-    length_m: float,
-    height_m: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = component_values(
-        bridge_id,
-        code,
-        condition,
-        None,
-        installed_on,
-        side=require_choice(side, "side", SIDES),
-        barrier_type=require_choice(barrier_type, "barrier_type", BARRIER_TYPES),
-        containment=require_choice(containment, "containment", CONTAINMENT),
-        length_m=require_positive(length_m, "length_m"),
-        height_m=require_positive(height_m, "height_m", max_value=3.0),
-    )
-    return store.create_on_bridge("barriers", values, actor, "barrier", label="barrier")
+register_barrier = registers.component_register(
+    _SPEC,
+    (
+        ("side", registers.choice_field(SIDES)),
+        ("barrier_type", registers.choice_field(BARRIER_TYPES)),
+        ("containment", registers.choice_field(CONTAINMENT)),
+        ("length_m", registers.positive_field(1_000_000.0)),
+        ("height_m", registers.positive_field(3.0)),
+    ),
+    place_key=None,
+)
 
 
 def record_impact(
@@ -70,29 +56,32 @@ def record_impact(
     damaged_length_m: float,
     reported_by: str,
 ) -> dict[str, Any]:
-    values: dict[str, Any] = {
-        "barrier_id": barrier_id,
-        "struck_on": parse_date(struck_on, "struck_on").isoformat(),
-        "damaged_length_m": require_positive(damaged_length_m, "damaged_length_m"),
-        "repaired_on": None,
-        "reported_by": require_text(reported_by, "reported_by"),
-    }
     with store.transaction():
         barrier = store.require_row("barriers", barrier_id)
-        if values["damaged_length_m"] > float(barrier["length_m"]):
-            raise ValidationError("damaged length exceeds the barrier length")
+        values: dict[str, Any] = {
+            "barrier_id": barrier_id,
+            "struck_on": parse_date(struck_on, "struck_on").isoformat(),
+            "damaged_length_m": require_positive(
+                damaged_length_m, "damaged_length_m", max_value=float(barrier["length_m"])
+            ),
+            "repaired_on": None,
+            "reported_by": require_text(reported_by, "reported_by"),
+        }
         detail = f"barrier {barrier_id} struck, {values['damaged_length_m']:g} m damaged"
         return store.create_row("barrier_impacts", values, actor, "barrier", detail, "impact")
 
 
 def repair_impact(store: Store, *, actor: str, impact_id: int, repaired_on: str) -> dict[str, Any]:
-    repaired = parse_date(repaired_on, "repaired_on")
     with store.transaction():
         impact = store.require_row("barrier_impacts", impact_id)
         if impact["repaired_on"] is not None:
             raise ValidationError("impact is already repaired")
-        if repaired < parse_date(str(impact["struck_on"]), "struck_on"):
-            raise ValidationError("repaired_on must not be before struck_on")
+        _struck, repaired = require_window(
+            str(impact["struck_on"]),
+            repaired_on,
+            start_field="struck_on",
+            end_field="repaired_on",
+        )
         return store.update_row(
             "barrier_impacts",
             impact_id,
@@ -115,7 +104,7 @@ def transition_barrier(store: Store, *, actor: str, barrier_id: int, status: str
     impact records stay on its history for audit, and the successor
     barrier is registered with its own containment class.
     """
-    return transition_component(store, "barriers", barrier_id, actor, status, "barrier")
+    return registers.transition_component(store, "barriers", barrier_id, actor, status, "barrier")
 
 
 def required_containment(trucks_per_day: float) -> str:
@@ -214,7 +203,7 @@ def barrier_attention(store: Store) -> dict[str, Any]:
                     "open_impacts": int(row["open_impacts"]),
                 }
             )
-    return attention_summary("barriers_checked", rows, items)
+    return registers.attention_summary("barriers_checked", rows, items)
 
 
 # Working width class limits, metres of dynamic deflection
@@ -247,9 +236,9 @@ def working_width_assessment(
     width = WORKING_WIDTH_CLASSES_M[working_width_class]
     ratio = width / clearance if clearance else float("inf")
     state = utilisation_state(ratio, over_state="working_width_exceeds_clearance")
-    return {
-        "working_width_class": working_width_class,
-        "working_width_m": width,
-        "clearance_behind_m": clearance,
-        "state": state,
-    }
+    return state_result(
+        state,
+        working_width_class=working_width_class,
+        working_width_m=width,
+        clearance_behind_m=clearance,
+    )

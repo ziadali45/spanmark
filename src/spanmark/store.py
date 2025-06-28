@@ -82,6 +82,23 @@ TABLES = frozenset(
         "dehumidification_readings",
         "access_units",
         "access_readings",
+        "machinery_units",
+        "machinery_readings",
+        "navmark_units",
+        "navmark_readings",
+        "openings",
+        "tide_gauges",
+        "tide_readings",
+        "drainage_pumps",
+        "pump_readings",
+        "standby_generators",
+        "generator_readings",
+        "wim_stations",
+        "wim_readings",
+        "traffic_signals",
+        "signal_readings",
+        "barrier_machines",
+        "barrier_machine_readings",
         "audit_log",
     }
 )
@@ -112,6 +129,10 @@ class Store:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.execute("PRAGMA journal_mode = WAL")
+        # A second writer waits for the lock instead of failing
+        # on first contact; five seconds covers a slow commit
+        # without hiding a genuinely stuck holder.
+        self.conn.execute("PRAGMA busy_timeout = 5000")
         self._depth = 0
         self._migrate()
         if str(path) != ":memory:":
@@ -191,6 +212,19 @@ class Store:
             raise
         else:
             self.conn.execute(f"RELEASE {identifier}")
+
+    def backup_to(self, target: Path) -> None:
+        """Copy the live database to a new file, atomically.
+
+        SQLite's online backup reads a consistent snapshot
+        even while WAL holds uncheckpointed pages; the
+        connection stays behind this boundary.
+        """
+        replica = sqlite3.connect(str(target))
+        try:
+            self.conn.backup(replica)
+        finally:
+            replica.close()
 
     def close(self) -> None:
         self.conn.close()

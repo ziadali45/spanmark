@@ -12,7 +12,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Rotation beyond this grade change is felt as a bump
 # and amplifies axle impact on the joint.
@@ -48,11 +53,10 @@ def approach_slab_assessment(
         (void > thickness, "void_exceeds_slab_thickness"),
         (joint_load > capacity, "joint_impact_exceeded"),
         (rot > ROTATION_LIMIT, "rotation_bump"),
-        ok_state="acceptable",
     )
-    return {
-        "rotation": rot,
-        "grade_change_deg": round(math.degrees(math.atan(rot)), 4),
-        "joint_load_kn": round(joint_load, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        rotation=rot,
+        grade_change_deg=round(math.degrees(math.atan(rot)), 4),
+        joint_load_kn=round(joint_load, 4),
+    )

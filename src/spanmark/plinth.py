@@ -54,7 +54,6 @@ def plinth_assessment(
         (pressure > strength, "grout_pressure_exceeded"),
         (edge < height * EDGE_DISTANCE_FACTOR, "edge_distance_insufficient"),
         (error > tolerance, "level_out_of_tolerance"),
-        ok_state="acceptable",
     )
     return {"bearing_pressure_mpa": pressure, "state": state}
 
@@ -87,6 +86,5 @@ def anchor_bolt_assessment(
         (bolt_load > capacity, "bolt_capacity_exceeded"),
         (embedment < 8.0 * diameter, "embedment_insufficient"),
         (bolt_load / capacity > 0.8, "bolt_load_share_high"),
-        ok_state="acceptable",
     )
     return {"bolt_load_kn": round(bolt_load, 4), "state": state}

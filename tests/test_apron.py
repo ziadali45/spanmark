@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import apron
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "scour_depth_m": 3.0,
@@ -17,8 +18,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return apron.apron_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, apron.apron_assessment)
 
 
 def test_required_volume() -> None:

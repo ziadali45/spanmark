@@ -6,6 +6,7 @@ import pytest
 
 from spanmark import crane_tie
 from spanmark.errors import ValidationError
+from tests.conftest import assess_with
 
 _BASE = {
     "overturning_moment_knm": 4_000.0,
@@ -17,8 +18,7 @@ _BASE = {
 }
 
 
-def _assess(**overrides: float) -> dict[str, object]:
-    return crane_tie.crane_tie_assessment(**{**_BASE, **overrides})  # type: ignore[arg-type]
+_assess = assess_with(_BASE, crane_tie.crane_tie_assessment)
 
 
 def test_tie_force() -> None:

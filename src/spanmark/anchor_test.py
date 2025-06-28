@@ -17,6 +17,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Creep rate ceiling at proof load, millimetres per log
@@ -75,11 +76,10 @@ def anchor_test_assessment(
         (stress > ultimate, "bond_stress_exceeded"),
         (creep > CREEP_LIMIT_MM, "creep_rate_high"),
         (displacement < 0.8 * extension, "load_not_reaching_bond"),
-        ok_state="acceptable",
     )
-    return {
-        "proof_ratio": round(proof / working, 3),
-        "bond_stress_kpa": stress,
-        "elastic_extension_mm": extension,
-        "state": state,
-    }
+    return state_result(
+        state,
+        proof_ratio=round(proof / working, 3),
+        bond_stress_kpa=stress,
+        elastic_extension_mm=extension,
+    )

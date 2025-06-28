@@ -13,8 +13,11 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_concrete_strength_mpa,
     require_finite_range,
+    require_modulus_gpa,
     require_positive,
+    state_result,
 )
 
 
@@ -27,7 +30,7 @@ def squash_load_kn(
 ) -> float:
     """Axial capacity of a short column, kN."""
     concrete = require_positive(concrete_area_mm2, "concrete_area_mm2", max_value=100_000_000.0)
-    strength = require_positive(concrete_strength_mpa, "concrete_strength_mpa", max_value=150.0)
+    strength = require_concrete_strength_mpa(concrete_strength_mpa)
     steel = require_finite_range(steel_area_mm2, "steel_area_mm2", 0.0, 1_000_000.0)
     yield_mpa = require_positive(steel_yield_mpa, "steel_yield_mpa", max_value=1_000.0)
     return round((0.85 * strength * concrete + yield_mpa * steel) / 1000.0, 2)
@@ -71,12 +74,12 @@ def column_assessment(
         (slenderness > 80.0, "very_slender_second_order"),
         (applied > 0.85 * capacity, "axial_margin_low"),
     )
-    return {
-        "squash_load_kn": squash,
-        "slenderness_ratio": slenderness,
-        "reduced_capacity_kn": capacity,
-        "state": state,
-    }
+    return state_result(
+        state,
+        squash_load_kn=squash,
+        slenderness_ratio=slenderness,
+        reduced_capacity_kn=capacity,
+    )
 
 
 def circular_radius_of_gyration_m(diameter_m: float) -> float:
@@ -92,7 +95,7 @@ def euler_buckling_load_kn(
     effective_length_m: float,
 ) -> float:
     """Elastic buckling load of a pin-ended column, kN."""
-    modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=300.0)
+    modulus = require_modulus_gpa(modulus_gpa)
     inertia = require_positive(second_moment_m4, "second_moment_m4", max_value=10_000.0)
     length = require_positive(effective_length_m, "effective_length_m", max_value=500.0)
     return round(math.pi**2 * modulus * 1_000_000.0 * inertia / length**2, 2)
@@ -121,7 +124,4 @@ def interaction_assessment(
         (utilisation > 1.0, "interaction_exceeded"),
         (utilisation > 0.85, "interaction_margin_low"),
     )
-    return {
-        "interaction_utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(state, interaction_utilisation=round(utilisation, 4))

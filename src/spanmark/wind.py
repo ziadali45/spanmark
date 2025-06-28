@@ -14,12 +14,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
+    require_below,
     require_finite_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -157,15 +158,15 @@ def wind_assessment(
         (lock_in <= design and scruton < SCRUTON_ALERT, "vortex_lock_in_risk"),
         (lock_in <= design, "vortex_lock_in_damped"),
     )
-    return {
-        "dynamic_pressure_pa": dynamic_pressure_pa(design),
-        "deck_load_kn_per_m": deck_wind_load_kn_per_m(design, deck_depth_m, drag_coefficient),
-        "shedding_hz_at_design": vortex_shedding_hz(design, deck_depth_m),
-        "lock_in_speed_m_s": lock_in,
-        "scruton_number": scruton,
-        "flutter_margin": round(margin, 3) if math.isfinite(margin) else None,
-        "state": state,
-    }
+    return state_result(
+        state,
+        dynamic_pressure_pa=dynamic_pressure_pa(design),
+        deck_load_kn_per_m=deck_wind_load_kn_per_m(design, deck_depth_m, drag_coefficient),
+        shedding_hz_at_design=vortex_shedding_hz(design, deck_depth_m),
+        lock_in_speed_m_s=lock_in,
+        scruton_number=scruton,
+        flutter_margin=round(margin, 3) if math.isfinite(margin) else None,
+    )
 
 
 def turbulence_intensity(*, mean_speed_m_s: float, gust_speed_m_s_value: float) -> float:
@@ -177,8 +178,7 @@ def turbulence_intensity(*, mean_speed_m_s: float, gust_speed_m_s_value: float) 
     """
     mean = require_positive(mean_speed_m_s, "mean_speed_m_s", max_value=100.0)
     gust = require_positive(gust_speed_m_s_value, "gust_speed_m_s", max_value=150.0)
-    if gust < mean:
-        raise ValidationError("gust_speed_m_s must not be below mean_speed_m_s")
+    require_below(mean, "mean_speed_m_s", gust, "gust_speed_m_s", allow_equal=True)
     return round((gust - mean) / mean, 4)
 
 
@@ -205,13 +205,13 @@ def buffeting_assessment(
     state = utilisation_state(
         utilisation, over_state="gust_load_exceeds_design", low_margin_state="gust_margin_low"
     )
-    return {
-        "turbulence_intensity": intensity,
-        "gust_load_kn_per_m": gust_load,
-        "design_load_kn_per_m": design,
-        "utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        turbulence_intensity=intensity,
+        gust_load_kn_per_m=gust_load,
+        design_load_kn_per_m=design,
+        utilisation=round(utilisation, 4),
+    )
 
 
 # Gust speed bands for traffic restriction on exposed decks,
@@ -234,4 +234,4 @@ def traffic_restriction_assessment(*, gust_speed_m_s: float) -> dict[str, Any]:
         state = "restrict_high_sided"
     else:
         state = "open"
-    return {"gust_speed_m_s": gust, "state": state}
+    return state_result(state, gust_speed_m_s=gust)

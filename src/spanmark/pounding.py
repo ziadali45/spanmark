@@ -59,7 +59,6 @@ def pounding_assessment(
         (available < required, "gap_insufficient_for_pounding"),
         (seat < max(displacement_a_mm, displacement_b_mm), "seat_width_insufficient"),
         (provided / required > GAP_SHARE_LIMIT if required else False, "gap_excessive"),
-        ok_state="acceptable",
     )
     return {
         "required_gap_mm": required,
@@ -99,7 +98,6 @@ def bumper_assessment(
         (compression > travel, "bumper_bottoms_out"),
         (peak_force > capacity, "bumper_capacity_exceeded"),
         (peak_force / capacity > 0.85, "bumper_share_high"),
-        ok_state="acceptable",
     )
     return {
         "impact_energy_kj": round(energy_kj, 4),

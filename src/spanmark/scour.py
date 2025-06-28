@@ -10,7 +10,6 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.hydraulics import froude_number
 from spanmark.store import Store
 from spanmark.validation import (
@@ -39,18 +38,17 @@ def record_reading(
     depth_m: float,
     method: str,
 ) -> dict[str, Any]:
-    if depth_m < 0 or depth_m > 50:
-        raise ValidationError("depth_m must be between 0 and 50")
+    depth = require_finite_range(depth_m, "depth_m", 0.0, 50.0)
     values: dict[str, Any] = {
         "bridge_id": bridge_id,
         "pier_ref": require_text(pier_ref, "pier_ref", max_length=40),
         "measured_on": parse_date(measured_on, "measured_on").isoformat(),
-        "depth_m": depth_m,
+        "depth_m": depth,
         "method": require_choice(method, "method", SCOUR_METHODS),
     }
     with store.transaction():
         store.require_row("bridges", bridge_id)
-        detail = f"{depth_m} m"
+        detail = f"{depth} m"
         return store.create_row("scour_readings", values, actor, "scour_reading", detail, "measure")
 
 

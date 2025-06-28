@@ -59,7 +59,6 @@ def rope_access_assessment(
         (backup < ANCHOR_CAPACITY_MIN_KN, "backup_anchor_weak"),
         (load > edge, "edge_load_exceeded"),
         (rescue > limit, "rescue_time_excessive"),
-        ok_state="acceptable",
     )
     return {"edge_load_kn": load, "state": state}
 
@@ -93,6 +92,5 @@ def clearance_assessment(
         (required > clearance, "clearance_insufficient"),
         (swing > obstruction, "swing_strike_expected"),
         (required / clearance > 0.85, "clearance_margin_low"),
-        ok_state="acceptable",
     )
     return {"required_clearance_m": round(required, 4), "state": state}

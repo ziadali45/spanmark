@@ -78,7 +78,6 @@ def seat_assessment(
     state = first_failure_state(
         (remaining <= 0.0, "unseating_expected"),
         (remaining < MINIMUM_REMAINING_MM, "remaining_bearing_low"),
-        ok_state="acceptable",
     )
     return {
         "skew_loss_mm": skew,
@@ -87,3 +86,34 @@ def seat_assessment(
         "remaining_bearing_mm": round(remaining, 2),
         "state": state,
     }
+
+
+def extender_assessment(
+    *,
+    existing_seat_mm: float,
+    required_seat_mm: float,
+    extender_length_mm: float,
+    anchor_capacity_kn: float,
+    girder_reaction_kn: float,
+    drop_height_mm: float,
+) -> dict[str, Any]:
+    """Screen seat extenders retrofitted against unseating.
+
+    The extender is a shelf bolted to the cap: it must
+    carry the girder reaction after the drop it exists
+    to catch, anchors included.
+    """
+    existing = require_positive(existing_seat_mm, "existing_seat_mm", max_value=5_000.0)
+    required = require_positive(required_seat_mm, "required_seat_mm", max_value=5_000.0)
+    extender = require_finite_range(extender_length_mm, "extender_length_mm", 0.0, 5_000.0)
+    anchors = require_positive(anchor_capacity_kn, "anchor_capacity_kn", max_value=1_000_000.0)
+    reaction = require_positive(girder_reaction_kn, "girder_reaction_kn", max_value=1_000_000.0)
+    drop = require_finite_range(drop_height_mm, "drop_height_mm", 0.0, 1_000.0)
+    total = existing + extender
+    impact = reaction * (1.0 + drop / 100.0)
+    state = first_failure_state(
+        (total < required, "extended_seat_still_short"),
+        (impact > anchors, "anchor_capacity_exceeded"),
+        (drop > 50.0, "drop_height_excessive"),
+    )
+    return {"total_seat_mm": round(total, 4), "impact_load_kn": round(impact, 4), "state": state}

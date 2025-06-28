@@ -13,31 +13,21 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark import registers
 from spanmark.errors import ValidationError
 from spanmark.prestress import STRAND_MODULUS_GPA
-from spanmark.registers import (
-    RegisterSpec,
-    assessed_identity,
-    attention_summary,
-    component_values,
-    in_service_row,
-    latest_reading_sql,
-    reading_values,
-    record_reading,
-    transition_register,
-)
 from spanmark.store import Store
 from spanmark.validation import (
     deviation_state,
     first_failure_state,
-    require_choice,
+    percent_change,
     require_finite_range,
     require_int_range,
     require_positive,
 )
 
 DUCT_TYPES = ("corrugated_steel", "plastic", "external_hdpe", "unbonded_sheathed")
-_SPEC = RegisterSpec("tendons", "tendon_readings", "tendon", "tendon")
+_SPEC = registers.RegisterSpec("tendons", "tendon_readings", "tendon")
 # Service stress above this share of ultimate strength leaves too
 # little margin for the next load cycle; jacking itself is allowed
 # higher, but a lift-off reading is a service measurement.
@@ -50,49 +40,32 @@ LOSS_ALERT_PCT = 15.0
 VOID_ALERT_PCT = 5.0
 
 
-def register_tendon(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    location: str,
-    duct_type: str,
-    strand_count: int,
-    strand_area_mm2: float,
-    ultimate_strength_mpa: float,
-    jacking_force_kn: float,
-    length_m: float,
-    grouted_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    strands = require_int_range(strand_count, "strand_count", 1, 100)
-    area = require_positive(strand_area_mm2, "strand_area_mm2", max_value=500.0)
-    ultimate = require_positive(ultimate_strength_mpa, "ultimate_strength_mpa", max_value=3000.0)
-    jacking = require_positive(jacking_force_kn, "jacking_force_kn", max_value=50_000.0)
+def _check_jacking(values: dict[str, Any]) -> None:
     # Jacking past 85 percent of ultimate risks strand rupture on
     # the stressing bed, so such a record is refused, not stored.
-    breaking_kn = strands * area * ultimate / 1000.0
+    strands = int(values["strand_count"])
+    breaking_kn = strands * values["strand_area_mm2"] * values["ultimate_strength_mpa"] / 1000.0
+    jacking = float(values["jacking_force_kn"])
     if jacking > 0.85 * breaking_kn:
         raise ValidationError(
             f"jacking_force_kn {jacking:g} exceeds 85 percent of the "
             f"breaking force {breaking_kn:.0f} kN for {strands} strands"
         )
-    values = component_values(
-        bridge_id,
-        code,
-        condition,
-        location,
-        grouted_on,
-        duct_type=require_choice(duct_type, "duct_type", DUCT_TYPES),
-        strand_count=strands,
-        strand_area_mm2=area,
-        ultimate_strength_mpa=ultimate,
-        jacking_force_kn=jacking,
-        length_m=require_positive(length_m, "length_m", max_value=2000.0),
-        dated_key="grouted_on",
-    )
-    return store.create_on_bridge("tendons", values, actor, "tendon", label="tendon")
+
+
+register_tendon = registers.component_register(
+    _SPEC,
+    (
+        ("duct_type", registers.choice_field(DUCT_TYPES)),
+        ("strand_count", registers.int_field(1, 100)),
+        ("strand_area_mm2", registers.positive_field(500.0)),
+        ("ultimate_strength_mpa", registers.positive_field(3000.0)),
+        ("jacking_force_kn", registers.positive_field(50_000.0)),
+        ("length_m", registers.positive_field(2000.0)),
+    ),
+    dated_key="grouted_on",
+    check=_check_jacking,
+)
 
 
 def record_lift_off(
@@ -115,7 +88,7 @@ def record_lift_off(
             f"broken_strands {broken} exceeds the {tendon['strand_count']} "
             "strands this tendon was built with"
         )
-    values = reading_values(
+    values = registers.reading_values(
         "tendon_id",
         tendon_id,
         measured_on,
@@ -125,24 +98,15 @@ def record_lift_off(
         grout_void_pct=void,
     )
     detail = f"tendon {tendon_id} lifted off at {force:g} kN, {broken} strands broken"
-    return record_reading(store, _SPEC, tendon_id, values, actor, detail)
+    return registers.record_reading(store, _SPEC, tendon_id, values, actor, detail)
 
 
-def list_tendons(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("tendons", bridge_id)
+# A failed tendon is de-stressed and replaced whole, so its
+# lift-off history stays with the steel that carried the load.
+list_tendons, transition_tendon = registers.list_and_transition(_SPEC, "tendon_id")
 
 
-def transition_tendon(store: Store, *, actor: str, tendon_id: int, status: str) -> dict[str, Any]:
-    """Retire a tendon as replaced or removed; no return.
-
-    A tendon whose strands have failed is de-stressed and replaced
-    whole, so its lift-off history stays with the steel that
-    actually carried the load.
-    """
-    return transition_register(store, _SPEC, tendon_id, actor, status)
-
-
-_LATEST_LIFT_OFF_SQL = latest_reading_sql(
+_LATEST_LIFT_OFF_SQL = registers.latest_reading_sql(
     _SPEC, "tendon_id", ("lift_off_force_kn", "broken_strands", "grout_void_pct")
 )
 
@@ -168,7 +132,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         # becomes a cascade if nobody is watching the ratio.
         surviving_area = (strands - broken) * float(row["strand_area_mm2"])
         stress_ratio = force * 1000.0 / surviving_area / ultimate if surviving_area else 1.0
-        loss_pct = 100.0 * (jacking - force) / jacking
+        loss_pct = -percent_change(force, jacking)
         surviving_capacity_kn = surviving_area * ultimate / 1000.0
         state = first_failure_state(
             (broken > 0 and stress_ratio > SERVICE_STRESS_LIMIT, "strand_failure_overstressed"),
@@ -178,8 +142,10 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             (void > VOID_ALERT_PCT, "grout_voids"),
             ok_state="holding",
         )
-    assessed = assessed_identity(row, "tendon_id", "duct_type")
-    assessed.update(
+    return registers.identity_result(
+        row,
+        "tendon_id",
+        "duct_type",
         {
             "location": row["location"],
             "strand_count": strands,
@@ -194,13 +160,12 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
                 round(surviving_capacity_kn, 1) if surviving_capacity_kn is not None else None
             ),
             "state": state,
-        }
+        },
     )
-    return assessed
 
 
 def tendon_assessment(store: Store, tendon_id: int) -> dict[str, Any]:
-    row = in_service_row(store, "tendons", tendon_id, _LATEST_LIFT_OFF_SQL, "tendon")
+    row = registers.in_service_row(store, "tendons", tendon_id, _LATEST_LIFT_OFF_SQL, "tendon")
     return _assess(row)
 
 
@@ -210,7 +175,7 @@ def tendon_attention(store: Store) -> dict[str, Any]:
     assessed = [_assess(row) for row in rows]
     urgent = [row for row in assessed if row["state"] not in ("holding", "no_reading")]
     urgent.sort(key=lambda row: (-float(row["stress_ratio"] or 0.0), int(row["tendon_id"])))
-    return attention_summary("tendons_checked", assessed, urgent)
+    return registers.attention_summary("tendons_checked", assessed, urgent)
 
 
 def jacking_elongation_mm(

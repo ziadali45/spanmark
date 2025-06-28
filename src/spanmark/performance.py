@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
+from spanmark.validation import percent_change
 
 
 def contractor_performance(store: Store) -> list[dict[str, Any]]:
@@ -39,9 +40,7 @@ def contractor_performance(store: Store) -> list[dict[str, Any]]:
         estimated = int(row["estimated_cents"])
         actual = int(row["actual_cents"])
         row["variance_cents"] = actual - estimated
-        row["variance_pct"] = (
-            round(100.0 * (actual - estimated) / estimated, 2) if estimated else None
-        )
+        row["variance_pct"] = round(percent_change(actual, estimated), 2) if estimated else None
         dated = int(row["dated_completions"] or 0)
         row["on_time_pct"] = round(100.0 * int(row["on_time"] or 0) / dated, 2) if dated else None
     return rows

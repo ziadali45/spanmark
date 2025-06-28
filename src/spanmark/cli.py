@@ -7,13 +7,14 @@ Exit codes: 0 answered, 1 negative/partial answer, 2 unusable input.
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import sys
 from collections.abc import Callable
 from typing import Any, TypeAlias
 
-from spanmark import __version__, bridges, contractors, observability, structure
+from spanmark import __version__, bridges, contractors, observability, registers, structure
 from spanmark.errors import SpanError
 from spanmark.store import Store
 from spanmark.validation import parse_cents
@@ -70,33 +71,42 @@ def forward(
     HANDLERS[name] = handler
 
 
+def _signature_fields(function: Callable[..., Any], supplied: set[str]) -> tuple[str, ...]:
+    """Domain parameters forwarded by name, minus store and supplied ones.
+
+    A register function's signature already states every field its
+    command collects; restating that list at each forward site only
+    lets the two drift. Parameters whose flag is named differently
+    arrive through renames or cents and are supplied there instead.
+    """
+    return tuple(
+        parameter
+        for parameter in inspect.signature(function).parameters
+        if parameter != "store" and parameter not in supplied
+    )
+
+
 def forward_register_add(
     name: str,
     function: Callable[..., Any],
-    *fields: str,
-    place: str = "location",
-    dated: str = "installed_on",
+    *,
     cents: dict[str, str] | None = None,
     **renames: str,
 ) -> None:
-    """Forward a component-register add with its shared fields.
+    """Forward a component-register add, fields from the signature.
 
     Every register creation carries actor, bridge, code, a place,
-    an installation day, and condition plus its own fields, so
-    groups state only what differs; registers that name their
-    place or day differently (a coating zone, a grouted tendon)
-    pass those names instead. Keyword order is irrelevant to
-    the domain call, which is what makes one shape serve all.
+    an installation day, and condition plus its own fields, all
+    named in its signature; a group states only the flags whose
+    names differ from the domain parameters they feed.
     """
-    shared = ("actor", "bridge_id", "code", place, dated, "condition")
-    forward(name, function, *shared, *fields, cents=cents, **renames)
+    supplied = set(renames) | set(cents or ())
+    forward(name, function, *_signature_fields(function, supplied), cents=cents, **renames)
 
 
-def forward_register_reading(
-    name: str, function: Callable[..., Any], id_name: str, *fields: str
-) -> None:
+def forward_register_reading(name: str, function: Callable[..., Any]) -> None:
     """Forward a component reading: actor, component, date, measurer."""
-    forward(name, function, "actor", id_name, "measured_on", *fields, "measured_by")
+    forward(name, function, *_signature_fields(function, set()))
 
 
 def forward_register_tail(
@@ -122,6 +132,11 @@ def forward_register_tail(
     forward(f"{prefix}_assess", assess_function, f".{id_name}", *dated)
     forward(f"{prefix}_attention", attention_function, *dated)
     forward(f"{prefix}_status", transition_function, "actor", id_name, "status")
+
+
+def forward_programme(name: str, function: Callable[..., Any]) -> None:
+    """Forward a dated renewal programme: as-of day and horizon."""
+    forward(name, function, "as_of", "horizon_years")
 
 
 def forward_calc(name: str, function: Callable[..., Any], *fields: str) -> None:
@@ -296,10 +311,43 @@ def _attention_leaf(group: Subparsers, command: str, *, as_of: bool = False) -> 
         _required(attention, "--as-of")
 
 
+def _dated_leaf(group: Subparsers, name: str, command: str) -> argparse.ArgumentParser:
+    """A leaf judged as of a stated day."""
+    leaf = _leaf(group, name, command)
+    _required(leaf, "--as-of")
+    return leaf
+
+
 def _programme_leaf(group: Subparsers, command: str) -> None:
-    programme = _leaf(group, "programme", command)
-    _required(programme, "--as-of")
+    programme = _dated_leaf(group, "programme", command)
     _int_default(programme, "--horizon-years", 10)
+
+
+def _tail_leaves(
+    group: Subparsers,
+    prefix: str,
+    id_name: str,
+    statuses: tuple[str, ...] = registers.COMPONENT_STATUSES,
+    *,
+    as_of: bool = False,
+    attention: bool = True,
+    programme: bool = False,
+) -> None:
+    """List/assess/attention/programme/status leaves of one register.
+
+    Every component group ends with the same tail commands over
+    its own prefix and id name; only the dating, the presence of
+    an attention or programme view, and the status set differ,
+    so a group states those once instead of repeating five leaf
+    declarations that could drift apart.
+    """
+    _list_leaf(group, f"{prefix}_list")
+    _assess_leaf(group, f"{prefix}_assess", id_name, as_of=as_of)
+    if attention:
+        _attention_leaf(group, f"{prefix}_attention", as_of=as_of)
+    if programme:
+        _programme_leaf(group, f"{prefix}_programme")
+    _status_leaf(group, f"{prefix}_status", id_name, statuses)
 
 
 def _add_bridge_commands(subparsers: Subparsers) -> None:
@@ -317,20 +365,7 @@ def _add_bridge_commands(subparsers: Subparsers) -> None:
     _choice(status, "status", bridges.BRIDGE_STATUSES)
 
 
-forward(
-    "bridge_add",
-    bridges.create_bridge,
-    "actor",
-    "code",
-    "name",
-    "route",
-    "crossing",
-    "year_built",
-    "length_m",
-    "width_m",
-    "lanes",
-    "owner",
-)
+forward("bridge_add", bridges.create_bridge, "actor", *bridges.BRIDGE_FIELDS)
 forward("bridge_list", bridges.list_bridges, "status", "search")
 forward("bridge_show", bridges.get_bridge, ".bridge_id")
 forward("bridge_status", bridges.set_bridge_status, "actor", "bridge_id", "status")
@@ -461,6 +496,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_ops.add_finding_commands(subparsers)
     cli_ops.add_forecast_commands(subparsers)
     cli_ops.add_priority_commands(subparsers)
+    cli_ops.add_opening_commands(subparsers)
     cli_reports.add_csv_commands(subparsers)
     cli_reports.add_portfolio_commands(subparsers)
     cli_views.add_crew_commands(subparsers)
@@ -488,6 +524,14 @@ def build_parser() -> argparse.ArgumentParser:
     cli_registers.add_lighting_commands(subparsers)
     cli_registers.add_dehumidification_commands(subparsers)
     cli_registers.add_access_commands(subparsers)
+    cli_registers.add_machinery_commands(subparsers)
+    cli_registers.add_navmark_commands(subparsers)
+    cli_registers.add_tide_commands(subparsers)
+    cli_registers.add_pump_commands(subparsers)
+    cli_registers.add_generator_commands(subparsers)
+    cli_registers.add_wim_commands(subparsers)
+    cli_registers.add_signal_commands(subparsers)
+    cli_registers.add_barrier_machine_commands(subparsers)
     cli_structural.add_barrier_commands(subparsers)
     cli_structural.add_cable_commands(subparsers)
     cli_structural.add_fatigue_commands(subparsers)

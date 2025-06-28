@@ -49,3 +49,34 @@ def test_seat_rejects_bad_inputs() -> None:
         seat.skew_loss_mm(girder_spacing_mm=1_000.0, skew_degrees=90.0)
     with pytest.raises(ValidationError):
         _assess(seat_width_mm=0.0)
+
+
+_EXTENDER = {
+    "existing_seat_mm": 300.0,
+    "required_seat_mm": 600.0,
+    "extender_length_mm": 400.0,
+    "anchor_capacity_kn": 3_000.0,
+    "girder_reaction_kn": 1_000.0,
+    "drop_height_mm": 25.0,
+}
+
+
+def _extender(**overrides: float) -> dict[str, object]:
+    return seat.extender_assessment(**{**_EXTENDER, **overrides})  # type: ignore[arg-type]
+
+
+def test_extender_acceptable() -> None:
+    answer = _extender()
+    assert answer["total_seat_mm"] == 700.0
+    assert answer["impact_load_kn"] == 1_250.0
+    assert answer["state"] == "acceptable"
+
+
+def test_extender_failure_states() -> None:
+    assert _extender(extender_length_mm=200.0)["state"] == "extended_seat_still_short"
+    assert _extender(anchor_capacity_kn=1_200.0)["state"] == "anchor_capacity_exceeded"
+    assert _extender(drop_height_mm=80.0, anchor_capacity_kn=5_000.0)["state"] == (
+        "drop_height_excessive"
+    )
+    with pytest.raises(ValidationError):
+        _extender(existing_seat_mm=0.0)

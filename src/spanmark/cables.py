@@ -14,21 +14,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.registers import (
-    RegisterSpec,
-    attention_summary,
-    component_values,
-    reading_values,
-    record_reading,
-    transition_register,
-)
+from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     deviation_state,
     first_failure_state,
-    require_choice,
+    percent_change,
     require_finite_range,
-    require_int_range,
     require_positive,
 )
 from spanmark.wind import scruton_number as _scruton_number
@@ -42,72 +34,34 @@ TENSION_TOLERANCE_PCT = 10.0
 # of tension: wire breaks cluster, and each break sheds load onto
 # its neighbours in the same strand bundle.
 BROKEN_WIRE_ALERT = 3
-_SPEC = RegisterSpec("stay_cables", "cable_readings", "stay cable", "stay_cable")
+_SPEC = registers.RegisterSpec("stay_cables", "cable_readings", "stay cable")
 
 
-def register_cable(
-    store: Store,
-    *,
-    actor: str,
-    bridge_id: int,
-    code: str,
-    plane: str,
-    anchor_location: str,
-    strand_count: int,
-    design_tension_kn: float,
-    installed_on: str,
-    condition: int,
-) -> dict[str, Any]:
-    values = component_values(
-        bridge_id,
-        code,
-        condition,
-        anchor_location,
-        installed_on,
-        plane=require_choice(plane, "plane", CABLE_PLANES),
-        strand_count=require_int_range(strand_count, "strand_count", 1, 500),
-        design_tension_kn=require_positive(
-            design_tension_kn, "design_tension_kn", max_value=100_000.0
-        ),
-        place_key="anchor_location",
-    )
-    return store.create_on_bridge("stay_cables", values, actor, "stay_cable", label="cable")
+register_cable = registers.component_register(
+    _SPEC,
+    (
+        ("plane", registers.choice_field(CABLE_PLANES)),
+        ("strand_count", registers.int_field(1, 500)),
+        ("design_tension_kn", registers.positive_field(100_000.0)),
+    ),
+    place_key="anchor_location",
+    label="cable",
+)
+
+record_tension = registers.reading_recorder(
+    _SPEC,
+    "cable_id",
+    (
+        ("tension_kn", registers.positive_field(100_000.0)),
+        ("broken_wires", registers.int_field(0, 10_000)),
+    ),
+    lambda cid, values: f"cable {cid} tension {values['tension_kn']:g} kN",
+)
 
 
-def record_tension(
-    store: Store,
-    *,
-    actor: str,
-    cable_id: int,
-    measured_on: str,
-    tension_kn: float,
-    broken_wires: int,
-    measured_by: str,
-) -> dict[str, Any]:
-    values = reading_values(
-        "cable_id",
-        cable_id,
-        measured_on,
-        measured_by,
-        tension_kn=require_positive(tension_kn, "tension_kn", max_value=100_000.0),
-        broken_wires=require_int_range(broken_wires, "broken_wires", 0, 10_000),
-    )
-    detail = f"cable {cable_id} tension {values['tension_kn']:g} kN"
-    return record_reading(store, _SPEC, cable_id, values, actor, detail)
-
-
-def list_cables(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("stay_cables", bridge_id)
-
-
-def transition_cable(store: Store, *, actor: str, cable_id: int, status: str) -> dict[str, Any]:
-    """Retire a stay cable as replaced or removed; no return.
-
-    A replaced stay is registered fresh with its own design
-    tension, because re-tensioning targets belong to the new
-    cable, not to the distressed one it succeeds.
-    """
-    return transition_register(store, _SPEC, cable_id, actor, status)
+# A replaced stay is registered fresh with its own design
+# tension; re-tensioning targets belong to the new cable.
+list_cables, transition_cable = registers.list_and_transition(_SPEC, "cable_id")
 
 
 def tension_deviation_pct(design_tension_kn: float, measured_tension_kn: float) -> float:
@@ -118,7 +72,7 @@ def tension_deviation_pct(design_tension_kn: float, measured_tension_kn: float) 
     sign matters because the two directions have different causes
     and different remedies, so it is never folded to an absolute.
     """
-    return round(100.0 * (measured_tension_kn - design_tension_kn) / design_tension_kn, 2)
+    return round(percent_change(measured_tension_kn, design_tension_kn), 2)
 
 
 def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, Any]:
@@ -154,10 +108,11 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
         high_state="over_tensioned",
         ok_state="within_tolerance",
     )
-    if broken >= BROKEN_WIRE_ALERT:
-        state = "wire_breaks"
-    elif broken > 0 and state == "within_tolerance":
-        state = "monitor"
+    state = first_failure_state(
+        (broken >= BROKEN_WIRE_ALERT, "wire_breaks"),
+        (broken > 0 and state == "within_tolerance", "monitor"),
+        ok_state=state,
+    )
     result.update(
         {
             "state": state,
@@ -220,7 +175,7 @@ def cable_attention(store: Store) -> dict[str, Any]:
     """In-service stays outside tolerance or shedding wires."""
     assessed = _assessed_cables(store, None)
     items = [row for row in assessed if row["state"] != "within_tolerance"]
-    return attention_summary("cables_checked", assessed, items)
+    return registers.attention_summary("cables_checked", assessed, items)
 
 
 def fan_summary(store: Store, bridge_id: int) -> dict[str, Any]:
