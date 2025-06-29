@@ -371,34 +371,37 @@ _forward_dated_register(
 
 
 def add_machinery_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "machinery")
-    add = _add_leaf(group, "machinery_add", extra=("--renewal-cost",))
-    _choice(add, "--unit-type", machinery.UNIT_TYPES, required=True)
-    _required_float(add, "--rated-torque-knm", "--rated-power-kw", "--rated-current-a")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "machinery_reading", "unit_id")
-    _required_float(
-        reading, "--current-a", "--vibration-mm-s", "--oil-temperature-c", "--operating-hours"
+    group = _dated_register_group(
+        subparsers,
+        group_name="machinery",
+        prefix="machinery",
+        id_name="unit_id",
+        choice_flag="--unit-type",
+        choice_values=machinery.UNIT_TYPES,
+        add_floats=("--rated-torque-knm", "--rated-power-kw", "--rated-current-a"),
+        add_ints=("--design-life-years",),
+        reading_floats=(
+            "--current-a",
+            "--vibration-mm-s",
+            "--oil-temperature-c",
+            "--operating-hours",
+        ),
     )
-    _tail_leaves(group, "machinery", "unit_id", as_of=True, programme=True)
     readiness = _dated_leaf(group, "readiness", "machinery_readiness")
     _ids(readiness, "bridge_id")
 
 
-forward_register_add(
-    "machinery_add", machinery.register_unit, cents={"renewal_cost_cents": "renewal_cost"}
-)
-forward_register_reading("machinery_reading", machinery.record_health)
-forward_register_tail(
+_forward_dated_register(
     "machinery",
     "unit_id",
+    machinery.register_unit,
+    machinery.record_health,
     machinery.list_units,
     machinery.unit_assessment,
     machinery.machinery_attention,
     machinery.transition_unit,
-    as_of=True,
+    machinery.renewal_programme,
 )
-forward_programme("machinery_programme", machinery.renewal_programme)
 forward("machinery_readiness", machinery.opening_readiness, ".bridge_id", "as_of")
 
 
@@ -435,35 +438,38 @@ _forward_dated_register(
 
 
 def add_tide_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "tide")
-    add = _add_leaf(group, "tide_add", extra=("--renewal-cost",))
-    _choice(add, "--gauge-type", tide_gauges.GAUGE_TYPES, required=True)
-    _required_float(add, "--datum-offset-m", "--alert-level-m")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "tide_reading", "gauge_id")
-    _required_float(
-        reading, "--water-level-m", "--rate-of-rise-m-h", "--battery-voltage-v", "--signal-pct"
+    group = _dated_register_group(
+        subparsers,
+        group_name="tide",
+        prefix="tide",
+        id_name="gauge_id",
+        choice_flag="--gauge-type",
+        choice_values=tide_gauges.GAUGE_TYPES,
+        add_floats=("--datum-offset-m", "--alert-level-m"),
+        add_ints=("--design-life-years",),
+        reading_floats=(
+            "--water-level-m",
+            "--rate-of-rise-m-h",
+            "--battery-voltage-v",
+            "--signal-pct",
+        ),
     )
-    _tail_leaves(group, "tide", "gauge_id", as_of=True, programme=True)
     flood = _dated_leaf(group, "flood", "tide_flood")
     _ids(flood, "bridge_id")
     _dated_leaf(group, "fleet", "tide_fleet")
 
 
-forward_register_add(
-    "tide_add", tide_gauges.register_gauge, cents={"renewal_cost_cents": "renewal_cost"}
-)
-forward_register_reading("tide_reading", tide_gauges.record_level)
-forward_register_tail(
+_forward_dated_register(
     "tide",
     "gauge_id",
+    tide_gauges.register_gauge,
+    tide_gauges.record_level,
     tide_gauges.list_gauges,
     tide_gauges.gauge_assessment,
     tide_gauges.tide_attention,
     tide_gauges.transition_gauge,
-    as_of=True,
+    tide_gauges.renewal_programme,
 )
-forward_programme("tide_programme", tide_gauges.renewal_programme)
 forward("tide_flood", tide_gauges.flood_readiness, ".bridge_id", "as_of")
 forward("tide_fleet", tide_gauges.fleet_flood_readiness, "as_of")
 
