@@ -171,41 +171,66 @@ _forward_dated_register(
 
 
 def add_bearing_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "bearing")
-    add = _add_leaf(group, "bearing_add")
-    _choice(add, "--type", bearings.BEARING_TYPES, required=True)
-    _required_int(add, "--design-life-years")
-    _required_float(add, "--vertical-capacity-kn")
-    reading = _reading_leaf(group, "bearing_reading", "bearing_id")
-    _required_float(reading, "--offset-mm", "--rotation-mrad")
-    _tail_leaves(group, "bearing", "bearing_id", as_of=True, attention=False, programme=True)
+    _dated_register_group(
+        subparsers,
+        group_name="bearing",
+        prefix="bearing",
+        id_name="bearing_id",
+        choice_flag="--type",
+        choice_values=bearings.BEARING_TYPES,
+        add_floats=("--vertical-capacity-kn",),
+        add_ints=("--design-life-years",),
+        reading_floats=("--offset-mm", "--rotation-mrad"),
+        cost_flag=None,
+        attention=False,
+    )
 
 
-forward_register_add("bearing_add", bearings.register_bearing, bearing_type="type")
-forward_register_reading("bearing_reading", bearings.record_offset)
-forward("bearing_list", bearings.list_bearings, ".bridge_id")
-forward("bearing_assess", bearings.bearing_assessment, ".bearing_id", "as_of")
-forward_programme("bearing_programme", bearings.replacement_programme)
-forward("bearing_status", bearings.transition_bearing, "actor", "bearing_id", "status")
+_forward_dated_register(
+    "bearing",
+    "bearing_id",
+    bearings.register_bearing,
+    bearings.record_offset,
+    bearings.list_bearings,
+    bearings.bearing_assessment,
+    None,
+    bearings.transition_bearing,
+    bearings.replacement_programme,
+    cents={},
+    bearing_type="type",
+)
 
 
 def add_coating_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "coating")
-    add = _add_leaf(group, "coating_add", place="--zone", dated="--applied-on")
-    _choice(add, "--system", coatings.COATING_SYSTEMS, required=True)
-    _required_int(add, "--expected-life-years", "--dry-film-um")
-    _required_float(add, "--area-m2")
-    reading = _reading_leaf(group, "coating_reading", "coating_id")
-    _required_float(reading, "--breakdown-pct")
-    _tail_leaves(group, "coating", "coating_id", as_of=True, attention=False, programme=True)
+    _dated_register_group(
+        subparsers,
+        group_name="coating",
+        prefix="coating",
+        id_name="coating_id",
+        choice_flag="--system",
+        choice_values=coatings.COATING_SYSTEMS,
+        add_floats=("--area-m2",),
+        add_ints=("--expected-life-years", "--dry-film-um"),
+        reading_floats=("--breakdown-pct",),
+        cost_flag=None,
+        place="--zone",
+        dated="--applied-on",
+        attention=False,
+    )
 
 
-forward_register_add("coating_add", coatings.register_coating)
-forward_register_reading("coating_reading", coatings.record_breakdown)
-forward("coating_list", coatings.list_coatings, ".bridge_id")
-forward("coating_assess", coatings.coating_assessment, ".coating_id", "as_of")
-forward_programme("coating_programme", coatings.recoat_programme)
-forward("coating_status", coatings.transition_coating, "actor", "coating_id", "status")
+_forward_dated_register(
+    "coating",
+    "coating_id",
+    coatings.register_coating,
+    coatings.record_breakdown,
+    coatings.list_coatings,
+    coatings.coating_assessment,
+    None,
+    coatings.transition_coating,
+    coatings.recoat_programme,
+    cents={},
+)
 
 
 def add_component_commands(subparsers: Subparsers) -> None:
