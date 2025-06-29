@@ -140,23 +140,34 @@ def _forward_dated_register(
 
 
 def add_joint_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "joint")
-    add = _add_leaf(group, "joint_add")
-    _choice(add, "--type", joints.JOINT_TYPES, required=True)
-    _required_float(add, "--capacity-mm")
-    reading = _reading_leaf(group, "joint_reading", "joint_id")
-    _required_float(reading, "--gap-mm", "--temperature-c")
-    _tail_leaves(group, "joint", "joint_id", joints.JOINT_STATUSES, as_of=True)
+    _dated_register_group(
+        subparsers,
+        group_name="joint",
+        prefix="joint",
+        id_name="joint_id",
+        choice_flag="--type",
+        choice_values=joints.JOINT_TYPES,
+        add_floats=("--capacity-mm",),
+        add_ints=(),
+        reading_floats=("--gap-mm", "--temperature-c"),
+        cost_flag=None,
+        statuses=joints.JOINT_STATUSES,
+        programme=False,
+    )
 
 
-forward_register_add(
-    "joint_add", joints.register_joint, joint_type="type", movement_capacity_mm="capacity_mm"
+_forward_dated_register(
+    "joint",
+    "joint_id",
+    joints.register_joint,
+    joints.record_reading,
+    joints.list_joints,
+    joints.joint_assessment,
+    joints.joints_needing_attention,
+    joints.transition_joint,
+    joint_type="type",
+    movement_capacity_mm="capacity_mm",
 )
-forward_register_reading("joint_reading", joints.record_reading)
-forward("joint_list", joints.list_joints, ".bridge_id")
-forward("joint_assess", joints.joint_assessment, ".joint_id", "as_of")
-forward("joint_attention", joints.joints_needing_attention, "as_of")
-forward("joint_status", joints.transition_joint, "actor", "joint_id", "status")
 
 
 def add_bearing_commands(subparsers: Subparsers) -> None:
