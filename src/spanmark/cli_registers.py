@@ -51,7 +51,6 @@ from spanmark.cli import (
     forward_programme,
     forward_register_add,
     forward_register_reading,
-    forward_register_tail,
 )
 
 
@@ -67,26 +66,47 @@ def _dated_register_group(
     add_ints: tuple[str, ...],
     reading_floats: tuple[str, ...],
     reading_ints: tuple[str, ...] = (),
-    cost_flag: str = "--renewal-cost",
+    cost_flag: str | None = "--renewal-cost",
+    place: str | None = "--location",
+    dated: str = "--installed-on",
+    statuses: tuple[str, ...] | None = None,
+    as_of: bool = True,
+    attention: bool = True,
+    programme: bool = True,
 ) -> Subparsers:
     """One dated register group: add, reading, and tail leaves.
 
     Dated registers share one CLI shape; each states only its
     flags, and the forwards bind the same shape to its domain
-    functions.
+    functions. Registers that name their place or day
+    differently, carry no renewal cost, or lack an attention
+    or programme view state that difference here.
     """
     group = _group(subparsers, group_name)
-    add = _add_leaf(group, f"{prefix}_add", extra=(cost_flag,))
+    extra = (cost_flag,) if cost_flag else ()
+    add = _add_leaf(group, f"{prefix}_add", place=place, dated=dated, extra=extra)
     _choice(add, choice_flag, choice_values, required=True)
     if add_floats:
         _required_float(add, *add_floats)
-    _required_int(add, *add_ints)
+    if add_ints:
+        _required_int(add, *add_ints)
     reading = _reading_leaf(group, f"{prefix}_reading", id_name)
     if reading_floats:
         _required_float(reading, *reading_floats)
     if reading_ints:
         _required_int(reading, *reading_ints)
-    _tail_leaves(group, prefix, id_name, as_of=True, programme=True)
+    if statuses is None:
+        _tail_leaves(group, prefix, id_name, as_of=as_of, attention=attention, programme=programme)
+    else:
+        _tail_leaves(
+            group,
+            prefix,
+            id_name,
+            statuses,
+            as_of=as_of,
+            attention=attention,
+            programme=programme,
+        )
     return group
 
 
@@ -97,19 +117,26 @@ def _forward_dated_register(
     record: Callable[..., Any],
     list_entries: Callable[..., Any],
     assess: Callable[..., Any],
-    attention: Callable[..., Any],
+    attention: Callable[..., Any] | None,
     transition: Callable[..., Any],
-    renewal: Callable[..., Any],
+    renewal: Callable[..., Any] | None = None,
     cents: dict[str, str] | None = None,
+    as_of: bool = True,
     **renames: str,
 ) -> None:
     """Bind one dated register group's commands to its functions."""
     if cents is None:
-        cents = {"renewal_cost_cents": "renewal_cost"}
+        cents = {"renewal_cost_cents": "renewal_cost"} if renewal is not None else {}
     forward_register_add(f"{prefix}_add", register, cents=cents, **renames)
     forward_register_reading(f"{prefix}_reading", record)
-    forward_register_tail(prefix, id_name, list_entries, assess, attention, transition, as_of=True)
-    forward_programme(f"{prefix}_programme", renewal)
+    dated = ("as_of",) if as_of else ()
+    forward(f"{prefix}_list", list_entries, ".bridge_id")
+    forward(f"{prefix}_assess", assess, f".{id_name}", *dated)
+    if attention is not None:
+        forward(f"{prefix}_attention", attention, *dated)
+    forward(f"{prefix}_status", transition, "actor", id_name, "status")
+    if renewal is not None:
+        forward_programme(f"{prefix}_programme", renewal)
 
 
 def add_joint_commands(subparsers: Subparsers) -> None:
@@ -236,51 +263,62 @@ forward("cathodic_status", cathodic.transition_system, "actor", "system_id", "st
 
 
 def add_surfacing_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "surfacing")
-    add = _add_leaf(group, "surfacing_add", dated="--laid-on")
-    _choice(add, "--type", surfacing.SURFACE_TYPES, required=True)
-    _required_float(add, "--area-m2", "--thickness-mm", "--required-skid")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "surfacing_reading", "layer_id")
-    _required_float(reading, "--skid-resistance", "--rut-depth-mm", "--delamination-pct")
-    _tail_leaves(group, "surfacing", "layer_id", as_of=True, programme=True)
+    _dated_register_group(
+        subparsers,
+        group_name="surfacing",
+        prefix="surfacing",
+        id_name="layer_id",
+        choice_flag="--type",
+        choice_values=surfacing.SURFACE_TYPES,
+        add_floats=("--area-m2", "--thickness-mm", "--required-skid"),
+        add_ints=("--design-life-years",),
+        reading_floats=("--skid-resistance", "--rut-depth-mm", "--delamination-pct"),
+        cost_flag=None,
+        dated="--laid-on",
+    )
 
 
-forward_register_add("surfacing_add", surfacing.register_layer, surface_type="type")
-forward_register_reading("surfacing_reading", surfacing.record_survey)
-forward_register_tail(
+_forward_dated_register(
     "surfacing",
     "layer_id",
+    surfacing.register_layer,
+    surfacing.record_survey,
     surfacing.list_layers,
     surfacing.layer_assessment,
     surfacing.surfacing_attention,
     surfacing.transition_layer,
-    as_of=True,
+    surfacing.resurfacing_programme,
+    cents={},
+    surface_type="type",
 )
-forward_programme("surfacing_programme", surfacing.resurfacing_programme)
 
 
 def add_sensor_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "sensor")
-    add = _add_leaf(group, "sensor_add", extra=("--last-calibrated-on",))
-    _choice(add, "--type", sensors.SENSOR_TYPES, required=True)
-    _required_float(add, "--sampling-hz")
-    _required_int(add, "--calibration-interval-months")
-    reading = _reading_leaf(group, "sensor_reading", "sensor_id")
-    _required_float(reading, "--battery-pct", "--completeness-pct", "--drift-pct")
-    _tail_leaves(group, "sensor", "sensor_id", as_of=True)
+    _dated_register_group(
+        subparsers,
+        group_name="sensor",
+        prefix="sensor",
+        id_name="sensor_id",
+        choice_flag="--type",
+        choice_values=sensors.SENSOR_TYPES,
+        add_floats=("--sampling-hz",),
+        add_ints=("--calibration-interval-months",),
+        reading_floats=("--battery-pct", "--completeness-pct", "--drift-pct"),
+        cost_flag="--last-calibrated-on",
+        programme=False,
+    )
 
 
-forward_register_add("sensor_add", sensors.register_sensor, sensor_type="type")
-forward_register_reading("sensor_reading", sensors.record_health)
-forward_register_tail(
+_forward_dated_register(
     "sensor",
     "sensor_id",
+    sensors.register_sensor,
+    sensors.record_health,
     sensors.list_sensors,
     sensors.sensor_assessment,
     sensors.sensor_attention,
     sensors.transition_sensor,
-    as_of=True,
+    sensor_type="type",
 )
 
 
