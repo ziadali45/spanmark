@@ -291,23 +291,34 @@ _forward_dated_register(
 
 
 def add_cathodic_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "cathodic")
-    add = _add_leaf(group, "cathodic_add", place="--zone")
-    _choice(add, "--type", cathodic.SYSTEM_TYPES, required=True)
-    _required_float(add, "--protected-area-m2", "--design-current-a")
-    _required_int(add, "--anode-life-years")
-    reading = _reading_leaf(group, "cathodic_reading", "system_id")
-    _required_float(reading, "--potential-mv", "--current-a")
-    _tail_leaves(group, "cathodic", "system_id", as_of=True, programme=True)
+    _dated_register_group(
+        subparsers,
+        group_name="cathodic",
+        prefix="cathodic",
+        id_name="system_id",
+        choice_flag="--type",
+        choice_values=cathodic.SYSTEM_TYPES,
+        add_floats=("--protected-area-m2", "--design-current-a"),
+        add_ints=("--anode-life-years",),
+        reading_floats=("--potential-mv", "--current-a"),
+        cost_flag=None,
+        place="--zone",
+    )
 
 
-forward_register_add("cathodic_add", cathodic.register_system, system_type="type")
-forward_register_reading("cathodic_reading", cathodic.record_potential)
-forward("cathodic_list", cathodic.list_systems, ".bridge_id")
-forward("cathodic_assess", cathodic.system_assessment, ".system_id", "as_of")
-forward("cathodic_attention", cathodic.cathodic_attention, "as_of")
-forward_programme("cathodic_programme", cathodic.anode_renewal_programme)
-forward("cathodic_status", cathodic.transition_system, "actor", "system_id", "status")
+_forward_dated_register(
+    "cathodic",
+    "system_id",
+    cathodic.register_system,
+    cathodic.record_potential,
+    cathodic.list_systems,
+    cathodic.system_assessment,
+    cathodic.cathodic_attention,
+    cathodic.transition_system,
+    cathodic.anode_renewal_programme,
+    cents={},
+    system_type="type",
+)
 
 
 def add_surfacing_commands(subparsers: Subparsers) -> None:
