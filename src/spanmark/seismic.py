@@ -106,8 +106,10 @@ def device_assessment(store: Store, device_id: int) -> dict[str, Any]:
 
 def seismic_attention(store: Store) -> dict[str, Any]:
     """Devices at or beyond most of their design capacity, worst first."""
-    rows = store.fetch_all(_LATEST_MOVEMENT_SQL, (None, None))
-    assessed = [_assess(row) for row in rows]
-    urgent = [row for row in assessed if row["state"] in ("over_capacity", "high_utilisation")]
-    urgent.sort(key=lambda row: (-float(row["utilisation"]), int(row["device_id"])))
-    return registers.attention_summary("devices_checked", assessed, urgent)
+    return registers.assessed_attention(
+        store.fetch_all(_LATEST_MOVEMENT_SQL, (None, None)),
+        assess=_assess,
+        checked_key="devices_checked",
+        healthy_states=("within_gap", "engaged", "no_reading"),
+        sort_key=lambda row: (-float(row["utilisation"]), int(row["device_id"])),
+    )

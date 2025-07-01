@@ -153,11 +153,13 @@ def point_assessment(store: Store, point_id: int) -> dict[str, Any]:
 
 def settlement_attention(store: Store) -> dict[str, Any]:
     """Points moving beyond their limits, largest settlement first."""
-    rows = store.fetch_all(_LATEST_LEVELLING_SQL, (None, None))
-    assessed = [_assess(row) for row in rows]
-    urgent = [row for row in assessed if row["state"] not in ("stable", "no_reading")]
-    urgent.sort(key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])))
-    return registers.attention_summary("points_checked", assessed, urgent)
+    return registers.assessed_attention(
+        store.fetch_all(_LATEST_LEVELLING_SQL, (None, None)),
+        assess=_assess,
+        checked_key="points_checked",
+        healthy_states=("stable", "no_reading"),
+        sort_key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])),
+    )
 
 
 def angular_distortion(

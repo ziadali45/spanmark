@@ -171,11 +171,13 @@ def tendon_assessment(store: Store, tendon_id: int) -> dict[str, Any]:
 
 def tendon_attention(store: Store) -> dict[str, Any]:
     """Tendons not holding their design force, worst stress first."""
-    rows = store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None))
-    assessed = [_assess(row) for row in rows]
-    urgent = [row for row in assessed if row["state"] not in ("holding", "no_reading")]
-    urgent.sort(key=lambda row: (-float(row["stress_ratio"] or 0.0), int(row["tendon_id"])))
-    return registers.attention_summary("tendons_checked", assessed, urgent)
+    return registers.assessed_attention(
+        store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None)),
+        assess=_assess,
+        checked_key="tendons_checked",
+        healthy_states=("holding", "no_reading"),
+        sort_key=lambda row: (-float(row["stress_ratio"] or 0.0), int(row["tendon_id"])),
+    )
 
 
 def jacking_elongation_mm(
