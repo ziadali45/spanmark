@@ -35,6 +35,7 @@ from spanmark.cli import (
     forward_register_reading,
     forward_register_tail,
 )
+from spanmark.cli_registers import _dated_register_group, _forward_dated_register
 
 
 def add_barrier_commands(subparsers: Subparsers) -> None:
@@ -103,48 +104,62 @@ forward_register_tail(
 
 
 def add_fatigue_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "fatigue")
-    add = _add_leaf(group, "fatigue_add")
-    _choice(add, "--category", tuple(fatigue.DETAIL_CATEGORIES), required=True)
-    _required_float(add, "--stress-range-mpa", "--critical-crack-mm")
-    _required_int(add, "--cycles-per-year")
-    reading = _reading_leaf(group, "fatigue_reading", "detail_id")
-    _required_float(reading, "--crack-length-mm")
-    _tail_leaves(group, "fatigue", "detail_id", as_of=True)
+    _dated_register_group(
+        subparsers,
+        group_name="fatigue",
+        prefix="fatigue",
+        id_name="detail_id",
+        choice_flag="--category",
+        choice_values=tuple(fatigue.DETAIL_CATEGORIES),
+        add_floats=("--stress-range-mpa", "--critical-crack-mm"),
+        add_ints=("--cycles-per-year",),
+        reading_floats=("--crack-length-mm",),
+        cost_flag=None,
+        programme=False,
+    )
 
 
-forward_register_add("fatigue_add", fatigue.register_detail, detail_category="category")
-forward_register_reading("fatigue_reading", fatigue.record_crack)
-forward_register_tail(
+_forward_dated_register(
     "fatigue",
     "detail_id",
+    fatigue.register_detail,
+    fatigue.record_crack,
     fatigue.list_details,
     fatigue.detail_assessment,
     fatigue.fatigue_attention,
     fatigue.transition_detail,
-    as_of=True,
+    detail_category="category",
 )
 
 
 def add_seismic_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "seismic")
-    add = _add_leaf(group, "seismic_add")
-    _choice(add, "--type", seismic.DEVICE_TYPES, required=True)
-    _required_float(add, "--design-displacement-mm", "--force-capacity-kn", "--gap-mm")
-    reading = _reading_leaf(group, "seismic_reading", "device_id")
-    _required_float(reading, "--displacement-mm", "--force-kn")
-    _tail_leaves(group, "seismic", "device_id")
+    _dated_register_group(
+        subparsers,
+        group_name="seismic",
+        prefix="seismic",
+        id_name="device_id",
+        choice_flag="--type",
+        choice_values=seismic.DEVICE_TYPES,
+        add_floats=("--design-displacement-mm", "--force-capacity-kn", "--gap-mm"),
+        add_ints=(),
+        reading_floats=("--displacement-mm", "--force-kn"),
+        cost_flag=None,
+        as_of=False,
+        programme=False,
+    )
 
 
-forward_register_add("seismic_add", seismic.register_device, device_type="type")
-forward_register_reading("seismic_reading", seismic.record_movement)
-forward_register_tail(
+_forward_dated_register(
     "seismic",
     "device_id",
+    seismic.register_device,
+    seismic.record_movement,
     seismic.list_devices,
     seismic.device_assessment,
     seismic.seismic_attention,
     seismic.transition_device,
+    as_of=False,
+    device_type="type",
 )
 
 
