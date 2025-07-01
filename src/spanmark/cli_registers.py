@@ -261,21 +261,33 @@ forward("component_health", components.register_health_summary, "as_of")
 
 
 def add_drainage_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "drainage")
-    add = _add_leaf(group, "drainage_add")
-    _choice(add, "--kind", drainage.DRAINAGE_KINDS, required=True)
-    _required_float(add, "--catchment-m2", "--runoff-coefficient", "--capacity-l-s")
-    reading = _reading_leaf(group, "drainage_reading", "drainage_id")
-    _required_float(reading, "--blockage-pct")
-    _tail_leaves(group, "drainage", "drainage_id")
+    _dated_register_group(
+        subparsers,
+        group_name="drainage",
+        prefix="drainage",
+        id_name="drainage_id",
+        choice_flag="--kind",
+        choice_values=drainage.DRAINAGE_KINDS,
+        add_floats=("--catchment-m2", "--runoff-coefficient", "--capacity-l-s"),
+        add_ints=(),
+        reading_floats=("--blockage-pct",),
+        cost_flag=None,
+        as_of=False,
+        programme=False,
+    )
 
 
-forward_register_add("drainage_add", drainage.register_drainage)
-forward_register_reading("drainage_reading", drainage.record_blockage)
-forward("drainage_list", drainage.list_drainage, ".bridge_id")
-forward("drainage_assess", drainage.drainage_assessment, ".drainage_id")
-forward("drainage_attention", drainage.drainage_attention)
-forward("drainage_status", drainage.transition_drainage, "actor", "drainage_id", "status")
+_forward_dated_register(
+    "drainage",
+    "drainage_id",
+    drainage.register_drainage,
+    drainage.record_blockage,
+    drainage.list_drainage,
+    drainage.drainage_assessment,
+    drainage.drainage_attention,
+    drainage.transition_drainage,
+    as_of=False,
+)
 
 
 def add_cathodic_commands(subparsers: Subparsers) -> None:
