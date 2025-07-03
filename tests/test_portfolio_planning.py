@@ -88,3 +88,40 @@ def test_due_digest_empty_network(store: Store) -> None:
     assert digest["overdue_inspections"] == []
     with pytest.raises(ValidationError):
         planning.due_digest(store, as_of="2026-03-01", horizon_days=9999)
+
+
+def test_replacement_wave_groups_cohorts_by_decade(store: Store) -> None:
+    make_bridge(store)  # 1985, 120 m x 11 m, 2 lanes: ends 2085
+    _second_bridge(store)  # 1930, 40 m x 7 m, 1 lane: ends 2030
+    bridges.create_bridge(
+        store,
+        actor=ACTOR,
+        code="BR-003",
+        name="Mid Century",
+        route="R9",
+        crossing="Mill Stream",
+        year_built=1955,
+        length_m=60.0,
+        width_m=9.0,
+        lanes=2,
+        owner="County",
+    )
+    wave = portfolio.replacement_wave(store, as_of="2026-01-01", horizon_years=30)
+    assert wave["already_past_planning_life"]["bridges"] == 0
+    assert wave["beyond_horizon"] == 1
+    assert wave["wave"] == [
+        {"decade": 2030, "bridges": 1, "deck_area_m2": 280.0, "lane_km": 0.04},
+        {"decade": 2050, "bridges": 1, "deck_area_m2": 540.0, "lane_km": 0.12},
+    ]
+    assert wave["peak_decade"] == 2050
+    with pytest.raises(ValidationError):
+        portfolio.replacement_wave(store, as_of="2026-01-01", horizon_years=0)
+
+
+def test_deck_area_by_status(store: Store) -> None:
+    make_bridge(store)
+    rows = portfolio.deck_area_by_status(store)
+    assert len(rows) == 1
+    assert rows[0]["bridges"] == 1
+    assert rows[0]["deck_area_m2"] == 1320.0
+    assert rows[0]["lane_km"] == 0.24
