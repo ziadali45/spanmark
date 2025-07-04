@@ -83,3 +83,55 @@ def test_closure_impact_uses_traffic(store: Store) -> None:
     impact = analytics.closure_impact(store, closure["id"])
     assert impact["days"] == 3
     assert impact["vehicle_days_affected"] == 15000
+
+
+def test_inspection_latency_median_and_share(store: Store) -> None:
+    bridge = make_bridge(store)
+    for due, completed in (("2024-01-10", "2024-01-10"), ("2024-06-10", "2024-07-10")):
+        inspection = inspections.schedule_inspection(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            kind="routine",
+            inspector="ivy",
+            scheduled_on=due,
+            due_on=due,
+        )
+        inspections.complete_inspection(
+            store,
+            actor=ACTOR,
+            inspection_id=inspection["id"],
+            completed_on=completed,
+            condition=7,
+        )
+    result = analytics.inspection_latency(store)
+    assert result["completed"] == 2
+    assert result["on_time_share"] == 0.5
+    routine = result["by_kind"][0]
+    assert routine["median_late_days"] == 15.0
+    assert routine["worst_late_days"] == 30
+
+
+def test_defect_severity_mix_shares(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    for severity in (4, 2, 2):
+        defects.report_defect(
+            store,
+            actor=ACTOR,
+            element_id=element["id"],
+            category="crack",
+            severity=severity,
+            discovered_on="2025-01-01",
+            description="Crack",
+        )
+    result = analytics.defect_severity_mix(store)
+    assert result["open_defects"] == 3
+    assert result["severe_share"] == 0.3333
+    assert result["bands"][0]["severity"] == 4
+
+
+def test_cycle_time_empty(store: Store) -> None:
+    result = analytics.work_order_cycle_time(store)
+    assert result["completed"] == 0
+    assert result["by_priority"] == []
