@@ -301,6 +301,9 @@ def add_analytics_commands(subparsers: Subparsers) -> None:
     _required(ageing, "--as-of")
     impact = _leaf(group, "closure-impact", "analytics_closure_impact")
     _ids(impact, "closure_id")
+    _leaf(group, "latency", "analytics_latency")
+    _leaf(group, "severity", "analytics_severity")
+    _leaf(group, "cycle-time", "analytics_cycle_time")
 
 
 forward("analytics_recurrence", analytics.defect_recurrence)
@@ -308,6 +311,9 @@ forward("analytics_estimates", analytics.estimate_accuracy)
 forward("analytics_trend", analytics.condition_trend, ".bridge_id")
 forward("analytics_ageing", analytics.defect_ageing, "as_of")
 forward("analytics_closure_impact", analytics.closure_impact, ".closure_id")
+forward("analytics_latency", analytics.inspection_latency)
+forward("analytics_severity", analytics.defect_severity_mix)
+forward("analytics_cycle_time", analytics.work_order_cycle_time)
 
 
 def add_demo_commands(subparsers: Subparsers) -> None:
