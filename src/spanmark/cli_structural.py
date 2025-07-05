@@ -164,32 +164,39 @@ _forward_dated_register(
 
 
 def add_tendon_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "tendon")
-    add = _add_leaf(group, "tendon_add", dated="--grouted-on")
-    _choice(add, "--duct-type", tendons.DUCT_TYPES, required=True)
-    _required_int(add, "--strand-count")
-    _required_float(
-        add,
-        "--strand-area-mm2",
-        "--ultimate-strength-mpa",
-        "--jacking-force-kn",
-        "--length-m",
+    _dated_register_group(
+        subparsers,
+        group_name="tendon",
+        prefix="tendon",
+        id_name="tendon_id",
+        choice_flag="--duct-type",
+        choice_values=tendons.DUCT_TYPES,
+        add_floats=(
+            "--strand-area-mm2",
+            "--ultimate-strength-mpa",
+            "--jacking-force-kn",
+            "--length-m",
+        ),
+        add_ints=("--strand-count",),
+        reading_floats=("--lift-off-force-kn", "--grout-void-pct"),
+        reading_ints=("--broken-strands",),
+        cost_flag=None,
+        dated="--grouted-on",
+        as_of=False,
+        programme=False,
     )
-    reading = _reading_leaf(group, "tendon_reading", "tendon_id")
-    _required_float(reading, "--lift-off-force-kn", "--grout-void-pct")
-    _required_int(reading, "--broken-strands")
-    _tail_leaves(group, "tendon", "tendon_id")
 
 
-forward_register_add("tendon_add", tendons.register_tendon)
-forward_register_reading("tendon_reading", tendons.record_lift_off)
-forward_register_tail(
+_forward_dated_register(
     "tendon",
     "tendon_id",
+    tendons.register_tendon,
+    tendons.record_lift_off,
     tendons.list_tendons,
     tendons.tendon_assessment,
     tendons.tendon_attention,
     tendons.transition_tendon,
+    as_of=False,
 )
 
 
