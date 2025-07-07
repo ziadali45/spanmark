@@ -10,11 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import (
-    first_failure_state,
-    require_positive,
-    state_result,
-)
+from spanmark.validation import first_failure_state, require_positive, state_result
 
 WATER_DENSITY_KN_M3 = 9.81
 # Safety factor against flotation below which anchors or

@@ -12,11 +12,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import (
-    require_choice,
-    require_int_range,
-    require_positive,
-)
+from spanmark.validation import require_choice, require_int_range, require_positive
 
 STRUCTURE_TYPES = ("beam", "truss", "arch", "cable_stayed", "suspension", "slab", "culvert")
 MATERIALS = ("steel", "concrete", "prestressed_concrete", "timber", "masonry", "composite")

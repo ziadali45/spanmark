@@ -10,11 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import (
-    first_failure_state,
-    require_positive,
-    state_result,
-)
+from spanmark.validation import first_failure_state, require_positive, state_result
 
 WATER_DENSITY_KG_M3 = 1_000.0
 SEDIMENT_DENSITY_KG_M3 = 2_650.0

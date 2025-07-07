@@ -14,11 +14,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import (
-    first_failure_state,
-    require_finite_range,
-    state_result,
-)
+from spanmark.validation import first_failure_state, require_finite_range, state_result
 
 # Wet friction coefficient of clean textured decking.
 CLEAN_FRICTION = 0.65
