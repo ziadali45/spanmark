@@ -11,11 +11,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import (
-    require_concrete_strength_mpa,
-    require_positive,
-    utilisation_state,
-)
+from spanmark.validation import require_concrete_strength_mpa, require_positive, utilisation_state
 
 # Punching shear strength as a share of sqrt(concrete
 # strength), screening form.

@@ -12,11 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import (
-    first_failure_state,
-    require_deck_area_m2,
-    require_finite_range,
-)
+from spanmark.validation import first_failure_state, require_deck_area_m2, require_finite_range
 
 # Hollow share beyond which patching chases its own tail:
 # every breakout undermines the next patch edge.
