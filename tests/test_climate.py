@@ -1,0 +1,61 @@
+"""Climate exposure: flood, heat, and freeze-thaw shifts."""
+
+from __future__ import annotations
+
+import pytest
+
+from spanmark.climate import (
+    flood_frequency_shift,
+    freeze_thaw_exposure,
+    heat_expansion_margin,
+)
+from spanmark.errors import ValidationError
+
+
+def test_flood_return_compresses() -> None:
+    result = flood_frequency_shift(
+        historic_return_years=100.0,
+        rainfall_intensity_shift_pct=20.0,
+        design_life_years=75.0,
+        freeboard_m=1.0,
+        stage_rise_per_pct_m=0.02,
+    )
+    assert result["effective_return_years"] == 69.4
+    assert result["encounter_probability"] == 0.6631
+    assert result["remaining_freeboard_m"] == 0.6
+    assert result["state"] == "flood_likely_in_life"
+
+
+def test_heat_movement_margin() -> None:
+    result = heat_expansion_margin(
+        span_length_m=120.0,
+        historic_max_deck_c=45.0,
+        warming_delta_c=4.0,
+        joint_capacity_mm=80.0,
+        restraint_share=0.3,
+    )
+    assert result["extra_movement_mm"] == 5.76
+    assert result["future_max_deck_c"] == 49.0
+    assert result["state"] == "acceptable"
+
+
+def test_freeze_thaw_field_life() -> None:
+    result = freeze_thaw_exposure(
+        historic_cycles_per_year=40.0,
+        cycle_shift_pct=25.0,
+        deicing_salt_kg_m2_year=2.0,
+        scaling_resistance_cycles=3_000.0,
+    )
+    assert result["future_cycles_per_year"] == 50.0
+    assert result["field_life_years"] == 40.1
+
+
+def test_extreme_shift_rejected() -> None:
+    with pytest.raises(ValidationError):
+        flood_frequency_shift(
+            historic_return_years=100.0,
+            rainfall_intensity_shift_pct=150.0,
+            design_life_years=75.0,
+            freeboard_m=1.0,
+            stage_rise_per_pct_m=0.02,
+        )
