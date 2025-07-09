@@ -201,29 +201,37 @@ _forward_dated_register(
 
 
 def add_settlement_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "settlement")
-    add = _add_leaf(group, "settlement_add", place="--support")
-    _choice(add, "--support-type", settlement.SUPPORT_TYPES, required=True)
-    _required_float(
-        add,
-        "--baseline-elevation-m",
-        "--allowable-settlement-mm",
-        "--span-to-adjacent-m",
+    _dated_register_group(
+        subparsers,
+        group_name="settlement",
+        prefix="settlement",
+        id_name="point_id",
+        choice_flag="--support-type",
+        choice_values=settlement.SUPPORT_TYPES,
+        add_floats=(
+            "--baseline-elevation-m",
+            "--allowable-settlement-mm",
+            "--span-to-adjacent-m",
+        ),
+        add_ints=(),
+        reading_floats=("--elevation-m", "--tilt-mm-per-m"),
+        cost_flag=None,
+        place="--support",
+        as_of=False,
+        programme=False,
     )
-    reading = _reading_leaf(group, "settlement_reading", "point_id")
-    _required_float(reading, "--elevation-m", "--tilt-mm-per-m")
-    _tail_leaves(group, "settlement", "point_id")
 
 
-forward_register_add("settlement_add", settlement.register_point)
-forward_register_reading("settlement_reading", settlement.record_levelling)
-forward_register_tail(
+_forward_dated_register(
     "settlement",
     "point_id",
+    settlement.register_point,
+    settlement.record_levelling,
     settlement.list_points,
     settlement.point_assessment,
     settlement.settlement_attention,
     settlement.transition_point,
+    as_of=False,
 )
 
 
