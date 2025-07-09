@@ -236,56 +236,72 @@ _forward_dated_register(
 
 
 def add_fender_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "fender")
-    add = _add_leaf(group, "fender_add")
-    _choice(add, "--type", fenders.FENDER_TYPES, required=True)
-    _required_float(
-        add,
-        "--rated-energy-kj",
-        "--rated-reaction-kn",
-        "--rated-deflection-mm",
-        "--design-vessel-tonnes",
+    _dated_register_group(
+        subparsers,
+        group_name="fender",
+        prefix="fender",
+        id_name="fender_id",
+        choice_flag="--type",
+        choice_values=fenders.FENDER_TYPES,
+        add_floats=(
+            "--rated-energy-kj",
+            "--rated-reaction-kn",
+            "--rated-deflection-mm",
+            "--design-vessel-tonnes",
+        ),
+        add_ints=(),
+        reading_floats=("--deflection-mm", "--permanent-set-mm", "--panel-damage-pct"),
+        cost_flag=None,
+        as_of=False,
+        programme=False,
     )
-    reading = _reading_leaf(group, "fender_reading", "fender_id")
-    _required_float(reading, "--deflection-mm", "--permanent-set-mm", "--panel-damage-pct")
-    _tail_leaves(group, "fender", "fender_id")
 
 
-forward_register_add("fender_add", fenders.register_fender, fender_type="type")
-forward_register_reading("fender_reading", fenders.record_deflection)
-forward_register_tail(
+_forward_dated_register(
     "fender",
     "fender_id",
+    fenders.register_fender,
+    fenders.record_deflection,
     fenders.list_fenders,
     fenders.fender_assessment,
     fenders.fender_attention,
     fenders.transition_fender,
+    as_of=False,
+    fender_type="type",
 )
 
 
 def add_anchor_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "anchor")
-    add = _add_leaf(group, "anchor_add")
-    _choice(add, "--type", anchors.ANCHOR_TYPES, required=True)
-    _required_float(
-        add,
-        "--design-load-kn",
-        "--lock-off-load-kn",
-        "--free-length-m",
-        "--bonded-length-m",
+    _dated_register_group(
+        subparsers,
+        group_name="anchor",
+        prefix="anchor",
+        id_name="anchor_id",
+        choice_flag="--type",
+        choice_values=anchors.ANCHOR_TYPES,
+        add_floats=(
+            "--design-load-kn",
+            "--lock-off-load-kn",
+            "--free-length-m",
+            "--bonded-length-m",
+        ),
+        add_ints=(),
+        reading_floats=("--lift-off-load-kn", "--head-displacement-mm", "--corrosion-pct"),
+        cost_flag=None,
+        as_of=False,
+        programme=False,
     )
-    reading = _reading_leaf(group, "anchor_reading", "anchor_id")
-    _required_float(reading, "--lift-off-load-kn", "--head-displacement-mm", "--corrosion-pct")
-    _tail_leaves(group, "anchor", "anchor_id")
 
 
-forward_register_add("anchor_add", anchors.register_anchor, anchor_type="type")
-forward_register_reading("anchor_reading", anchors.record_lift_off)
-forward_register_tail(
+_forward_dated_register(
     "anchor",
     "anchor_id",
+    anchors.register_anchor,
+    anchors.record_lift_off,
     anchors.list_anchors,
     anchors.anchor_assessment,
     anchors.anchor_attention,
     anchors.transition_anchor,
+    as_of=False,
+    anchor_type="type",
 )
