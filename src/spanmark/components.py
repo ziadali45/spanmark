@@ -225,85 +225,29 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     folded into one table keyed by register, keeping the older
     bearings/coatings count names existing readers use.
     """
-    # Register and programme due-count key; the combined answer
-    # names it after the register, except bearings/coatings keep
-    # their established count names.
-    programmes = (
-        (
-            "bearings",
-            "bearings_due",
-            bearings.replacement_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "coatings",
-            "zones_due",
-            coatings.recoat_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "surfacing",
-            "layers_due",
-            surfacing.resurfacing_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "lighting",
-            "units_due",
-            lighting.relamp_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "dehumidification",
-            "systems_due",
-            dehumidification.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "cathodic",
-            "systems_due",
-            cathodic.anode_renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "access",
-            "units_due",
-            access.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "machinery",
-            "units_due",
-            machinery.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "navmarks",
-            "marks_due",
-            navmarks.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "tide",
-            "gauges_due",
-            tide_gauges.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "pumps",
-            "pumps_due",
-            pumps.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "generators",
-            "generators_due",
-            generators.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "wim",
-            "stations_due",
-            wim.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "signals",
-            "signals_due",
-            signals.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "barrier_machines",
-            "machines_due",
-            barrier_machines.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
+    # Register, programme due-count key, and programme function;
+    # the combined answer names the count after the register,
+    # except bearings/coatings keep their established names.
+    programme_functions = (
+        ("bearings", "bearings_due", bearings.replacement_programme),
+        ("coatings", "zones_due", coatings.recoat_programme),
+        ("surfacing", "layers_due", surfacing.resurfacing_programme),
+        ("lighting", "units_due", lighting.relamp_programme),
+        ("dehumidification", "systems_due", dehumidification.renewal_programme),
+        ("cathodic", "systems_due", cathodic.anode_renewal_programme),
+        ("access", "units_due", access.renewal_programme),
+        ("machinery", "units_due", machinery.renewal_programme),
+        ("navmarks", "marks_due", navmarks.renewal_programme),
+        ("tide", "gauges_due", tide_gauges.renewal_programme),
+        ("pumps", "pumps_due", pumps.renewal_programme),
+        ("generators", "generators_due", generators.renewal_programme),
+        ("wim", "stations_due", wim.renewal_programme),
+        ("signals", "signals_due", signals.renewal_programme),
+        ("barrier_machines", "machines_due", barrier_machines.renewal_programme),
+    )
+    programmes = tuple(
+        (name, due_key, programme(store, as_of=as_of, horizon_years=horizon_years))
+        for name, due_key, programme in programme_functions
     )
     years = sorted(
         {year for _n, _d, programme in programmes for year in programme["by_year_cents"]}
