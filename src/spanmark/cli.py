@@ -109,31 +109,6 @@ def forward_register_reading(name: str, function: Callable[..., Any]) -> None:
     forward(name, function, *_signature_fields(function, set()))
 
 
-def forward_register_tail(
-    prefix: str,
-    id_name: str,
-    list_function: Callable[..., Any],
-    assess_function: Callable[..., Any],
-    attention_function: Callable[..., Any],
-    transition_function: Callable[..., Any],
-    *,
-    as_of: bool = False,
-) -> None:
-    """Forward the list/assess/attention/status tail of a register.
-
-    Every component register ends with the same four commands over
-    its own functions; only the command prefix and the component
-    id name differ, so groups state those once. Registers whose
-    assessment is dated pass ``as_of`` so both dated commands
-    receive the same day the parser collected.
-    """
-    dated = ("as_of",) if as_of else ()
-    forward(f"{prefix}_list", list_function, ".bridge_id")
-    forward(f"{prefix}_assess", assess_function, f".{id_name}", *dated)
-    forward(f"{prefix}_attention", attention_function, *dated)
-    forward(f"{prefix}_status", transition_function, "actor", id_name, "status")
-
-
 def forward_programme(name: str, function: Callable[..., Any]) -> None:
     """Forward a dated renewal programme: as-of day and horizon."""
     forward(name, function, "as_of", "horizon_years")

@@ -25,15 +25,11 @@ from spanmark.cli import (
     _group,
     _ids,
     _leaf,
-    _reading_leaf,
     _required,
     _required_float,
-    _required_int,
     _tail_leaves,
     forward,
     forward_register_add,
-    forward_register_reading,
-    forward_register_tail,
 )
 from spanmark.cli_registers import _dated_register_group, _forward_dated_register
 
@@ -66,41 +62,45 @@ forward(
     "reported_by",
 )
 forward("barrier_repair", barriers.repair_impact, "actor", "impact_id", "repaired_on")
-forward_register_tail(
-    "barrier",
-    "barrier_id",
-    barriers.list_barriers,
-    barriers.barrier_assessment,
-    barriers.barrier_attention,
-    barriers.transition_barrier,
-)
+forward("barrier_list", barriers.list_barriers, ".bridge_id")
+forward("barrier_assess", barriers.barrier_assessment, ".barrier_id")
+forward("barrier_attention", barriers.barrier_attention)
+forward("barrier_status", barriers.transition_barrier, "actor", "barrier_id", "status")
 
 
 def add_cable_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "cable")
-    add = _add_leaf(group, "cable_add", place="--anchor-location")
-    _choice(add, "--plane", cables.CABLE_PLANES, required=True)
-    _required_int(add, "--strand-count")
-    _required_float(add, "--design-tension-kn")
-    reading = _reading_leaf(group, "cable_reading", "cable_id")
-    _required_float(reading, "--tension-kn")
-    _required_int(reading, "--broken-wires")
-    _tail_leaves(group, "cable", "cable_id")
+    group = _dated_register_group(
+        subparsers,
+        group_name="cable",
+        prefix="cable",
+        id_name="cable_id",
+        choice_flag="--plane",
+        choice_values=cables.CABLE_PLANES,
+        add_floats=("--design-tension-kn",),
+        add_ints=("--strand-count",),
+        reading_floats=("--tension-kn",),
+        reading_ints=("--broken-wires",),
+        cost_flag=None,
+        place="--anchor-location",
+        as_of=False,
+        programme=False,
+    )
     fan = _leaf(group, "fan", "cable_fan")
     _ids(fan, "bridge_id")
 
 
-forward_register_add("cable_add", cables.register_cable)
-forward_register_reading("cable_reading", cables.record_tension)
-forward("cable_fan", cables.fan_summary, ".bridge_id")
-forward_register_tail(
+_forward_dated_register(
     "cable",
     "cable_id",
+    cables.register_cable,
+    cables.record_tension,
     cables.list_cables,
     cables.cable_assessment,
     cables.cable_attention,
     cables.transition_cable,
+    as_of=False,
 )
+forward("cable_fan", cables.fan_summary, ".bridge_id")
 
 
 def add_fatigue_commands(subparsers: Subparsers) -> None:
