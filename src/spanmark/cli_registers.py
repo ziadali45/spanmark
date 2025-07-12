@@ -186,16 +186,15 @@ def _forward_dated_register(
 
 
 def add_joint_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="joint",
-        prefix="joint",
-        id_name="joint_id",
-        choice_flag="--type",
-        choice_values=joints.JOINT_TYPES,
-        add_floats=("--capacity-mm",),
-        add_ints=(),
-        reading_floats=("--gap-mm", "--temperature-c"),
+        "joint",
+        "joint_id",
+        "--type",
+        joints.JOINT_TYPES,
+        ("--capacity-mm",),
+        (),
+        ("--gap-mm", "--temperature-c"),
         cost_flag=None,
         statuses=joints.JOINT_STATUSES,
         programme=False,
@@ -217,16 +216,15 @@ _forward_dated_register(
 
 
 def add_bearing_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="bearing",
-        prefix="bearing",
-        id_name="bearing_id",
-        choice_flag="--type",
-        choice_values=bearings.BEARING_TYPES,
-        add_floats=("--vertical-capacity-kn",),
-        add_ints=("--design-life-years",),
-        reading_floats=("--offset-mm", "--rotation-mrad"),
+        "bearing",
+        "bearing_id",
+        "--type",
+        bearings.BEARING_TYPES,
+        ("--vertical-capacity-kn",),
+        ("--design-life-years",),
+        ("--offset-mm", "--rotation-mrad"),
         cost_flag=None,
         attention=False,
     )
@@ -248,16 +246,15 @@ _forward_dated_register(
 
 
 def add_coating_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="coating",
-        prefix="coating",
-        id_name="coating_id",
-        choice_flag="--system",
-        choice_values=coatings.COATING_SYSTEMS,
-        add_floats=("--area-m2",),
-        add_ints=("--expected-life-years", "--dry-film-um"),
-        reading_floats=("--breakdown-pct",),
+        "coating",
+        "coating_id",
+        "--system",
+        coatings.COATING_SYSTEMS,
+        ("--area-m2",),
+        ("--expected-life-years", "--dry-film-um"),
+        ("--breakdown-pct",),
         cost_flag=None,
         place="--zone",
         dated="--applied-on",
@@ -307,16 +304,15 @@ forward("component_health", components.register_health_summary, "as_of")
 
 
 def add_drainage_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="drainage",
-        prefix="drainage",
-        id_name="drainage_id",
-        choice_flag="--kind",
-        choice_values=drainage.DRAINAGE_KINDS,
-        add_floats=("--catchment-m2", "--runoff-coefficient", "--capacity-l-s"),
-        add_ints=(),
-        reading_floats=("--blockage-pct",),
+        "drainage",
+        "drainage_id",
+        "--kind",
+        drainage.DRAINAGE_KINDS,
+        ("--catchment-m2", "--runoff-coefficient", "--capacity-l-s"),
+        (),
+        ("--blockage-pct",),
         cost_flag=None,
         as_of=False,
         programme=False,
@@ -337,16 +333,15 @@ _forward_dated_register(
 
 
 def add_cathodic_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="cathodic",
-        prefix="cathodic",
-        id_name="system_id",
-        choice_flag="--type",
-        choice_values=cathodic.SYSTEM_TYPES,
-        add_floats=("--protected-area-m2", "--design-current-a"),
-        add_ints=("--anode-life-years",),
-        reading_floats=("--potential-mv", "--current-a"),
+        "cathodic",
+        "system_id",
+        "--type",
+        cathodic.SYSTEM_TYPES,
+        ("--protected-area-m2", "--design-current-a"),
+        ("--anode-life-years",),
+        ("--potential-mv", "--current-a"),
         cost_flag=None,
         place="--zone",
     )
@@ -368,16 +363,15 @@ _forward_dated_register(
 
 
 def add_surfacing_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="surfacing",
-        prefix="surfacing",
-        id_name="layer_id",
-        choice_flag="--type",
-        choice_values=surfacing.SURFACE_TYPES,
-        add_floats=("--area-m2", "--thickness-mm", "--required-skid"),
-        add_ints=("--design-life-years",),
-        reading_floats=("--skid-resistance", "--rut-depth-mm", "--delamination-pct"),
+        "surfacing",
+        "layer_id",
+        "--type",
+        surfacing.SURFACE_TYPES,
+        ("--area-m2", "--thickness-mm", "--required-skid"),
+        ("--design-life-years",),
+        ("--skid-resistance", "--rut-depth-mm", "--delamination-pct"),
         cost_flag=None,
         dated="--laid-on",
     )
@@ -399,16 +393,15 @@ _forward_dated_register(
 
 
 def add_sensor_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="sensor",
-        prefix="sensor",
-        id_name="sensor_id",
-        choice_flag="--type",
-        choice_values=sensors.SENSOR_TYPES,
-        add_floats=("--sampling-hz",),
-        add_ints=("--calibration-interval-months",),
-        reading_floats=("--battery-pct", "--completeness-pct", "--drift-pct"),
+        "sensor",
+        "sensor_id",
+        "--type",
+        sensors.SENSOR_TYPES,
+        ("--sampling-hz",),
+        ("--calibration-interval-months",),
+        ("--battery-pct", "--completeness-pct", "--drift-pct"),
         cost_flag="--last-calibrated-on",
         programme=False,
     )
@@ -428,16 +421,15 @@ _forward_dated_register(
 
 
 def add_lighting_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="lighting",
-        prefix="lighting",
-        id_name="unit_id",
-        choice_flag="--type",
-        choice_values=lighting.LAMP_TYPES,
-        add_floats=("--column-height-m", "--required-lux"),
-        add_ints=("--wattage-w", "--design-life-years"),
-        reading_floats=("--average-lux", "--minimum-lux"),
+        "lighting",
+        "unit_id",
+        "--type",
+        lighting.LAMP_TYPES,
+        ("--column-height-m", "--required-lux"),
+        ("--wattage-w", "--design-life-years"),
+        ("--average-lux", "--minimum-lux"),
         reading_ints=("--outages",),
         cost_flag="--relamp-cost",
     )
