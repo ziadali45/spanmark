@@ -147,6 +147,7 @@ from spanmark import (
     sinkhole,
     slab,
     snow,
+    spalling,
     spectrum,
     stay_vibration,
     stud_fatigue,
@@ -420,6 +421,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("carbonation", carbonation.carbonation_assessment),
     ("guano", birds.guano_assessment),
     ("delamination", delamination.delamination_assessment),
+    ("spalling", spalling.spalling_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
