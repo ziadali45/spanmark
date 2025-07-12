@@ -31,7 +31,7 @@ from spanmark.cli import (
     forward,
     forward_register_add,
 )
-from spanmark.cli_registers import _dated_register_group, _forward_dated_register
+from spanmark.cli_registers import _forward_dated_register, dated_group
 
 
 def add_barrier_commands(subparsers: Subparsers) -> None:
@@ -69,16 +69,15 @@ forward("barrier_status", barriers.transition_barrier, "actor", "barrier_id", "s
 
 
 def add_cable_commands(subparsers: Subparsers) -> None:
-    group = _dated_register_group(
+    group = dated_group(
         subparsers,
-        group_name="cable",
-        prefix="cable",
-        id_name="cable_id",
-        choice_flag="--plane",
-        choice_values=cables.CABLE_PLANES,
-        add_floats=("--design-tension-kn",),
-        add_ints=("--strand-count",),
-        reading_floats=("--tension-kn",),
+        "cable",
+        "cable_id",
+        "--plane",
+        cables.CABLE_PLANES,
+        ("--design-tension-kn",),
+        ("--strand-count",),
+        ("--tension-kn",),
         reading_ints=("--broken-wires",),
         cost_flag=None,
         place="--anchor-location",
@@ -104,16 +103,15 @@ forward("cable_fan", cables.fan_summary, ".bridge_id")
 
 
 def add_fatigue_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="fatigue",
-        prefix="fatigue",
-        id_name="detail_id",
-        choice_flag="--category",
-        choice_values=tuple(fatigue.DETAIL_CATEGORIES),
-        add_floats=("--stress-range-mpa", "--critical-crack-mm"),
-        add_ints=("--cycles-per-year",),
-        reading_floats=("--crack-length-mm",),
+        "fatigue",
+        "detail_id",
+        "--category",
+        tuple(fatigue.DETAIL_CATEGORIES),
+        ("--stress-range-mpa", "--critical-crack-mm"),
+        ("--cycles-per-year",),
+        ("--crack-length-mm",),
         cost_flag=None,
         programme=False,
     )
@@ -133,16 +131,15 @@ _forward_dated_register(
 
 
 def add_seismic_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="seismic",
-        prefix="seismic",
-        id_name="device_id",
-        choice_flag="--type",
-        choice_values=seismic.DEVICE_TYPES,
-        add_floats=("--design-displacement-mm", "--force-capacity-kn", "--gap-mm"),
-        add_ints=(),
-        reading_floats=("--displacement-mm", "--force-kn"),
+        "seismic",
+        "device_id",
+        "--type",
+        seismic.DEVICE_TYPES,
+        ("--design-displacement-mm", "--force-capacity-kn", "--gap-mm"),
+        (),
+        ("--displacement-mm", "--force-kn"),
         cost_flag=None,
         as_of=False,
         programme=False,
@@ -164,21 +161,15 @@ _forward_dated_register(
 
 
 def add_tendon_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="tendon",
-        prefix="tendon",
-        id_name="tendon_id",
-        choice_flag="--duct-type",
-        choice_values=tendons.DUCT_TYPES,
-        add_floats=(
-            "--strand-area-mm2",
-            "--ultimate-strength-mpa",
-            "--jacking-force-kn",
-            "--length-m",
-        ),
-        add_ints=("--strand-count",),
-        reading_floats=("--lift-off-force-kn", "--grout-void-pct"),
+        "tendon",
+        "tendon_id",
+        "--duct-type",
+        tendons.DUCT_TYPES,
+        ("--strand-area-mm2", "--ultimate-strength-mpa", "--jacking-force-kn", "--length-m"),
+        ("--strand-count",),
+        ("--lift-off-force-kn", "--grout-void-pct"),
         reading_ints=("--broken-strands",),
         cost_flag=None,
         dated="--grouted-on",
@@ -201,20 +192,15 @@ _forward_dated_register(
 
 
 def add_settlement_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="settlement",
-        prefix="settlement",
-        id_name="point_id",
-        choice_flag="--support-type",
-        choice_values=settlement.SUPPORT_TYPES,
-        add_floats=(
-            "--baseline-elevation-m",
-            "--allowable-settlement-mm",
-            "--span-to-adjacent-m",
-        ),
-        add_ints=(),
-        reading_floats=("--elevation-m", "--tilt-mm-per-m"),
+        "settlement",
+        "point_id",
+        "--support-type",
+        settlement.SUPPORT_TYPES,
+        ("--baseline-elevation-m", "--allowable-settlement-mm", "--span-to-adjacent-m"),
+        (),
+        ("--elevation-m", "--tilt-mm-per-m"),
         cost_flag=None,
         place="--support",
         as_of=False,
@@ -236,21 +222,20 @@ _forward_dated_register(
 
 
 def add_fender_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="fender",
-        prefix="fender",
-        id_name="fender_id",
-        choice_flag="--type",
-        choice_values=fenders.FENDER_TYPES,
-        add_floats=(
+        "fender",
+        "fender_id",
+        "--type",
+        fenders.FENDER_TYPES,
+        (
             "--rated-energy-kj",
             "--rated-reaction-kn",
             "--rated-deflection-mm",
             "--design-vessel-tonnes",
         ),
-        add_ints=(),
-        reading_floats=("--deflection-mm", "--permanent-set-mm", "--panel-damage-pct"),
+        (),
+        ("--deflection-mm", "--permanent-set-mm", "--panel-damage-pct"),
         cost_flag=None,
         as_of=False,
         programme=False,
@@ -272,21 +257,15 @@ _forward_dated_register(
 
 
 def add_anchor_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="anchor",
-        prefix="anchor",
-        id_name="anchor_id",
-        choice_flag="--type",
-        choice_values=anchors.ANCHOR_TYPES,
-        add_floats=(
-            "--design-load-kn",
-            "--lock-off-load-kn",
-            "--free-length-m",
-            "--bonded-length-m",
-        ),
-        add_ints=(),
-        reading_floats=("--lift-off-load-kn", "--head-displacement-mm", "--corrosion-pct"),
+        "anchor",
+        "anchor_id",
+        "--type",
+        anchors.ANCHOR_TYPES,
+        ("--design-load-kn", "--lock-off-load-kn", "--free-length-m", "--bonded-length-m"),
+        (),
+        ("--lift-off-load-kn", "--head-displacement-mm", "--corrosion-pct"),
         cost_flag=None,
         as_of=False,
         programme=False,
