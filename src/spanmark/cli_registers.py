@@ -110,6 +110,52 @@ def _dated_register_group(
     return group
 
 
+def dated_group(
+    subparsers: Subparsers,
+    name: str,
+    id_name: str,
+    choice_flag: str,
+    choice_values: tuple[str, ...],
+    add_floats: tuple[str, ...],
+    add_ints: tuple[str, ...],
+    reading_floats: tuple[str, ...],
+    *,
+    reading_ints: tuple[str, ...] = (),
+    cost_flag: str | None = "--renewal-cost",
+    place: str | None = "--location",
+    dated: str = "--installed-on",
+    statuses: tuple[str, ...] | None = None,
+    as_of: bool = True,
+    attention: bool = True,
+    programme: bool = True,
+) -> Subparsers:
+    """A dated register group whose name is also its prefix.
+
+    Most registers name their command group and command prefix
+    alike; stating the name once keeps each group definition to
+    the flags that actually differ between registers.
+    """
+    return _dated_register_group(
+        subparsers,
+        group_name=name,
+        prefix=name,
+        id_name=id_name,
+        choice_flag=choice_flag,
+        choice_values=choice_values,
+        add_floats=add_floats,
+        add_ints=add_ints,
+        reading_floats=reading_floats,
+        reading_ints=reading_ints,
+        cost_flag=cost_flag,
+        place=place,
+        dated=dated,
+        statuses=statuses,
+        as_of=as_of,
+        attention=attention,
+        programme=programme,
+    )
+
+
 def _forward_dated_register(
     prefix: str,
     id_name: str,
