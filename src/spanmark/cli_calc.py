@@ -65,6 +65,7 @@ from spanmark import (
     earth_pressure,
     earthing,
     earthworks,
+    efflorescence,
     elastomeric,
     erosion,
     expansion,
@@ -422,6 +423,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("guano", birds.guano_assessment),
     ("delamination", delamination.delamination_assessment),
     ("spalling", spalling.spalling_assessment),
+    ("efflorescence", efflorescence.efflorescence_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
