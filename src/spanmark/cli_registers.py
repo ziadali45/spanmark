@@ -451,16 +451,15 @@ _forward_dated_register(
 
 
 def add_dehumidification_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="dehumidification",
-        prefix="dehumidification",
-        id_name="system_id",
-        choice_flag="--space",
-        choice_values=dehumidification.PROTECTED_SPACES,
-        add_floats=("--capacity-kg-day", "--target-rh-pct"),
-        add_ints=("--design-life-years",),
-        reading_floats=("--relative-humidity-pct", "--temperature-c", "--downtime-hours"),
+        "dehumidification",
+        "system_id",
+        "--space",
+        dehumidification.PROTECTED_SPACES,
+        ("--capacity-kg-day", "--target-rh-pct"),
+        ("--design-life-years",),
+        ("--relative-humidity-pct", "--temperature-c", "--downtime-hours"),
     )
 
 
@@ -479,16 +478,15 @@ _forward_dated_register(
 
 
 def add_access_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="access",
-        prefix="access",
-        id_name="unit_id",
-        choice_flag="--unit-type",
-        choice_values=access.UNIT_TYPES,
-        add_floats=("--rated-load-kg", "--reach-m"),
-        add_ints=("--design-life-years",),
-        reading_floats=("--load-test-kg", "--deflection-mm", "--corrosion-pct"),
+        "access",
+        "unit_id",
+        "--unit-type",
+        access.UNIT_TYPES,
+        ("--rated-load-kg", "--reach-m"),
+        ("--design-life-years",),
+        ("--load-test-kg", "--deflection-mm", "--corrosion-pct"),
     )
 
 
@@ -506,21 +504,15 @@ _forward_dated_register(
 
 
 def add_machinery_commands(subparsers: Subparsers) -> None:
-    group = _dated_register_group(
+    group = dated_group(
         subparsers,
-        group_name="machinery",
-        prefix="machinery",
-        id_name="unit_id",
-        choice_flag="--unit-type",
-        choice_values=machinery.UNIT_TYPES,
-        add_floats=("--rated-torque-knm", "--rated-power-kw", "--rated-current-a"),
-        add_ints=("--design-life-years",),
-        reading_floats=(
-            "--current-a",
-            "--vibration-mm-s",
-            "--oil-temperature-c",
-            "--operating-hours",
-        ),
+        "machinery",
+        "unit_id",
+        "--unit-type",
+        machinery.UNIT_TYPES,
+        ("--rated-torque-knm", "--rated-power-kw", "--rated-current-a"),
+        ("--design-life-years",),
+        ("--current-a", "--vibration-mm-s", "--oil-temperature-c", "--operating-hours"),
     )
     readiness = _dated_leaf(group, "readiness", "machinery_readiness")
     _ids(readiness, "bridge_id")
@@ -541,21 +533,15 @@ forward("machinery_readiness", machinery.opening_readiness, ".bridge_id", "as_of
 
 
 def add_navmark_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="navmark",
-        prefix="navmark",
-        id_name="unit_id",
-        choice_flag="--mark-type",
-        choice_values=navmarks.MARK_TYPES,
-        add_floats=("--required-range-nm", "--lamp-watts", "--battery-capacity-ah"),
-        add_ints=("--design-life-years",),
-        reading_floats=(
-            "--visible-range-nm",
-            "--battery-voltage-v",
-            "--lamp-current-a",
-            "--outage-hours",
-        ),
+        "navmark",
+        "unit_id",
+        "--mark-type",
+        navmarks.MARK_TYPES,
+        ("--required-range-nm", "--lamp-watts", "--battery-capacity-ah"),
+        ("--design-life-years",),
+        ("--visible-range-nm", "--battery-voltage-v", "--lamp-current-a", "--outage-hours"),
     )
 
 
@@ -573,21 +559,15 @@ _forward_dated_register(
 
 
 def add_tide_commands(subparsers: Subparsers) -> None:
-    group = _dated_register_group(
+    group = dated_group(
         subparsers,
-        group_name="tide",
-        prefix="tide",
-        id_name="gauge_id",
-        choice_flag="--gauge-type",
-        choice_values=tide_gauges.GAUGE_TYPES,
-        add_floats=("--datum-offset-m", "--alert-level-m"),
-        add_ints=("--design-life-years",),
-        reading_floats=(
-            "--water-level-m",
-            "--rate-of-rise-m-h",
-            "--battery-voltage-v",
-            "--signal-pct",
-        ),
+        "tide",
+        "gauge_id",
+        "--gauge-type",
+        tide_gauges.GAUGE_TYPES,
+        ("--datum-offset-m", "--alert-level-m"),
+        ("--design-life-years",),
+        ("--water-level-m", "--rate-of-rise-m-h", "--battery-voltage-v", "--signal-pct"),
     )
     flood = _dated_leaf(group, "flood", "tide_flood")
     _ids(flood, "bridge_id")
@@ -610,22 +590,15 @@ forward("tide_fleet", tide_gauges.fleet_flood_readiness, "as_of")
 
 
 def add_pump_commands(subparsers: Subparsers) -> None:
-    group = _dated_register_group(
+    group = dated_group(
         subparsers,
-        group_name="pump",
-        prefix="pump",
-        id_name="pump_id",
-        choice_flag="--pump-type",
-        choice_values=pumps.PUMP_TYPES,
-        add_floats=("--rated-flow-l-s", "--rated-head-m", "--motor-kw"),
-        add_ints=("--design-life-years",),
-        reading_floats=(
-            "--flow-l-s",
-            "--head-m",
-            "--current-a",
-            "--vibration-mm-s",
-            "--starts-per-hour",
-        ),
+        "pump",
+        "pump_id",
+        "--pump-type",
+        pumps.PUMP_TYPES,
+        ("--rated-flow-l-s", "--rated-head-m", "--motor-kw"),
+        ("--design-life-years",),
+        ("--flow-l-s", "--head-m", "--current-a", "--vibration-mm-s", "--starts-per-hour"),
     )
     readiness = _dated_leaf(group, "readiness", "pump_readiness")
     _ids(readiness, "bridge_id")
@@ -648,16 +621,15 @@ forward("pump_fleet", pumps.fleet_station_readiness, "as_of")
 
 
 def add_generator_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="generator",
-        prefix="generator",
-        id_name="generator_id",
-        choice_flag="--fuel-type",
-        choice_values=generators.FUEL_TYPES,
-        add_floats=("--rated-kw", "--tank-litres"),
-        add_ints=("--design-life-years",),
-        reading_floats=("--load-kw", "--fuel-litres", "--battery-voltage-v", "--run-hours"),
+        "generator",
+        "generator_id",
+        "--fuel-type",
+        generators.FUEL_TYPES,
+        ("--rated-kw", "--tank-litres"),
+        ("--design-life-years",),
+        ("--load-kw", "--fuel-litres", "--battery-voltage-v", "--run-hours"),
         reading_ints=("--starts-failed",),
     )
 
@@ -676,16 +648,15 @@ _forward_dated_register(
 
 
 def add_wim_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="wim",
-        prefix="wim",
-        id_name="station_id",
-        choice_flag="--sensor-type",
-        choice_values=wim.SENSOR_TYPES,
-        add_floats=(),
-        add_ints=("--lanes", "--design-life-years"),
-        reading_floats=("--overloaded-share", "--calibration-error-pct", "--uptime-pct"),
+        "wim",
+        "station_id",
+        "--sensor-type",
+        wim.SENSOR_TYPES,
+        (),
+        ("--lanes", "--design-life-years"),
+        ("--overloaded-share", "--calibration-error-pct", "--uptime-pct"),
         reading_ints=("--vehicles-per-day",),
     )
 
@@ -704,16 +675,15 @@ _forward_dated_register(
 
 
 def add_signal_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="signal",
-        prefix="signal",
-        id_name="signal_id",
-        choice_flag="--signal-type",
-        choice_values=signals.SIGNAL_TYPES,
-        add_floats=(),
-        add_ints=("--aspects", "--design-life-years"),
-        reading_floats=("--battery-voltage-v", "--uptime-pct"),
+        "signal",
+        "signal_id",
+        "--signal-type",
+        signals.SIGNAL_TYPES,
+        (),
+        ("--aspects", "--design-life-years"),
+        ("--battery-voltage-v", "--uptime-pct"),
         reading_ints=("--lamp-failures", "--conflict-faults"),
     )
 
