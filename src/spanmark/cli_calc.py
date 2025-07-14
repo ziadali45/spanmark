@@ -91,6 +91,7 @@ from spanmark import (
     gusset,
     hail,
     hanger,
+    honeycombing,
     hydraulics,
     ice,
     ice_jam,
@@ -424,6 +425,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("delamination", delamination.delamination_assessment),
     ("spalling", spalling.spalling_assessment),
     ("efflorescence", efflorescence.efflorescence_assessment),
+    ("honeycombing", honeycombing.honeycombing_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
