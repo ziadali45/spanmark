@@ -51,6 +51,7 @@ from spanmark import (
     crash_cushion,
     creep,
     culvert,
+    curing,
     debris,
     deflection,
     dehumidification,
@@ -426,6 +427,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("spalling", spalling.spalling_assessment),
     ("efflorescence", efflorescence.efflorescence_assessment),
     ("honeycombing", honeycombing.honeycombing_assessment),
+    ("curing", curing.curing_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
