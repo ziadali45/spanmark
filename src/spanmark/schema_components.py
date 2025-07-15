@@ -11,6 +11,12 @@ and indexes its number has always created.
 
 from __future__ import annotations
 
+from spanmark.schema_shape import (
+    DESIGN_LIFE_COLUMN,
+    INSTALLED_ON_COLUMN,
+    LOCATION_COLUMN,
+    RENEWAL_COST_COLUMN,
+)
 from spanmark.schema_shape import component_migration as _component_migration
 
 COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
@@ -25,7 +31,7 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "protected_area_m2 REAL NOT NULL",
             "design_current_a REAL NOT NULL",
             "anode_life_years INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         ("potential_mv REAL NOT NULL", "current_a REAL NOT NULL"),
     ),
@@ -35,12 +41,12 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "seismic_readings",
         "device_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "device_type TEXT NOT NULL",
             "design_displacement_mm REAL NOT NULL",
             "force_capacity_kn REAL NOT NULL",
             "gap_mm REAL NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         ("displacement_mm REAL NOT NULL", "force_kn REAL NOT NULL"),
     ),
@@ -50,7 +56,7 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "tendon_readings",
         "tendon_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "duct_type TEXT NOT NULL",
             "strand_count INTEGER NOT NULL",
             "strand_area_mm2 REAL NOT NULL",
@@ -76,7 +82,7 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
             "baseline_elevation_m REAL NOT NULL",
             "allowable_settlement_mm REAL NOT NULL",
             "span_to_adjacent_m REAL NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         ("elevation_m REAL NOT NULL", "tilt_mm_per_m REAL NOT NULL"),
     ),
@@ -86,11 +92,11 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "surfacing_readings",
         "layer_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "surface_type TEXT NOT NULL",
             "area_m2 REAL NOT NULL",
             "thickness_mm REAL NOT NULL",
-            "design_life_years INTEGER NOT NULL",
+            DESIGN_LIFE_COLUMN,
             "required_skid REAL NOT NULL",
             "laid_on TEXT NOT NULL",
         ),
@@ -106,13 +112,13 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "fender_readings",
         "fender_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "fender_type TEXT NOT NULL",
             "rated_energy_kj REAL NOT NULL",
             "rated_reaction_kn REAL NOT NULL",
             "rated_deflection_mm REAL NOT NULL",
             "design_vessel_tonnes REAL NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         (
             "deflection_mm REAL NOT NULL",
@@ -126,13 +132,13 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "anchor_readings",
         "anchor_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "anchor_type TEXT NOT NULL",
             "design_load_kn REAL NOT NULL",
             "lock_off_load_kn REAL NOT NULL",
             "free_length_m REAL NOT NULL",
             "bonded_length_m REAL NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         (
             "lift_off_load_kn REAL NOT NULL",
@@ -146,12 +152,12 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "sensor_readings",
         "sensor_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "sensor_type TEXT NOT NULL",
             "sampling_hz REAL NOT NULL",
             "calibration_interval_months INTEGER NOT NULL",
             "last_calibrated_on TEXT NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         (
             "battery_pct REAL NOT NULL",
@@ -165,14 +171,14 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "lighting_readings",
         "unit_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "lamp_type TEXT NOT NULL",
             "column_height_m REAL NOT NULL",
             "wattage_w INTEGER NOT NULL",
             "required_lux REAL NOT NULL",
-            "design_life_years INTEGER NOT NULL",
+            DESIGN_LIFE_COLUMN,
             "relamp_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         (
             "average_lux REAL NOT NULL",
@@ -186,13 +192,13 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "dehumidification_readings",
         "system_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "protected_space TEXT NOT NULL",
             "capacity_kg_day REAL NOT NULL",
             "target_rh_pct REAL NOT NULL",
-            "design_life_years INTEGER NOT NULL",
-            "renewal_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            DESIGN_LIFE_COLUMN,
+            RENEWAL_COST_COLUMN,
+            INSTALLED_ON_COLUMN,
         ),
         (
             "relative_humidity_pct REAL NOT NULL",
@@ -206,13 +212,13 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "access_readings",
         "unit_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "unit_type TEXT NOT NULL",
             "rated_load_kg REAL NOT NULL",
             "reach_m REAL NOT NULL",
-            "design_life_years INTEGER NOT NULL",
-            "renewal_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            DESIGN_LIFE_COLUMN,
+            RENEWAL_COST_COLUMN,
+            INSTALLED_ON_COLUMN,
         ),
         (
             "load_test_kg REAL NOT NULL",
@@ -226,14 +232,14 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "machinery_readings",
         "unit_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "unit_type TEXT NOT NULL",
             "rated_torque_knm REAL NOT NULL",
             "rated_power_kw REAL NOT NULL",
             "rated_current_a REAL NOT NULL",
-            "design_life_years INTEGER NOT NULL",
-            "renewal_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            DESIGN_LIFE_COLUMN,
+            RENEWAL_COST_COLUMN,
+            INSTALLED_ON_COLUMN,
         ),
         (
             "current_a REAL NOT NULL",
@@ -248,14 +254,14 @@ COMPONENT_MIGRATIONS: tuple[tuple[int, str], ...] = (
         "navmark_readings",
         "unit_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "mark_type TEXT NOT NULL",
             "required_range_nm REAL NOT NULL",
             "lamp_watts REAL NOT NULL",
             "battery_capacity_ah REAL NOT NULL",
-            "design_life_years INTEGER NOT NULL",
-            "renewal_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            DESIGN_LIFE_COLUMN,
+            RENEWAL_COST_COLUMN,
+            INSTALLED_ON_COLUMN,
         ),
         (
             "visible_range_nm REAL NOT NULL",
