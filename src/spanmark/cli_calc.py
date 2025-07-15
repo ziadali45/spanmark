@@ -139,6 +139,7 @@ from spanmark import (
     rope_access,
     saddle,
     sand_drift,
+    sawcut,
     scour,
     seat,
     sediment,
@@ -428,6 +429,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("efflorescence", efflorescence.efflorescence_assessment),
     ("honeycombing", honeycombing.honeycombing_assessment),
     ("curing", curing.curing_assessment),
+    ("sawcut", sawcut.sawcut_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
