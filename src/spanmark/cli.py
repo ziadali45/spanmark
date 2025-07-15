@@ -12,6 +12,7 @@ import json
 import os
 import sys
 from collections.abc import Callable
+from functools import partial
 from typing import Any, TypeAlias
 
 from spanmark import __version__, bridges, contractors, observability, registers, structure
@@ -160,39 +161,33 @@ def _leaf(group: Subparsers, name: str, command_name: str) -> argparse.ArgumentP
 # Argument declaration helpers: every command group declares the same
 # shapes (positional ids, required text/number options, choices), so
 # the shapes live here once and groups state only their field names.
-def _ids(parser: argparse.ArgumentParser, *names: str) -> None:
+def _declare(
+    parser: argparse.ArgumentParser,
+    *names: str,
+    kind: Callable[[str], Any] | None = None,
+    required: bool = False,
+) -> None:
+    """Declare same-shaped arguments; kind and requiredness vary.
+
+    Positional ids take no required flag in argparse, so
+    requiredness is stated only for dashed options.
+    """
     for name in names:
-        parser.add_argument(name, type=int)
+        options: dict[str, Any] = {}
+        if kind is not None:
+            options["type"] = kind
+        if name.startswith("-"):
+            options["required"] = required
+        parser.add_argument(name, **options)
 
 
-def _required(parser: argparse.ArgumentParser, *names: str) -> None:
-    for name in names:
-        parser.add_argument(name, required=True)
-
-
-def _required_int(parser: argparse.ArgumentParser, *names: str) -> None:
-    for name in names:
-        parser.add_argument(name, type=int, required=True)
-
-
-def _required_float(parser: argparse.ArgumentParser, *names: str) -> None:
-    for name in names:
-        parser.add_argument(name, type=float, required=True)
-
-
-def _optional_int(parser: argparse.ArgumentParser, *names: str) -> None:
-    for name in names:
-        parser.add_argument(name, type=int)
-
-
-def _optional_float(parser: argparse.ArgumentParser, *names: str) -> None:
-    for name in names:
-        parser.add_argument(name, type=float)
-
-
-def _optional(parser: argparse.ArgumentParser, *names: str) -> None:
-    for name in names:
-        parser.add_argument(name)
+_ids: Callable[..., None] = partial(_declare, kind=int)
+_required: Callable[..., None] = partial(_declare, required=True)
+_required_int: Callable[..., None] = partial(_declare, kind=int, required=True)
+_required_float: Callable[..., None] = partial(_declare, kind=float, required=True)
+_optional_int: Callable[..., None] = partial(_declare, kind=int)
+_optional_float: Callable[..., None] = partial(_declare, kind=float)
+_optional: Callable[..., None] = partial(_declare)
 
 
 def _int_default(parser: argparse.ArgumentParser, name: str, default: int) -> None:
