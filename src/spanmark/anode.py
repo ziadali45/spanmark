@@ -16,8 +16,8 @@ from spanmark.validation import (
     HOURS_PER_YEAR,
     first_failure_state,
     require_count,
-    require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -42,7 +42,7 @@ def required_mass_kg(
     current = require_positive(current_demand_a, "current_demand_a", max_value=10_000.0)
     life = require_positive(design_life_years, "design_life_years", max_value=200.0)
     capacity = require_positive(capacity_ah_kg, "capacity_ah_kg", max_value=10_000.0)
-    util = require_finite_range(utilisation, "utilisation", 0.0, 1.0)
+    util = require_share(utilisation, "utilisation")
     charge_ah = current * life * HOURS_PER_YEAR
     return round(charge_ah / (capacity * util), 4) if util else 999999.0
 

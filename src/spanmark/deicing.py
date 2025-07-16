@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_deck_area_m2,
     require_finite_range,
     require_positive,
+    require_share,
 )
 
 # Spread rate beyond this wastes salt to traffic throw-off
@@ -60,7 +61,7 @@ def deicing_assessment(
     """Screen one deicing treatment against cold and stock."""
     temperature = require_finite_range(deck_temperature_c, "deck_temperature_c", -40.0, 10.0)
     stock = require_positive(salt_stock_kg, "salt_stock_kg", max_value=10_000_000.0)
-    residual = require_finite_range(residual_share, "residual_share", 0.0, 1.0)
+    residual = require_share(residual_share, "residual_share")
     effective_rate = spread_rate_g_m2 * (1.0 + residual)
     freezing = freezing_point_c(salt_g_m2=effective_rate, water_film_mm=water_film_mm)
     required = salt_required_kg(

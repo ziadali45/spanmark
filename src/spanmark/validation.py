@@ -99,6 +99,17 @@ def require_positive(value: float, field: str, *, max_value: float = 1_000_000.0
     return number
 
 
+def require_share(value: float, field: str) -> float:
+    """A share of a whole, between none and all of it.
+
+    Cover, saturation, utilisation, and capture shares are the
+    same bounded quantity in every screen; stating the bounds
+    once keeps a share from being validated as a percentage in
+    one module and a ratio in another.
+    """
+    return require_finite_range(value, field, 0.0, 1.0)
+
+
 def require_span_m(span_m: float) -> float:
     """A bridge span in metres, bounded once for every screen."""
     return require_positive(span_m, "span_m", max_value=2_000.0)

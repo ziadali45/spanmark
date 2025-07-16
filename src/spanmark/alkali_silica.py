@@ -15,6 +15,7 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -40,7 +41,7 @@ def alkali_silica_assessment(
     alkali = require_finite_range(cement_alkali_pct, "cement_alkali_pct", 0.0, 3.0)
     content = require_positive(cement_content_kg_m3, "cement_content_kg_m3", max_value=1_000.0)
     expansion = require_finite_range(expansion_pct, "expansion_pct", 0.0, 5.0)
-    wet = require_finite_range(wet_share, "wet_share", 0.0, 1.0)
+    wet = require_share(wet_share, "wet_share")
     alkali_load = round(alkali / 100.0 * content, 3)
     reactive = checked in ("reactive", "highly_reactive")
     state = first_failure_state(

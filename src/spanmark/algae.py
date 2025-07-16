@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_share,
+    state_result,
+)
 
 # Wet friction coefficient of clean textured decking.
 CLEAN_FRICTION = 0.65
@@ -38,7 +43,7 @@ def wet_friction(*, cover_share: float) -> float:
     film; patches matter because a shoe lands on one
     patch at a time, not on the average.
     """
-    cover = require_finite_range(cover_share, "cover_share", 0.0, 1.0)
+    cover = require_share(cover_share, "cover_share")
     return round(CLEAN_FRICTION + cover * (FILM_FRICTION - CLEAN_FRICTION), 4)
 
 
@@ -59,7 +64,7 @@ def weeks_until_warn(*, cover_share: float) -> float:
     cover the warning level arrives at the regrowth
     rate, and already past it is zero weeks.
     """
-    cover = require_finite_range(cover_share, "cover_share", 0.0, 1.0)
+    cover = require_share(cover_share, "cover_share")
     warn_cover = (CLEAN_FRICTION - WARN_FRICTION) / (CLEAN_FRICTION - FILM_FRICTION)
     if cover >= warn_cover:
         return 0.0
