@@ -72,6 +72,7 @@ from spanmark import (
     expansion,
     expansive_clay,
     falsework,
+    faulting,
     fish_passage,
     flexure,
     flutter,
@@ -430,6 +431,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("honeycombing", honeycombing.honeycombing_assessment),
     ("curing", curing.curing_assessment),
     ("sawcut", sawcut.sawcut_assessment),
+    ("faulting", faulting.faulting_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
