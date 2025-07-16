@@ -205,6 +205,16 @@ def finite_field(low: float, high: float) -> Callable[[Any, str], Any]:
     return lambda value, field: require_finite_range(value, field, low, high)
 
 
+def percent_field() -> Callable[[Any, str], Any]:
+    """A percentage reading, bounded once for every register.
+
+    Corrosion, blockage, damage, and uptime percentages share
+    one bound; stating it per register invites a reading of
+    140 percent to slip into whichever register forgot.
+    """
+    return finite_field(0.0, 100.0)
+
+
 def cents_field() -> Callable[[Any, str], Any]:
     return lambda value, field: require_cents(value, field)
 

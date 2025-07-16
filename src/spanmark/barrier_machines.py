@@ -40,7 +40,7 @@ record_cycle = registers.reading_recorder(
     (
         ("cycle_seconds", registers.finite_field(0.0, 600.0)),
         ("motor_current_a", registers.finite_field(0.0, 1_000.0)),
-        ("skirt_damage_pct", registers.finite_field(0.0, 100.0)),
+        ("skirt_damage_pct", registers.percent_field()),
         ("faults", registers.int_field(0, 1_000)),
     ),
     lambda mid, values: f"barrier machine {mid} cycled in {values['cycle_seconds']:g} s",

@@ -61,7 +61,7 @@ register_coating = registers.component_register(
 record_breakdown = registers.reading_recorder(
     _SPEC,
     "coating_id",
-    (("breakdown_pct", registers.finite_field(0.0, 100.0)),),
+    (("breakdown_pct", registers.percent_field()),),
     lambda cid, values: f"coating {cid} breakdown {values['breakdown_pct']}%",
 )
 
