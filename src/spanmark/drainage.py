@@ -46,7 +46,7 @@ register_drainage = registers.component_register(
 record_blockage = registers.reading_recorder(
     _SPEC,
     "drainage_id",
-    (("blockage_pct", registers.finite_field(0.0, 100.0)),),
+    (("blockage_pct", registers.percent_field()),),
     lambda did, values: f"drainage {did} blockage {values['blockage_pct']}%",
 )
 

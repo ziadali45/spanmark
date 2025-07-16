@@ -53,7 +53,7 @@ record_lift_off = registers.reading_recorder(
     (
         ("lift_off_load_kn", registers.finite_field(0.0, 20_000.0)),
         ("head_displacement_mm", registers.finite_field(0.0, 500.0)),
-        ("corrosion_pct", registers.finite_field(0.0, 100.0)),
+        ("corrosion_pct", registers.percent_field()),
     ),
     lambda aid, values: f"ground anchor {aid} lifted off at {values['lift_off_load_kn']:g} kN",
 )

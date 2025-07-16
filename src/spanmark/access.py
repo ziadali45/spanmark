@@ -51,7 +51,7 @@ record_proof = registers.reading_recorder(
     (
         ("load_test_kg", registers.finite_field(0.0, 100_000.0)),
         ("deflection_mm", registers.finite_field(0.0, 1_000.0)),
-        ("corrosion_pct", registers.finite_field(0.0, 100.0)),
+        ("corrosion_pct", registers.percent_field()),
     ),
     lambda uid, values: f"access unit {uid} proof-tested at {values['load_test_kg']:g} kg",
 )
