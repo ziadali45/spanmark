@@ -13,7 +13,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    require_share,
+)
 
 # Capture below this share of removed coating mass fails
 # typical over-water permit conditions.
@@ -47,7 +52,7 @@ def containment_assessment(
     ties = require_positive(tie_capacity_kn, "tie_capacity_kn", max_value=100_000.0)
     exhaust = require_positive(exhaust_flow_m3_s, "exhaust_flow_m3_s", max_value=10_000.0)
     volume = require_positive(enclosure_volume_m3, "enclosure_volume_m3", max_value=1_000_000.0)
-    capture = require_finite_range(capture_share, "capture_share", 0.0, 1.0)
+    capture = require_share(capture_share, "capture_share")
     pressure = wind_pressure_kpa(wind_speed_m_s=wind_speed_m_s, drag_coefficient=drag_coefficient)
     wind_load = pressure * area
     air_changes = exhaust * 3_600.0 / volume
@@ -85,7 +90,7 @@ def blast_vent_assessment(
     ratio = require_positive(required_vent_ratio, "required_vent_ratio", max_value=1.0)
     release = require_positive(panel_release_kpa, "panel_release_kpa", max_value=1_000.0)
     capacity = require_positive(structure_capacity_kpa, "structure_capacity_kpa", max_value=1_000.0)
-    clear = require_finite_range(vent_direction_clear, "vent_direction_clear", 0.0, 1.0)
+    clear = require_share(vent_direction_clear, "vent_direction_clear")
     vent_ratio = vent / volume ** (2.0 / 3.0)
     state = first_failure_state(
         (release > capacity, "panel_stronger_than_structure"),
