@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_positive,
+    require_share,
     utilisation_state,
 )
 
@@ -94,7 +95,7 @@ def gradient_stress_mpa(
     """
     modulus = require_positive(elastic_modulus_gpa, "elastic_modulus_gpa", max_value=300.0)
     gradient = require_finite_range(gradient_c, "gradient_c", -40.0, 40.0)
-    restraint = require_finite_range(restraint_factor, "restraint_factor", 0.0, 1.0)
+    restraint = require_share(restraint_factor, "restraint_factor")
     coefficient = _coefficient(material)
     stress = modulus * 1000.0 * coefficient * abs(gradient) * restraint / 2.0
     return round(stress, 3)
@@ -118,7 +119,7 @@ def restraint_force_kn(
     modulus = require_positive(elastic_modulus_gpa, "elastic_modulus_gpa", max_value=300.0)
     area = require_positive(cross_section_m2, "cross_section_m2", max_value=500.0)
     change = require_finite_range(temperature_change_c, "temperature_change_c", -80.0, 80.0)
-    restraint = require_finite_range(restraint_factor, "restraint_factor", 0.0, 1.0)
+    restraint = require_share(restraint_factor, "restraint_factor")
     coefficient = _coefficient(material)
     force = modulus * 1e6 * area * coefficient * abs(change) * restraint
     return round(force, 1)

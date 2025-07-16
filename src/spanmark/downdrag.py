@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_finite_range,
     require_pile_length_m,
     require_positive,
+    require_share,
 )
 
 # Drag load beyond this share of working load consumes the
@@ -54,7 +55,7 @@ def neutral_plane_m(
     """
     settling = require_positive(settling_depth_m, "settling_depth_m", max_value=100.0)
     length = require_pile_length_m(pile_length_m)
-    stiffness = require_finite_range(toe_stiffness_ratio, "toe_stiffness_ratio", 0.0, 1.0)
+    stiffness = require_share(toe_stiffness_ratio, "toe_stiffness_ratio")
     return round(min(settling * (0.5 + 0.5 * stiffness), length), 3)
 
 
@@ -114,7 +115,7 @@ def slip_layer_assessment(
     to full drag.
     """
     drag = require_positive(drag_load_kn, "drag_load_kn", max_value=1_000_000.0)
-    residual = require_finite_range(residual_share, "residual_share", 0.0, 1.0)
+    residual = require_share(residual_share, "residual_share")
     thickness = require_positive(coating_thickness_mm, "coating_thickness_mm", max_value=100.0)
     temperature = require_finite_range(soil_temperature_c, "soil_temperature_c", -20.0, 60.0)
     design = require_positive(design_life_years, "design_life_years", max_value=200.0)
