@@ -12,10 +12,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.validation import (
     first_failure_state,
+    require_count,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -70,13 +73,11 @@ def redundancy_benefit(
     do not. The correlation share splits the probability
     into the part redundancy can cure and the part it cannot.
     """
-    single = require_finite_range(
-        single_path_failure_probability, "single_path_failure_probability", 0.0, 1.0
-    )
-    count = require_finite_range(float(paths), "paths", 1.0, 10.0)
-    correlation = require_finite_range(correlation_share, "correlation_share", 0.0, 1.0)
+    single = require_share(single_path_failure_probability, "single_path_failure_probability")
+    count = require_count(paths, "paths", max_count=10)
+    correlation = require_share(correlation_share, "correlation_share")
     common_cause = single * correlation
-    independent = (single * (1.0 - correlation)) ** int(count)
+    independent = (single * (1.0 - correlation)) ** count
     system = common_cause + (1.0 - common_cause) * independent
     improvement = single / system if system else 999.0
     state = first_failure_state(
@@ -89,3 +90,47 @@ def redundancy_benefit(
         common_cause_share=round(common_cause / system, 4) if system else 0.0,
         improvement_factor=round(improvement, 2),
     )
+
+
+def girder_line_survival(
+    *,
+    girder_lines: int,
+    lines_required: int,
+    line_failure_probability: float,
+) -> dict[str, Any]:
+    """Survival of a deck carried by parallel girder lines.
+
+    A two-girder bridge is fracture-critical: either line
+    failing drops the span. A five-girder deck that needs
+    three sound lines tolerates two losses, and the binomial
+    sum over surviving counts prices that tolerance exactly
+    instead of by the redundancy slogan. Independence is
+    the stated assumption; shared corrosion or one overload
+    event breaks it, which the state names when the margin
+    is a single line.
+    """
+    total = require_count(girder_lines, "girder_lines", max_count=24)
+    required = require_count(lines_required, "lines_required", max_count=24)
+    if required > total:
+        raise ValidationError("lines_required must not exceed girder_lines")
+    failure = require_share(line_failure_probability, "line_failure_probability")
+    survival = 1.0 - failure
+    system_survival = 0.0
+    for sound in range(required, total + 1):
+        ways = math.comb(total, sound)
+        system_survival += ways * survival**sound * failure ** (total - sound)
+    spare = total - required
+    if spare == 0:
+        state = "fracture_critical_no_spare_line"
+    elif spare == 1:
+        state = "one_spare_line_only"
+    else:
+        state = "load_path_redundancy_present"
+    return {
+        "girder_lines": total,
+        "lines_required": required,
+        "spare_lines": spare,
+        "system_survival_probability": round(system_survival, 6),
+        "system_failure_probability": round(1.0 - system_survival, 6),
+        "state": state,
+    }
