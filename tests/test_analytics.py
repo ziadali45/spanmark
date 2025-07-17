@@ -54,6 +54,49 @@ def test_condition_trend_changes(store: Store) -> None:
     assert trend[1]["change"] == -2
 
 
+def test_condition_transitions_counts_exits(store: Store) -> None:
+    bridge = make_bridge(store)
+    history = (
+        ("2020-01-10", 8),
+        ("2021-01-10", 8),
+        ("2022-01-10", 6),
+        ("2023-01-10", 6),
+        ("2024-01-10", 5),
+    )
+    for day, condition in history:
+        inspection = inspections.schedule_inspection(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            kind="routine",
+            inspector="ivy",
+            scheduled_on=day,
+            due_on=day,
+        )
+        inspections.complete_inspection(
+            store,
+            actor=ACTOR,
+            inspection_id=inspection["id"],
+            completed_on=day,
+            condition=condition,
+        )
+    result = analytics.condition_transitions(store, bridge["id"])
+    assert result["completed_inspections"] == 5
+    assert result["transitions"] == 4
+    by_from = {row["from_condition"]: row for row in result["matrix"]}
+    assert by_from[8]["inspections"] == 2
+    assert by_from[8]["held_share"] == 0.5
+    assert by_from[8]["worsened_share"] == 0.5
+    assert by_from[8]["worst_drop"] == 2
+    assert by_from[8]["to"] == [
+        {"condition": 8, "count": 1},
+        {"condition": 6, "count": 1},
+    ]
+    assert by_from[6]["held_share"] == 0.5
+    assert by_from[6]["worst_drop"] == 1
+    assert 5 not in by_from
+
+
 def test_estimate_accuracy_empty(store: Store) -> None:
     result = analytics.estimate_accuracy(store)
     assert result["completed"] == 0

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Any
 
 from spanmark.store import Store
@@ -47,21 +48,76 @@ def estimate_accuracy(store: Store) -> dict[str, Any]:
     return result
 
 
-def condition_trend(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    """Completed inspection conditions for a bridge over time."""
+def _completed_conditions(store: Store, bridge_id: int) -> list[dict[str, Any]]:
+    """Completed inspections for one bridge, oldest first.
+
+    Trend and transition views read the same history; stating
+    the completed-only filter once keeps a scheduled-but-not-
+    done inspection from leaking into one view and not the
+    other.
+    """
     store.require_row("bridges", bridge_id)
-    rows = store.fetch_all(
+    return store.fetch_all(
         "SELECT completed_on, kind, condition FROM inspections "
         "WHERE bridge_id = ? AND status = 'completed' "
         "ORDER BY completed_on, id",
         (bridge_id,),
     )
+
+
+def condition_trend(store: Store, bridge_id: int) -> list[dict[str, Any]]:
+    """Completed inspection conditions for a bridge over time."""
+    rows = _completed_conditions(store, bridge_id)
     previous: int | None = None
     for row in rows:
         condition = int(row["condition"])
         row["change"] = None if previous is None else condition - previous
         previous = condition
     return rows
+
+
+def condition_transitions(store: Store, bridge_id: int) -> dict[str, Any]:
+    """How often each condition grade moved to each other grade.
+
+    A trend line shows where one bridge went; the transition
+    counts show the habit behind it — whether a grade 7 here
+    usually holds, slips one step, or falls off a cliff at
+    the next inspection. Rows are the starting grade, and
+    each row carries its own denominator so a rare grade
+    with two exits is never read like a common one.
+    """
+    rows = _completed_conditions(store, bridge_id)
+    grades = [int(row["condition"]) for row in rows]
+    exits: dict[int, dict[int, int]] = {}
+    for before, after in pairwise(grades):
+        exits.setdefault(before, {})
+        exits[before][after] = exits[before].get(after, 0) + 1
+    matrix = []
+    for before in sorted(exits, reverse=True):
+        destinations = exits[before]
+        total = sum(destinations.values())
+        matrix.append(
+            {
+                "from_condition": before,
+                "inspections": total,
+                "held_share": round(destinations.get(before, 0) / total, 4),
+                "worsened_share": round(
+                    sum(count for grade, count in destinations.items() if grade < before) / total,
+                    4,
+                ),
+                "worst_drop": before - min(destinations),
+                "to": [
+                    {"condition": grade, "count": destinations[grade]}
+                    for grade in sorted(destinations, reverse=True)
+                ],
+            }
+        )
+    return {
+        "bridge_id": bridge_id,
+        "completed_inspections": len(grades),
+        "transitions": max(0, len(grades) - 1),
+        "matrix": matrix,
+    }
 
 
 def defect_ageing(store: Store, *, as_of: str) -> list[dict[str, Any]]:
