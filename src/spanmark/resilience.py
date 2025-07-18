@@ -11,10 +11,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.validation import (
     first_failure_state,
+    require_count,
     require_finite_range,
     require_positive,
+    require_share,
+    require_text,
     state_result,
 )
 
@@ -34,7 +38,7 @@ def detour_cost(
 ) -> dict[str, Any]:
     """User cost and emissions of routing traffic around a closure."""
     vehicles = require_positive(vehicles_per_day, "vehicles_per_day", max_value=1_000_000.0)
-    trucks = require_finite_range(trucks_share, "trucks_share", 0.0, 1.0)
+    trucks = require_share(trucks_share, "trucks_share")
     detour = require_positive(detour_km, "detour_km", max_value=1_000.0)
     days = require_positive(closure_days, "closure_days", max_value=3_650.0)
     capacity = require_finite_range(detour_capacity_share, "detour_capacity_share", 0.0, 2.0)
@@ -71,8 +75,8 @@ def severance_risk(
     hide the others.
     """
     population = require_positive(population_served, "population_served", max_value=10_000_000.0)
-    alternatives = require_finite_range(
-        float(alternative_crossings), "alternative_crossings", 0.0, 20.0
+    alternatives = require_count(
+        alternative_crossings, "alternative_crossings", max_count=20, min_count=0
     )
     minutes = require_positive(
         emergency_detour_minutes, "emergency_detour_minutes", max_value=600.0
@@ -91,4 +95,65 @@ def severance_risk(
         state,
         severance_score=round(score, 1),
         isolated_population=round(isolation),
+    )
+
+
+def allocate_diverted_traffic(
+    *,
+    diverted_vehicles_per_day: float,
+    alternatives: list[tuple[str, float, float]],
+) -> dict[str, Any]:
+    """Spread diverted traffic over alternative crossings.
+
+    Each alternative is (name, spare vehicles per day, extra
+    minutes). Drivers fill the quickest crossing first, so
+    allocation walks alternatives in extra-minutes order and
+    saturates each before the next — the queue a real closure
+    grows, not the even split a spreadsheet prefers. What
+    no alternative can take is reported as unserved demand,
+    because suppressed trips are a cost too.
+    """
+    diverted = require_positive(
+        diverted_vehicles_per_day, "diverted_vehicles_per_day", max_value=1_000_000.0
+    )
+    if not alternatives:
+        raise ValidationError("alternatives must not be empty")
+    cleaned = []
+    for name, spare, minutes in alternatives:
+        cleaned.append(
+            (
+                require_text(name, "alternative name"),
+                require_finite_range(spare, "spare_vehicles_per_day", 0.0, 1_000_000.0),
+                require_finite_range(minutes, "extra_minutes", 0.0, 600.0),
+            )
+        )
+    remaining = diverted
+    weighted_minutes = 0.0
+    allocation = []
+    for name, spare, minutes in sorted(cleaned, key=lambda item: item[2]):
+        taken = min(spare, remaining)
+        remaining -= taken
+        weighted_minutes += taken * minutes
+        allocation.append(
+            {
+                "name": name,
+                "extra_minutes": minutes,
+                "spare_vehicles_per_day": spare,
+                "allocated_vehicles_per_day": round(taken, 1),
+                "utilisation_share": round(taken / spare, 4) if spare else None,
+            }
+        )
+    served = diverted - remaining
+    state = first_failure_state(
+        (remaining > 0.0, "demand_unserved_by_alternatives"),
+        (allocation[-1]["utilisation_share"] == 1.0, "slowest_alternative_saturated"),
+        (served > 0.0 and weighted_minutes / served > 30.0, "long_average_detour"),
+    )
+    return state_result(
+        state,
+        diverted_vehicles_per_day=diverted,
+        served_vehicles_per_day=round(served, 1),
+        unserved_vehicles_per_day=round(remaining, 1),
+        mean_extra_minutes=round(weighted_minutes / served, 2) if served else None,
+        allocation=allocation,
     )
