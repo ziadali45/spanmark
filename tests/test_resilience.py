@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from spanmark.errors import ValidationError
-from spanmark.resilience import detour_cost, severance_risk
+from spanmark.resilience import allocate_diverted_traffic, detour_cost, severance_risk
 
 
 def test_detour_cost_exact() -> None:
@@ -32,6 +32,32 @@ def test_severance_score() -> None:
     assert result["severance_score"] == 37.8
     assert result["isolated_population"] == 45_000
     assert result["state"] == "lifeline_moderate"
+
+
+def test_allocation_fills_quickest_crossing_first() -> None:
+    result = allocate_diverted_traffic(
+        diverted_vehicles_per_day=10_000.0,
+        alternatives=[("far", 6_000.0, 40.0), ("near", 3_000.0, 10.0), ("mid", 4_000.0, 25.0)],
+    )
+    assert [row["name"] for row in result["allocation"]] == ["near", "mid", "far"]
+    assert [row["allocated_vehicles_per_day"] for row in result["allocation"]] == [
+        3_000.0,
+        4_000.0,
+        3_000.0,
+    ]
+    assert result["mean_extra_minutes"] == 25.0
+    assert result["unserved_vehicles_per_day"] == 0.0
+    assert result["state"] == "acceptable"
+
+
+def test_allocation_reports_unserved_demand() -> None:
+    result = allocate_diverted_traffic(
+        diverted_vehicles_per_day=20_000.0,
+        alternatives=[("near", 3_000.0, 10.0), ("far", 6_000.0, 40.0)],
+    )
+    assert result["served_vehicles_per_day"] == 9_000.0
+    assert result["unserved_vehicles_per_day"] == 11_000.0
+    assert result["state"] == "demand_unserved_by_alternatives"
 
 
 def test_capacity_out_of_range_rejected() -> None:
