@@ -12,7 +12,7 @@ from datetime import date
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import parse_date, require_cents
 
 SEVERITY_POINTS = {1: 100, 2: 60, 3: 30, 4: 10}
 CRITICAL_KINDS = {"girder", "cable", "hanger", "bearing", "pier", "foundation"}
@@ -22,7 +22,7 @@ STATUS_POINTS = {"closed": 25, "restricted": 15, "open": 0, "retired": -50}
 def defect_score(
     *, severity: int, discovered_on: str, element_kind: str, bridge_status: str, as_of: date
 ) -> dict[str, Any]:
-    age_days = max(0, (as_of - date.fromisoformat(discovered_on)).days)
+    age_days = max(0, (as_of - parse_date(discovered_on, "discovered_on")).days)
     severity_points = SEVERITY_POINTS[severity]
     age_points = min(40, age_days // 30)
     criticality_points = 20 if element_kind in CRITICAL_KINDS else 0
@@ -63,6 +63,55 @@ def ranked_defects(store: Store, *, as_of: str, limit: int = 50) -> list[dict[st
         )
     rows.sort(key=lambda row: (-int(row["score"]), int(row["id"])))
     return rows[:limit]
+
+
+def budget_selection(store: Store, *, as_of: str, budget_cents: int) -> dict[str, Any]:
+    """Highest-scoring set of open defects a budget can clear.
+
+    Ranking alone spends greedily: one expensive severity-1
+    defect can crowd out five cheaper ones whose combined
+    score is higher. The Pareto frontier keeps, for every
+    reachable spend, only the best score at or below it, so
+    the answer is the exact optimum for the scored backlog
+    rather than the order the list happened to be in.
+    Defects without an estimate cannot be priced into the
+    set and are reported separately instead of guessed at.
+    """
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    ranked = ranked_defects(store, as_of=as_of, limit=10_000)
+    priced = [row for row in ranked if int(row["estimated_cost_cents"] or 0) > 0]
+    # Frontier entries: (spend_cents, score, defect ids). An
+    # entry survives only if no cheaper entry scores as much.
+    frontier: list[tuple[int, int, tuple[int, ...]]] = [(0, 0, ())]
+    for row in priced:
+        cost = int(row["estimated_cost_cents"])
+        score = int(row["score"])
+        grown = [
+            (spend + cost, total + score, (*ids, int(row["id"])))
+            for spend, total, ids in frontier
+            if spend + cost <= budget
+        ]
+        merged = sorted(frontier + grown)
+        frontier = []
+        best_score = -1
+        for spend, total, ids in merged:
+            if total > best_score:
+                frontier.append((spend, total, ids))
+                best_score = total
+    spend, total, chosen = frontier[-1]
+    chosen_ids = set(chosen)
+    return {
+        "budget_cents": budget,
+        "spend_cents": spend,
+        "unspent_cents": budget - spend,
+        "total_score": total,
+        "selected_defect_ids": sorted(chosen_ids),
+        "selected": [row for row in priced if int(row["id"]) in chosen_ids],
+        "unpriced_defects": len(ranked) - len(priced),
+        "severe_left_unfunded": sum(
+            1 for row in priced if int(row["severity"]) == 1 and int(row["id"]) not in chosen_ids
+        ),
+    }
 
 
 def backlog_value(store: Store) -> list[dict[str, Any]]:
