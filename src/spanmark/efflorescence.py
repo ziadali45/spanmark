@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_count, require_finite_range, require_positive
+from spanmark.validation import require_count, require_positive, require_share
 
 # Bulk density of the porous carbonate crust, kg/m3; far below
 # solid calcite because the bloom is mostly air.
@@ -32,7 +32,7 @@ def deposit_load_g_m2(*, coverage_share: float, crust_thickness_mm: float) -> fl
     streak can carry the same salt; load, not thickness alone,
     is what washing has to remove.
     """
-    coverage = require_finite_range(coverage_share, "coverage_share", 0.0, 1.0)
+    coverage = require_share(coverage_share, "coverage_share")
     thickness = require_positive(crust_thickness_mm, "crust_thickness_mm", max_value=50.0)
     return round(coverage * thickness / 1000.0 * CRUST_DENSITY_KG_M3 * 1000.0, 2)
 
@@ -75,7 +75,7 @@ def efflorescence_assessment(
     crust earns a wash, and a light one is left to weather.
     """
     area = require_positive(face_area_m2, "face_area_m2", max_value=100_000.0)
-    moisture = require_finite_range(moisture_share, "moisture_share", 0.0, 1.0)
+    moisture = require_share(moisture_share, "moisture_share")
     load = deposit_load_g_m2(coverage_share=coverage_share, crust_thickness_mm=crust_thickness_mm)
     recurrence = days_to_visible(regrowth_g_m2_day=regrowth_g_m2_day)
     if moisture >= ACTIVE_MOISTURE_SHARE and recurrence < 30.0:

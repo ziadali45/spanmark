@@ -14,6 +14,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -32,9 +33,9 @@ def freeze_thaw_assessment(
 ) -> dict[str, Any]:
     """Judge one deck concrete against freeze-thaw scaling."""
     air = require_finite_range(air_content_pct, "air_content_pct", 0.0, 15.0)
-    saturation = require_finite_range(saturation_share, "saturation_share", 0.0, 1.0)
+    saturation = require_share(saturation_share, "saturation_share")
     cycles = require_positive(cycles_per_year, "cycles_per_year", max_value=365.0)
-    salt = require_finite_range(deicing_salt_share, "deicing_salt_share", 0.0, 1.0)
+    salt = require_share(deicing_salt_share, "deicing_salt_share")
     severity = round(cycles * saturation * (1.0 + salt), 3)
     state = first_failure_state(
         (air < AIR_CONTENT_MIN_PCT and saturation > SATURATION_ALERT, "scaling_likely"),
