@@ -66,6 +66,51 @@ def test_ranked_defects_orders_by_score(store: Store) -> None:
     }
 
 
+def test_budget_selection_picks_exact_optimum(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    severe = defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=element["id"],
+        category="crack",
+        severity=1,
+        discovered_on="2026-03-01",
+        description="Crack",
+        estimated_cost_cents=9000,
+    )
+    minor_ids = []
+    for _ in range(3):
+        minor = defects.report_defect(
+            store,
+            actor=ACTOR,
+            element_id=element["id"],
+            category="coating_failure",
+            severity=4,
+            discovered_on="2026-03-01",
+            description="Paint",
+            estimated_cost_cents=1000,
+        )
+        minor_ids.append(minor["id"])
+    defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=element["id"],
+        category="corrosion",
+        severity=2,
+        discovered_on="2026-03-01",
+        description="Unpriced",
+    )
+    result = prioritisation.budget_selection(store, as_of="2026-03-15", budget_cents=10_000)
+    assert result["spend_cents"] == 10_000
+    assert result["unspent_cents"] == 0
+    assert result["total_score"] == 110
+    assert severe["id"] in result["selected_defect_ids"]
+    assert len(result["selected_defect_ids"]) == 2
+    assert result["unpriced_defects"] == 1
+    assert result["severe_left_unfunded"] == 0
+
+
 def test_quality_report_finds_gaps(store: Store) -> None:
     make_bridge(store, code="BR-001")
     second = make_bridge(store, code="BR-002")
