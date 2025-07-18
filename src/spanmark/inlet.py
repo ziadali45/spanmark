@@ -16,6 +16,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -33,7 +34,7 @@ def runoff_l_s(*, rainfall_mm_h: float, catchment_m2: float, runoff_coefficient:
     """
     rain = require_positive(rainfall_mm_h, "rainfall_mm_h", max_value=500.0)
     area = require_positive(catchment_m2, "catchment_m2", max_value=1_000_000.0)
-    coefficient = require_finite_range(runoff_coefficient, "runoff_coefficient", 0.0, 1.0)
+    coefficient = require_share(runoff_coefficient, "runoff_coefficient")
     return round(coefficient * rain * area / 3_600.0, 4)
 
 
@@ -116,7 +117,7 @@ def clogging_assessment(
     ponds across the lane in the first autumn storm.
     """
     capacity = require_positive(design_capacity_l_s, "design_capacity_l_s", max_value=10_000.0)
-    blockage = require_finite_range(blockage_share, "blockage_share", 0.0, 1.0)
+    blockage = require_share(blockage_share, "blockage_share")
     arriving = require_positive(arriving_flow_l_s, "arriving_flow_l_s", max_value=10_000.0)
     ponding = require_finite_range(ponding_depth_mm, "ponding_depth_mm", 0.0, 1_000.0)
     kerb = require_positive(kerb_height_mm, "kerb_height_mm", max_value=1_000.0)
