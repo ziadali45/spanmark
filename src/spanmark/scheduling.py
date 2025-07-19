@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import math
+from itertools import pairwise
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_window
+from spanmark.validation import require_finite_range, require_text, require_window
 
 
 def contractor_calendar(
     store: Store, contractor_id: int, *, starts_on: str, ends_on: str
 ) -> list[dict[str, Any]]:
     store.require_row("contractors", contractor_id)
-    starts = parse_date(starts_on, "starts_on").isoformat()
-    ends = parse_date(ends_on, "ends_on").isoformat()
+    window_start, window_end = require_window(starts_on, ends_on)
+    starts, ends = window_start.isoformat(), window_end.isoformat()
     return store.fetch_all(
         """
         SELECT w.id, w.code, w.title, w.status, w.planned_start,
@@ -93,3 +96,74 @@ def bridge_work_calendar(
             starts.isoformat(),
         ),
     )
+
+
+def _leg_km(first: tuple[float, float], second: tuple[float, float]) -> float:
+    return math.hypot(first[0] - second[0], first[1] - second[1])
+
+
+def crew_day_route(
+    *,
+    depot: tuple[float, float],
+    visits: list[tuple[str, float, float]],
+) -> dict[str, Any]:
+    """Order one crew day's bridge visits into a short route.
+
+    Coordinates are kilometres east and north of an arbitrary
+    origin. Nearest-neighbour builds a first route greedily;
+    2-opt then uncrosses it, reversing any stretch whose
+    reversal shortens the day, until no reversal helps. The
+    crew returns to the depot, so the closing leg is priced
+    too — a route that ends far from home is not short.
+    """
+    if not visits:
+        raise ValidationError("visits must not be empty")
+    home = (
+        require_finite_range(depot[0], "depot_east_km", -10_000.0, 10_000.0),
+        require_finite_range(depot[1], "depot_north_km", -10_000.0, 10_000.0),
+    )
+    stops = [
+        (
+            require_text(name, "visit name"),
+            require_finite_range(east, "east_km", -10_000.0, 10_000.0),
+            require_finite_range(north, "north_km", -10_000.0, 10_000.0),
+        )
+        for name, east, north in visits
+    ]
+    remaining = list(stops)
+    route: list[tuple[str, float, float]] = []
+    cursor = home
+    while remaining:
+        nearest = min(remaining, key=lambda stop: _leg_km(cursor, (stop[1], stop[2])))
+        route.append(nearest)
+        remaining.remove(nearest)
+        cursor = (nearest[1], nearest[2])
+
+    def tour_km(order: list[tuple[str, float, float]]) -> float:
+        legs = [_leg_km(home, (order[0][1], order[0][2]))]
+        legs.extend(_leg_km((a[1], a[2]), (b[1], b[2])) for a, b in pairwise(order))
+        legs.append(_leg_km((order[-1][1], order[-1][2]), home))
+        return sum(legs)
+
+    improved = True
+    while improved:
+        improved = False
+        for start in range(len(route) - 1):
+            for end in range(start + 1, len(route)):
+                candidate = route[:start] + route[start : end + 1][::-1] + route[end + 1 :]
+                if tour_km(candidate) < tour_km(route) - 1e-9:
+                    route = candidate
+                    improved = True
+    return {
+        "visits": len(route),
+        "order": [stop[0] for stop in route],
+        "route_km": round(tour_km(route), 3),
+        "longest_leg_km": round(
+            max(
+                [_leg_km(home, (route[0][1], route[0][2]))]
+                + [_leg_km((a[1], a[2]), (b[1], b[2])) for a, b in pairwise(route)]
+                + [_leg_km((route[-1][1], route[-1][2]), home)]
+            ),
+            3,
+        ),
+    }
