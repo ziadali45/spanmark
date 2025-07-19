@@ -55,6 +55,23 @@ def test_contractor_overlap_detection(store: Store) -> None:
     assert bridge_calendar[0]["item"] == "work"
 
 
+def test_crew_day_route_orders_square() -> None:
+    result = scheduling.crew_day_route(
+        depot=(0.0, 0.0),
+        visits=[("C", 0.0, 4.0), ("B", 3.0, 4.0), ("A", 3.0, 0.0)],
+    )
+    assert result["order"] == ["A", "B", "C"]
+    assert result["route_km"] == 14.0
+    assert result["longest_leg_km"] == 4.0
+
+
+def test_crew_day_route_single_visit_returns_home() -> None:
+    result = scheduling.crew_day_route(depot=(0.0, 0.0), visits=[("only", 6.0, 8.0)])
+    assert result["order"] == ["only"]
+    assert result["route_km"] == 20.0
+    assert result["longest_leg_km"] == 10.0
+
+
 def test_renewal_candidates_from_severe_share(store: Store) -> None:
     bridge = make_bridge(store)
     span = make_span(store, bridge["id"])
