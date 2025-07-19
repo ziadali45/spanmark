@@ -17,6 +17,37 @@ def test_least_squares_exact_line() -> None:
     assert rmse == 0.0
 
 
+def test_robust_trend_exact_slope() -> None:
+    result = trends.robust_trend(
+        [
+            ("2021-01-01", 0.0),
+            ("2021-04-11", 1.0),
+            ("2021-07-20", 2.0),
+            ("2021-10-28", 3.0),
+        ]
+    )
+    assert result["span_days"] == 300
+    assert result["theil_sen_slope_per_year"] == 3.6525
+    assert result["least_squares_slope_per_year"] == 3.6525
+    assert result["fitted_latest"] == 3.0
+    assert result["rising_pair_share"] == 1.0
+    assert result["outlier_suspected"] is False
+
+
+def test_robust_trend_flags_outlier_drag() -> None:
+    result = trends.robust_trend(
+        [
+            ("2021-01-01", 0.0),
+            ("2021-04-11", 1.0),
+            ("2021-07-20", 2.0),
+            ("2021-10-28", 30.0),
+        ]
+    )
+    assert result["theil_sen_slope_per_year"] == 20.0888
+    assert result["least_squares_slope_per_year"] > result["theil_sen_slope_per_year"]
+    assert result["outlier_suspected"] is True
+
+
 def _coating(store: Store, bridge_id: int) -> int:
     row = coatings.register_coating(
         store,
