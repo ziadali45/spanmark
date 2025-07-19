@@ -18,7 +18,7 @@ from typing import Any
 from spanmark import joints
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import DAYS_PER_YEAR, parse_date, require_choice
+from spanmark.validation import DAYS_PER_YEAR, parse_date, require_choice, require_int_range
 
 # Reading series per register: parent table, readings table, the
 # foreign key, the measured column, and the alert threshold the
@@ -117,6 +117,60 @@ def fit_r_squared(points: list[tuple[float, float]], slope: float, intercept: fl
         return 1.0
     residual = sum((y - (intercept + slope * x)) ** 2 for x, y in points)
     return max(0.0, 1.0 - residual / total)
+
+
+def _median(values: list[float]) -> float:
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2.0
+
+
+def robust_trend(readings: list[tuple[str, float]]) -> dict[str, Any]:
+    """Theil-Sen slope of a dated series, beside the OLS slope.
+
+    One wild reading — a mis-keyed digit, a sensor swapped
+    mid-series — drags a least-squares line toward itself.
+    The median of every pairwise slope ignores it: half the
+    pairs must move before the estimate does. Reporting both
+    slopes turns their disagreement into a data-quality
+    signal instead of a silent choice between them.
+    """
+    if len(readings) < MIN_READINGS:
+        raise ValidationError(f"robust trend needs at least {MIN_READINGS} readings")
+    dated = sorted((parse_date(day, "measured_on"), float(value)) for day, value in readings)
+    origin = dated[0][0]
+    points = [(float((day - origin).days), value) for day, value in dated]
+    if points[-1][0] < MIN_SPAN_DAYS:
+        raise ValidationError(f"robust trend needs a span of at least {MIN_SPAN_DAYS} days")
+    pairwise_slopes = []
+    rising = 0
+    falling = 0
+    for index, (x_before, y_before) in enumerate(points):
+        for x_after, y_after in points[index + 1 :]:
+            if x_after == x_before:
+                continue
+            pairwise_slopes.append((y_after - y_before) / (x_after - x_before))
+            if y_after > y_before:
+                rising += 1
+            elif y_after < y_before:
+                falling += 1
+    if not pairwise_slopes:
+        raise ValidationError("readings share one date; no trend can be fitted")
+    sen_slope = _median(pairwise_slopes)
+    sen_intercept = _median([value - sen_slope * day for day, value in points])
+    ols_slope, _, _ = least_squares(points)
+    pairs = rising + falling
+    return {
+        "readings": len(points),
+        "span_days": int(points[-1][0]),
+        "theil_sen_slope_per_year": round(sen_slope * DAYS_PER_YEAR, 4),
+        "least_squares_slope_per_year": round(ols_slope * DAYS_PER_YEAR, 4),
+        "fitted_latest": round(sen_intercept + sen_slope * points[-1][0], 4),
+        "rising_pair_share": round(rising / pairs, 4) if pairs else None,
+        "outlier_suspected": abs(sen_slope - ols_slope) > abs(sen_slope) * 0.5 and sen_slope != 0.0,
+    }
 
 
 def _series_points(
@@ -362,8 +416,7 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
     because a crossing date invented from two readings would
     schedule real money on noise.
     """
-    if horizon_years < 1 or horizon_years > 50:
-        raise ValidationError("horizon_years must be between 1 and 50")
+    horizon_years = require_int_range(horizon_years, "horizon_years", 1, 50)
     start = parse_date(as_of, "as_of")
     horizon_end = start.replace(year=start.year + horizon_years)
     crossings: list[dict[str, Any]] = []
