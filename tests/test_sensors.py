@@ -104,6 +104,28 @@ def test_drift_corrected_reading_accrues_linearly() -> None:
     assert overdue["trustworthy"] is False
 
 
+def test_kalman_learns_steady_drift() -> None:
+    result = sensors.kalman_drift_estimate(
+        readings=[10.0, 11.0, 12.0, 13.0, 14.0, 15.0],
+        process_variance=0.01,
+        measurement_variance=0.01,
+    )
+    assert result["level_estimate"] == pytest.approx(15.0, abs=0.2)
+    assert result["drift_per_reading"] == pytest.approx(1.0, abs=0.2)
+    assert result["next_reading_forecast"] == pytest.approx(16.0, abs=0.4)
+
+
+def test_kalman_constant_level_has_no_drift() -> None:
+    result = sensors.kalman_drift_estimate(
+        readings=[5.0, 5.0, 5.0, 5.0],
+        process_variance=0.01,
+        measurement_variance=0.25,
+    )
+    assert result["level_estimate"] == 5.0
+    assert result["drift_per_reading"] == 0.0
+    assert result["largest_innovation"] == 0.0
+
+
 def test_battery_life_duty_cycle() -> None:
     # Average 1 mA from 2400 mAh: 100 days.
     life = sensors.battery_life_days(

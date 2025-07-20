@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
@@ -83,12 +84,8 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     day = parse_date(as_of, "as_of")
     calibration_overdue_days = (day - due).days
     battery = row["battery_pct"]
-    if battery is None:
-        completeness = None
-        drift = None
-    else:
-        completeness = float(row["completeness_pct"])
-        drift = float(row["drift_pct"])
+    completeness = float(row["completeness_pct"]) if battery is not None else None
+    drift = float(row["drift_pct"]) if battery is not None else None
     state = first_failure_state(
         (calibration_overdue_days > 0, "calibration_overdue"),
         (battery is None, "no_reading"),
@@ -187,3 +184,60 @@ def battery_life_days(
         max_value=10_000.0,
     )
     return round(capacity / (average_ma * 24.0), 2)
+
+
+def kalman_drift_estimate(
+    *,
+    readings: list[float],
+    process_variance: float,
+    measurement_variance: float,
+) -> dict[str, Any]:
+    """Track a drifting sensor level with a two-state Kalman filter.
+
+    The state is (level, drift per reading). Each step predicts
+    the level forward by the drift, then lets the new reading
+    pull both states toward itself in proportion to how much
+    the filter trusts prediction against measurement. A steady
+    ramp is learned as drift; a single spike is mostly ignored,
+    which is exactly the distinction health checks need.
+    """
+    if len(readings) < 3:
+        raise ValidationError("kalman drift estimate needs at least 3 readings")
+    process = require_positive(process_variance, "process_variance", max_value=1_000.0)
+    measurement = require_positive(
+        measurement_variance, "measurement_variance", max_value=1_000_000.0
+    )
+    values = [
+        require_finite_range(value, "reading", -1_000_000.0, 1_000_000.0) for value in readings
+    ]
+    level = values[0]
+    drift = 0.0
+    # Covariance of (level, drift), starting unsure about both.
+    p_level, p_cross, p_drift = measurement, 0.0, process
+    largest_innovation = 0.0
+    for value in values[1:]:
+        level += drift
+        p_level, p_cross, p_drift = (
+            p_level + 2.0 * p_cross + p_drift + process,
+            p_cross + p_drift,
+            p_drift + process,
+        )
+        innovation = value - level
+        largest_innovation = max(largest_innovation, abs(innovation))
+        gain_level = p_level / (p_level + measurement)
+        gain_drift = p_cross / (p_level + measurement)
+        level += gain_level * innovation
+        drift += gain_drift * innovation
+        p_level, p_cross, p_drift = (
+            (1.0 - gain_level) * p_level,
+            (1.0 - gain_level) * p_cross,
+            p_drift - gain_drift * p_cross,
+        )
+    return {
+        "readings": len(values),
+        "level_estimate": round(level, 4),
+        "drift_per_reading": round(drift, 4),
+        "level_uncertainty": round(p_level**0.5, 4),
+        "largest_innovation": round(largest_innovation, 4),
+        "next_reading_forecast": round(level + drift, 4),
+    }
