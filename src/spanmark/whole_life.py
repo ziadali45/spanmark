@@ -17,12 +17,28 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
 
 def _present_value(amount_cents: float, year: float, rate: float) -> float:
-    return amount_cents / (1.0 + rate) ** year
+    discounted: float = amount_cents / (1.0 + rate) ** year
+    return discounted
+
+
+def _equivalent_annual_cents(net_present: float, horizon: int, rate: float) -> float:
+    """Level yearly payment with the same present value.
+
+    Dividing by the horizon pretends a cent in year sixty
+    costs what a cent today costs; the capital-recovery
+    factor charges the discount rate on the outstanding
+    balance, so options annualise honestly.
+    """
+    if rate == 0.0:
+        return net_present / horizon
+    growth: float = (1.0 + rate) ** horizon
+    return net_present * rate * growth / (growth - 1.0)
 
 
 def whole_life_cost(
@@ -46,7 +62,7 @@ def whole_life_cost(
     )
     horizon = require_count(horizon_years, "horizon_years", max_count=200, min_count=1)
     rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 20.0) / 100.0
-    residual = require_finite_range(residual_share, "residual_share", 0.0, 1.0)
+    residual = require_share(residual_share, "residual_share")
     maintenance_pv = sum(
         _present_value(float(annual), float(year), rate) for year in range(1, horizon + 1)
     )
@@ -70,7 +86,7 @@ def whole_life_cost(
         "residual_credit_cents": round(residual_pv),
         "net_present_cents": round(total),
         "undiscounted_cents": undiscounted,
-        "equivalent_annual_cents": round(total / horizon),
+        "equivalent_annual_cents": round(_equivalent_annual_cents(total, horizon, rate)),
     }
 
 
@@ -109,3 +125,62 @@ def option_comparison(
         second_annual_cents=round(second_annual),
         margin_share=round(margin, 4),
     )
+
+
+def cost_sensitivity(
+    *,
+    upfront_cents: int,
+    annual_maintenance_cents: int,
+    renewal_cents: int,
+    renewal_interval_years: int,
+    horizon_years: int,
+    discount_rate_pct: float,
+    residual_share: float,
+    swing_share: float = 0.2,
+) -> dict[str, Any]:
+    """Which assumption the whole-life answer actually rests on.
+
+    Each money input and the discount rate swing by the same
+    share in turn, holding the rest at base; the tornado
+    ranking by swing width names the estimate worth arguing
+    about and the ones that barely move the answer.
+    """
+    swing = require_share(swing_share, "swing_share")
+    base_inputs: dict[str, Any] = {
+        "upfront_cents": upfront_cents,
+        "annual_maintenance_cents": annual_maintenance_cents,
+        "renewal_cents": renewal_cents,
+        "renewal_interval_years": renewal_interval_years,
+        "horizon_years": horizon_years,
+        "discount_rate_pct": discount_rate_pct,
+        "residual_share": residual_share,
+    }
+    base = whole_life_cost(**base_inputs)["net_present_cents"]
+    drivers = []
+    for field in (
+        "upfront_cents",
+        "annual_maintenance_cents",
+        "renewal_cents",
+        "discount_rate_pct",
+    ):
+        outcomes = []
+        for factor in (1.0 - swing, 1.0 + swing):
+            varied = dict(base_inputs)
+            raw = float(base_inputs[field]) * factor
+            varied[field] = raw if field == "discount_rate_pct" else round(raw)
+            outcomes.append(whole_life_cost(**varied)["net_present_cents"])
+        drivers.append(
+            {
+                "input": field,
+                "low_net_present_cents": min(outcomes),
+                "high_net_present_cents": max(outcomes),
+                "swing_cents": max(outcomes) - min(outcomes),
+            }
+        )
+    drivers.sort(key=lambda item: -int(item["swing_cents"]))
+    return {
+        "base_net_present_cents": base,
+        "swing_share": swing,
+        "dominant_input": drivers[0]["input"],
+        "drivers": drivers,
+    }
