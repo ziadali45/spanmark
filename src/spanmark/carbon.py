@@ -10,6 +10,7 @@ deterioration forces heavier work later.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.validation import (
@@ -80,19 +81,34 @@ def carbon_payback(
     intervention_kg: float,
     avoided_kg_per_year: float,
     life_years: float,
+    avoided_decay_pct_per_year: float = 0.0,
 ) -> dict[str, Any]:
     """Years until avoided deterioration carbon repays the works.
 
     Doing nothing is not carbon-free: section loss, detours,
     and emergency repairs all emit. The payback year is when
     the intervention's upfront carbon is earned back; if the
-    life ends first, the works never pay.
+    life ends first, the works never pay. Avoided carbon
+    itself decays as plant and grids clean up, so a payback
+    priced at today's emission rate flatters the works: with
+    exponential decay the cumulative avoided total has a
+    ceiling, and some interventions never reach it.
     """
     upfront = require_positive(intervention_kg, "intervention_kg", max_value=1_000_000_000.0)
     avoided = require_positive(avoided_kg_per_year, "avoided_kg_per_year", max_value=1_000_000.0)
     life = require_positive(life_years, "life_years", max_value=200.0)
-    payback = upfront / avoided
-    lifetime_avoided = avoided * life
+    decay = (
+        require_finite_range(avoided_decay_pct_per_year, "avoided_decay_pct_per_year", 0.0, 50.0)
+        / 100.0
+    )
+    if decay == 0.0:
+        payback = upfront / avoided
+        lifetime_avoided = avoided * life
+        ceiling = None
+    else:
+        ceiling = avoided / decay
+        lifetime_avoided = ceiling * (1.0 - math.exp(-decay * life))
+        payback = -math.log(1.0 - upfront / ceiling) / decay if upfront < ceiling else float("inf")
     net = lifetime_avoided - upfront
     state = first_failure_state(
         (payback > life, "never_pays_back"),
@@ -100,7 +116,8 @@ def carbon_payback(
     )
     return state_result(
         state,
-        payback_years=round(payback, 2),
+        payback_years=round(payback, 2) if math.isfinite(payback) else None,
         lifetime_avoided_kg=round(lifetime_avoided, 1),
+        avoided_ceiling_kg=round(ceiling, 1) if ceiling is not None else None,
         net_kg=round(net, 1),
     )

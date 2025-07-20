@@ -39,6 +39,30 @@ def test_never_pays_back() -> None:
     assert result["state"] == "never_pays_back"
 
 
+def test_payback_with_decaying_avoided_carbon() -> None:
+    result = carbon_payback(
+        intervention_kg=15_000.0,
+        avoided_kg_per_year=3_000.0,
+        life_years=30.0,
+        avoided_decay_pct_per_year=10.0,
+    )
+    assert result["avoided_ceiling_kg"] == 30_000.0
+    assert result["payback_years"] == 6.93
+    assert result["lifetime_avoided_kg"] == 28_506.4
+    assert result["net_kg"] == 13_506.4
+
+
+def test_payback_above_decay_ceiling_never_arrives() -> None:
+    result = carbon_payback(
+        intervention_kg=40_000.0,
+        avoided_kg_per_year=3_000.0,
+        life_years=30.0,
+        avoided_decay_pct_per_year=10.0,
+    )
+    assert result["payback_years"] is None
+    assert result["state"] == "never_pays_back"
+
+
 def test_negative_material_rejected() -> None:
     with pytest.raises(ValidationError):
         intervention_carbon(
