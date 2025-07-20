@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from spanmark.errors import ValidationError
-from spanmark.whole_life import option_comparison, whole_life_cost
+from spanmark.whole_life import cost_sensitivity, option_comparison, whole_life_cost
 
 
 def test_net_present_cost_exact() -> None:
@@ -35,6 +35,23 @@ def test_zero_discount_equals_undiscounted() -> None:
         residual_share=0.0,
     )
     assert result["net_present_cents"] == result["undiscounted_cents"] == 50_000
+    assert result["equivalent_annual_cents"] == 1667
+
+
+def test_sensitivity_names_dominant_input() -> None:
+    result = cost_sensitivity(
+        upfront_cents=100_000_000,
+        annual_maintenance_cents=100_000,
+        renewal_cents=1_000_000,
+        renewal_interval_years=25,
+        horizon_years=60,
+        discount_rate_pct=3.5,
+        residual_share=0.5,
+    )
+    assert result["dominant_input"] == "upfront_cents"
+    upfront = result["drivers"][0]
+    assert upfront["swing_cents"] == 40_000_000
+    assert result["drivers"][-1]["swing_cents"] < upfront["swing_cents"]
 
 
 def test_longer_life_wins_annualised() -> None:
