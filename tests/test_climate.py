@@ -7,6 +7,7 @@ import pytest
 from spanmark.climate import (
     flood_frequency_shift,
     freeze_thaw_exposure,
+    gumbel_return_level,
     heat_expansion_margin,
 )
 from spanmark.errors import ValidationError
@@ -48,6 +49,28 @@ def test_freeze_thaw_field_life() -> None:
     )
     assert result["future_cycles_per_year"] == 50.0
     assert result["field_life_years"] == 40.1
+
+
+def test_gumbel_return_level_from_annual_maxima() -> None:
+    result = gumbel_return_level(
+        annual_maxima=[86.0, 92.0, 96.0, 99.0, 101.0, 104.0, 108.0, 114.0],
+        return_years=100.0,
+        design_life_years=75.0,
+    )
+    assert result["record_years"] == 8
+    assert result["mean_annual_maximum"] == 100.0
+    assert result["return_level"] == pytest.approx(127.91, abs=0.05)
+    assert result["encounter_probability_in_life"] == pytest.approx(0.5294, abs=0.001)
+    assert result["extrapolation_ratio"] == 12.5
+
+
+def test_gumbel_short_record_rejected() -> None:
+    with pytest.raises(ValidationError):
+        gumbel_return_level(
+            annual_maxima=[1.0, 2.0, 3.0],
+            return_years=100.0,
+            design_life_years=75.0,
+        )
 
 
 def test_extreme_shift_rejected() -> None:
