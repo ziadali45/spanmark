@@ -12,10 +12,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -78,7 +80,7 @@ def heat_expansion_margin(
     historic = require_finite_range(historic_max_deck_c, "historic_max_deck_c", -20.0, 80.0)
     warming = require_finite_range(warming_delta_c, "warming_delta_c", -5.0, 15.0)
     capacity = require_positive(joint_capacity_mm, "joint_capacity_mm", max_value=2_000.0)
-    restraint = require_finite_range(restraint_share, "restraint_share", 0.0, 1.0)
+    restraint = require_share(restraint_share, "restraint_share")
     extra_movement = length * 1_000.0 * 12e-6 * warming
     utilisation = extra_movement / capacity
     locked_force_mn = restraint * 200_000.0 * 12e-6 * warming / 1_000.0
@@ -130,3 +132,53 @@ def freeze_thaw_exposure(
         salt_damage_factor=round(salt_factor, 3),
         field_life_years=round(field_years, 1),
     )
+
+
+# Euler-Mascheroni constant: the Gumbel mean sits this many
+# scale units above its location parameter.
+_EULER_GAMMA = 0.5772156649
+
+
+def gumbel_return_level(
+    *,
+    annual_maxima: list[float],
+    return_years: float,
+    design_life_years: float,
+) -> dict[str, Any]:
+    """Fit a Gumbel distribution to annual maxima by moments.
+
+    Flood peaks, wind gusts, and wave heights are annual
+    maxima, and their tail is Gumbel-shaped: the mean and
+    spread of the observed maxima fix location and scale,
+    and the return level follows in closed form. The record
+    length is reported beside the level because a hundred-
+    year estimate from twelve years of data is an
+    extrapolation, not a measurement.
+    """
+    if len(annual_maxima) < 8:
+        raise ValidationError("gumbel fit needs at least 8 annual maxima")
+    values = [
+        require_finite_range(value, "annual_maximum", -1_000_000.0, 1_000_000.0)
+        for value in annual_maxima
+    ]
+    period = require_positive(return_years, "return_years", max_value=100_000.0)
+    life = require_positive(design_life_years, "design_life_years", max_value=200.0)
+    mean = sum(values) / len(values)
+    variance = sum((value - mean) ** 2 for value in values) / (len(values) - 1)
+    scale = math.sqrt(6.0 * variance) / math.pi
+    if scale == 0.0:
+        raise ValidationError("annual maxima have no spread; no tail can be fitted")
+    location = mean - _EULER_GAMMA * scale
+    reduced_variate = -math.log(-math.log(1.0 - 1.0 / period))
+    level = location + scale * reduced_variate
+    encounter = 1.0 - (1.0 - 1.0 / period) ** life
+    return {
+        "record_years": len(values),
+        "mean_annual_maximum": round(mean, 3),
+        "scale": round(scale, 3),
+        "location": round(location, 3),
+        "return_years": period,
+        "return_level": round(level, 3),
+        "encounter_probability_in_life": round(encounter, 4),
+        "extrapolation_ratio": round(period / len(values), 2),
+    }
