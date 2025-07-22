@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_deck_width_m,
     require_finite_range,
     require_positive,
     state_result,
@@ -44,7 +45,7 @@ def wind_moment_knm(
 ) -> float:
     """Overturning from wind uplift on one cantilever arm."""
     pressure = require_positive(wind_pressure_kpa, "wind_pressure_kpa", max_value=10.0)
-    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    width = require_deck_width_m(deck_width_m)
     arm = require_positive(arm_length_m, "arm_length_m", max_value=500.0)
     gust = require_finite_range(gust_factor, "gust_factor", 1.0, 3.0)
     return round(pressure * width * arm * arm / 2.0 * gust, 3)

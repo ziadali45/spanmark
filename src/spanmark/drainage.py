@@ -19,6 +19,7 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
     require_count,
+    require_deck_width_m,
     require_finite_range,
     require_positive,
     utilisation_state,
@@ -205,7 +206,7 @@ def scupper_spacing_assessment(
     clears scuppers by location, not by arithmetic.
     """
     length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
-    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    width = require_deck_width_m(deck_width_m)
     capacity_each = require_positive(
         scupper_capacity_l_s, "scupper_capacity_l_s", max_value=1_000.0
     )
