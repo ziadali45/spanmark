@@ -15,6 +15,7 @@ from typing import Any
 from spanmark.validation import (
     first_failure_state,
     require_count,
+    require_design_life_years,
     require_finite_range,
     require_positive,
 )
@@ -56,7 +57,7 @@ def stud_fatigue_assessment(
     cycles = require_positive(cycles_per_year, "cycles_per_year", max_value=100_000_000.0)
     design = require_positive(design_cycles, "design_cycles", max_value=1_000_000_000.0)
     age = require_finite_range(age_years, "age_years", 0.0, 200.0)
-    life = require_positive(design_life_years, "design_life_years", max_value=200.0)
+    life = require_design_life_years(design_life_years)
     range_kn = shear_range_kn(
         shear_flow_range_kn_m=shear_flow_range_kn_m,
         stud_spacing_m=stud_spacing_m,

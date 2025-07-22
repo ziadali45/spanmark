@@ -16,6 +16,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_design_life_years,
     require_finite_range,
     require_pile_length_m,
     require_positive,
@@ -118,7 +119,7 @@ def slip_layer_assessment(
     residual = require_share(residual_share, "residual_share")
     thickness = require_positive(coating_thickness_mm, "coating_thickness_mm", max_value=100.0)
     temperature = require_finite_range(soil_temperature_c, "soil_temperature_c", -20.0, 60.0)
-    design = require_positive(design_life_years, "design_life_years", max_value=200.0)
+    design = require_design_life_years(design_life_years)
     coating = require_positive(coating_life_years, "coating_life_years", max_value=200.0)
     effective = drag * residual
     state = first_failure_state(

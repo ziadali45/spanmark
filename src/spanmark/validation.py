@@ -150,6 +150,17 @@ def require_pier_width_m(pier_width_m: float) -> float:
     return require_positive(pier_width_m, "pier_width_m", max_value=50.0)
 
 
+def require_design_life_years(design_life_years: float) -> float:
+    """Design life in years, bounded once for every screen.
+
+    Two centuries is the longest life any screen prices; a
+    longer claim is a caller error, and stating the bound
+    once keeps one module from quietly accepting what
+    another refuses.
+    """
+    return require_positive(design_life_years, "design_life_years", max_value=200.0)
+
+
 def parse_date(value: str, field: str) -> date:
     try:
         return date.fromisoformat(value.strip())

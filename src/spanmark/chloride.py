@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_design_life_years,
     require_finite_range,
     require_positive,
     state_result,
@@ -64,7 +65,7 @@ def chloride_assessment(
         cover_mm=cover_mm, diffusion_m2_s=diffusion_m2_s, surface_pct=surface_pct
     )
     age = require_finite_range(age_years, "age_years", 0.0, 200.0)
-    life = require_positive(design_life_years, "design_life_years", max_value=200.0)
+    life = require_design_life_years(design_life_years)
     remaining = round(years - age, 3)
     state = first_failure_state(
         (remaining <= 0, "initiation_reached"),
