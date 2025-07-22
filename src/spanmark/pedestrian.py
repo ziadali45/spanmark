@@ -18,6 +18,7 @@ from spanmark.validation import (
     first_failure_state,
     require_count,
     require_deck_length_m,
+    require_deck_width_m,
     require_finite_range,
     require_positive,
 )
@@ -168,7 +169,7 @@ def crowd_density_assessment(
     a crowd hazard at event discharge.
     """
     length = require_deck_length_m(deck_length_m)
-    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    width = require_deck_width_m(deck_width_m)
     people = require_count(people_count, "people_count", max_count=1_000_000, min_count=0)
     density = people / (length * width)
     state = "crush_risk"

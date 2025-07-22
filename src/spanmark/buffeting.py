@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_deck_width_m,
     require_finite_range,
     require_positive,
     require_share,
@@ -46,7 +47,7 @@ def buffeting_assessment(
     intensity = require_share(turbulence_intensity, "turbulence_intensity")
     natural = require_positive(natural_hz, "natural_hz", max_value=50.0)
     damping = require_finite_range(log_decrement, "log_decrement", 0.001, 2.0)
-    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    width = require_deck_width_m(deck_width_m)
     factor = gust_factor(turbulence_intensity=intensity)
     peak_wind = round(wind * factor, 3)
     response = round(0.02 * wind**2 * intensity / (math.sqrt(damping) * width) * natural**0.5, 4)

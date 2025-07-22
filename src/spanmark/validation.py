@@ -161,6 +161,11 @@ def require_design_life_years(design_life_years: float) -> float:
     return require_positive(design_life_years, "design_life_years", max_value=200.0)
 
 
+def require_deck_width_m(deck_width_m: float) -> float:
+    """Deck width in metres, bounded once for every screen."""
+    return require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+
+
 def parse_date(value: str, field: str) -> date:
     try:
         return date.fromisoformat(value.strip())
