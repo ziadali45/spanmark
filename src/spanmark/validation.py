@@ -166,6 +166,16 @@ def require_deck_width_m(deck_width_m: float) -> float:
     return require_positive(deck_width_m, "deck_width_m", max_value=100.0)
 
 
+def require_slab_thickness_mm(slab_thickness_mm: float) -> float:
+    """Slab thickness in millimetres, bounded once for every screen."""
+    return require_positive(slab_thickness_mm, "slab_thickness_mm", max_value=1_000.0)
+
+
+def require_diameter_m(diameter_m: float) -> float:
+    """Cylinder diameter in metres, bounded once for every screen."""
+    return require_positive(diameter_m, "diameter_m", max_value=5.0)
+
+
 def parse_date(value: str, field: str) -> date:
     try:
         return date.fromisoformat(value.strip())

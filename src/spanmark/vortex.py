@@ -12,6 +12,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_diameter_m,
     require_finite_range,
     require_positive,
     state_result,
@@ -28,14 +29,14 @@ DAMPING_ALERT = 0.01
 def shedding_frequency_hz(*, wind_m_s: float, diameter_m: float) -> float:
     """Vortex shedding frequency at one wind speed."""
     wind = require_positive(wind_m_s, "wind_m_s", max_value=120.0)
-    diameter = require_positive(diameter_m, "diameter_m", max_value=5.0)
+    diameter = require_diameter_m(diameter_m)
     return round(STROUHAL * wind / diameter, 4)
 
 
 def critical_wind_m_s(*, natural_hz: float, diameter_m: float) -> float:
     """Wind speed where shedding meets the natural frequency."""
     natural = require_positive(natural_hz, "natural_hz", max_value=100.0)
-    diameter = require_positive(diameter_m, "diameter_m", max_value=5.0)
+    diameter = require_diameter_m(diameter_m)
     return round(natural * diameter / STROUHAL, 3)
 
 

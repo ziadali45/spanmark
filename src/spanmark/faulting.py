@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_positive, require_share
+from spanmark.validation import require_positive, require_share, require_slab_thickness_mm
 
 # Step height at which ride quality and impact loading force
 # intervention rather than monitoring, millimetres.
@@ -68,7 +68,7 @@ def faulting_assessment(
     thin one is priced against its remaining section.
     """
     fault = require_positive(fault_mm, "fault_mm", max_value=100.0)
-    thickness = require_positive(slab_thickness_mm, "slab_thickness_mm", max_value=1_000.0)
+    thickness = require_slab_thickness_mm(slab_thickness_mm)
     support = require_share(support_share, "support_share")
     efficiency = load_transfer_efficiency(
         loaded_deflection_mm=loaded_deflection_mm,

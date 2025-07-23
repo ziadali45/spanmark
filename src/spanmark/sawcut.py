@@ -11,7 +11,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import (
+    require_finite_range,
+    require_positive,
+    require_slab_thickness_mm,
+)
 
 # Panel spacing beyond this multiple of slab thickness invites
 # mid-panel cracking; stated in metres per millimetre.
@@ -25,13 +29,13 @@ SEALANT_WASTE_SHARE = 0.15
 
 def max_spacing_m(*, slab_thickness_mm: float) -> float:
     """Widest joint spacing the slab thickness can support."""
-    thickness = require_positive(slab_thickness_mm, "slab_thickness_mm", max_value=1_000.0)
+    thickness = require_slab_thickness_mm(slab_thickness_mm)
     return round(thickness * SPACING_PER_THICKNESS, 3)
 
 
 def required_depth_mm(*, slab_thickness_mm: float) -> float:
     """Cut depth that activates the joint at this thickness."""
-    thickness = require_positive(slab_thickness_mm, "slab_thickness_mm", max_value=1_000.0)
+    thickness = require_slab_thickness_mm(slab_thickness_mm)
     return round(thickness * ACTIVATION_DEPTH_SHARE, 2)
 
 
