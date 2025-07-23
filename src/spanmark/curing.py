@@ -9,7 +9,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_count, require_finite_range, require_positive
+from spanmark.validation import (
+    require_count,
+    require_finite_range,
+    require_positive,
+    require_share,
+)
 
 # Evaporation above this rate outruns bleed; cracking is likely.
 CRACKING_EVAPORATION_KG_M2_H = 1.0
@@ -33,9 +38,9 @@ def evaporation_rate_kg_m2_h(
     """
     concrete = require_finite_range(concrete_temp_c, "concrete_temp_c", 0.0, 45.0)
     air = require_finite_range(air_temp_c, "air_temp_c", -10.0, 50.0)
-    humidity = require_finite_range(relative_humidity_share, "relative_humidity_share", 0.0, 1.0)
+    humidity = require_share(relative_humidity_share, "relative_humidity_share")
     wind = require_finite_range(wind_speed_kmh, "wind_speed_kmh", 0.0, 80.0)
-    vapour_gap = (concrete + 18.0) ** 2.5 - humidity * (air + 18.0) ** 2.5
+    vapour_gap: float = (concrete + 18.0) ** 2.5 - humidity * (air + 18.0) ** 2.5
     return round(5.0 * vapour_gap * (wind + 4.0) * 1e-6, 4)
 
 

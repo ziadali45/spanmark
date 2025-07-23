@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    require_share,
+)
 
 # Load-chart utilisation beyond this leaves no room for
 # wind, dynamics, or a load weight estimated by eye.
@@ -92,7 +97,7 @@ def tandem_lift_assessment(
     its worst credible share, not its nominal one.
     """
     load = require_positive(load_kn, "load_kn", max_value=1_000_000.0)
-    offset = require_finite_range(centre_offset_share, "centre_offset_share", 0.0, 1.0)
+    offset = require_share(centre_offset_share, "centre_offset_share")
     capacity_a = require_positive(crane_a_capacity_kn, "crane_a_capacity_kn", max_value=1_000_000.0)
     capacity_b = require_positive(crane_b_capacity_kn, "crane_b_capacity_kn", max_value=1_000_000.0)
     error = require_finite_range(

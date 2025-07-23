@@ -16,8 +16,8 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
     kmh_to_m_s,
-    require_finite_range,
     require_positive,
+    require_share,
 )
 
 # Average deceleration ceiling in g for a survivable
@@ -60,7 +60,7 @@ def crash_cushion_assessment(
     capacity = require_positive(energy_capacity_kj, "energy_capacity_kj", max_value=100_000.0)
     backup = require_positive(backup_width_m, "backup_width_m", max_value=20.0)
     hazard = require_positive(hazard_width_m, "hazard_width_m", max_value=20.0)
-    redirect = require_finite_range(redirective, "redirective", 0.0, 1.0)
+    redirect = require_share(redirective, "redirective")
     energy = kinetic_energy_kj(mass_kg=mass_kg, speed_kmh=speed_kmh)
     deceleration = average_deceleration_g(speed_kmh=speed_kmh, stroke_m=stroke_m)
     state = first_failure_state(
