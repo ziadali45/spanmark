@@ -11,7 +11,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_concrete_strength_mpa, require_positive, utilisation_state
+from spanmark.validation import (
+    require_concrete_strength_mpa,
+    require_positive,
+    require_slab_thickness_mm,
+    utilisation_state,
+)
 
 # Punching shear strength as a share of sqrt(concrete
 # strength), screening form.
@@ -31,7 +36,7 @@ def punching_capacity_kn(
     from the patch; thickness is the strongest lever, which
     is why overlay thickness is structural, not cosmetic.
     """
-    thickness = require_positive(slab_thickness_mm, "slab_thickness_mm", max_value=1_000.0)
+    thickness = require_slab_thickness_mm(slab_thickness_mm)
     strength = require_concrete_strength_mpa(concrete_strength_mpa)
     width = require_positive(contact_width_mm, "contact_width_mm", max_value=2_000.0)
     length = require_positive(contact_length_mm, "contact_length_mm", max_value=2_000.0)
