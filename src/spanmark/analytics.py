@@ -9,6 +9,25 @@ from spanmark.store import Store
 from spanmark.validation import percent_change
 
 
+def _share(part: int, total: int) -> float | None:
+    """Rounded share, or None when there is nothing to share out.
+
+    Every analytics view divides by a count that can be zero
+    on an empty register; stating the empty answer once keeps
+    one view from reporting 0.0 where another reports None
+    for the same absence.
+    """
+    return round(part / total, 4) if total else None
+
+
+def _median(values: list[int]) -> int | float:
+    """Median of a non-empty sorted list, halves averaged."""
+    middle = len(values) // 2
+    if len(values) % 2:
+        return values[middle]
+    return round((values[middle - 1] + values[middle]) / 2.0, 1)
+
+
 def defect_recurrence(store: Store) -> list[dict[str, Any]]:
     """Elements with repeated defects in the same category."""
     return store.fetch_all(
@@ -100,10 +119,9 @@ def condition_transitions(store: Store, bridge_id: int) -> dict[str, Any]:
             {
                 "from_condition": before,
                 "inspections": total,
-                "held_share": round(destinations.get(before, 0) / total, 4),
-                "worsened_share": round(
-                    sum(count for grade, count in destinations.items() if grade < before) / total,
-                    4,
+                "held_share": _share(destinations.get(before, 0), total),
+                "worsened_share": _share(
+                    sum(count for grade, count in destinations.items() if grade < before), total
                 ),
                 "worst_drop": before - min(destinations),
                 "to": [
@@ -192,27 +210,20 @@ def inspection_latency(store: Store) -> dict[str, Any]:
     kinds = []
     for kind in sorted(by_kind):
         values = sorted(by_kind[kind])
-        middle = len(values) // 2
-        median = (
-            values[middle]
-            if len(values) % 2
-            else round((values[middle - 1] + values[middle]) / 2.0, 1)
-        )
         kinds.append(
             {
                 "kind": kind,
                 "completed": len(values),
                 "on_time": sum(1 for value in values if value <= 0),
-                "median_late_days": median,
+                "median_late_days": _median(values),
                 "worst_late_days": values[-1],
                 "mean_late_days": round(sum(values) / len(values), 1),
             }
         )
-    total = len(rows)
     on_time = sum(1 for row in rows if int(row["late_days"]) <= 0)
     return {
-        "completed": total,
-        "on_time_share": round(on_time / total, 4) if total else None,
+        "completed": len(rows),
+        "on_time_share": _share(on_time, len(rows)),
         "by_kind": kinds,
     }
 
@@ -245,7 +256,7 @@ def defect_severity_mix(store: Store) -> dict[str, Any]:
             {
                 "severity": int(row["severity"]),
                 "defects": int(row["defects"]),
-                "share": round(int(row["defects"]) / total_defects, 4) if total_defects else 0.0,
+                "share": _share(int(row["defects"]), total_defects) or 0.0,
                 "estimated_cents": int(row["estimated_cents"]),
                 "oldest_on": row["oldest_on"],
             }
@@ -254,7 +265,7 @@ def defect_severity_mix(store: Store) -> dict[str, Any]:
     return {
         "open_defects": total_defects,
         "estimated_cents": total_cents,
-        "severe_share": round(severe / total_defects, 4) if total_defects else None,
+        "severe_share": _share(severe, total_defects),
         "bands": bands,
     }
 
@@ -298,7 +309,7 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
                 "completed": len(pairs),
                 "planned_days": planned,
                 "actual_days": actual,
-                "overrun_share": round((actual - planned) / planned, 4) if planned else None,
+                "overrun_share": _share(actual - planned, planned),
                 "finished_early": sum(1 for pair in pairs if pair[1] < pair[0]),
             }
         )
