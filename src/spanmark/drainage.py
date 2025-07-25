@@ -22,6 +22,7 @@ from spanmark.validation import (
     require_deck_width_m,
     require_finite_range,
     require_positive,
+    require_share,
     utilisation_state,
 )
 
@@ -187,7 +188,7 @@ def runoff_flow_l_s(
     """
     rainfall = require_finite_range(rainfall_mm_per_hour, "rainfall_mm_per_hour", 0.0, 500.0)
     area = require_positive(catchment_area_m2, "catchment_area_m2", max_value=1_000_000.0)
-    coefficient = require_finite_range(runoff_coefficient, "runoff_coefficient", 0.0, 1.0)
+    coefficient = require_share(runoff_coefficient, "runoff_coefficient")
     return round(coefficient * rainfall * area / 3600.0, 2)
 
 

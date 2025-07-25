@@ -10,7 +10,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    require_share,
+)
 
 # Service shear strain beyond half the rubber thickness is
 # where shim bond fatigue, not rubber strength, governs.
@@ -71,7 +76,7 @@ def elastomeric_assessment(
     rubber = require_positive(rubber_mm, "rubber_mm", max_value=500.0)
     load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=100_000.0)
     travel = require_finite_range(displacement_mm, "displacement_mm", 0.0, 500.0)
-    friction = require_finite_range(friction_coefficient, "friction_coefficient", 0.0, 1.0)
+    friction = require_share(friction_coefficient, "friction_coefficient")
     area = plan_length * plan_width
     strain = travel / rubber
     stress = load * 1_000.0 / area

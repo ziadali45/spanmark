@@ -40,7 +40,7 @@ def drag_load_kn(
     diameter = require_positive(diameter_m, "diameter_m", max_value=5.0)
     depth = require_positive(settling_depth_m, "settling_depth_m", max_value=100.0)
     weight = require_positive(unit_weight_kn_m3, "unit_weight_kn_m3", max_value=30.0)
-    coefficient = require_finite_range(beta, "beta", 0.0, 1.0)
+    coefficient = require_share(beta, "beta")
     perimeter = math.pi * diameter
     return round(perimeter * coefficient * weight * depth**2 / 2.0, 3)
 

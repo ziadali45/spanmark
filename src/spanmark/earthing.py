@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
 )
 
 # Touch voltage ceiling for publicly accessible steelwork
@@ -56,7 +57,7 @@ def earthing_assessment(
     fault = require_positive(fault_current_a, "fault_current_a", max_value=100_000.0)
     stray = require_finite_range(stray_current_a, "stray_current_a", 0.0, 10_000.0)
     area = require_positive(steel_area_m2, "steel_area_m2", max_value=100_000.0)
-    isolation = require_finite_range(isolation_share, "isolation_share", 0.0, 1.0)
+    isolation = require_share(isolation_share, "isolation_share")
     resistance = earth_resistance_ohm(
         soil_resistivity_ohm_m=soil_resistivity_ohm_m,
         rod_length_m=rod_length_m,
