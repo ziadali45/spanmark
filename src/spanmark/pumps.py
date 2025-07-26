@@ -27,8 +27,8 @@ register_pump = registers.component_register(
         ("rated_flow_l_s", registers.positive_field(100_000.0)),
         ("rated_head_m", registers.positive_field(500.0)),
         ("motor_kw", registers.positive_field(10_000.0)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 

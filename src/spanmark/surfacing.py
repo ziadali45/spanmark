@@ -61,7 +61,7 @@ register_layer = registers.component_register(
         ("surface_type", registers.choice_field(SURFACE_TYPES)),
         ("area_m2", registers.positive_field(1_000_000.0)),
         ("thickness_mm", registers.positive_field(500.0)),
-        ("design_life_years", registers.int_field(1, 60)),
+        registers.DESIGN_LIFE_FIELD,
         ("required_skid", registers.finite_field(20.0, 80.0)),
     ),
     dated_key="laid_on",
