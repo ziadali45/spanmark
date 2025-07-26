@@ -40,8 +40,8 @@ register_unit = registers.component_register(
         ("unit_type", registers.choice_field(UNIT_TYPES)),
         ("rated_load_kg", registers.positive_field(50_000.0)),
         ("reach_m", registers.positive_field(200.0)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 
