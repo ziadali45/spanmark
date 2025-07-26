@@ -7,6 +7,7 @@ import pytest
 from spanmark.errors import ValidationError
 from spanmark.load_history import (
     growth_adjusted_life,
+    spectrum_bins_damage,
     spectrum_damage,
     spectrum_equivalent_range,
 )
@@ -42,6 +43,20 @@ def test_growth_erodes_remaining_life() -> None:
     assert result["adjusted_years"] == 23.7
     assert result["years_lost"] == 6.3
     assert result["state"] == "growth_shortens_life"
+
+
+def test_bins_damage_heavy_bin_dominates() -> None:
+    result = spectrum_bins_damage(
+        bins=[(30.0, 950_000.0), (90.0, 50_000.0)],
+        detail_category_mpa=71.0,
+        years_elapsed=10.0,
+    )
+    assert result["bins"] == 2
+    assert result["dominant_bin_mpa"] == 90.0
+    assert result["annual_damage"] == pytest.approx(0.0868, abs=0.001)
+    assert result["consumed_share"] == pytest.approx(0.868, abs=0.01)
+    assert result["bin_damage"][0]["damage_share"] > 0.5
+    assert result["state"] == "fatigue_life_short"
 
 
 def test_share_out_of_range_rejected() -> None:
