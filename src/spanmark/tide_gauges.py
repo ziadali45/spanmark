@@ -31,8 +31,8 @@ register_gauge = registers.component_register(
         ("gauge_type", registers.choice_field(GAUGE_TYPES)),
         ("datum_offset_m", registers.finite_field(-50.0, 50.0)),
         ("alert_level_m", registers.finite_field(-10.0, 50.0)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 

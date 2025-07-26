@@ -28,8 +28,8 @@ register_mark = registers.component_register(
         ("required_range_nm", registers.positive_field(50.0)),
         ("lamp_watts", registers.finite_field(0.0, 10_000.0)),
         ("battery_capacity_ah", registers.finite_field(0.0, 100_000.0)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 
