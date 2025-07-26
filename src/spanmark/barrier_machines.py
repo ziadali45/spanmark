@@ -29,8 +29,8 @@ register_machine = registers.component_register(
     (
         ("drive_type", registers.choice_field(DRIVE_TYPES)),
         ("boom_length_m", registers.positive_field(100.0)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 

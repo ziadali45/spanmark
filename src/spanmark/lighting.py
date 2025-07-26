@@ -38,7 +38,7 @@ register_unit = registers.component_register(
         ("column_height_m", registers.positive_field(60.0)),
         ("wattage_w", registers.int_field(1, 2_000)),
         ("required_lux", registers.positive_field(500.0)),
-        ("design_life_years", registers.int_field(1, 60)),
+        registers.DESIGN_LIFE_FIELD,
         ("relamp_cost_cents", registers.cents_field()),
     ),
 )

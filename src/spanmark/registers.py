@@ -223,6 +223,14 @@ def date_field() -> Callable[[Any, str], Any]:
     return lambda value, field: parse_date(value, field).isoformat()
 
 
+# Field specs every renewal-planned register states identically.
+# Naming them once keeps the design-life bound and the renewal
+# cost rule from drifting between registers that share a
+# programme view.
+DESIGN_LIFE_FIELD: FieldSpec = ("design_life_years", int_field(1, 60))
+RENEWAL_COST_FIELD: FieldSpec = ("renewal_cost_cents", cents_field())
+
+
 def _signed(
     function: Callable[..., dict[str, Any]], names: tuple[str, ...]
 ) -> Callable[..., dict[str, Any]]:
