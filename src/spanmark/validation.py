@@ -335,6 +335,21 @@ def deviation_state(
     return ok_state
 
 
+def median(values: Collection[float]) -> float:
+    """Median of a non-empty collection, halves averaged.
+
+    Latency medians and Theil-Sen slopes both need the middle
+    value stated the same way; one definition so an even
+    count cannot average in one view and pick a side in
+    another. Callers guarantee at least one value.
+    """
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return float(ordered[middle])
+    return (ordered[middle - 1] + ordered[middle]) / 2.0
+
+
 def percent_change(value: float, base: float) -> float:
     """Signed percentage change of a value against its base.
 

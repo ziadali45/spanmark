@@ -18,7 +18,13 @@ from typing import Any
 from spanmark import joints
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import DAYS_PER_YEAR, parse_date, require_choice, require_int_range
+from spanmark.validation import (
+    DAYS_PER_YEAR,
+    median,
+    parse_date,
+    require_choice,
+    require_int_range,
+)
 
 # Reading series per register: parent table, readings table, the
 # foreign key, the measured column, and the alert threshold the
@@ -119,14 +125,6 @@ def fit_r_squared(points: list[tuple[float, float]], slope: float, intercept: fl
     return max(0.0, 1.0 - residual / total)
 
 
-def _median(values: list[float]) -> float:
-    ordered = sorted(values)
-    middle = len(ordered) // 2
-    if len(ordered) % 2:
-        return ordered[middle]
-    return (ordered[middle - 1] + ordered[middle]) / 2.0
-
-
 def robust_trend(readings: list[tuple[str, float]]) -> dict[str, Any]:
     """Theil-Sen slope of a dated series, beside the OLS slope.
 
@@ -158,8 +156,8 @@ def robust_trend(readings: list[tuple[str, float]]) -> dict[str, Any]:
                 falling += 1
     if not pairwise_slopes:
         raise ValidationError("readings share one date; no trend can be fitted")
-    sen_slope = _median(pairwise_slopes)
-    sen_intercept = _median([value - sen_slope * day for day, value in points])
+    sen_slope = median(pairwise_slopes)
+    sen_intercept = median([value - sen_slope * day for day, value in points])
     ols_slope, _, _ = least_squares(points)
     pairs = rising + falling
     return {

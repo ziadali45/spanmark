@@ -6,7 +6,7 @@ from itertools import pairwise
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import percent_change
+from spanmark.validation import median, percent_change
 
 
 def _share(part: int, total: int) -> float | None:
@@ -18,14 +18,6 @@ def _share(part: int, total: int) -> float | None:
     for the same absence.
     """
     return round(part / total, 4) if total else None
-
-
-def _median(values: list[int]) -> int | float:
-    """Median of a non-empty sorted list, halves averaged."""
-    middle = len(values) // 2
-    if len(values) % 2:
-        return values[middle]
-    return round((values[middle - 1] + values[middle]) / 2.0, 1)
 
 
 def defect_recurrence(store: Store) -> list[dict[str, Any]]:
@@ -215,7 +207,7 @@ def inspection_latency(store: Store) -> dict[str, Any]:
                 "kind": kind,
                 "completed": len(values),
                 "on_time": sum(1 for value in values if value <= 0),
-                "median_late_days": _median(values),
+                "median_late_days": round(median(values), 1),
                 "worst_late_days": values[-1],
                 "mean_late_days": round(sum(values) / len(values), 1),
             }
