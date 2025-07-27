@@ -6,6 +6,7 @@ from typing import Any
 
 from spanmark import inspection_cost, renewal
 from spanmark.store import Store
+from spanmark.validation import require_cents, require_finite_range, require_int_range
 
 
 def budget_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
@@ -37,15 +38,16 @@ def budget_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
     allocated = sum(int(row["allocated_cents"]) for row in budgets)
     committed_cents = int(committed["committed_cents"]) if committed else 0
     backlog_cents = int(backlog["backlog_cents"]) if backlog else 0
+    remaining = allocated - committed_cents
     return {
         "fiscal_year": fiscal_year,
         "allocated_cents": allocated,
         "committed_cents": committed_cents,
         "spent_cents": int(committed["spent_cents"]) if committed else 0,
-        "remaining_cents": allocated - committed_cents,
+        "remaining_cents": remaining,
         "backlog_cents": backlog_cents,
         "open_defects": int(backlog["open_defects"]) if backlog else 0,
-        "backlog_covered": allocated - committed_cents >= backlog_cents,
+        "backlog_covered": remaining >= backlog_cents,
         "budgets": budgets,
     }
 
@@ -59,4 +61,45 @@ def investment_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
         "routine_inspection_cents": inspections["total_estimated_cents"],
         "renewal_candidates": renewals["candidates"],
         "renewal_estimated_cents": renewals["total_estimated_cents"],
+    }
+
+
+def funding_gap_projection(
+    *,
+    backlog_cents: int,
+    annual_budget_cents: int,
+    committed_share: float,
+    backlog_growth_pct: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Years for the uncommitted budget to clear the backlog.
+
+    Only the uncommitted share of each year's budget can
+    attack the backlog, and the backlog itself grows as new
+    defects arrive and old ones worsen. Walking year by
+    year states the clearance year, or that the gap widens
+    forever at the stated funding level — the two answers a
+    funding bid actually needs.
+    """
+    backlog = float(require_cents(backlog_cents, "backlog_cents"))
+    budget = float(require_cents(annual_budget_cents, "annual_budget_cents"))
+    committed = require_finite_range(committed_share, "committed_share", 0.0, 1.0)
+    growth = require_finite_range(backlog_growth_pct, "backlog_growth_pct", -50.0, 100.0) / 100.0
+    horizon = require_int_range(horizon_years, "horizon_years", 1, 50)
+    available = budget * (1.0 - committed)
+    years = []
+    cleared_in = 0 if backlog == 0.0 else None
+    for year in range(1, horizon + 1):
+        if cleared_in is not None:
+            break
+        backlog = backlog * (1.0 + growth) - available
+        years.append({"year": year, "backlog_cents": round(max(backlog, 0.0))})
+        if backlog <= 0.0:
+            cleared_in = year
+    return {
+        "annual_available_cents": round(available),
+        "cleared_in_years": cleared_in,
+        "backlog_after_horizon_cents": years[-1]["backlog_cents"] if years else 0,
+        "gap_widening": cleared_in is None and available <= backlog * growth,
+        "years": years,
     }
