@@ -9,7 +9,6 @@ and what it skipped, never a silent partial programme.
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from spanmark import inspections
@@ -66,6 +65,7 @@ def schedule_programme(
         scheduled_on, due_on, start_field="scheduled_on", end_field="due_on"
     )
     created: list[dict[str, Any]] = []
+    bridge_codes: list[str] = []
     with store.transaction():
         for row in due_bridges(store, kind=kind, as_of=scheduled.isoformat()):
             created.append(
@@ -79,20 +79,10 @@ def schedule_programme(
                     due_on=due.isoformat(),
                 )
             )
+            bridge_codes.append(str(row["bridge_code"]))
     return {
         "kind": kind,
         "scheduled": len(created),
-        "bridge_codes": [row["bridge_code"] for row in due_bridges_codes(created, store)],
+        "bridge_codes": sorted(bridge_codes),
         "inspection_ids": [int(row["id"]) for row in created],
     }
-
-
-def due_bridges_codes(created: list[dict[str, Any]], store: Store) -> list[dict[str, Any]]:
-    if not created:
-        return []
-    ids = [int(row["bridge_id"]) for row in created]
-    return store.fetch_all(
-        "SELECT code AS bridge_code FROM bridges "
-        "WHERE id IN (SELECT value FROM json_each(?)) ORDER BY code",
-        (json.dumps(ids),),
-    )
