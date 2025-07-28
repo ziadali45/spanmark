@@ -33,6 +33,25 @@ ANNUAL_RATES: dict[str, float] = {
 DEFAULT_RATE = 0.02
 
 
+def _step(state: list[float], rate: float) -> list[float]:
+    """One year of Markov drift: each state sheds a share worse-ward.
+
+    The moves are taken from the opening quantities, so a
+    quantity cannot travel two states in a single year.
+    """
+    moves = [state[index] * rate for index in range(3)]
+    return [
+        state[0] - moves[0],
+        state[1] + moves[0] - moves[1],
+        state[2] + moves[1] - moves[2],
+        state[3] + moves[2],
+    ]
+
+
+def _row_state(element: dict[str, Any]) -> list[float]:
+    return [float(element[key]) for key in ("cs1", "cs2", "cs3", "cs4")]
+
+
 def project_states(
     kind: str, cs1: float, cs2: float, cs3: float, cs4: float, years: int
 ) -> dict[str, float]:
@@ -40,31 +59,13 @@ def project_states(
     rate = ANNUAL_RATES.get(kind, DEFAULT_RATE)
     state = [cs1, cs2, cs3, cs4]
     for _ in range(horizon):
-        moves = [state[index] * rate for index in range(3)]
-        state = [
-            state[0] - moves[0],
-            state[1] + moves[0] - moves[1],
-            state[2] + moves[1] - moves[2],
-            state[3] + moves[2],
-        ]
-    return {
-        "cs1": round(state[0], 4),
-        "cs2": round(state[1], 4),
-        "cs3": round(state[2], 4),
-        "cs4": round(state[3], 4),
-    }
+        state = _step(state, rate)
+    return {key: round(state[index], 4) for index, key in enumerate(("cs1", "cs2", "cs3", "cs4"))}
 
 
 def element_forecast(store: Store, element_id: int, *, years: int) -> dict[str, Any]:
     element = store.require_row("elements", element_id)
-    projected = project_states(
-        str(element["kind"]),
-        float(element["cs1"]),
-        float(element["cs2"]),
-        float(element["cs3"]),
-        float(element["cs4"]),
-        years,
-    )
+    projected = project_states(str(element["kind"]), *_row_state(element), years)
     quantity = float(element["quantity"])
     return {
         "element_id": element_id,
@@ -85,14 +86,7 @@ def bridge_forecast(store: Store, bridge_id: int, *, years: int) -> dict[str, An
     totals = {"cs1": 0.0, "cs2": 0.0, "cs3": 0.0, "cs4": 0.0}
     quantity = 0.0
     for element in elements:
-        projected = project_states(
-            str(element["kind"]),
-            float(element["cs1"]),
-            float(element["cs2"]),
-            float(element["cs3"]),
-            float(element["cs4"]),
-            years,
-        )
+        projected = project_states(str(element["kind"]), *_row_state(element), years)
         quantity += float(element["quantity"])
         for key in totals:
             totals[key] += projected[key]
@@ -113,20 +107,16 @@ def years_until_severe(
     threshold = require_positive(threshold_pct, "threshold_pct", max_value=100.0)
     element = store.require_row("elements", element_id)
     quantity = float(element["quantity"])
+    rate = ANNUAL_RATES.get(str(element["kind"]), DEFAULT_RATE)
+    state = _row_state(element)
     for years in range(0, 101):
-        projected = project_states(
-            str(element["kind"]),
-            float(element["cs1"]),
-            float(element["cs2"]),
-            float(element["cs3"]),
-            float(element["cs4"]),
-            years,
-        )
-        if 100.0 * projected["cs4"] / quantity >= threshold:
+        severe_pct = 100.0 * round(state[3], 4) / quantity
+        if severe_pct >= threshold:
             return {
                 "element_id": element_id,
                 "threshold_pct": threshold,
                 "years": years,
-                "cs4_pct": round(100.0 * projected["cs4"] / quantity, 2),
+                "cs4_pct": round(severe_pct, 2),
             }
+        state = _step(state, rate)
     return {"element_id": element_id, "threshold_pct": threshold, "years": None}
