@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_concrete_strength_mpa,
     require_finite_range,
     require_positive,
+    require_share,
 )
 
 # Substrate pull-off strength below this, failure runs
@@ -116,7 +117,7 @@ def fire_assessment(
     rating = require_finite_range(
         protection_rating_minutes, "protection_rating_minutes", 0.0, 600.0
     )
-    uv = require_finite_range(uv_exposure_share, "uv_exposure_share", 0.0, 1.0)
+    uv = require_share(uv_exposure_share, "uv_exposure_share")
     margin = transition - service
     state = first_failure_state(
         (margin < 20.0, "glass_transition_margin_low"),

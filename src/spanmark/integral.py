@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -116,7 +117,7 @@ def ratcheting_soil_assessment(
     """
     count = require_count(cycles, "cycles", max_count=100_000, min_count=0)
     movement = require_positive(movement_per_cycle_mm, "movement_per_cycle_mm", max_value=500.0)
-    share = require_finite_range(densification_share, "densification_share", 0.0, 1.0)
+    share = require_share(densification_share, "densification_share")
     void = require_finite_range(void_depth_mm, "void_depth_mm", 0.0, 5_000.0)
     slab = require_positive(slab_length_m, "slab_length_m", max_value=100.0)
     limit = require_positive(settlement_limit_mm, "settlement_limit_mm", max_value=5_000.0)
