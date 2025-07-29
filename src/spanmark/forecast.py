@@ -11,8 +11,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_count, require_positive
+from spanmark.validation import (
+    require_cents,
+    require_count,
+    require_finite_range,
+    require_positive,
+)
 
 # Annual share moving one state worse, by kind. Bearings and joints
 # wear fastest; foundations slowest.
@@ -48,8 +54,13 @@ def _step(state: list[float], rate: float) -> list[float]:
     ]
 
 
-def _row_state(element: dict[str, Any]) -> list[float]:
-    return [float(element[key]) for key in ("cs1", "cs2", "cs3", "cs4")]
+def _row_state(element: dict[str, Any]) -> tuple[float, float, float, float]:
+    return (
+        float(element["cs1"]),
+        float(element["cs2"]),
+        float(element["cs3"]),
+        float(element["cs4"]),
+    )
 
 
 def project_states(
@@ -108,7 +119,7 @@ def years_until_severe(
     element = store.require_row("elements", element_id)
     quantity = float(element["quantity"])
     rate = ANNUAL_RATES.get(str(element["kind"]), DEFAULT_RATE)
-    state = _row_state(element)
+    state = list(_row_state(element))
     for years in range(0, 101):
         severe_pct = 100.0 * round(state[3], 4) / quantity
         if severe_pct >= threshold:
@@ -120,3 +131,64 @@ def years_until_severe(
             }
         state = _step(state, rate)
     return {"element_id": element_id, "threshold_pct": threshold, "years": None}
+
+
+def intervention_window(
+    *,
+    cs3: float,
+    cs4: float,
+    quantity: float,
+    annual_rate: float,
+    repair_cost_cents: int,
+    escalation_per_severe_share: float,
+    discount_pct: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Cheapest year to intervene before severe quantity prices it up.
+
+    Waiting discounts the repair bill but lets cs3 quantity
+    fall into cs4, and every severe share point escalates the
+    scope. Scanning each candidate year against the drift
+    finds where the two forces cross; intervening after the
+    crossing pays escalation faster than discounting saves.
+    """
+    poor = require_finite_range(cs3, "cs3", 0.0, 1_000_000.0)
+    severe = require_finite_range(cs4, "cs4", 0.0, 1_000_000.0)
+    total = require_positive(quantity, "quantity", max_value=1_000_000.0)
+    if poor + severe > total:
+        raise ValidationError("cs3 plus cs4 must not exceed quantity")
+    rate = require_finite_range(annual_rate, "annual_rate", 0.0, 0.5)
+    base_cost = require_cents(repair_cost_cents, "repair_cost_cents", allow_zero=False)
+    escalation = require_finite_range(
+        escalation_per_severe_share, "escalation_per_severe_share", 0.0, 10.0
+    )
+    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 25.0) / 100.0
+    horizon = require_count(horizon_years, "horizon_years", max_count=50, min_count=0)
+    best_year = 0
+    best_cost = float("inf")
+    cost_now = 0.0
+    severe_at_best = severe
+    for year in range(horizon + 1):
+        scope = base_cost * (1.0 + escalation * severe / total)
+        present = scope / (1.0 + discount) ** year
+        if year == 0:
+            cost_now = present
+        if present < best_cost:
+            best_year, best_cost, severe_at_best = year, present, severe
+        severe += rate * poor
+        poor *= 1.0 - rate
+    saving_share = (cost_now - best_cost) / cost_now if cost_now else 0.0
+    if best_year == 0:
+        verdict = "intervene_now_escalation_outruns_discount"
+    elif best_year == horizon:
+        verdict = "defer_beyond_horizon_still_cheaper"
+    else:
+        verdict = "window_opens_at_best_year"
+    return {
+        "best_year": best_year,
+        "best_cost_cents": round(best_cost),
+        "cost_now_cents": round(cost_now),
+        "saving_share": round(saving_share, 4),
+        "severe_pct_at_best": round(100.0 * severe_at_best / total, 2),
+        "state": verdict,
+    }
