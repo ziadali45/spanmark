@@ -105,6 +105,25 @@ def longest_bridges(store: Store, *, limit: int = 10) -> list[dict[str, Any]]:
 PLANNING_LIFE_YEARS = 100
 
 
+def _wave_bucket() -> dict[str, Any]:
+    return {"bridges": 0, "deck_area_m2": 0.0, "lane_km": 0.0}
+
+
+def _wave_add(bucket: dict[str, Any], row: dict[str, Any]) -> None:
+    """Add one bridge's deck area and lane-kilometres to a bucket."""
+    bucket["bridges"] += 1
+    bucket["deck_area_m2"] += float(row["length_m"]) * float(row["width_m"])
+    bucket["lane_km"] += float(row["length_m"]) * int(row["lanes"]) / 1_000.0
+
+
+def _wave_rounded(bucket: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "bridges": bucket["bridges"],
+        "deck_area_m2": round(bucket["deck_area_m2"], 1),
+        "lane_km": round(bucket["lane_km"], 3),
+    }
+
+
 def replacement_wave(store: Store, *, as_of: str, horizon_years: int = 30) -> dict[str, Any]:
     """Cohorts reaching planning life inside the horizon, by decade.
 
@@ -127,47 +146,23 @@ def replacement_wave(store: Store, *, as_of: str, horizon_years: int = 30) -> di
         """
     )
     decades: dict[int, dict[str, Any]] = {}
-    overdue = {"bridges": 0, "deck_area_m2": 0.0, "lane_km": 0.0}
+    overdue = _wave_bucket()
     beyond = 0
     for row in rows:
         ends = int(row["year_built"]) + PLANNING_LIFE_YEARS
-        area = float(row["length_m"]) * float(row["width_m"])
-        lane_km = float(row["length_m"]) * int(row["lanes"]) / 1_000.0
         if ends < start_year:
-            overdue["bridges"] += 1
-            overdue["deck_area_m2"] += area
-            overdue["lane_km"] += lane_km
+            _wave_add(overdue, row)
         elif ends > end_year:
             beyond += 1
         else:
-            decade = ends // 10 * 10
-            bucket = decades.setdefault(
-                decade, {"decade": decade, "bridges": 0, "deck_area_m2": 0.0, "lane_km": 0.0}
-            )
-            bucket["bridges"] += 1
-            bucket["deck_area_m2"] += area
-            bucket["lane_km"] += lane_km
-    wave = []
-    for decade in sorted(decades):
-        bucket = decades[decade]
-        wave.append(
-            {
-                "decade": decade,
-                "bridges": bucket["bridges"],
-                "deck_area_m2": round(bucket["deck_area_m2"], 1),
-                "lane_km": round(bucket["lane_km"], 3),
-            }
-        )
+            _wave_add(decades.setdefault(ends // 10 * 10, _wave_bucket()), row)
+    wave = [{"decade": decade, **_wave_rounded(decades[decade])} for decade in sorted(decades)]
     peak = max(wave, key=lambda item: item["deck_area_m2"], default=None)
     return {
         "as_of": as_of,
         "horizon_years": horizon_years,
         "planning_life_years": PLANNING_LIFE_YEARS,
-        "already_past_planning_life": {
-            "bridges": overdue["bridges"],
-            "deck_area_m2": round(overdue["deck_area_m2"], 1),
-            "lane_km": round(overdue["lane_km"], 3),
-        },
+        "already_past_planning_life": _wave_rounded(overdue),
         "beyond_horizon": beyond,
         "peak_decade": peak["decade"] if peak else None,
         "wave": wave,
