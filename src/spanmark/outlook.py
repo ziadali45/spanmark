@@ -9,6 +9,11 @@ from spanmark.store import Store
 from spanmark.validation import require_cents, require_finite_range, require_int_range
 
 
+def _row_int(row: dict[str, Any] | None, key: str) -> int:
+    """An aggregate column as int, zero when the query found no row."""
+    return int(row[key]) if row else 0
+
+
 def budget_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
     budgets = store.fetch_all(
         """
@@ -36,17 +41,17 @@ def budget_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
         """
     )
     allocated = sum(int(row["allocated_cents"]) for row in budgets)
-    committed_cents = int(committed["committed_cents"]) if committed else 0
-    backlog_cents = int(backlog["backlog_cents"]) if backlog else 0
+    committed_cents = _row_int(committed, "committed_cents")
+    backlog_cents = _row_int(backlog, "backlog_cents")
     remaining = allocated - committed_cents
     return {
         "fiscal_year": fiscal_year,
         "allocated_cents": allocated,
         "committed_cents": committed_cents,
-        "spent_cents": int(committed["spent_cents"]) if committed else 0,
+        "spent_cents": _row_int(committed, "spent_cents"),
         "remaining_cents": remaining,
         "backlog_cents": backlog_cents,
-        "open_defects": int(backlog["open_defects"]) if backlog else 0,
+        "open_defects": _row_int(backlog, "open_defects"),
         "backlog_covered": remaining >= backlog_cents,
         "budgets": budgets,
     }
