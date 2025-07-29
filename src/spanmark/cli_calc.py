@@ -136,6 +136,7 @@ from spanmark import (
     restrainer,
     retaining,
     riprap,
+    risk,
     rockfall,
     root_intrusion,
     rope_access,
@@ -436,6 +437,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("sawcut", sawcut.sawcut_assessment),
     ("faulting", faulting.faulting_assessment),
     ("intervention-window", forecast.intervention_window),
+    ("exposure-concentration", risk.exposure_concentration),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

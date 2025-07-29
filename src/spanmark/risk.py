@@ -16,9 +16,9 @@ from datetime import date
 from typing import Any
 
 from spanmark import reports
-from spanmark.errors import NotFoundError
+from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_count
+from spanmark.validation import parse_date, require_count, require_finite_range
 
 # Overdue inspections, the rating in force, and the latest traffic
 # count are correlated subqueries over indexed bridge_id columns; the
@@ -106,3 +106,49 @@ def risk_bands(store: Store, *, as_of: str) -> dict[str, Any]:
     for row in ranked:
         bands[str(row["band"])] += 1
     return {"as_of": as_of, "bridges": len(ranked), **bands}
+
+
+# Exposure weight per risk band: a square metre of high-band
+# deck carries the full consequence, medium half, low a
+# watching brief. Stated once so concentration arithmetic
+# cannot quietly reweight a band.
+BAND_EXPOSURE_WEIGHTS = {"high": 1.0, "medium": 0.5, "low": 0.15}
+
+
+def exposure_concentration(
+    *, high_area_m2: float, medium_area_m2: float, low_area_m2: float
+) -> dict[str, Any]:
+    """How much of the network's risk exposure sits in the high band.
+
+    Band counts flatter a network of small bridges; deck area
+    says where the carriageway actually is. Weighting area by
+    band and asking what share the high band carries tells a
+    planner whether the risk is a short list of big crossings
+    or spread thin across the whole stock, and the Herfindahl
+    index of the area shares names single-band dominance.
+    """
+    areas = {
+        "high": require_finite_range(high_area_m2, "high_area_m2", 0.0, 1e9),
+        "medium": require_finite_range(medium_area_m2, "medium_area_m2", 0.0, 1e9),
+        "low": require_finite_range(low_area_m2, "low_area_m2", 0.0, 1e9),
+    }
+    total_area = sum(areas.values())
+    if total_area <= 0.0:
+        raise ValidationError("at least one band must carry deck area")
+    weighted = {band: areas[band] * BAND_EXPOSURE_WEIGHTS[band] for band in areas}
+    total_weighted = sum(weighted.values())
+    high_share = weighted["high"] / total_weighted if total_weighted else 0.0
+    herfindahl = sum((area / total_area) ** 2 for area in areas.values())
+    if high_share >= 0.5:
+        verdict = "exposure_concentrated_in_high_band"
+    elif herfindahl >= 0.5:
+        verdict = "single_band_dominates_area"
+    else:
+        verdict = "exposure_spread_across_bands"
+    return {
+        "total_area_m2": round(total_area, 1),
+        "weighted_exposure_m2": round(total_weighted, 1),
+        "high_exposure_share": round(high_share, 4),
+        "area_herfindahl": round(herfindahl, 4),
+        "state": verdict,
+    }
