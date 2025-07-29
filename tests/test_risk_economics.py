@@ -53,3 +53,23 @@ def test_bridge_risk_components(store: Store) -> None:
     assert result["band"] == "low"
     bands = risk.risk_bands(store, as_of="2026-01-01")
     assert bands == {"as_of": "2026-01-01", "bridges": 1, "high": 0, "medium": 0, "low": 1}
+
+
+def test_exposure_concentration_spread() -> None:
+    # Weighted: 100 + 150 + 90 = 340; high share 100/340;
+    # Herfindahl .01 + .09 + .36 = .46.
+    result = risk.exposure_concentration(
+        high_area_m2=100.0, medium_area_m2=300.0, low_area_m2=600.0
+    )
+    assert result["weighted_exposure_m2"] == 340.0
+    assert result["high_exposure_share"] == 0.2941
+    assert result["area_herfindahl"] == 0.46
+    assert result["state"] == "exposure_spread_across_bands"
+
+
+def test_exposure_concentration_high_band() -> None:
+    # Weighted: 900 + 25 + 7.5 = 932.5; high share 900/932.5.
+    result = risk.exposure_concentration(high_area_m2=900.0, medium_area_m2=50.0, low_area_m2=50.0)
+    assert result["weighted_exposure_m2"] == 932.5
+    assert result["high_exposure_share"] == 0.9651
+    assert result["state"] == "exposure_concentrated_in_high_band"
