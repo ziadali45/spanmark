@@ -77,6 +77,7 @@ from spanmark import (
     flexure,
     flutter,
     fog,
+    forecast,
     formwork,
     foundation,
     freeze_thaw,
@@ -434,6 +435,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("curing", curing.curing_assessment),
     ("sawcut", sawcut.sawcut_assessment),
     ("faulting", faulting.faulting_assessment),
+    ("intervention-window", forecast.intervention_window),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
