@@ -15,6 +15,7 @@ from typing import Any
 from spanmark import (
     algae,
     alkali_silica,
+    analytics,
     anchor_test,
     anchorage,
     anode,
@@ -440,6 +441,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("intervention-window", forecast.intervention_window),
     ("exposure-concentration", risk.exposure_concentration),
     ("required-budget", outlook.required_budget),
+    ("contingency", analytics.contingency_allowance),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

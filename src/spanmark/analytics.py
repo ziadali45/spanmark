@@ -5,8 +5,15 @@ from __future__ import annotations
 from itertools import pairwise
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import median, percent_change
+from spanmark.validation import (
+    median,
+    percent_change,
+    require_cents,
+    require_count,
+    require_finite_range,
+)
 
 
 def _share(part: int, total: int) -> float | None:
@@ -68,8 +75,65 @@ def estimate_accuracy(store: Store) -> dict[str, Any]:
     result: dict[str, Any] = dict(row) if row is not None else {}
     estimated = int(result.get("estimated_cents") or 0)
     actual = int(result.get("actual_cents") or 0)
-    result["variance_pct"] = round(percent_change(actual, estimated), 2) if estimated else None
+    result["variance_pct"] = _variance_pct(actual, estimated)
     return result
+
+
+def _variance_pct(actual: int, estimated: int) -> float | None:
+    """Signed estimate variance, None when nothing was estimated."""
+    return round(percent_change(actual, estimated), 2) if estimated else None
+
+
+# One-sided normal quantiles for the confidence levels a
+# contingency bid is actually argued at; stating them keeps
+# the allowance arithmetic checkable by hand.
+CONTINGENCY_Z = {80: 0.842, 90: 1.282, 95: 1.645}
+
+
+def contingency_allowance(
+    *,
+    base_estimate_cents: int,
+    mean_variance_pct: float,
+    variance_std_pct: float,
+    confidence_pct: int,
+    completed_orders: int,
+) -> dict[str, Any]:
+    """Contingency priced from the network's own estimate history.
+
+    A flat ten percent ignores whether this owner's estimates
+    run hot or cold. The allowance is the historical mean
+    overrun plus a confidence-scaled spread, floored at zero
+    for owners who habitually over-estimate, and it refuses
+    to price from fewer than eight completed orders where
+    the spread is anecdote rather than evidence.
+    """
+    base = require_cents(base_estimate_cents, "base_estimate_cents", allow_zero=False)
+    mean = require_finite_range(mean_variance_pct, "mean_variance_pct", -90.0, 200.0)
+    spread = require_finite_range(variance_std_pct, "variance_std_pct", 0.0, 200.0)
+    confidence = require_count(confidence_pct, "confidence_pct", max_count=100)
+    if confidence not in CONTINGENCY_Z:
+        raise ValidationError("confidence_pct must be one of: 80, 90, 95")
+    completed = require_count(
+        completed_orders, "completed_orders", max_count=1_000_000, min_count=0
+    )
+    raw_pct = mean + CONTINGENCY_Z[confidence] * spread
+    allowance_pct = max(raw_pct, 0.0)
+    if completed < 8:
+        verdict = "too_few_completed_orders_to_price"
+    elif raw_pct <= 0.0:
+        verdict = "estimates_run_cold_no_allowance"
+    elif allowance_pct >= 25.0:
+        verdict = "allowance_signals_estimate_problem"
+    else:
+        verdict = "allowance_from_estimate_history"
+    return {
+        "base_estimate_cents": base,
+        "allowance_pct": round(allowance_pct, 2),
+        "allowance_cents": round(base * allowance_pct / 100.0),
+        "budget_cents": base + round(base * allowance_pct / 100.0),
+        "confidence_pct": confidence,
+        "state": verdict,
+    }
 
 
 def _completed_conditions(store: Store, bridge_id: int) -> list[dict[str, Any]]:

@@ -178,3 +178,29 @@ def test_cycle_time_empty(store: Store) -> None:
     result = analytics.work_order_cycle_time(store)
     assert result["completed"] == 0
     assert result["by_priority"] == []
+
+
+def test_contingency_from_estimate_history() -> None:
+    # Mean 5% plus 1.282 * 10% spread = 17.82% at 90%.
+    result = analytics.contingency_allowance(
+        base_estimate_cents=1_000_000,
+        mean_variance_pct=5.0,
+        variance_std_pct=10.0,
+        confidence_pct=90,
+        completed_orders=40,
+    )
+    assert result["allowance_pct"] == 17.82
+    assert result["allowance_cents"] == 178_200
+    assert result["budget_cents"] == 1_178_200
+    assert result["state"] == "allowance_from_estimate_history"
+
+
+def test_contingency_refuses_thin_history() -> None:
+    result = analytics.contingency_allowance(
+        base_estimate_cents=1_000_000,
+        mean_variance_pct=5.0,
+        variance_std_pct=10.0,
+        confidence_pct=90,
+        completed_orders=3,
+    )
+    assert result["state"] == "too_few_completed_orders_to_price"
