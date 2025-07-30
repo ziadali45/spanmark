@@ -41,6 +41,37 @@ def test_funding_gap_widens_when_growth_outruns_budget() -> None:
     assert result["backlog_after_horizon_cents"] > 1000
 
 
+def test_required_budget_flat_backlog() -> None:
+    # 100000 over five flat years needs 20000 available; half
+    # committed grosses that to a 40000 budget, a third uplift.
+    result = outlook.required_budget(
+        backlog_cents=100_000,
+        backlog_growth_pct=0.0,
+        committed_share=0.5,
+        target_years=5,
+        current_budget_cents=30_000,
+    )
+    assert result["required_available_cents"] == 20_000
+    assert result["required_budget_cents"] == 40_000
+    assert result["uplift_share"] == 0.3333
+    assert result["state"] == "major_uplift_needed_for_target"
+
+
+def test_required_budget_growing_backlog() -> None:
+    # Grown backlog 121000 over payment weight 1 + 1.1 = 2.1
+    # needs 57619 available with nothing committed.
+    result = outlook.required_budget(
+        backlog_cents=100_000,
+        backlog_growth_pct=10.0,
+        committed_share=0.0,
+        target_years=2,
+        current_budget_cents=60_000,
+    )
+    assert result["required_available_cents"] == 57_619
+    assert result["required_budget_cents"] == 57_619
+    assert result["state"] == "current_budget_clears_in_target"
+
+
 def test_investment_outlook_combines_programmes(store: Store) -> None:
     demo.seed_demo(store, actor=ACTOR)
     result = outlook.investment_outlook(store, fiscal_year=2026)
