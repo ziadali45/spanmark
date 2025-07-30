@@ -20,6 +20,19 @@ def _share(part: int, total: int) -> float | None:
     return round(part / total, 4) if total else None
 
 
+def _grouped(rows: list[dict[str, Any]], key: str) -> dict[str, list[dict[str, Any]]]:
+    """Rows bucketed by a text column, first-seen order kept.
+
+    Latency by kind and cycle time by priority bucket the
+    same way; one grouping keeps the bucket order and the
+    missing-key behaviour identical across views.
+    """
+    buckets: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        buckets.setdefault(str(row[key]), []).append(row)
+    return buckets
+
+
 def defect_recurrence(store: Store) -> list[dict[str, Any]]:
     """Elements with repeated defects in the same category."""
     return store.fetch_all(
@@ -196,12 +209,9 @@ def inspection_latency(store: Store) -> dict[str, Any]:
         ORDER BY kind, late_days
         """
     )
-    by_kind: dict[str, list[int]] = {}
-    for row in rows:
-        by_kind.setdefault(str(row["kind"]), []).append(int(row["late_days"]))
     kinds = []
-    for kind in sorted(by_kind):
-        values = sorted(by_kind[kind])
+    for kind, kind_rows in sorted(_grouped(rows, "kind").items()):
+        values = sorted(int(row["late_days"]) for row in kind_rows)
         kinds.append(
             {
                 "kind": kind,
@@ -242,17 +252,16 @@ def defect_severity_mix(store: Store) -> dict[str, Any]:
     )
     total_defects = sum(int(row["defects"]) for row in rows)
     total_cents = sum(int(row["estimated_cents"]) for row in rows)
-    bands = []
-    for row in rows:
-        bands.append(
-            {
-                "severity": int(row["severity"]),
-                "defects": int(row["defects"]),
-                "share": _share(int(row["defects"]), total_defects) or 0.0,
-                "estimated_cents": int(row["estimated_cents"]),
-                "oldest_on": row["oldest_on"],
-            }
-        )
+    bands = [
+        {
+            "severity": int(row["severity"]),
+            "defects": int(row["defects"]),
+            "share": _share(int(row["defects"]), total_defects) or 0.0,
+            "estimated_cents": int(row["estimated_cents"]),
+            "oldest_on": row["oldest_on"],
+        }
+        for row in rows
+    ]
     severe = sum(int(row["defects"]) for row in rows if int(row["severity"]) >= 4)
     return {
         "open_defects": total_defects,
@@ -285,14 +294,9 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
         ORDER BY priority, planned_days
         """
     )
-    by_priority: dict[str, list[tuple[int, int]]] = {}
-    for row in rows:
-        by_priority.setdefault(str(row["priority"]), []).append(
-            (int(row["planned_days"]), int(row["actual_days"]))
-        )
     priorities = []
-    for priority in sorted(by_priority):
-        pairs = by_priority[priority]
+    for priority, priority_rows in sorted(_grouped(rows, "priority").items()):
+        pairs = [(int(row["planned_days"]), int(row["actual_days"])) for row in priority_rows]
         planned = sum(pair[0] for pair in pairs)
         actual = sum(pair[1] for pair in pairs)
         priorities.append(
