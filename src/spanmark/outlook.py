@@ -69,6 +69,22 @@ def investment_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
     }
 
 
+def _backlog_inputs(
+    backlog_cents: int, committed_share: float, backlog_growth_pct: float, *, committed_max: float
+) -> tuple[float, float, float]:
+    """Backlog, committed share, and growth rate, bounded once.
+
+    The projection and its inverse must argue about the same
+    backlog, so both validate through here; only the inverse
+    caps the committed share below one, where grossing up
+    would divide by nothing.
+    """
+    backlog = float(require_cents(backlog_cents, "backlog_cents"))
+    committed = require_finite_range(committed_share, "committed_share", 0.0, committed_max)
+    growth = require_finite_range(backlog_growth_pct, "backlog_growth_pct", -50.0, 100.0) / 100.0
+    return backlog, committed, growth
+
+
 def funding_gap_projection(
     *,
     backlog_cents: int,
@@ -86,10 +102,10 @@ def funding_gap_projection(
     forever at the stated funding level — the two answers a
     funding bid actually needs.
     """
-    backlog = float(require_cents(backlog_cents, "backlog_cents"))
+    backlog, committed, growth = _backlog_inputs(
+        backlog_cents, committed_share, backlog_growth_pct, committed_max=1.0
+    )
     budget = float(require_cents(annual_budget_cents, "annual_budget_cents"))
-    committed = require_finite_range(committed_share, "committed_share", 0.0, 1.0)
-    growth = require_finite_range(backlog_growth_pct, "backlog_growth_pct", -50.0, 100.0) / 100.0
     horizon = require_int_range(horizon_years, "horizon_years", 1, 50)
     available = budget * (1.0 - committed)
     years = []
@@ -107,4 +123,50 @@ def funding_gap_projection(
         "backlog_after_horizon_cents": years[-1]["backlog_cents"] if years else 0,
         "gap_widening": cleared_in is None and available <= backlog * growth,
         "years": years,
+    }
+
+
+def required_budget(
+    *,
+    backlog_cents: int,
+    backlog_growth_pct: float,
+    committed_share: float,
+    target_years: int,
+    current_budget_cents: int,
+) -> dict[str, Any]:
+    """Annual budget that clears the backlog in exactly the target years.
+
+    The projection walks forward from a stated budget; a
+    funding bid needs the inverse. Each year's available
+    share retires backlog that would otherwise have grown
+    for the remaining years, so the required available sum
+    is the grown backlog divided by the growth-weighted
+    count of payment years, grossed up for the committed
+    share that never reaches the backlog at all.
+    """
+    backlog, committed, growth = _backlog_inputs(
+        backlog_cents, committed_share, backlog_growth_pct, committed_max=0.99
+    )
+    target = require_int_range(target_years, "target_years", 1, 50)
+    current = float(require_cents(current_budget_cents, "current_budget_cents"))
+    grown = backlog * (1.0 + growth) ** target
+    payment_weight = sum((1.0 + growth) ** year for year in range(target))
+    available = grown / payment_weight if payment_weight else 0.0
+    required = available / (1.0 - committed)
+    uplift = (required - current) / current if current else 0.0
+    if backlog == 0.0:
+        verdict = "no_backlog_to_clear"
+    elif required <= current:
+        verdict = "current_budget_clears_in_target"
+    elif uplift <= 0.25:
+        verdict = "modest_uplift_clears_in_target"
+    else:
+        verdict = "major_uplift_needed_for_target"
+    return {
+        "required_available_cents": round(available),
+        "required_budget_cents": round(required),
+        "current_budget_cents": round(current),
+        "uplift_share": round(uplift, 4),
+        "target_years": target,
+        "state": verdict,
     }
