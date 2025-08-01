@@ -57,6 +57,22 @@ def _value(
     }
 
 
+def _spans_by_bridge(
+    grouped: list[dict[str, Any]],
+) -> dict[int, list[tuple[str, float]]]:
+    """Grouped span lengths keyed by bridge, structure types kept apart."""
+    spans: dict[int, list[tuple[str, float]]] = {}
+    for row in grouped:
+        spans.setdefault(int(row["bridge_id"]), []).append(
+            (str(row["structure_type"]), float(row["length_m"]))
+        )
+    return spans
+
+
+def _sum_field(values: list[dict[str, Any]], field: str) -> int:
+    return sum(int(row[field]) for row in values)
+
+
 def bridge_values(store: Store, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
     """Replacement values for the chosen bridges (network when None)."""
     encoded = json.dumps(bridge_ids) if bridge_ids is not None else None
@@ -72,11 +88,7 @@ def bridge_values(store: Store, bridge_ids: list[int] | None) -> list[dict[str, 
         "GROUP BY bridge_id, structure_type",
         (encoded, encoded),
     )
-    spans_by_bridge: dict[int, list[tuple[str, float]]] = {}
-    for row in grouped:
-        spans_by_bridge.setdefault(int(row["bridge_id"]), []).append(
-            (str(row["structure_type"]), float(row["length_m"]))
-        )
+    spans_by_bridge = _spans_by_bridge(grouped)
     health = {
         int(row["bridge_id"]): float(row["health_index"])
         for row in reports.health_rows(store, bridge_ids)
@@ -98,9 +110,9 @@ def network_value(store: Store) -> dict[str, Any]:
     values = bridge_values(store, None)
     return {
         "bridges": len(values),
-        "replacement_cents": sum(int(row["replacement_cents"]) for row in values),
-        "depreciated_cents": sum(int(row["depreciated_cents"]) for row in values),
-        "annual_maintenance_cents": sum(int(row["annual_maintenance_cents"]) for row in values),
+        "replacement_cents": _sum_field(values, "replacement_cents"),
+        "depreciated_cents": _sum_field(values, "depreciated_cents"),
+        "annual_maintenance_cents": _sum_field(values, "annual_maintenance_cents"),
     }
 
 
