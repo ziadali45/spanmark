@@ -12,7 +12,7 @@ from datetime import date
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_cents
+from spanmark.validation import parse_date, require_cents, require_count, require_finite_range
 
 SEVERITY_POINTS = {1: 100, 2: 60, 3: 30, 4: 10}
 CRITICAL_KINDS = {"girder", "cable", "hanger", "bearing", "pier", "foundation"}
@@ -131,6 +131,48 @@ def budget_selection(store: Store, *, as_of: str, budget_cents: int) -> dict[str
         "severe_left_unfunded": sum(
             1 for row in priced if int(row["severity"]) == 1 and int(row["id"]) not in chosen_ids
         ),
+    }
+
+
+def bundle_saving(
+    *,
+    defect_count: int,
+    mobilisation_cents: int,
+    repair_cents_each: int,
+    coordination_share: float,
+) -> dict[str, Any]:
+    """Saving from clearing one bridge's defects in a single visit.
+
+    Mobilisation — access, traffic management, crew travel —
+    is paid per visit, not per defect, so ranked lists that
+    scatter a bridge's defects across years pay it repeatedly.
+    Bundling pays it once plus a coordination overhead on the
+    repair sum; the saving share says whether holding minor
+    defects for the bundle beats fixing each on discovery.
+    """
+    count = require_count(defect_count, "defect_count", max_count=10_000)
+    mobilisation = require_cents(mobilisation_cents, "mobilisation_cents")
+    repair = require_cents(repair_cents_each, "repair_cents_each", allow_zero=False)
+    coordination = require_finite_range(coordination_share, "coordination_share", 0.0, 1.0)
+    separate = count * (mobilisation + repair)
+    bundled = mobilisation + round(count * repair * (1.0 + coordination))
+    saving = separate - bundled
+    saving_share = saving / separate if separate else 0.0
+    if count == 1:
+        verdict = "single_defect_nothing_to_bundle"
+    elif saving_share >= 0.2:
+        verdict = "bundle_the_visit"
+    elif saving > 0:
+        verdict = "bundling_saves_a_little"
+    else:
+        verdict = "coordination_eats_the_saving"
+    return {
+        "defect_count": count,
+        "separate_visits_cents": separate,
+        "bundled_visit_cents": bundled,
+        "saving_cents": saving,
+        "saving_share": round(saving_share, 4),
+        "state": verdict,
     }
 
 

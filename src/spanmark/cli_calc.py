@@ -128,6 +128,7 @@ from spanmark import (
     ponding,
     pounding,
     prestress,
+    prioritisation,
     pump_station,
     rain_wind,
     ratcheting,
@@ -442,6 +443,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("exposure-concentration", risk.exposure_concentration),
     ("required-budget", outlook.required_budget),
     ("contingency", analytics.contingency_allowance),
+    ("bundle-saving", prioritisation.bundle_saving),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
