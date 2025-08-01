@@ -148,3 +148,29 @@ def test_elements_never_inspected(store: Store) -> None:
     rows = quality.elements_never_inspected(store)
     assert len(rows) == 1
     assert rows[0]["kind"] == "deck"
+
+
+def test_bundle_saving_four_defects() -> None:
+    # Separate: 4 * 150000 = 600000. Bundled: 50000 + 400000.
+    result = prioritisation.bundle_saving(
+        defect_count=4,
+        mobilisation_cents=50_000,
+        repair_cents_each=100_000,
+        coordination_share=0.0,
+    )
+    assert result["separate_visits_cents"] == 600_000
+    assert result["bundled_visit_cents"] == 450_000
+    assert result["saving_share"] == 0.25
+    assert result["state"] == "bundle_the_visit"
+
+
+def test_bundle_saving_coordination_eats_it() -> None:
+    # Coordination at 50% of repairs: 50000 + 600000 > 600000.
+    result = prioritisation.bundle_saving(
+        defect_count=4,
+        mobilisation_cents=50_000,
+        repair_cents_each=100_000,
+        coordination_share=0.5,
+    )
+    assert result["saving_cents"] == -50_000
+    assert result["state"] == "coordination_eats_the_saving"
