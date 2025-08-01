@@ -65,6 +65,35 @@ def ranked_defects(store: Store, *, as_of: str, limit: int = 50) -> list[dict[st
     return rows[:limit]
 
 
+def _frontier_step(
+    frontier: list[tuple[int, int, tuple[int, ...]]],
+    *,
+    defect_id: int,
+    cost: int,
+    score: int,
+    budget: int,
+) -> list[tuple[int, int, tuple[int, ...]]]:
+    """Fold one defect into the Pareto frontier of spend against score.
+
+    Entries are (spend, score, defect ids). Growing every
+    entry by this defect and then pruning dominated entries
+    keeps the frontier exact: an entry survives only if no
+    cheaper entry scores as much.
+    """
+    grown = [
+        (spend + cost, total + score, (*ids, defect_id))
+        for spend, total, ids in frontier
+        if spend + cost <= budget
+    ]
+    pruned: list[tuple[int, int, tuple[int, ...]]] = []
+    best_score = -1
+    for spend, total, ids in sorted(frontier + grown):
+        if total > best_score:
+            pruned.append((spend, total, ids))
+            best_score = total
+    return pruned
+
+
 def budget_selection(store: Store, *, as_of: str, budget_cents: int) -> dict[str, Any]:
     """Highest-scoring set of open defects a budget can clear.
 
@@ -80,24 +109,15 @@ def budget_selection(store: Store, *, as_of: str, budget_cents: int) -> dict[str
     budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
     ranked = ranked_defects(store, as_of=as_of, limit=10_000)
     priced = [row for row in ranked if int(row["estimated_cost_cents"] or 0) > 0]
-    # Frontier entries: (spend_cents, score, defect ids). An
-    # entry survives only if no cheaper entry scores as much.
     frontier: list[tuple[int, int, tuple[int, ...]]] = [(0, 0, ())]
     for row in priced:
-        cost = int(row["estimated_cost_cents"])
-        score = int(row["score"])
-        grown = [
-            (spend + cost, total + score, (*ids, int(row["id"])))
-            for spend, total, ids in frontier
-            if spend + cost <= budget
-        ]
-        merged = sorted(frontier + grown)
-        frontier = []
-        best_score = -1
-        for spend, total, ids in merged:
-            if total > best_score:
-                frontier.append((spend, total, ids))
-                best_score = total
+        frontier = _frontier_step(
+            frontier,
+            defect_id=int(row["id"]),
+            cost=int(row["estimated_cost_cents"]),
+            score=int(row["score"]),
+            budget=budget,
+        )
     spend, total, chosen = frontier[-1]
     chosen_ids = set(chosen)
     return {
