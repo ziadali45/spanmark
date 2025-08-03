@@ -31,6 +31,11 @@ RENEWAL_RATES_CENTS: dict[str, int] = {
 DEFAULT_RENEWAL_CENTS = 200_000
 
 
+def _severe_pct(severe_quantity: float, quantity: float) -> float:
+    """Severe share of an element's quantity, as a rounded percent."""
+    return round(100.0 * severe_quantity / quantity, 2)
+
+
 def renewal_candidates(
     store: Store, *, horizon_years: int = 10, threshold_pct: float = 15.0
 ) -> list[dict[str, Any]]:
@@ -59,8 +64,9 @@ def renewal_candidates(
             float(element["cs4"]),
             horizon_years,
         )
-        forecast_cs4_pct = round(100.0 * projected["cs4"] / float(element["quantity"]), 2)
-        current_pct = round(100.0 * float(element["cs4"]) / float(element["quantity"]), 2)
+        quantity = float(element["quantity"])
+        forecast_cs4_pct = _severe_pct(projected["cs4"], quantity)
+        current_pct = _severe_pct(float(element["cs4"]), quantity)
         if current_pct < threshold_pct and forecast_cs4_pct < threshold_pct:
             continue
         rate = RENEWAL_RATES_CENTS.get(str(element["kind"]), DEFAULT_RENEWAL_CENTS)
