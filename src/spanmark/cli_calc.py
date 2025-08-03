@@ -67,6 +67,7 @@ from spanmark import (
     earth_pressure,
     earthing,
     earthworks,
+    economics,
     efflorescence,
     elastomeric,
     erosion,
@@ -444,6 +445,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("required-budget", outlook.required_budget),
     ("contingency", analytics.contingency_allowance),
     ("bundle-saving", prioritisation.bundle_saving),
+    ("maintenance-adequacy", economics.maintenance_adequacy),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

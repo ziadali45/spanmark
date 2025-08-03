@@ -73,3 +73,28 @@ def test_exposure_concentration_high_band() -> None:
     assert result["weighted_exposure_m2"] == 932.5
     assert result["high_exposure_share"] == 0.9651
     assert result["state"] == "exposure_concentrated_in_high_band"
+
+
+def test_maintenance_adequacy_surplus_clears_backlog() -> None:
+    # Steady upkeep is 0.8% of 100M = 800000; the 200000
+    # surplus clears a 600000 backlog in three years.
+    result = economics.maintenance_adequacy(
+        replacement_cents=100_000_000,
+        annual_budget_cents=1_000_000,
+        backlog_cents=600_000,
+    )
+    assert result["required_annual_cents"] == 800_000
+    assert result["adequacy_share"] == 1.25
+    assert result["years_to_clear_backlog"] == 3.0
+    assert result["state"] == "surplus_retires_backlog"
+
+
+def test_maintenance_adequacy_below_upkeep() -> None:
+    result = economics.maintenance_adequacy(
+        replacement_cents=100_000_000,
+        annual_budget_cents=700_000,
+        backlog_cents=600_000,
+    )
+    assert result["surplus_cents"] == -100_000
+    assert result["years_to_clear_backlog"] is None
+    assert result["state"] == "budget_below_steady_state_upkeep"
