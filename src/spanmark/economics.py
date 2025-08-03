@@ -16,7 +16,7 @@ from typing import Any
 from spanmark import reports
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import require_count, require_finite_range
+from spanmark.validation import require_cents, require_count, require_finite_range
 
 # Planning unit rates, cents per square metre of deck area.
 UNIT_RATES_CENTS: dict[str, int] = {
@@ -133,4 +133,47 @@ def lifecycle_cost(
         "annual_maintenance_cents": annual,
         "undiscounted_cents": annual * horizon,
         "present_value_cents": round(present),
+    }
+
+
+def maintenance_adequacy(
+    *,
+    replacement_cents: int,
+    annual_budget_cents: int,
+    backlog_cents: int,
+) -> dict[str, Any]:
+    """Whether the annual budget covers steady-state upkeep plus backlog.
+
+    Holding condition steady costs the maintenance share of
+    replacement value every year; only budget above that
+    line retires backlog. A budget below the line is not
+    saving money, it is borrowing condition from the stock,
+    and the shortfall share states the borrowing rate.
+    """
+    replacement = require_cents(replacement_cents, "replacement_cents", allow_zero=False)
+    budget = require_cents(annual_budget_cents, "annual_budget_cents")
+    backlog = require_cents(backlog_cents, "backlog_cents")
+    required = round(replacement * ANNUAL_MAINTENANCE_PCT / 100.0)
+    surplus = budget - required
+    adequacy = budget / required if required else 0.0
+    if surplus < 0:
+        verdict = "budget_below_steady_state_upkeep"
+        years_to_clear: float | None = None
+    elif backlog == 0:
+        verdict = "upkeep_funded_no_backlog"
+        years_to_clear = 0.0
+    elif surplus == 0:
+        verdict = "upkeep_funded_backlog_never_clears"
+        years_to_clear = None
+    else:
+        verdict = "surplus_retires_backlog"
+        years_to_clear = round(backlog / surplus, 2)
+    return {
+        "required_annual_cents": required,
+        "annual_budget_cents": budget,
+        "surplus_cents": surplus,
+        "adequacy_share": round(adequacy, 4),
+        "backlog_cents": backlog,
+        "years_to_clear_backlog": years_to_clear,
+        "state": verdict,
     }
