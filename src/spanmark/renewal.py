@@ -11,7 +11,13 @@ from typing import Any
 
 from spanmark import forecast
 from spanmark.store import Store
-from spanmark.validation import require_horizon_years
+from spanmark.validation import (
+    require_cents,
+    require_count,
+    require_finite_range,
+    require_horizon_years,
+    require_positive,
+)
 
 # Planning renewal rates, cents per unit of element quantity.
 RENEWAL_RATES_CENTS: dict[str, int] = {
@@ -103,4 +109,53 @@ def renewal_programme(
         "total_estimated_cents": sum(int(row["estimated_cents"]) for row in candidates),
         "by_bridge_cents": by_bridge,
         "items": candidates,
+    }
+
+
+def deferral_cost(
+    *,
+    severe_quantity: float,
+    rate_cents_per_unit: int,
+    quantity_growth_pct: float,
+    cost_escalation_pct: float,
+    discount_pct: float,
+    defer_years: int,
+) -> dict[str, Any]:
+    """Present cost of renewing later against renewing now.
+
+    Deferral is not free storage: the severe quantity grows
+    as more of the element falls into cs3 and cs4, and unit
+    rates escalate, while discounting pulls the other way.
+    Comparing present values states which force wins at the
+    stated rates instead of letting the budget year decide.
+    """
+    quantity = require_positive(severe_quantity, "severe_quantity", max_value=1_000_000.0)
+    rate = require_cents(rate_cents_per_unit, "rate_cents_per_unit", allow_zero=False)
+    growth = require_finite_range(quantity_growth_pct, "quantity_growth_pct", -50.0, 100.0) / 100.0
+    escalation = (
+        require_finite_range(cost_escalation_pct, "cost_escalation_pct", -20.0, 50.0) / 100.0
+    )
+    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 25.0) / 100.0
+    years = require_count(defer_years, "defer_years", max_count=30, min_count=0)
+    cost_now = quantity * rate
+    deferred_quantity = quantity * (1.0 + growth) ** years
+    deferred_rate = rate * (1.0 + escalation) ** years
+    deferred_nominal = deferred_quantity * deferred_rate
+    deferred_present = deferred_nominal / (1.0 + discount) ** years
+    change_share = (deferred_present - cost_now) / cost_now if cost_now else 0.0
+    if years == 0:
+        verdict = "renewing_now_no_deferral"
+    elif change_share > 0.05:
+        verdict = "deferral_costs_more_than_it_saves"
+    elif change_share < -0.05:
+        verdict = "deferral_saves_in_present_value"
+    else:
+        verdict = "deferral_roughly_neutral"
+    return {
+        "cost_now_cents": round(cost_now),
+        "deferred_quantity": round(deferred_quantity, 2),
+        "deferred_nominal_cents": round(deferred_nominal),
+        "deferred_present_cents": round(deferred_present),
+        "change_share": round(change_share, 4),
+        "state": verdict,
     }

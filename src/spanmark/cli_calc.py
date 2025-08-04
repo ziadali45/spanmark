@@ -135,6 +135,7 @@ from spanmark import (
     ratcheting,
     rating_factor,
     reliability,
+    renewal,
     resilience,
     response,
     restrainer,
@@ -446,6 +447,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("contingency", analytics.contingency_allowance),
     ("bundle-saving", prioritisation.bundle_saving),
     ("maintenance-adequacy", economics.maintenance_adequacy),
+    ("renewal-deferral", renewal.deferral_cost),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
