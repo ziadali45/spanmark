@@ -13,6 +13,24 @@ from spanmark.store import Store
 from spanmark.validation import percent_change
 
 
+def _performance_fields(row: dict[str, Any]) -> dict[str, Any]:
+    """Variance and on-time fields derived from one contractor row.
+
+    Both divide by counts that can be zero for a contractor
+    with no completed or dated work; the None answers are
+    stated here so a new contractor never reads as 0% on
+    time or exactly on estimate.
+    """
+    estimated = int(row["estimated_cents"])
+    actual = int(row["actual_cents"])
+    dated = int(row["dated_completions"] or 0)
+    return {
+        "variance_cents": actual - estimated,
+        "variance_pct": round(percent_change(actual, estimated), 2) if estimated else None,
+        "on_time_pct": round(100.0 * int(row["on_time"] or 0) / dated, 2) if dated else None,
+    }
+
+
 def contractor_performance(store: Store) -> list[dict[str, Any]]:
     rows = store.fetch_all(
         """
@@ -37,12 +55,7 @@ def contractor_performance(store: Store) -> list[dict[str, Any]]:
         """
     )
     for row in rows:
-        estimated = int(row["estimated_cents"])
-        actual = int(row["actual_cents"])
-        row["variance_cents"] = actual - estimated
-        row["variance_pct"] = round(percent_change(actual, estimated), 2) if estimated else None
-        dated = int(row["dated_completions"] or 0)
-        row["on_time_pct"] = round(100.0 * int(row["on_time"] or 0) / dated, 2) if dated else None
+        row.update(_performance_fields(row))
     return rows
 
 
