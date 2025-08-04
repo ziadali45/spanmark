@@ -113,3 +113,35 @@ def test_renewal_empty_when_healthy(store: Store) -> None:
         cs4=0.0,
     )
     assert renewal.renewal_candidates(store, horizon_years=5) == []
+
+
+def test_deferral_cost_growth_matches_discount() -> None:
+    # Quantity grows 10% a year, discount 10%: two years out
+    # the nominal 121000 discounts back to today's 100000.
+    result = renewal.deferral_cost(
+        severe_quantity=100.0,
+        rate_cents_per_unit=1_000,
+        quantity_growth_pct=10.0,
+        cost_escalation_pct=0.0,
+        discount_pct=10.0,
+        defer_years=2,
+    )
+    assert result["cost_now_cents"] == 100_000
+    assert result["deferred_quantity"] == 121.0
+    assert result["deferred_present_cents"] == 100_000
+    assert result["state"] == "deferral_roughly_neutral"
+
+
+def test_deferral_cost_escalation_wins() -> None:
+    # No discounting: growth and escalation only add cost.
+    result = renewal.deferral_cost(
+        severe_quantity=100.0,
+        rate_cents_per_unit=1_000,
+        quantity_growth_pct=10.0,
+        cost_escalation_pct=10.0,
+        discount_pct=0.0,
+        defer_years=1,
+    )
+    assert result["deferred_present_cents"] == 121_000
+    assert result["change_share"] == 0.21
+    assert result["state"] == "deferral_costs_more_than_it_saves"
