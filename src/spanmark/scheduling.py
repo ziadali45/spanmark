@@ -8,7 +8,13 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_finite_range, require_text, require_window
+from spanmark.validation import (
+    require_count,
+    require_finite_range,
+    require_positive,
+    require_text,
+    require_window,
+)
 
 
 def contractor_calendar(
@@ -164,4 +170,51 @@ def crew_day_route(
         "order": [stop[0] for stop in route],
         "route_km": round(tour_km(route), 3),
         "longest_leg_km": round(max(_tour_legs(home, route)), 3),
+    }
+
+
+def crew_day_capacity(
+    *,
+    visits: int,
+    minutes_per_visit: float,
+    route_km: float,
+    average_speed_kmh: float,
+    shift_minutes: int,
+    break_minutes: int,
+) -> dict[str, Any]:
+    """Whether a routed crew day fits inside the shift.
+
+    Route distance alone flatters a day of long inspections;
+    capacity adds the work at each stop and the breaks the
+    crew is owed, then states the slack. A day planned past
+    the shift is not ambitious, it is tomorrow's first job
+    already late.
+    """
+    stops = require_count(visits, "visits", max_count=100)
+    per_visit = require_positive(minutes_per_visit, "minutes_per_visit", max_value=720.0)
+    distance = require_finite_range(route_km, "route_km", 0.0, 2_000.0)
+    speed = require_positive(average_speed_kmh, "average_speed_kmh", max_value=120.0)
+    shift = require_count(shift_minutes, "shift_minutes", max_count=1_440)
+    breaks = require_count(break_minutes, "break_minutes", max_count=480, min_count=0)
+    work_minutes = stops * per_visit
+    travel_minutes = distance / speed * 60.0
+    total_minutes = work_minutes + travel_minutes + breaks
+    slack = shift - total_minutes
+    utilisation = total_minutes / shift if shift else 0.0
+    if slack < 0:
+        verdict = "day_overruns_the_shift"
+    elif utilisation >= 0.9:
+        verdict = "day_fits_with_no_contingency"
+    elif utilisation >= 0.6:
+        verdict = "day_well_loaded"
+    else:
+        verdict = "day_underloaded_add_visits"
+    return {
+        "visits": stops,
+        "work_minutes": round(work_minutes, 1),
+        "travel_minutes": round(travel_minutes, 1),
+        "total_minutes": round(total_minutes, 1),
+        "slack_minutes": round(slack, 1),
+        "utilisation_share": round(utilisation, 4),
+        "state": verdict,
     }

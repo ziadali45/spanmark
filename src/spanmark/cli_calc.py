@@ -149,6 +149,7 @@ from spanmark import (
     saddle,
     sand_drift,
     sawcut,
+    scheduling,
     scour,
     seat,
     sediment,
@@ -450,6 +451,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("maintenance-adequacy", economics.maintenance_adequacy),
     ("renewal-deferral", renewal.deferral_cost),
     ("contractor-scorecard", performance.contractor_scorecard),
+    ("crew-capacity", scheduling.crew_day_capacity),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
