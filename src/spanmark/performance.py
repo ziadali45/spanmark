@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import percent_change
+from spanmark.validation import percent_change, require_count, require_finite_range
 
 
 def _performance_fields(row: dict[str, Any]) -> dict[str, Any]:
@@ -109,3 +109,47 @@ def bridge_cost_history(store: Store, bridge_id: int) -> dict[str, Any]:
         result.update({key: (value if value is not None else 0) for key, value in totals.items()})
     result["by_year"] = by_year
     return result
+
+
+def contractor_scorecard(
+    *,
+    completed_orders: int,
+    variance_pct: float,
+    on_time_pct: float,
+    cancelled_share: float,
+) -> dict[str, Any]:
+    """One contractor score that distrusts small samples.
+
+    On-time share carries half the score, estimate variance
+    and cancellations the rest, but a contractor with three
+    perfect orders has not earned a perfect score: the raw
+    score is shrunk toward the neutral fifty by the sample
+    size, so history has to accumulate before the extremes
+    are reachable.
+    """
+    completed = require_count(
+        completed_orders, "completed_orders", max_count=1_000_000, min_count=0
+    )
+    variance = require_finite_range(variance_pct, "variance_pct", -90.0, 500.0)
+    on_time = require_finite_range(on_time_pct, "on_time_pct", 0.0, 100.0)
+    cancelled = require_finite_range(cancelled_share, "cancelled_share", 0.0, 1.0)
+    variance_score = max(0.0, 100.0 - max(variance, 0.0) * 2.0)
+    completion_score = 100.0 * (1.0 - cancelled)
+    raw = 0.5 * on_time + 0.35 * variance_score + 0.15 * completion_score
+    shrink = completed / (completed + 5.0) if completed else 0.0
+    score = 50.0 + shrink * (raw - 50.0)
+    if completed < 5:
+        verdict = "insufficient_history_to_rank"
+    elif score >= 75.0:
+        verdict = "strong_contractor"
+    elif score >= 60.0:
+        verdict = "adequate_contractor"
+    else:
+        verdict = "contractor_needs_watching"
+    return {
+        "completed_orders": completed,
+        "raw_score": round(raw, 2),
+        "score": round(score, 2),
+        "shrink_share": round(shrink, 4),
+        "state": verdict,
+    }
