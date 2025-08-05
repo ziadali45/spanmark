@@ -102,6 +102,14 @@ def _leg_km(first: tuple[float, float], second: tuple[float, float]) -> float:
     return math.hypot(first[0] - second[0], first[1] - second[1])
 
 
+def _tour_legs(home: tuple[float, float], order: list[tuple[str, float, float]]) -> list[float]:
+    """Every leg of the day, depot out and depot back included."""
+    legs = [_leg_km(home, (order[0][1], order[0][2]))]
+    legs.extend(_leg_km((a[1], a[2]), (b[1], b[2])) for a, b in pairwise(order))
+    legs.append(_leg_km((order[-1][1], order[-1][2]), home))
+    return legs
+
+
 def crew_day_route(
     *,
     depot: tuple[float, float],
@@ -140,10 +148,7 @@ def crew_day_route(
         cursor = (nearest[1], nearest[2])
 
     def tour_km(order: list[tuple[str, float, float]]) -> float:
-        legs = [_leg_km(home, (order[0][1], order[0][2]))]
-        legs.extend(_leg_km((a[1], a[2]), (b[1], b[2])) for a, b in pairwise(order))
-        legs.append(_leg_km((order[-1][1], order[-1][2]), home))
-        return sum(legs)
+        return sum(_tour_legs(home, order))
 
     improved = True
     while improved:
@@ -158,12 +163,5 @@ def crew_day_route(
         "visits": len(route),
         "order": [stop[0] for stop in route],
         "route_km": round(tour_km(route), 3),
-        "longest_leg_km": round(
-            max(
-                [_leg_km(home, (route[0][1], route[0][2]))]
-                + [_leg_km((a[1], a[2]), (b[1], b[2])) for a, b in pairwise(route)]
-                + [_leg_km((route[-1][1], route[-1][2]), home)]
-            ),
-            3,
-        ),
+        "longest_leg_km": round(max(_tour_legs(home, route)), 3),
     }
