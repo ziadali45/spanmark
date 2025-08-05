@@ -145,3 +145,32 @@ def test_deferral_cost_escalation_wins() -> None:
     assert result["deferred_present_cents"] == 121_000
     assert result["change_share"] == 0.21
     assert result["state"] == "deferral_costs_more_than_it_saves"
+
+
+def test_crew_day_capacity_fits() -> None:
+    # Work 240 + travel 60 + breaks 30 = 330 of a 480 shift.
+    result = scheduling.crew_day_capacity(
+        visits=4,
+        minutes_per_visit=60.0,
+        route_km=30.0,
+        average_speed_kmh=30.0,
+        shift_minutes=480,
+        break_minutes=30,
+    )
+    assert result["total_minutes"] == 330.0
+    assert result["slack_minutes"] == 150.0
+    assert result["utilisation_share"] == 0.6875
+    assert result["state"] == "day_well_loaded"
+
+
+def test_crew_day_capacity_overruns() -> None:
+    result = scheduling.crew_day_capacity(
+        visits=8,
+        minutes_per_visit=60.0,
+        route_km=30.0,
+        average_speed_kmh=30.0,
+        shift_minutes=480,
+        break_minutes=30,
+    )
+    assert result["slack_minutes"] == -90.0
+    assert result["state"] == "day_overruns_the_shift"
