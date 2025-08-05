@@ -123,6 +123,7 @@ from spanmark import (
     oxide_jacking,
     parapet,
     pedestrian,
+    performance,
     pile_group,
     pile_test,
     plinth,
@@ -448,6 +449,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("bundle-saving", prioritisation.bundle_saving),
     ("maintenance-adequacy", economics.maintenance_adequacy),
     ("renewal-deferral", renewal.deferral_cost),
+    ("contractor-scorecard", performance.contractor_scorecard),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

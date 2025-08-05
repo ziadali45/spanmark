@@ -108,3 +108,26 @@ def test_bridge_cost_history(store: Store) -> None:
     assert history["completed"] == 1
     assert history["by_year"] == [{"year": 2026, "completed": 1, "spent_cents": 110_000}]
     assert "WO-1" in csv_transfer.work_orders_to_csv(store)
+
+
+def test_contractor_scorecard_shrinks_small_samples() -> None:
+    # Raw: 40 + 31.5 + 13.5 = 85; twenty orders shrink the
+    # 35 points above neutral by 20/25, landing at 78.
+    result = performance.contractor_scorecard(
+        completed_orders=20,
+        variance_pct=5.0,
+        on_time_pct=80.0,
+        cancelled_share=0.1,
+    )
+    assert result["raw_score"] == 85.0
+    assert result["score"] == 78.0
+    assert result["state"] == "strong_contractor"
+    thin = performance.contractor_scorecard(
+        completed_orders=3,
+        variance_pct=0.0,
+        on_time_pct=100.0,
+        cancelled_share=0.0,
+    )
+    assert thin["raw_score"] == 100.0
+    assert thin["score"] == 68.75
+    assert thin["state"] == "insufficient_history_to_rank"
