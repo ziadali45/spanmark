@@ -19,6 +19,16 @@ from spanmark.validation import (
 )
 
 
+def _burn_fields(utilisation_pct: float, elapsed_pct: float) -> dict[str, Any]:
+    """Burn ratio against the elapsed share of the fiscal year."""
+    burn_ratio = round(utilisation_pct / elapsed_pct, 3) if elapsed_pct else None
+    return {
+        "elapsed_pct": elapsed_pct,
+        "burn_ratio": burn_ratio,
+        "over_pace": bool(burn_ratio and burn_ratio > 1.0),
+    }
+
+
 def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str, Any]]:
     """Utilisation against the share of the fiscal year elapsed.
 
@@ -32,11 +42,7 @@ def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str,
     elapsed_pct = round(100.0 * day.timetuple().tm_yday / days_in_year, 2)
     rows = budgets.budget_utilisation(store, fiscal_year=fiscal_year)
     for row in rows:
-        row["elapsed_pct"] = elapsed_pct
-        row["burn_ratio"] = (
-            round(float(row["utilisation_pct"]) / elapsed_pct, 3) if elapsed_pct else None
-        )
-        row["over_pace"] = bool(row["burn_ratio"] and float(row["burn_ratio"]) > 1.0)
+        row.update(_burn_fields(float(row["utilisation_pct"]), elapsed_pct))
     return rows
 
 
