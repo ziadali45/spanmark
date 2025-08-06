@@ -125,3 +125,29 @@ def test_deck_area_by_status(store: Store) -> None:
     assert rows[0]["bridges"] == 1
     assert rows[0]["deck_area_m2"] == 1320.0
     assert rows[0]["lane_km"] == 0.24
+
+
+def test_spend_projection_on_pace() -> None:
+    # Half the money at half the year projects to the full
+    # allocation; 500000 uncommitted over six months.
+    result = planning.spend_projection(
+        allocated_cents=1_200_000,
+        spent_cents=600_000,
+        committed_cents=100_000,
+        elapsed_pct=50.0,
+    )
+    assert result["projected_year_end_cents"] == 1_200_000
+    assert result["uncommitted_cents"] == 500_000
+    assert result["monthly_allowance_cents"] == 83_333
+    assert result["state"] == "spending_on_pace_for_allocation"
+
+
+def test_spend_projection_overspend() -> None:
+    result = planning.spend_projection(
+        allocated_cents=1_200_000,
+        spent_cents=900_000,
+        committed_cents=0,
+        elapsed_pct=50.0,
+    )
+    assert result["projected_year_end_cents"] == 1_800_000
+    assert result["state"] == "overspend_projected_at_current_pace"

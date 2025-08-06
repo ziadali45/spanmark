@@ -13,7 +13,9 @@ from spanmark.store import Store
 from spanmark.validation import (
     life_due_on,
     parse_date,
+    require_cents,
     require_count,
+    require_finite_range,
     require_horizon_years,
     require_window,
 )
@@ -44,6 +46,48 @@ def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str,
     for row in rows:
         row.update(_burn_fields(float(row["utilisation_pct"]), elapsed_pct))
     return rows
+
+
+def spend_projection(
+    *,
+    allocated_cents: int,
+    spent_cents: int,
+    committed_cents: int,
+    elapsed_pct: float,
+) -> dict[str, Any]:
+    """Year-end spend if the current burn pace simply continues.
+
+    Burn ratio compares spend with the calendar; projection
+    turns that pace into money. Committed-but-unspent orders
+    are already spoken for, so the monthly allowance left
+    is what remains after them, spread over the months the
+    elapsed share says are still to run.
+    """
+    allocated = require_cents(allocated_cents, "allocated_cents", allow_zero=False)
+    spent = require_cents(spent_cents, "spent_cents")
+    committed = require_cents(committed_cents, "committed_cents")
+    elapsed = require_finite_range(elapsed_pct, "elapsed_pct", 0.0, 100.0)
+    utilisation_pct = 100.0 * spent / allocated
+    projected = round(spent * 100.0 / elapsed) if elapsed else spent
+    uncommitted = allocated - spent - committed
+    months_remaining = 12.0 * (1.0 - elapsed / 100.0)
+    monthly = round(uncommitted / months_remaining) if months_remaining else 0
+    if projected > allocated * 1.05:
+        verdict = "overspend_projected_at_current_pace"
+    elif uncommitted < 0:
+        verdict = "commitments_already_exceed_allocation"
+    elif projected < allocated * 0.8:
+        verdict = "underspend_projected_at_current_pace"
+    else:
+        verdict = "spending_on_pace_for_allocation"
+    return {
+        "utilisation_pct": round(utilisation_pct, 2),
+        "projected_year_end_cents": projected,
+        "uncommitted_cents": uncommitted,
+        "months_remaining": round(months_remaining, 2),
+        "monthly_allowance_cents": monthly,
+        "state": verdict,
+    }
 
 
 def closure_calendar(store: Store, *, starts_on: str, ends_on: str) -> list[dict[str, Any]]:

@@ -126,6 +126,7 @@ from spanmark import (
     performance,
     pile_group,
     pile_test,
+    planning,
     plinth,
     ponding,
     pounding,
@@ -452,6 +453,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("renewal-deferral", renewal.deferral_cost),
     ("contractor-scorecard", performance.contractor_scorecard),
     ("crew-capacity", scheduling.crew_day_capacity),
+    ("spend-projection", planning.spend_projection),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
