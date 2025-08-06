@@ -22,6 +22,11 @@ from spanmark.validation import (
 )
 
 
+def _cents_count(value: int, field: str) -> int:
+    """A whole-life money input: integer cents, never negative."""
+    return require_count(value, field, max_count=10**12, min_count=0)
+
+
 def _present_value(amount_cents: float, year: float, rate: float) -> float:
     discounted: float = amount_cents / (1.0 + rate) ** year
     return discounted
@@ -52,11 +57,9 @@ def whole_life_cost(
     residual_share: float,
 ) -> dict[str, Any]:
     """Net present cost of one intervention option."""
-    upfront = require_count(upfront_cents, "upfront_cents", max_count=10**12, min_count=0)
-    annual = require_count(
-        annual_maintenance_cents, "annual_maintenance_cents", max_count=10**12, min_count=0
-    )
-    renewal = require_count(renewal_cents, "renewal_cents", max_count=10**12, min_count=0)
+    upfront = _cents_count(upfront_cents, "upfront_cents")
+    annual = _cents_count(annual_maintenance_cents, "annual_maintenance_cents")
+    renewal = _cents_count(renewal_cents, "renewal_cents")
     interval = require_count(
         renewal_interval_years, "renewal_interval_years", max_count=200, min_count=1
     )
