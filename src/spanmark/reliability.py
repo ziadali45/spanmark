@@ -92,6 +92,15 @@ def redundancy_benefit(
     )
 
 
+def _binomial_survival(total: int, required: int, failure: float) -> float:
+    """Probability at least the required count of lines survive."""
+    survival = 1.0 - failure
+    return sum(
+        math.comb(total, sound) * survival**sound * failure ** (total - sound)
+        for sound in range(required, total + 1)
+    )
+
+
 def girder_line_survival(
     *,
     girder_lines: int,
@@ -114,11 +123,7 @@ def girder_line_survival(
     if required > total:
         raise ValidationError("lines_required must not exceed girder_lines")
     failure = require_share(line_failure_probability, "line_failure_probability")
-    survival = 1.0 - failure
-    system_survival = 0.0
-    for sound in range(required, total + 1):
-        ways = math.comb(total, sound)
-        system_survival += ways * survival**sound * failure ** (total - sound)
+    system_survival = _binomial_survival(total, required, failure)
     spare = total - required
     if spare == 0:
         state = "fracture_critical_no_spare_line"
@@ -126,11 +131,11 @@ def girder_line_survival(
         state = "one_spare_line_only"
     else:
         state = "load_path_redundancy_present"
-    return {
-        "girder_lines": total,
-        "lines_required": required,
-        "spare_lines": spare,
-        "system_survival_probability": round(system_survival, 6),
-        "system_failure_probability": round(1.0 - system_survival, 6),
-        "state": state,
-    }
+    return state_result(
+        state,
+        girder_lines=total,
+        lines_required=required,
+        spare_lines=spare,
+        system_survival_probability=round(system_survival, 6),
+        system_failure_probability=round(1.0 - system_survival, 6),
+    )
