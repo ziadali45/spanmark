@@ -5,7 +5,12 @@ from __future__ import annotations
 import pytest
 
 from spanmark.errors import ValidationError
-from spanmark.whole_life import cost_sensitivity, option_comparison, whole_life_cost
+from spanmark.whole_life import (
+    break_even_discount,
+    cost_sensitivity,
+    option_comparison,
+    whole_life_cost,
+)
 
 
 def test_net_present_cost_exact() -> None:
@@ -63,6 +68,34 @@ def test_longer_life_wins_annualised() -> None:
     )
     assert result["first_annual_cents"] == 2_000_000
     assert result["state"] == "first_option_wins"
+
+
+def test_break_even_discount_crossover() -> None:
+    # Paying 100000 a year for ten years against 500000 now:
+    # the annuity factor must fall to five, near a 15% rate.
+    result = break_even_discount(
+        first_upfront_cents=0,
+        first_annual_cents=100_000,
+        second_upfront_cents=500_000,
+        second_annual_cents=0,
+        horizon_years=10,
+    )
+    assert result["state"] == "crossover_within_range"
+    assert result["difference_at_zero_cents"] == 500_000
+    rate = result["break_even_discount_pct"]
+    assert rate is not None and 14.0 < float(rate) < 16.0
+
+
+def test_break_even_discount_one_option_dominates() -> None:
+    result = break_even_discount(
+        first_upfront_cents=100_000,
+        first_annual_cents=10_000,
+        second_upfront_cents=500_000,
+        second_annual_cents=50_000,
+        horizon_years=10,
+    )
+    assert result["break_even_discount_pct"] is None
+    assert result["state"] == "first_always_cheaper"
 
 
 def test_negative_upfront_rejected() -> None:

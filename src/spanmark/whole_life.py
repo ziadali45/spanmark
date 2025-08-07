@@ -187,3 +187,62 @@ def cost_sensitivity(
         "dominant_input": drivers[0]["input"],
         "drivers": drivers,
     }
+
+
+def _option_present_cents(upfront: int, annual: int, horizon: int, rate: float) -> float:
+    return upfront + sum(
+        _present_value(float(annual), float(year), rate) for year in range(1, horizon + 1)
+    )
+
+
+def break_even_discount(
+    *,
+    first_upfront_cents: int,
+    first_annual_cents: int,
+    second_upfront_cents: int,
+    second_annual_cents: int,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Discount rate where two options cost the same in present value.
+
+    A capital-heavy option wins when future maintenance is
+    valued highly and loses when the discount rate shrinks
+    that future; the crossover rate names exactly how much
+    policy weight on the future the decision needs. Bisection
+    on the present-value difference finds it without assuming
+    a closed form, and same-sign ends mean one option wins
+    at every rate worth arguing about.
+    """
+    first_upfront = _cents_count(first_upfront_cents, "first_upfront_cents")
+    first_annual = _cents_count(first_annual_cents, "first_annual_cents")
+    second_upfront = _cents_count(second_upfront_cents, "second_upfront_cents")
+    second_annual = _cents_count(second_annual_cents, "second_annual_cents")
+    horizon = require_count(horizon_years, "horizon_years", max_count=200, min_count=1)
+
+    def difference(rate: float) -> float:
+        return _option_present_cents(
+            first_upfront, first_annual, horizon, rate
+        ) - _option_present_cents(second_upfront, second_annual, horizon, rate)
+
+    low, high = 0.0, 0.5
+    low_diff, high_diff = difference(low), difference(high)
+    if low_diff == 0.0 or high_diff == 0.0 or (low_diff < 0.0) == (high_diff < 0.0):
+        verdict = "first_always_cheaper" if low_diff < 0.0 else "second_always_cheaper"
+        return {
+            "break_even_discount_pct": None,
+            "difference_at_zero_cents": round(low_diff),
+            "difference_at_fifty_pct_cents": round(high_diff),
+            "state": verdict,
+        }
+    for _ in range(60):
+        middle = (low + high) / 2.0
+        if (difference(middle) < 0.0) == (low_diff < 0.0):
+            low = middle
+        else:
+            high = middle
+    return {
+        "break_even_discount_pct": round(100.0 * (low + high) / 2.0, 3),
+        "difference_at_zero_cents": round(low_diff),
+        "difference_at_fifty_pct_cents": round(high_diff),
+        "state": "crossover_within_range",
+    }
