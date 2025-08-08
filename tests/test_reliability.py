@@ -7,6 +7,7 @@ import pytest
 from spanmark.errors import ValidationError
 from spanmark.reliability import (
     girder_line_survival,
+    inspection_interval,
     redundancy_benefit,
     weibull_failure_probability,
 )
@@ -71,6 +72,33 @@ def test_two_girder_bridge_is_fracture_critical() -> None:
             lines_required=3,
             line_failure_probability=0.1,
         )
+
+
+def test_inspection_interval_square_root_rule() -> None:
+    # Exposure rate 0.01 * 10M = 100000 a year; optimal
+    # interval sqrt(2 * 100000 / 100000) = sqrt(2) years.
+    result = inspection_interval(
+        defect_arrival_rate_per_year=0.01,
+        inspection_cost_cents=100_000,
+        failure_cost_cents=10_000_000,
+        detection_share=1.0,
+        current_interval_years=2.0,
+    )
+    assert result["optimal_interval_years"] == 1.414
+    assert result["optimal_annual_cost_cents"] == 141_421
+    assert result["current_annual_cost_cents"] == 150_000
+    assert result["state"] == "current_interval_near_optimal"
+
+
+def test_inspection_interval_too_long() -> None:
+    result = inspection_interval(
+        defect_arrival_rate_per_year=0.01,
+        inspection_cost_cents=100_000,
+        failure_cost_cents=10_000_000,
+        detection_share=1.0,
+        current_interval_years=6.0,
+    )
+    assert result["state"] == "current_interval_too_long"
 
 
 def test_probability_out_of_range_rejected() -> None:

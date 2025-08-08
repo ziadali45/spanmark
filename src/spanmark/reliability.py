@@ -15,6 +15,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.validation import (
     first_failure_state,
+    require_cents,
     require_count,
     require_finite_range,
     require_positive,
@@ -138,4 +139,57 @@ def girder_line_survival(
         spare_lines=spare,
         system_survival_probability=round(system_survival, 6),
         system_failure_probability=round(1.0 - system_survival, 6),
+    )
+
+
+def inspection_interval(
+    *,
+    defect_arrival_rate_per_year: float,
+    inspection_cost_cents: int,
+    failure_cost_cents: int,
+    detection_share: float,
+    current_interval_years: float,
+) -> dict[str, Any]:
+    """Inspection interval balancing visit cost against undetected defects.
+
+    Defects arrive at a steady rate and sit undetected for
+    half the interval on average; each undetected defect-year
+    carries its share of the failure cost. Annual cost is
+    visits plus that exposure, minimised where the marginal
+    visit buys exactly its worth of detection — the square
+    root rule stated here so the interval can be argued
+    from rates rather than inherited from habit.
+    """
+    arrival = require_positive(
+        defect_arrival_rate_per_year, "defect_arrival_rate_per_year", max_value=100.0
+    )
+    visit = require_cents(inspection_cost_cents, "inspection_cost_cents", allow_zero=False)
+    failure = require_cents(failure_cost_cents, "failure_cost_cents", allow_zero=False)
+    detection = require_share(detection_share, "detection_share")
+    current = require_positive(current_interval_years, "current_interval_years", max_value=50.0)
+    if detection == 0.0:
+        raise ValidationError("detection_share must be above zero to price an interval")
+    exposure_rate = arrival * failure * detection
+
+    def annual_cost(interval: float) -> float:
+        return visit / interval + exposure_rate * interval / 2.0
+
+    optimal = math.sqrt(2.0 * visit / exposure_rate)
+    optimal_cost = annual_cost(optimal)
+    current_cost = annual_cost(current)
+    saving_share = (current_cost - optimal_cost) / current_cost if current_cost else 0.0
+    if optimal < 0.5:
+        state = "inspect_more_than_twice_a_year"
+    elif current > optimal * 1.5:
+        state = "current_interval_too_long"
+    elif current < optimal / 1.5:
+        state = "current_interval_wastefully_short"
+    else:
+        state = "current_interval_near_optimal"
+    return state_result(
+        state,
+        optimal_interval_years=round(optimal, 3),
+        optimal_annual_cost_cents=round(optimal_cost),
+        current_annual_cost_cents=round(current_cost),
+        saving_share=round(saving_share, 4),
     )
