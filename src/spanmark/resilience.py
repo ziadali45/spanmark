@@ -28,6 +28,13 @@ CAR_EMISSIONS_KG_PER_KM = 0.19
 TRUCK_EMISSIONS_KG_PER_KM = 0.85
 
 
+def _fleet_totals(car_km: float, truck_km: float) -> tuple[float, float]:
+    """User cost and emissions for a car/truck kilometre split."""
+    cost = car_km * CAR_COST_CENTS_PER_KM + truck_km * TRUCK_COST_CENTS_PER_KM
+    emissions = car_km * CAR_EMISSIONS_KG_PER_KM + truck_km * TRUCK_EMISSIONS_KG_PER_KM
+    return cost, emissions
+
+
 def detour_cost(
     *,
     vehicles_per_day: float,
@@ -44,8 +51,7 @@ def detour_cost(
     capacity = require_finite_range(detour_capacity_share, "detour_capacity_share", 0.0, 2.0)
     car_km = vehicles * (1.0 - trucks) * detour * days
     truck_km = vehicles * trucks * detour * days
-    cost_cents = car_km * CAR_COST_CENTS_PER_KM + truck_km * TRUCK_COST_CENTS_PER_KM
-    emissions_kg = car_km * CAR_EMISSIONS_KG_PER_KM + truck_km * TRUCK_EMISSIONS_KG_PER_KM
+    cost_cents, emissions_kg = _fleet_totals(car_km, truck_km)
     state = first_failure_state(
         (capacity < 0.7, "detour_overloaded"),
         (capacity < 1.0, "detour_strained"),
