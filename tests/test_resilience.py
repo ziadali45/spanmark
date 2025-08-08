@@ -5,7 +5,12 @@ from __future__ import annotations
 import pytest
 
 from spanmark.errors import ValidationError
-from spanmark.resilience import allocate_diverted_traffic, detour_cost, severance_risk
+from spanmark.resilience import (
+    allocate_diverted_traffic,
+    deferred_closure_cost,
+    detour_cost,
+    severance_risk,
+)
 
 
 def test_detour_cost_exact() -> None:
@@ -58,6 +63,24 @@ def test_allocation_reports_unserved_demand() -> None:
     assert result["served_vehicles_per_day"] == 9_000.0
     assert result["unserved_vehicles_per_day"] == 11_000.0
     assert result["state"] == "demand_unserved_by_alternatives"
+
+
+def test_deferred_closure_traffic_growth() -> None:
+    # Today: 10000 cars * 10 km * 5 days at 18c = 9,000,000.
+    # Two years at 10% growth diverts 12100 a day instead.
+    result = deferred_closure_cost(
+        vehicles_per_day=10_000.0,
+        trucks_share=0.0,
+        detour_km=10.0,
+        closure_days=5.0,
+        traffic_growth_pct=10.0,
+        duration_growth_pct=0.0,
+        defer_years=2,
+    )
+    assert result["cost_now_cents"] == 9_000_000
+    assert result["cost_deferred_cents"] == 10_890_000
+    assert result["change_share"] == 0.21
+    assert result["state"] == "deferral_grows_closure"
 
 
 def test_capacity_out_of_range_rejected() -> None:

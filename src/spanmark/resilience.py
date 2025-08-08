@@ -163,3 +163,57 @@ def allocate_diverted_traffic(
         mean_extra_minutes=round(weighted_minutes / served, 2) if served else None,
         allocation=allocation,
     )
+
+
+def deferred_closure_cost(
+    *,
+    vehicles_per_day: float,
+    trucks_share: float,
+    detour_km: float,
+    closure_days: float,
+    traffic_growth_pct: float,
+    duration_growth_pct: float,
+    defer_years: int,
+) -> dict[str, Any]:
+    """User cost of the same closure taken years later.
+
+    Deferring a closure does not freeze it: traffic grows
+    into the detour and deterioration stretches the work
+    itself, so the later closure diverts more vehicles for
+    more days. Pricing both growths against today's closure
+    states what postponement actually buys.
+    """
+    vehicles = require_positive(vehicles_per_day, "vehicles_per_day", max_value=1_000_000.0)
+    trucks = require_share(trucks_share, "trucks_share")
+    detour = require_positive(detour_km, "detour_km", max_value=1_000.0)
+    days = require_positive(closure_days, "closure_days", max_value=3_650.0)
+    traffic_growth = require_finite_range(traffic_growth_pct, "traffic_growth_pct", -20.0, 50.0)
+    duration_growth = require_finite_range(duration_growth_pct, "duration_growth_pct", -20.0, 50.0)
+    years = require_count(defer_years, "defer_years", max_count=30, min_count=0)
+
+    def closure_cost(daily_vehicles: float, duration: float) -> float:
+        car_km = daily_vehicles * (1.0 - trucks) * detour * duration
+        truck_km = daily_vehicles * trucks * detour * duration
+        cost, _emissions = _fleet_totals(car_km, truck_km)
+        return cost
+
+    cost_now = closure_cost(vehicles, days)
+    later_vehicles = vehicles * (1.0 + traffic_growth / 100.0) ** years
+    later_days = days * (1.0 + duration_growth / 100.0) ** years
+    cost_later = closure_cost(later_vehicles, later_days)
+    change_share = (cost_later - cost_now) / cost_now if cost_now else 0.0
+    state = first_failure_state(
+        (years == 0, "closing_now_no_deferral"),
+        (change_share > 0.25, "deferral_grows_closure_sharply"),
+        (change_share > 0.0, "deferral_grows_closure"),
+        (change_share < 0.0, "deferral_shrinks_closure"),
+        ok_state="deferral_neutral",
+    )
+    return state_result(
+        state,
+        cost_now_cents=round(cost_now),
+        cost_deferred_cents=round(cost_later),
+        deferred_vehicles_per_day=round(later_vehicles, 1),
+        deferred_closure_days=round(later_days, 2),
+        change_share=round(change_share, 4),
+    )
