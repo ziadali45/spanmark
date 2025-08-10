@@ -173,6 +173,7 @@ from spanmark import (
     termite,
     thermal,
     thermal_gradient,
+    trends,
     tsunami,
     uplift,
     utility_pipe,
@@ -458,6 +459,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("inspection-interval", reliability.inspection_interval),
     ("deferred-closure", resilience.deferred_closure_cost),
     ("adaptation-benefit", climate.adaptation_benefit),
+    ("level-shift", trends.level_shift),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

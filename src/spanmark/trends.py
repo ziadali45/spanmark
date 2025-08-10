@@ -20,10 +20,15 @@ from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
+    first_failure_state,
     median,
     parse_date,
     require_choice,
+    require_count,
+    require_finite_range,
     require_int_range,
+    require_positive,
+    state_result,
 )
 
 # Reading series per register: parent table, readings table, the
@@ -146,33 +151,68 @@ def robust_trend(readings: list[tuple[str, float]]) -> dict[str, Any]:
     points = [(float((day - origin).days), value) for day, value in dated]
     if points[-1][0] < MIN_SPAN_DAYS:
         raise ValidationError(f"robust trend needs a span of at least {MIN_SPAN_DAYS} days")
-    pairwise_slopes = []
-    rising = 0
-    falling = 0
-    for index, (x_before, y_before) in enumerate(points):
-        for x_after, y_after in points[index + 1 :]:
-            if x_after == x_before:
-                continue
-            pairwise_slopes.append((y_after - y_before) / (x_after - x_before))
-            if y_after > y_before:
-                rising += 1
-            elif y_after < y_before:
-                falling += 1
+    pairs = [
+        (before, after)
+        for index, before in enumerate(points)
+        for after in points[index + 1 :]
+        if after[0] != before[0]
+    ]
+    pairwise_slopes = [(after[1] - before[1]) / (after[0] - before[0]) for before, after in pairs]
+    rising = sum(1 for before, after in pairs if after[1] > before[1])
+    falling = sum(1 for before, after in pairs if after[1] < before[1])
     if not pairwise_slopes:
         raise ValidationError("readings share one date; no trend can be fitted")
     sen_slope = median(pairwise_slopes)
     sen_intercept = median([value - sen_slope * day for day, value in points])
     ols_slope, _, _ = least_squares(points)
-    pairs = rising + falling
+    directed = rising + falling
     return {
         "readings": len(points),
         "span_days": int(points[-1][0]),
         "theil_sen_slope_per_year": round(sen_slope * DAYS_PER_YEAR, 4),
         "least_squares_slope_per_year": round(ols_slope * DAYS_PER_YEAR, 4),
         "fitted_latest": round(sen_intercept + sen_slope * points[-1][0], 4),
-        "rising_pair_share": round(rising / pairs, 4) if pairs else None,
+        "rising_pair_share": round(rising / directed, 4) if directed else None,
         "outlier_suspected": abs(sen_slope - ols_slope) > abs(sen_slope) * 0.5 and sen_slope != 0.0,
     }
+
+
+def level_shift(
+    *,
+    baseline_mean: float,
+    baseline_std: float,
+    recent_mean: float,
+    recent_readings: int,
+) -> dict[str, Any]:
+    """Whether recent readings have stepped away from the baseline.
+
+    A slope fit smears a sudden step — a sensor swap, a
+    bearing seating, a crack opening — across the whole
+    series. Comparing the recent mean with the baseline in
+    standard-error units names the step directly, and the
+    reading count keeps two odd values from posing as one.
+    """
+    baseline = require_finite_range(baseline_mean, "baseline_mean", -1_000_000.0, 1_000_000.0)
+    spread = require_positive(baseline_std, "baseline_std", max_value=1_000_000.0)
+    recent = require_finite_range(recent_mean, "recent_mean", -1_000_000.0, 1_000_000.0)
+    count = require_count(recent_readings, "recent_readings", max_count=100_000)
+    shift = recent - baseline
+    standard_error = spread / math.sqrt(count)
+    z_score = shift / standard_error if standard_error else 0.0
+    state = first_failure_state(
+        (count < 3, "too_few_recent_readings"),
+        (z_score >= 3.0, "level_shifted_up"),
+        (z_score <= -3.0, "level_shifted_down"),
+        (abs(z_score) >= 2.0, "level_shift_suspected"),
+        ok_state="level_consistent_with_baseline",
+    )
+    return state_result(
+        state,
+        shift=round(shift, 4),
+        shift_in_baseline_std=round(shift / spread, 3),
+        z_score=round(z_score, 3),
+        recent_readings=count,
+    )
 
 
 def _series_points(
