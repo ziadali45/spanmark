@@ -90,6 +90,11 @@ MIN_READINGS = 3
 MIN_SPAN_DAYS = 30
 
 
+def _residual_ss(points: list[tuple[float, float]], slope: float, intercept: float) -> float:
+    """Squared distance from the fitted line, summed over the series."""
+    return sum((y - (intercept + slope * x)) ** 2 for x, y in points)
+
+
 def least_squares(points: list[tuple[float, float]]) -> tuple[float, float, float]:
     """Fit y = intercept + slope * x; return slope, intercept, rmse.
 
@@ -105,7 +110,7 @@ def least_squares(points: list[tuple[float, float]]) -> tuple[float, float, floa
         raise ValidationError("readings share one date; no trend can be fitted")
     slope = sum((x - mean_x) * (y - mean_y) for x, y in points) / sxx
     intercept = mean_y - slope * mean_x
-    rmse = math.sqrt(sum((y - (intercept + slope * x)) ** 2 for x, y in points) / count)
+    rmse = math.sqrt(_residual_ss(points, slope, intercept) / count)
     return slope, intercept, rmse
 
 
@@ -121,8 +126,7 @@ def fit_r_squared(points: list[tuple[float, float]], slope: float, intercept: fl
     total = sum((y - mean_y) ** 2 for _, y in points)
     if total == 0:
         return 1.0
-    residual = sum((y - (intercept + slope * x)) ** 2 for x, y in points)
-    return max(0.0, 1.0 - residual / total)
+    return max(0.0, 1.0 - _residual_ss(points, slope, intercept) / total)
 
 
 def robust_trend(readings: list[tuple[str, float]]) -> dict[str, Any]:
