@@ -24,6 +24,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    state_result,
 )
 
 DUCT_TYPES = ("corrugated_steel", "plastic", "external_hdpe", "unbonded_sheathed")
@@ -40,11 +41,18 @@ LOSS_ALERT_PCT = 15.0
 VOID_ALERT_PCT = 5.0
 
 
+def _breaking_kn(strands: int, strand_area_mm2: float, ultimate_mpa: float) -> float:
+    """Breaking force of the strand bundle, kilonewtons."""
+    return strands * strand_area_mm2 * ultimate_mpa / 1000.0
+
+
 def _check_jacking(values: dict[str, Any]) -> None:
     # Jacking past 85 percent of ultimate risks strand rupture on
     # the stressing bed, so such a record is refused, not stored.
     strands = int(values["strand_count"])
-    breaking_kn = strands * values["strand_area_mm2"] * values["ultimate_strength_mpa"] / 1000.0
+    breaking_kn = _breaking_kn(
+        strands, float(values["strand_area_mm2"]), float(values["ultimate_strength_mpa"])
+    )
     jacking = float(values["jacking_force_kn"])
     if jacking > 0.85 * breaking_kn:
         raise ValidationError(
@@ -113,10 +121,9 @@ _LATEST_LIFT_OFF_SQL = registers.latest_reading_sql(
 
 def _assess(row: dict[str, Any]) -> dict[str, Any]:
     strands = int(row["strand_count"])
-    steel_area = strands * float(row["strand_area_mm2"])
     ultimate = float(row["ultimate_strength_mpa"])
     jacking = float(row["jacking_force_kn"])
-    breaking_kn = steel_area * ultimate / 1000.0
+    breaking_kn = _breaking_kn(strands, float(row["strand_area_mm2"]), ultimate)
     force = row["lift_off_force_kn"]
     broken = int(row["broken_strands"]) if row["broken_strands"] is not None else None
     void = float(row["grout_void_pct"]) if row["grout_void_pct"] is not None else None
@@ -227,9 +234,9 @@ def elongation_assessment(
     state = deviation_state(
         deviation_pct, tolerance_pct=7.0, low_state="short_extension", high_state="long_extension"
     )
-    return {
-        "predicted_elongation_mm": predicted,
-        "measured_elongation_mm": measured,
-        "deviation_pct": round(deviation_pct, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        predicted_elongation_mm=predicted,
+        measured_elongation_mm=measured,
+        deviation_pct=round(deviation_pct, 2),
+    )
