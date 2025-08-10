@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from spanmark.climate import (
+    adaptation_benefit,
     flood_frequency_shift,
     freeze_thaw_exposure,
     gumbel_return_level,
@@ -71,6 +72,34 @@ def test_gumbel_short_record_rejected() -> None:
             return_years=100.0,
             design_life_years=75.0,
         )
+
+
+def test_adaptation_benefit_pays_back() -> None:
+    # Avoided damage 500000 a year, undiscounted over ten
+    # years against a 2,000,000 build: ratio 2.5, payback 4.
+    result = adaptation_benefit(
+        adaptation_cost_cents=2_000_000,
+        expected_annual_damage_cents=1_000_000,
+        damage_reduction_share=0.5,
+        horizon_years=10,
+        discount_pct=0.0,
+    )
+    assert result["present_benefit_cents"] == 5_000_000
+    assert result["benefit_cost_ratio"] == 2.5
+    assert result["payback_year"] == 4
+    assert result["state"] == "adaptation_pays"
+
+
+def test_adaptation_benefit_does_not_pay() -> None:
+    result = adaptation_benefit(
+        adaptation_cost_cents=20_000_000,
+        expected_annual_damage_cents=1_000_000,
+        damage_reduction_share=0.5,
+        horizon_years=10,
+        discount_pct=0.0,
+    )
+    assert result["payback_year"] is None
+    assert result["state"] == "adaptation_does_not_pay"
 
 
 def test_extreme_shift_rejected() -> None:
