@@ -22,6 +22,11 @@ from spanmark.validation import (
 )
 
 
+def _encounter_probability(return_years: float, life_years: float) -> float:
+    """Chance the return event occurs at least once in the life."""
+    return 1.0 - (1.0 - 1.0 / return_years) ** life_years
+
+
 def flood_frequency_shift(
     *,
     historic_return_years: float,
@@ -46,7 +51,7 @@ def flood_frequency_shift(
     stage_rate = require_positive(stage_rise_per_pct_m, "stage_rise_per_pct_m", max_value=1.0)
     factor = (1.0 + shift / 100.0) ** 2
     effective_return = historic / factor
-    encounter = 1.0 - (1.0 - 1.0 / effective_return) ** life
+    encounter = _encounter_probability(effective_return, life)
     remaining_freeboard = freeboard - shift * stage_rate
     state = first_failure_state(
         (remaining_freeboard < 0.0, "freeboard_lost"),
@@ -171,7 +176,7 @@ def gumbel_return_level(
     location = mean - _EULER_GAMMA * scale
     reduced_variate = -math.log(-math.log(1.0 - 1.0 / period))
     level = location + scale * reduced_variate
-    encounter = 1.0 - (1.0 - 1.0 / period) ** life
+    encounter = _encounter_probability(period, life)
     return {
         "record_years": len(values),
         "mean_annual_maximum": round(mean, 3),
