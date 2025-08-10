@@ -15,6 +15,8 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.validation import (
     first_failure_state,
+    require_cents,
+    require_count,
     require_finite_range,
     require_positive,
     require_share,
@@ -24,7 +26,8 @@ from spanmark.validation import (
 
 def _encounter_probability(return_years: float, life_years: float) -> float:
     """Chance the return event occurs at least once in the life."""
-    return 1.0 - (1.0 - 1.0 / return_years) ** life_years
+    probability: float = 1.0 - (1.0 - 1.0 / return_years) ** life_years
+    return probability
 
 
 def flood_frequency_shift(
@@ -187,3 +190,48 @@ def gumbel_return_level(
         "encounter_probability_in_life": round(encounter, 4),
         "extrapolation_ratio": round(period / len(values), 2),
     }
+
+
+def adaptation_benefit(
+    *,
+    adaptation_cost_cents: int,
+    expected_annual_damage_cents: int,
+    damage_reduction_share: float,
+    horizon_years: int,
+    discount_pct: float,
+) -> dict[str, Any]:
+    """Whether an adaptation measure pays for itself in avoided damage.
+
+    Raising a deck or enlarging a culvert is bought once and
+    earns every year the shifted climate would otherwise
+    have billed. Discounting the avoided damage over the
+    horizon and dividing by the build cost states the
+    benefit ratio; the payback year says when the argument
+    stops depending on the far future.
+    """
+    cost = require_cents(adaptation_cost_cents, "adaptation_cost_cents", allow_zero=False)
+    damage = require_cents(expected_annual_damage_cents, "expected_annual_damage_cents")
+    reduction = require_share(damage_reduction_share, "damage_reduction_share")
+    horizon = require_count(horizon_years, "horizon_years", max_count=200)
+    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 25.0) / 100.0
+    annual_benefit = damage * reduction
+    present_benefit = 0.0
+    payback_year: int | None = None
+    for year in range(1, horizon + 1):
+        present_benefit += annual_benefit / (1.0 + discount) ** year
+        if payback_year is None and present_benefit >= cost:
+            payback_year = year
+    benefit_ratio = present_benefit / cost if cost else 0.0
+    state = first_failure_state(
+        (annual_benefit <= 0.0, "no_damage_avoided"),
+        (benefit_ratio < 1.0, "adaptation_does_not_pay"),
+        (benefit_ratio < 1.5, "adaptation_marginal"),
+        ok_state="adaptation_pays",
+    )
+    return state_result(
+        state,
+        annual_benefit_cents=round(annual_benefit),
+        present_benefit_cents=round(present_benefit),
+        benefit_cost_ratio=round(benefit_ratio, 3),
+        payback_year=payback_year,
+    )
