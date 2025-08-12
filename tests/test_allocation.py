@@ -49,3 +49,17 @@ def test_allocation_huge_budget_sizes_table_by_candidates(store: Store) -> None:
     result = allocation.allocate_budget(store, budget_cents=10**15)
     assert [item["code"] for item in result["items"]] == ["W-1"]
     assert result["unallocated_cents"] == 10**15 - 200_000
+
+
+def test_allocation_efficiency_value_capture() -> None:
+    result = allocation.allocation_efficiency(
+        budget_cents=1_000_000,
+        spent_cents=900_000,
+        selected_value=950,
+        candidate_value=1_000,
+        candidate_cost_cents=2_000_000,
+    )
+    assert result["spend_share"] == 0.9
+    assert result["value_capture_share"] == 0.95
+    assert result["unfunded_value"] == 50
+    assert result["state"] == "budget_captures_most_value"
