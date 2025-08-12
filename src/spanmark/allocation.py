@@ -14,7 +14,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_cents
+from spanmark.validation import first_failure_state, require_cents, state_result
 
 # Priority weights: emergency work dominates any number of low items
 # of comparable cost, but cost still breaks ties inside a class.
@@ -41,9 +41,16 @@ def _candidates(store: Store, bridge_id: int | None) -> list[dict[str, Any]]:
     )
     for row in rows:
         severity = int(row["defect_severity"]) if row["defect_severity"] else 0
-        row["value"] = PRIORITY_WEIGHT[str(row["priority"])] + severity * 25
-        row["units"] = max(1, -(-int(row["estimated_cents"]) // UNIT_CENTS))
+        row.update(_candidate_fields(str(row["priority"]), severity, int(row["estimated_cents"])))
     return rows
+
+
+def _candidate_fields(priority: str, severity: int, estimated_cents: int) -> dict[str, int]:
+    """Priority value and rounded-up budget units for one candidate."""
+    return {
+        "value": PRIORITY_WEIGHT[priority] + severity * 25,
+        "units": max(1, -(-estimated_cents // UNIT_CENTS)),
+    }
 
 
 def _knapsack(candidates: list[dict[str, Any]], capacity: int) -> tuple[list[int], int]:
@@ -117,3 +124,44 @@ def allocate_budget(
             for item in chosen
         ],
     }
+
+
+def allocation_efficiency(
+    *,
+    budget_cents: int,
+    spent_cents: int,
+    selected_value: int,
+    candidate_value: int,
+    candidate_cost_cents: int,
+) -> dict[str, Any]:
+    """How much of the available value a budget actually bought.
+
+    Spending the whole budget is not the achievement;
+    capturing the priority value is. Comparing value share
+    with spend share separates a budget that bought the
+    right work from one that merely bought work, and the
+    unallocated remainder names the rounding headroom the
+    exact program could not use.
+    """
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    spent = require_cents(spent_cents, "spent_cents")
+    selected = require_cents(selected_value, "selected_value")
+    available = require_cents(candidate_value, "candidate_value")
+    candidate_cost = require_cents(candidate_cost_cents, "candidate_cost_cents")
+    spend_share = spent / budget if budget else 0.0
+    value_share = selected / available if available else 0.0
+    state = first_failure_state(
+        (available == 0, "no_candidate_value"),
+        (value_share >= 0.9, "budget_captures_most_value"),
+        (spend_share >= 0.95 and value_share < 0.5, "budget_spent_on_low_value"),
+        (value_share < 0.5, "most_value_unfunded"),
+        ok_state="allocation_balanced",
+    )
+    return state_result(
+        state,
+        spend_share=round(spend_share, 4),
+        value_capture_share=round(value_share, 4),
+        unallocated_cents=budget - spent,
+        unfunded_value=available - selected,
+        candidate_cost_cents=candidate_cost,
+    )
