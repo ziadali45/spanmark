@@ -150,3 +150,50 @@ def test_schedule_programme_creates_for_due_only(store: Store) -> None:
     )
     assert again["scheduled"] == 0
     assert len(inspections.list_inspections(store)) == 2
+
+
+def test_condition_index_outlook_crosses_floor() -> None:
+    # Index now: (70*100 + 20*75 + 8*40) / 100 = 88.2. One deck
+    # year at 3% gives 67.9/21.5/8.36/2.24, index 87.369, so a
+    # floor of 88 is crossed in year one, decay 0.831 points.
+    result = forecast.condition_index_outlook(
+        cs1=70.0,
+        cs2=20.0,
+        cs3=8.0,
+        cs4=2.0,
+        annual_rate=0.03,
+        floor_index=88.0,
+        horizon_years=1,
+    )
+    assert result == {
+        "index_now": 88.2,
+        "index_at_horizon": 87.37,
+        "decay_points_per_year": 0.831,
+        "years_until_floor": 1,
+        "state": "crosses_floor_within_horizon",
+    }
+
+
+def test_condition_index_outlook_holds_and_rejects_empty() -> None:
+    result = forecast.condition_index_outlook(
+        cs1=100.0,
+        cs2=0.0,
+        cs3=0.0,
+        cs4=0.0,
+        annual_rate=0.0,
+        floor_index=50.0,
+        horizon_years=10,
+    )
+    assert result["index_at_horizon"] == 100.0
+    assert result["years_until_floor"] is None
+    assert result["state"] == "holds_above_floor"
+    with pytest.raises(ValidationError):
+        forecast.condition_index_outlook(
+            cs1=0.0,
+            cs2=0.0,
+            cs3=0.0,
+            cs4=0.0,
+            annual_rate=0.03,
+            floor_index=50.0,
+            horizon_years=10,
+        )

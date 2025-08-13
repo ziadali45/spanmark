@@ -462,6 +462,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("adaptation-benefit", climate.adaptation_benefit),
     ("level-shift", trends.level_shift),
     ("allocation-efficiency", allocation.allocation_efficiency),
+    ("condition-index", forecast.condition_index_outlook),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
