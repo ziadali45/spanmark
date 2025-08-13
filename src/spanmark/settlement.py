@@ -21,6 +21,7 @@ from spanmark.validation import (
     parse_date,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 SUPPORT_TYPES = ("pier", "abutment", "pile_cap", "spread_footing", "retaining_wall")
@@ -130,17 +131,17 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         row,
         "point_id",
         "support_type",
-        {
-            "support": row["support"],
-            "baseline_elevation_m": baseline,
-            "allowable_settlement_mm": allowable,
-            "latest_elevation_m": float(elevation) if elevation is not None else None,
-            "settlement_mm": round(settlement_mm, 1) if settlement_mm is not None else None,
-            "rate_mm_per_year": round(rate_mm_year, 2) if rate_mm_year is not None else None,
-            "angular_distortion": round(distortion, 5) if distortion is not None else None,
-            "tilt_mm_per_m": tilt,
-            "state": state,
-        },
+        state_result(
+            state,
+            support=row["support"],
+            baseline_elevation_m=baseline,
+            allowable_settlement_mm=allowable,
+            latest_elevation_m=float(elevation) if elevation is not None else None,
+            settlement_mm=round(settlement_mm, 1) if settlement_mm is not None else None,
+            rate_mm_per_year=round(rate_mm_year, 2) if rate_mm_year is not None else None,
+            angular_distortion=round(distortion, 5) if distortion is not None else None,
+            tilt_mm_per_m=tilt,
+        ),
     )
 
 
@@ -185,9 +186,9 @@ def angular_distortion(
         (one_in_n < DISTORTION_STRUCTURAL, "structural_distress"),
         (one_in_n < DISTORTION_SERVICEABILITY, "serviceability_damage"),
     )
-    return {
-        "differential_mm": differential,
-        "span_to_adjacent_m": span,
-        "one_in_n": round(one_in_n, 1),
-        "state": state,
-    }
+    return state_result(
+        state,
+        differential_mm=differential,
+        span_to_adjacent_m=span,
+        one_in_n=round(one_in_n, 1),
+    )

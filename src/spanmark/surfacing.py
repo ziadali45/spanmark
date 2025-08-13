@@ -21,6 +21,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -109,21 +110,21 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         row,
         "layer_id",
         "surface_type",
-        {
-            "location": row["location"],
-            "area_m2": float(row["area_m2"]),
-            "thickness_mm": float(row["thickness_mm"]),
-            "laid_on": row["laid_on"],
+        state_result(
+            state,
+            location=row["location"],
+            area_m2=float(row["area_m2"]),
+            thickness_mm=float(row["thickness_mm"]),
+            laid_on=row["laid_on"],
             **registers.life_fields(age_years, design_life),
-            "design_life_years": design_life,
-            "required_skid": required,
-            "skid_resistance": float(skid) if skid is not None else None,
-            "skid_margin": round(float(skid) - required, 1) if skid is not None else None,
-            "rut_depth_mm": rut,
-            "delamination_pct": delamination,
-            "reading_on": row["reading_on"],
-            "state": state,
-        },
+            design_life_years=design_life,
+            required_skid=required,
+            skid_resistance=float(skid) if skid is not None else None,
+            skid_margin=round(float(skid) - required, 1) if skid is not None else None,
+            rut_depth_mm=rut,
+            delamination_pct=delamination,
+            reading_on=row["reading_on"],
+        ),
     )
 
 
@@ -214,8 +215,4 @@ def aquaplaning_assessment(
         tyre_pressure_kpa=tyre_pressure_kpa, water_depth_mm=water_depth_mm
     )
     state = utilisation_state(speed / onset, over_state="aquaplaning_risk", alert=0.85)
-    return {
-        "speed_kmh": speed,
-        "aquaplaning_speed_kmh": onset,
-        "state": state,
-    }
+    return state_result(state, speed_kmh=speed, aquaplaning_speed_kmh=onset)
