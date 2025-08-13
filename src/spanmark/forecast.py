@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Annual share moving one state worse, by kind. Bearings and joints
@@ -184,11 +185,78 @@ def intervention_window(
         verdict = "defer_beyond_horizon_still_cheaper"
     else:
         verdict = "window_opens_at_best_year"
-    return {
-        "best_year": best_year,
-        "best_cost_cents": round(best_cost),
-        "cost_now_cents": round(cost_now),
-        "saving_share": round(saving_share, 4),
-        "severe_pct_at_best": round(100.0 * severe_at_best / total, 2),
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        best_year=best_year,
+        best_cost_cents=round(best_cost),
+        cost_now_cents=round(cost_now),
+        saving_share=round(saving_share, 4),
+        severe_pct_at_best=round(100.0 * severe_at_best / total, 2),
+    )
+
+
+# Condition-state weights for a single index: cs2 quantity is
+# serviceable but aged, cs3 is poor, cs4 earns nothing. The
+# weights are stated once so every outlook prices the same
+# drift in the same points.
+_INDEX_WEIGHTS = (100.0, 75.0, 40.0, 0.0)
+
+
+def _condition_index(state: list[float], total: float) -> float:
+    weighted = sum(
+        weight * quantity for weight, quantity in zip(_INDEX_WEIGHTS, state, strict=True)
+    )
+    return weighted / total
+
+
+def condition_index_outlook(
+    *,
+    cs1: float,
+    cs2: float,
+    cs3: float,
+    cs4: float,
+    annual_rate: float,
+    floor_index: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Weighted condition index now, at horizon, and its floor year.
+
+    A cs4 share alone hides how much quantity is queueing in
+    cs3 behind it; the weighted index falls as soon as good
+    quantity ages, so the year it crosses a stated floor is
+    an earlier warning than the severe threshold. Scanning
+    the same Markov drift year by year names that crossing
+    without pretending the drift is a fitted curve.
+    """
+    quantities = [
+        require_finite_range(value, name, 0.0, 1_000_000.0)
+        for value, name in ((cs1, "cs1"), (cs2, "cs2"), (cs3, "cs3"), (cs4, "cs4"))
+    ]
+    total = sum(quantities)
+    if total <= 0:
+        raise ValidationError("condition quantities must total more than zero")
+    rate = require_finite_range(annual_rate, "annual_rate", 0.0, 0.5)
+    floor = require_finite_range(floor_index, "floor_index", 0.0, 100.0)
+    horizon = require_count(horizon_years, "horizon_years", max_count=100, min_count=0)
+    index_now = _condition_index(quantities, total)
+    state = quantities
+    crossing_year: int | None = 0 if index_now < floor else None
+    for year in range(1, horizon + 1):
+        state = _step(state, rate)
+        if crossing_year is None and _condition_index(state, total) < floor:
+            crossing_year = year
+    index_at_horizon = _condition_index(state, total)
+    decay_per_year = (index_now - index_at_horizon) / horizon if horizon else 0.0
+    if crossing_year == 0:
+        verdict = "already_below_floor"
+    elif crossing_year is not None:
+        verdict = "crosses_floor_within_horizon"
+    else:
+        verdict = "holds_above_floor"
+    return state_result(
+        verdict,
+        index_now=round(index_now, 2),
+        index_at_horizon=round(index_at_horizon, 2),
+        decay_points_per_year=round(decay_per_year, 3),
+        years_until_floor=crossing_year,
+    )
