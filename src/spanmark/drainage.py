@@ -23,6 +23,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
     utilisation_state,
 )
 
@@ -217,9 +218,9 @@ def scupper_spacing_assessment(
     )
     total_capacity = capacity_each * scuppers
     state = utilisation_state(runoff / total_capacity, over_state="scuppers_undersized")
-    return {
-        "runoff_l_s": runoff,
-        "total_capacity_l_s": round(total_capacity, 2),
-        "spacing_m": round(length / scuppers, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        runoff_l_s=runoff,
+        total_capacity_l_s=round(total_capacity, 2),
+        spacing_m=round(length / scuppers, 2),
+    )
