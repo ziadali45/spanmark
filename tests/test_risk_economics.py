@@ -98,3 +98,34 @@ def test_maintenance_adequacy_below_upkeep() -> None:
     assert result["surplus_cents"] == -100_000
     assert result["years_to_clear_backlog"] is None
     assert result["state"] == "budget_below_steady_state_upkeep"
+
+
+def test_band_crossing_rating_step_forces_it() -> None:
+    # Drift alone: 60 + 2*year reaches 80 in year ten. The
+    # rating step of 20 lands in year three: 60 + 6 + 20 = 86.
+    result = risk.band_crossing_outlook(
+        current_score=60.0,
+        annual_drift_points=2.0,
+        rating_expiry_year=3,
+        rating_points=20.0,
+        horizon_years=10,
+    )
+    assert result == {
+        "score_at_horizon": 100.0,
+        "years_until_high_band": 3,
+        "drift_only_crossing_year": 10,
+        "state": "rating_step_forces_crossing",
+    }
+
+
+def test_band_crossing_stays_below_without_step() -> None:
+    result = risk.band_crossing_outlook(
+        current_score=40.0,
+        annual_drift_points=1.0,
+        rating_expiry_year=-1,
+        rating_points=20.0,
+        horizon_years=10,
+    )
+    assert result["score_at_horizon"] == 50.0
+    assert result["years_until_high_band"] is None
+    assert result["state"] == "stays_below_high_band"
