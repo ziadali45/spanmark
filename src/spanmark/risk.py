@@ -18,7 +18,7 @@ from typing import Any
 from spanmark import reports
 from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_count, require_finite_range
+from spanmark.validation import parse_date, require_count, require_finite_range, state_result
 
 # Overdue inspections, the rating in force, and the latest traffic
 # count are correlated subqueries over indexed bridge_id columns; the
@@ -145,10 +145,64 @@ def exposure_concentration(
         verdict = "single_band_dominates_area"
     else:
         verdict = "exposure_spread_across_bands"
-    return {
-        "total_area_m2": round(total_area, 1),
-        "weighted_exposure_m2": round(total_weighted, 1),
-        "high_exposure_share": round(high_share, 4),
-        "area_herfindahl": round(herfindahl, 4),
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        total_area_m2=round(total_area, 1),
+        weighted_exposure_m2=round(total_weighted, 1),
+        high_exposure_share=round(high_share, 4),
+        area_herfindahl=round(herfindahl, 4),
+    )
+
+
+# Band thresholds from _score, named so outlook arithmetic
+# crosses the same lines the ranking itself draws.
+HIGH_BAND_SCORE = 80.0
+MEDIUM_BAND_SCORE = 45.0
+
+
+def band_crossing_outlook(
+    *,
+    current_score: float,
+    annual_drift_points: float,
+    rating_expiry_year: int,
+    rating_points: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Year a drifting risk score crosses into the high band.
+
+    Health points creep as condition slides, but rating
+    expiry lands as a step: a bridge can sit comfortably in
+    medium for years and jump a band the winter its rating
+    lapses. Scanning drift plus the stated step year names
+    the crossing, and whether drift alone or the step did it.
+    A negative expiry year means no rating lapses in view.
+    """
+    score = require_finite_range(current_score, "current_score", 0.0, 200.0)
+    drift = require_finite_range(annual_drift_points, "annual_drift_points", -20.0, 20.0)
+    expiry = require_count(rating_expiry_year, "rating_expiry_year", max_count=100, min_count=-1)
+    step = require_finite_range(rating_points, "rating_points", 0.0, 50.0)
+    horizon = require_count(horizon_years, "horizon_years", max_count=100, min_count=0)
+    crossing_year: int | None = 0 if score >= HIGH_BAND_SCORE else None
+    drift_only_year: int | None = crossing_year
+    for year in range(1, horizon + 1):
+        drifted = score + drift * year
+        stepped = drifted + (step if 0 <= expiry <= year else 0.0)
+        if drift_only_year is None and drifted >= HIGH_BAND_SCORE:
+            drift_only_year = year
+        if crossing_year is None and stepped >= HIGH_BAND_SCORE:
+            crossing_year = year
+    final_score = score + drift * horizon + (step if 0 <= expiry <= horizon else 0.0)
+    if crossing_year == 0:
+        verdict = "already_high_band"
+    elif crossing_year is not None and crossing_year != drift_only_year:
+        verdict = "rating_step_forces_crossing"
+    elif crossing_year is not None:
+        verdict = "drift_crosses_within_horizon"
+    else:
+        verdict = "stays_below_high_band"
+    return state_result(
+        verdict,
+        score_at_horizon=round(final_score, 2),
+        years_until_high_band=crossing_year,
+        drift_only_crossing_year=drift_only_year,
+    )
