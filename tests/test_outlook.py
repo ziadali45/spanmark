@@ -80,3 +80,37 @@ def test_investment_outlook_combines_programmes(store: Store) -> None:
     empty = outlook.budget_outlook(store, fiscal_year=2030)
     assert empty["allocated_cents"] == 0
     assert empty["backlog_covered"] is False
+
+
+def test_funding_ramp_clears_in_year_three() -> None:
+    # Available sums 400000, 500000, 625000 against a flat
+    # million backlog: 600000, then 100000, then cleared.
+    result = outlook.funding_ramp(
+        backlog_cents=1_000_000,
+        starting_budget_cents=400_000,
+        budget_ramp_pct=25.0,
+        committed_share=0.0,
+        backlog_growth_pct=0.0,
+        horizon_years=10,
+    )
+    assert result == {
+        "cleared_in_years": 3,
+        "cumulative_available_cents": 1_525_000,
+        "peak_backlog_cents": 1_000_000,
+        "backlog_after_horizon_cents": 0,
+        "state": "ramp_clears_backlog",
+    }
+
+
+def test_funding_ramp_never_catches_growing_backlog() -> None:
+    result = outlook.funding_ramp(
+        backlog_cents=1_000_000,
+        starting_budget_cents=10_000,
+        budget_ramp_pct=1.0,
+        committed_share=0.5,
+        backlog_growth_pct=10.0,
+        horizon_years=5,
+    )
+    assert result["cleared_in_years"] is None
+    assert result["state"] == "ramp_never_catches_backlog"
+    assert result["backlog_after_horizon_cents"] > 1_000_000
