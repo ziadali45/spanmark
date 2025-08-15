@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Load-chart utilisation beyond this leaves no room for
@@ -73,12 +74,12 @@ def crane_lift_assessment(
         (utilisation > CHART_UTILISATION_LIMIT, "chart_utilisation_high"),
         (pressure > deck, "deck_pressure_exceeded"),
     )
-    return {
-        "worst_outrigger_kn": reaction,
-        "mat_pressure_kpa": round(pressure, 3),
-        "chart_utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        worst_outrigger_kn=reaction,
+        mat_pressure_kpa=round(pressure, 3),
+        chart_utilisation=round(utilisation, 4),
+    )
 
 
 def tandem_lift_assessment(
@@ -110,8 +111,4 @@ def tandem_lift_assessment(
         (share_b > capacity_b, "crane_b_capacity_exceeded"),
         (max(share_a / capacity_a, share_b / capacity_b) > 0.85, "tandem_utilisation_high"),
     )
-    return {
-        "crane_a_load_kn": round(share_a, 4),
-        "crane_b_load_kn": round(share_b, 4),
-        "state": state,
-    }
+    return state_result(state, crane_a_load_kn=round(share_a, 4), crane_b_load_kn=round(share_b, 4))

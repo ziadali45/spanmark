@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_int_range,
     require_positive,
     require_span_m,
+    state_result,
 )
 
 
@@ -81,11 +82,7 @@ def distribution_assessment(
         (factor > 0.75, "distribution_concentrated"),
         (load > 0.85 * capacity, "girder_margin_low"),
     )
-    return {
-        "distribution_factor": factor,
-        "girder_load_kn": load,
-        "state": state,
-    }
+    return state_result(state, distribution_factor=factor, girder_load_kn=load)
 
 
 def slab_strip_width_m(
@@ -125,8 +122,4 @@ def crossbeam_share(
         (spacing > span / 3.0, "crossbeams_too_sparse"),
         (share < 0.5, "sharing_limited"),
     )
-    return {
-        "crossbeam_bays": round(bays, 2),
-        "sharing_share": share,
-        "state": state,
-    }
+    return state_result(state, crossbeam_bays=round(bays, 2), sharing_share=share)
