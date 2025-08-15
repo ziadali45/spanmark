@@ -153,21 +153,21 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         row,
         "tendon_id",
         "duct_type",
-        {
-            "location": row["location"],
-            "strand_count": strands,
-            "breaking_force_kn": round(breaking_kn, 1),
-            "jacking_force_kn": jacking,
-            "latest_lift_off_kn": float(force) if force is not None else None,
-            "broken_strands": broken,
-            "grout_void_pct": void,
-            "stress_ratio": round(stress_ratio, 3) if stress_ratio is not None else None,
-            "loss_pct": round(loss_pct, 2) if loss_pct is not None else None,
-            "surviving_capacity_kn": (
+        state_result(
+            state,
+            location=row["location"],
+            strand_count=strands,
+            breaking_force_kn=round(breaking_kn, 1),
+            jacking_force_kn=jacking,
+            latest_lift_off_kn=float(force) if force is not None else None,
+            broken_strands=broken,
+            grout_void_pct=void,
+            stress_ratio=round(stress_ratio, 3) if stress_ratio is not None else None,
+            loss_pct=round(loss_pct, 2) if loss_pct is not None else None,
+            surviving_capacity_kn=(
                 round(surviving_capacity_kn, 1) if surviving_capacity_kn is not None else None
             ),
-            "state": state,
-        },
+        ),
     )
 
 
