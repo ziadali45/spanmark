@@ -12,11 +12,22 @@ from datetime import date
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_cents, require_count, require_finite_range
+from spanmark.validation import (
+    parse_date,
+    require_cents,
+    require_count,
+    require_finite_range,
+    state_result,
+)
 
 SEVERITY_POINTS = {1: 100, 2: 60, 3: 30, 4: 10}
 CRITICAL_KINDS = {"girder", "cable", "hanger", "bearing", "pier", "foundation"}
 STATUS_POINTS = {"closed": 25, "restricted": 15, "open": 0, "retired": -50}
+# Age points accrue a point a month to this cap; beyond it a
+# defect is as old as the ranking can express, and only
+# severity or status can move it further.
+AGE_POINTS_CAP = 40
+DAYS_PER_AGE_POINT = 30
 
 
 def defect_score(
@@ -24,7 +35,7 @@ def defect_score(
 ) -> dict[str, Any]:
     age_days = max(0, (as_of - parse_date(discovered_on, "discovered_on")).days)
     severity_points = SEVERITY_POINTS[severity]
-    age_points = min(40, age_days // 30)
+    age_points = min(AGE_POINTS_CAP, age_days // DAYS_PER_AGE_POINT)
     criticality_points = 20 if element_kind in CRITICAL_KINDS else 0
     status_points = STATUS_POINTS.get(bridge_status, 0)
     return {
@@ -166,14 +177,55 @@ def bundle_saving(
         verdict = "bundling_saves_a_little"
     else:
         verdict = "coordination_eats_the_saving"
-    return {
-        "defect_count": count,
-        "separate_visits_cents": separate,
-        "bundled_visit_cents": bundled,
-        "saving_cents": saving,
-        "saving_share": round(saving_share, 4),
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        defect_count=count,
+        separate_visits_cents=separate,
+        bundled_visit_cents=bundled,
+        saving_cents=saving,
+        saving_share=round(saving_share, 4),
+    )
+
+
+def score_ageing_outlook(
+    *,
+    severity: int,
+    age_days: int,
+    critical_element: int,
+    status_points: int,
+    horizon_days: int,
+) -> dict[str, Any]:
+    """How a defect's priority score ages if nobody touches it.
+
+    Severity and criticality are fixed at discovery, but age
+    points accrue monthly to a cap, so a minor defect left
+    alone eventually outranks a fresh moderate one. Stating
+    the score now, at the horizon, and the days until age
+    stops adding points names when waiting stops changing
+    the ranking and only the defect itself matters.
+    """
+    severity_level = require_count(severity, "severity", max_count=4)
+    age = require_count(age_days, "age_days", max_count=36_500, min_count=0)
+    critical = require_count(critical_element, "critical_element", max_count=1, min_count=0)
+    status = require_count(status_points, "status_points", max_count=25, min_count=0)
+    horizon = require_count(horizon_days, "horizon_days", max_count=36_500, min_count=0)
+    fixed_points = SEVERITY_POINTS[severity_level] + 20 * critical + status
+    age_points_now = min(AGE_POINTS_CAP, age // DAYS_PER_AGE_POINT)
+    age_points_later = min(AGE_POINTS_CAP, (age + horizon) // DAYS_PER_AGE_POINT)
+    days_to_cap = max(AGE_POINTS_CAP * DAYS_PER_AGE_POINT - age, 0)
+    if age_points_now >= AGE_POINTS_CAP:
+        verdict = "age_points_already_capped"
+    elif days_to_cap <= horizon:
+        verdict = "age_points_cap_within_horizon"
+    else:
+        verdict = "score_still_ageing_at_horizon"
+    return state_result(
+        verdict,
+        score_now=fixed_points + age_points_now,
+        score_at_horizon=fixed_points + age_points_later,
+        age_points_now=age_points_now,
+        days_until_age_cap=days_to_cap,
+    )
 
 
 def backlog_value(store: Store) -> list[dict[str, Any]]:

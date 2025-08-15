@@ -174,3 +174,37 @@ def test_bundle_saving_coordination_eats_it() -> None:
     )
     assert result["saving_cents"] == -50_000
     assert result["state"] == "coordination_eats_the_saving"
+
+
+def test_score_ageing_outlook_accrues_to_horizon() -> None:
+    # Severity 2 is 60, critical 20, restricted 15: fixed 95.
+    # Age 75 days earns 2 points; 440 days earns 14; the cap
+    # at 1200 days is 1125 days away.
+    result = prioritisation.score_ageing_outlook(
+        severity=2,
+        age_days=75,
+        critical_element=1,
+        status_points=15,
+        horizon_days=365,
+    )
+    assert result == {
+        "score_now": 97,
+        "score_at_horizon": 109,
+        "age_points_now": 2,
+        "days_until_age_cap": 1125,
+        "state": "score_still_ageing_at_horizon",
+    }
+
+
+def test_score_ageing_outlook_capped() -> None:
+    result = prioritisation.score_ageing_outlook(
+        severity=4,
+        age_days=2000,
+        critical_element=0,
+        status_points=0,
+        horizon_days=365,
+    )
+    assert result["score_now"] == 50
+    assert result["score_at_horizon"] == 50
+    assert result["days_until_age_cap"] == 0
+    assert result["state"] == "age_points_already_capped"
