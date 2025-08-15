@@ -6,7 +6,12 @@ from typing import Any
 
 from spanmark import inspection_cost, renewal
 from spanmark.store import Store
-from spanmark.validation import require_cents, require_finite_range, require_int_range
+from spanmark.validation import (
+    require_cents,
+    require_finite_range,
+    require_int_range,
+    state_result,
+)
 
 
 def _row_int(row: dict[str, Any] | None, key: str) -> int:
@@ -162,11 +167,65 @@ def required_budget(
         verdict = "modest_uplift_clears_in_target"
     else:
         verdict = "major_uplift_needed_for_target"
-    return {
-        "required_available_cents": round(available),
-        "required_budget_cents": round(required),
-        "current_budget_cents": round(current),
-        "uplift_share": round(uplift, 4),
-        "target_years": target,
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        required_available_cents=round(available),
+        required_budget_cents=round(required),
+        current_budget_cents=round(current),
+        uplift_share=round(uplift, 4),
+        target_years=target,
+    )
+
+
+def funding_ramp(
+    *,
+    backlog_cents: int,
+    starting_budget_cents: int,
+    budget_ramp_pct: float,
+    committed_share: float,
+    backlog_growth_pct: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Clearance year when the budget itself ramps each year.
+
+    A flat budget that never clears a growing backlog is
+    not the only funding shape on offer: settlements often
+    promise a percentage uplift a year. Compounding the
+    budget while the backlog compounds against it names
+    whether the ramp ever catches up, and the cumulative
+    available sum spent by the clearance year, which is
+    the figure a multi-year settlement actually commits.
+    """
+    backlog, committed, growth = _backlog_inputs(
+        backlog_cents, committed_share, backlog_growth_pct, committed_max=1.0
+    )
+    budget = float(require_cents(starting_budget_cents, "starting_budget_cents"))
+    ramp = require_finite_range(budget_ramp_pct, "budget_ramp_pct", -50.0, 100.0) / 100.0
+    horizon = require_int_range(horizon_years, "horizon_years", 1, 50)
+    cleared_in = 0 if backlog == 0.0 else None
+    cumulative_available = 0.0
+    peak_backlog = backlog
+    for year in range(1, horizon + 1):
+        if cleared_in is not None:
+            break
+        available = budget * (1.0 + ramp) ** (year - 1) * (1.0 - committed)
+        cumulative_available += available
+        backlog = backlog * (1.0 + growth) - available
+        peak_backlog = max(peak_backlog, backlog)
+        if backlog <= 0.0:
+            cleared_in = year
+    if cleared_in == 0:
+        verdict = "no_backlog_to_clear"
+    elif cleared_in is not None:
+        verdict = "ramp_clears_backlog"
+    elif ramp > growth:
+        verdict = "ramp_catching_up_beyond_horizon"
+    else:
+        verdict = "ramp_never_catches_backlog"
+    return state_result(
+        verdict,
+        cleared_in_years=cleared_in,
+        cumulative_available_cents=round(cumulative_available),
+        peak_backlog_cents=round(max(peak_backlog, 0.0)),
+        backlog_after_horizon_cents=round(max(backlog, 0.0)),
+    )
