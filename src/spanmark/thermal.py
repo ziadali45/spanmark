@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
     utilisation_state,
 )
 
@@ -161,11 +162,11 @@ def thermal_assessment(
     )
     if state == "acceptable" and abs(gradient) > GRADIENT_ALERT_C:
         state = "gradient_alert"
-    return {
-        "movement_range_mm": travel,
-        "joint_capacity_mm": capacity,
-        "capacity_utilisation": round(travel / capacity, 3),
-        "installation_offset_mm": offset,
-        "gradient_stress_mpa": stress,
-        "state": state,
-    }
+    return state_result(
+        state,
+        movement_range_mm=travel,
+        joint_capacity_mm=capacity,
+        capacity_utilisation=round(travel / capacity, 3),
+        installation_offset_mm=offset,
+        gradient_stress_mpa=stress,
+    )
