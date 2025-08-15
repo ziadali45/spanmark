@@ -22,6 +22,7 @@ from spanmark.validation import (
     percent_change,
     require_finite_range,
     require_positive,
+    state_result,
 )
 from spanmark.wind import scruton_number as _scruton_number
 
@@ -304,8 +305,4 @@ def vibration_assessment(
         (scruton < CABLE_SCRUTON_ALERT and has_damper, "damper_required_and_fitted"),
         (scruton < CABLE_SCRUTON_ALERT, "vibration_susceptible"),
     )
-    return {
-        "scruton_number": scruton,
-        "has_damper": has_damper,
-        "state": state,
-    }
+    return state_result(state, scruton_number=scruton, has_damper=has_damper)
