@@ -13,6 +13,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    state_result,
 )
 
 
@@ -126,14 +127,58 @@ def contingency_allowance(
         verdict = "allowance_signals_estimate_problem"
     else:
         verdict = "allowance_from_estimate_history"
-    return {
-        "base_estimate_cents": base,
-        "allowance_pct": round(allowance_pct, 2),
-        "allowance_cents": round(base * allowance_pct / 100.0),
-        "budget_cents": base + round(base * allowance_pct / 100.0),
-        "confidence_pct": confidence,
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        base_estimate_cents=base,
+        allowance_pct=round(allowance_pct, 2),
+        allowance_cents=round(base * allowance_pct / 100.0),
+        budget_cents=base + round(base * allowance_pct / 100.0),
+        confidence_pct=confidence,
+    )
+
+
+def defect_queue_outlook(
+    *,
+    open_defects: int,
+    arrivals_per_month: float,
+    closures_per_month: float,
+    target_open_defects: int,
+) -> dict[str, Any]:
+    """Months for the open-defect queue to reach a target size.
+
+    A backlog count says where the queue stands; arrivals
+    against closures say whether it is a queue at all or a
+    growing liability. When closures outrun arrivals the
+    months to target is plain division, and when they do
+    not, the honest answer is the monthly growth the
+    current crew size is signing up for.
+    """
+    open_count = require_count(open_defects, "open_defects", max_count=1_000_000, min_count=0)
+    arrivals = require_finite_range(arrivals_per_month, "arrivals_per_month", 0.0, 100_000.0)
+    closures = require_finite_range(closures_per_month, "closures_per_month", 0.0, 100_000.0)
+    target = require_count(
+        target_open_defects, "target_open_defects", max_count=1_000_000, min_count=0
+    )
+    net_per_month = arrivals - closures
+    if open_count <= target:
+        months: float | None = 0.0
+        verdict = "already_at_or_below_target"
+    elif net_per_month < 0.0:
+        months = round((open_count - target) / -net_per_month, 2)
+        verdict = "queue_shrinking_toward_target"
+    elif net_per_month == 0.0:
+        months = None
+        verdict = "queue_treading_water"
+    else:
+        months = None
+        verdict = "queue_growing_away_from_target"
+    return state_result(
+        verdict,
+        net_change_per_month=round(net_per_month, 2),
+        months_to_target=months,
+        open_after_twelve_months=round(max(open_count + net_per_month * 12.0, 0.0), 1),
+        closure_share_of_arrivals=round(closures / arrivals, 4) if arrivals else None,
+    )
 
 
 def _completed_conditions(store: Store, bridge_id: int) -> list[dict[str, Any]]:

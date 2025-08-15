@@ -204,3 +204,33 @@ def test_contingency_refuses_thin_history() -> None:
         completed_orders=3,
     )
     assert result["state"] == "too_few_completed_orders_to_price"
+
+
+def test_defect_queue_shrinks_to_target() -> None:
+    # Net minus four a month: eighty excess defects take
+    # twenty months, and twelve months leaves seventy-two.
+    result = analytics.defect_queue_outlook(
+        open_defects=120,
+        arrivals_per_month=10.0,
+        closures_per_month=14.0,
+        target_open_defects=40,
+    )
+    assert result == {
+        "net_change_per_month": -4.0,
+        "months_to_target": 20.0,
+        "open_after_twelve_months": 72.0,
+        "closure_share_of_arrivals": 1.4,
+        "state": "queue_shrinking_toward_target",
+    }
+
+
+def test_defect_queue_grows_when_closures_lag() -> None:
+    result = analytics.defect_queue_outlook(
+        open_defects=120,
+        arrivals_per_month=15.0,
+        closures_per_month=10.0,
+        target_open_defects=40,
+    )
+    assert result["months_to_target"] is None
+    assert result["open_after_twelve_months"] == 180.0
+    assert result["state"] == "queue_growing_away_from_target"
