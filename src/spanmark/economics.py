@@ -16,7 +16,7 @@ from typing import Any
 from spanmark import reports
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import require_cents, require_count, require_finite_range
+from spanmark.validation import require_cents, require_count, require_finite_range, state_result
 
 # Planning unit rates, cents per square metre of deck area.
 UNIT_RATES_CENTS: dict[str, int] = {
@@ -168,12 +168,69 @@ def maintenance_adequacy(
     else:
         verdict = "surplus_retires_backlog"
         years_to_clear = round(backlog / surplus, 2)
-    return {
-        "required_annual_cents": required,
-        "annual_budget_cents": budget,
-        "surplus_cents": surplus,
-        "adequacy_share": round(adequacy, 4),
-        "backlog_cents": backlog,
-        "years_to_clear_backlog": years_to_clear,
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        required_annual_cents=required,
+        annual_budget_cents=budget,
+        surplus_cents=surplus,
+        adequacy_share=round(adequacy, 4),
+        backlog_cents=backlog,
+        years_to_clear_backlog=years_to_clear,
+    )
+
+
+def renewal_sinking_fund(
+    *,
+    renewal_cost_cents: int,
+    years_until_renewal: int,
+    discount_pct: float,
+    construction_inflation_pct: float,
+    current_annual_deposit_cents: int,
+) -> dict[str, Any]:
+    """Annual deposit that accumulates to a future renewal bill.
+
+    Bearings, joints, and waterproofing come due in lumps a
+    single year's budget cannot absorb, so prudent owners
+    drip-feed a sinking fund. The bill inflates at
+    construction prices while deposits earn the discount
+    rate; only the gap between the two decides whether the
+    fund is a savings account or a treadmill. Comparing the
+    required deposit with the current one states the
+    shortfall while there is still time to close it gently,
+    rather than in the year the bearings actually fail.
+    """
+    cost_today = require_cents(renewal_cost_cents, "renewal_cost_cents", allow_zero=False)
+    years = require_count(years_until_renewal, "years_until_renewal", max_count=100)
+    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 20.0) / 100.0
+    inflation = (
+        require_finite_range(construction_inflation_pct, "construction_inflation_pct", 0.0, 20.0)
+        / 100.0
+    )
+    current_deposit = require_cents(current_annual_deposit_cents, "current_annual_deposit_cents")
+    inflated_bill = cost_today * (1.0 + inflation) ** years
+    if discount == 0.0:
+        required_deposit = inflated_bill / years
+    else:
+        required_deposit = inflated_bill * discount / ((1.0 + discount) ** years - 1.0)
+    accumulated_at_current = (
+        current_deposit * years
+        if discount == 0.0
+        else current_deposit * ((1.0 + discount) ** years - 1.0) / discount
+    )
+    coverage = accumulated_at_current / inflated_bill if inflated_bill else 0.0
+    if coverage >= 1.0:
+        verdict = "fund_on_track_for_renewal"
+    elif coverage >= 0.75:
+        verdict = "fund_close_but_short"
+    elif inflation > discount:
+        verdict = "inflation_outruns_the_fund"
+    else:
+        verdict = "fund_well_short_of_renewal"
+    return state_result(
+        verdict,
+        inflated_renewal_cents=round(inflated_bill),
+        required_annual_deposit_cents=round(required_deposit),
+        current_annual_deposit_cents=current_deposit,
+        accumulated_at_current_cents=round(accumulated_at_current),
+        coverage_share=round(coverage, 4),
+    )
