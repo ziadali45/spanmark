@@ -129,3 +129,35 @@ def test_band_crossing_stays_below_without_step() -> None:
     assert result["score_at_horizon"] == 50.0
     assert result["years_until_high_band"] is None
     assert result["state"] == "stays_below_high_band"
+
+
+def test_sinking_fund_flat_prices_and_no_return() -> None:
+    # Ten million over ten years with no inflation and no
+    # return is a million a year; half that deposit covers
+    # exactly half the bill.
+    result = economics.renewal_sinking_fund(
+        renewal_cost_cents=10_000_000,
+        years_until_renewal=10,
+        discount_pct=0.0,
+        construction_inflation_pct=0.0,
+        current_annual_deposit_cents=500_000,
+    )
+    assert result["required_annual_deposit_cents"] == 1_000_000
+    assert result["accumulated_at_current_cents"] == 5_000_000
+    assert result["coverage_share"] == 0.5
+    assert result["state"] == "fund_well_short_of_renewal"
+
+
+def test_sinking_fund_discount_shrinks_deposit() -> None:
+    # Two years at ten percent: deposit is
+    # 10000000 * 0.1 / (1.21 - 1) = 4761905 cents.
+    result = economics.renewal_sinking_fund(
+        renewal_cost_cents=10_000_000,
+        years_until_renewal=2,
+        discount_pct=10.0,
+        construction_inflation_pct=0.0,
+        current_annual_deposit_cents=4_761_905,
+    )
+    assert result["required_annual_deposit_cents"] == 4_761_905
+    assert result["coverage_share"] == 1.0
+    assert result["state"] == "fund_on_track_for_renewal"
