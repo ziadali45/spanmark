@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_int_range,
     require_positive,
     require_text,
+    state_result,
     utilisation_state,
 )
 
@@ -145,9 +146,9 @@ def retroreflectivity_assessment(
         low_margin_state="watch",
         alert=1.0 / 1.25,
     )
-    return {
-        "sign_kind": sign_kind,
-        "current_retroreflectivity": round(current, 2),
-        "minimum_retroreflectivity": minimum,
-        "state": state,
-    }
+    return state_result(
+        state,
+        sign_kind=sign_kind,
+        current_retroreflectivity=round(current, 2),
+        minimum_retroreflectivity=minimum,
+    )
