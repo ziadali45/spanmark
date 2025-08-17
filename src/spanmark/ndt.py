@@ -20,6 +20,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_cover_mm,
     require_finite_range,
     require_positive,
     require_share,
@@ -79,4 +80,44 @@ def half_cell_assessment(
             if resistivity > RESISTIVITY_SLOW_KOHM_CM
             else "moderate"
         ),
+    )
+
+
+def cover_survey_assessment(
+    *,
+    mean_cover_mm: float,
+    minimum_cover_mm: float,
+    specified_cover_mm: float,
+    chloride_front_mm: float,
+) -> dict[str, Any]:
+    """Screen cover depth against specification and chloride front.
+
+    Mean cover flatters a deck whose bars wander; the minimum
+    is where chlorides arrive first and spalling starts. The
+    margin between the chloride front and the shallowest bar
+    is the remaining initiation life in millimetres, and a
+    front already past the steel means the question has moved
+    from prevention to propagation. A deck can pass on mean
+    cover while its shallowest bars are already corroding,
+    which is why the minimum, not the average, is judged.
+    """
+    mean_cover = require_cover_mm(mean_cover_mm)
+    minimum_cover = require_cover_mm(minimum_cover_mm)
+    specified = require_cover_mm(specified_cover_mm)
+    front = require_finite_range(chloride_front_mm, "chloride_front_mm", 0.0, 500.0)
+    margin = minimum_cover - front
+    state = first_failure_state(
+        (front >= minimum_cover, "chlorides_reached_steel"),
+        (minimum_cover < specified * 0.75, "cover_well_below_specification"),
+        (margin < 10.0, "chloride_front_closing"),
+        (minimum_cover < specified, "cover_below_specification"),
+        ok_state="cover_adequate",
+    )
+    return state_result(
+        state,
+        mean_cover_mm=mean_cover,
+        minimum_cover_mm=minimum_cover,
+        specified_cover_mm=specified,
+        chloride_margin_mm=round(margin, 2),
+        cover_shortfall_mm=round(max(specified - minimum_cover, 0.0), 2),
     )
