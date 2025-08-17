@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Scruton number below this, rain-wind vibration is
 # expected without surface treatment or dampers.
@@ -80,12 +85,12 @@ def stay_vibration_assessment(
         (scruton < SCRUTON_LIMIT, "damping_inadequate"),
         (5.0 <= lock_in <= wind, "lock_in_within_service_wind"),
     )
-    return {
-        "scruton_number": scruton,
-        "lock_in_speed_m_s": lock_in,
-        "amplitude_ratio": round(amplitude_ratio, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        scruton_number=scruton,
+        lock_in_speed_m_s=lock_in,
+        amplitude_ratio=round(amplitude_ratio, 4),
+    )
 
 
 def damper_assessment(
@@ -117,4 +122,4 @@ def damper_assessment(
         (amplitude > stroke, "damper_stroke_insufficient"),
         (total < required, "damping_still_inadequate"),
     )
-    return {"total_log_decrement": round(total, 4), "state": state}
+    return state_result(state, total_log_decrement=round(total, 4))
