@@ -16,6 +16,7 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     require_finite_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -82,10 +83,10 @@ def pier_demand_assessment(
         low_margin_state="seat_margin_low",
         alert=0.75,
     )
-    return {
-        "spectral_acceleration_g": acceleration,
-        "base_shear_kn": round(base_shear_kn, 2),
-        "displacement_mm": round(displacement_mm, 2),
-        "seat_width_mm": seat,
-        "state": state,
-    }
+    return state_result(
+        state,
+        spectral_acceleration_g=acceleration,
+        base_shear_kn=round(base_shear_kn, 2),
+        displacement_mm=round(displacement_mm, 2),
+        seat_width_mm=seat,
+    )

@@ -33,3 +33,29 @@ def test_half_cell_rejects_impossible_share() -> None:
             active_area_share=1.5,
             resistivity_kohm_cm=12.0,
         )
+
+
+def test_cover_survey_chlorides_at_steel() -> None:
+    # Minimum cover 35 against a 40 specification, front at
+    # 38: the front is 3 mm past the shallowest bar.
+    result = ndt.cover_survey_assessment(
+        mean_cover_mm=48.0,
+        minimum_cover_mm=35.0,
+        specified_cover_mm=40.0,
+        chloride_front_mm=38.0,
+    )
+    assert result["chloride_margin_mm"] == -3.0
+    assert result["cover_shortfall_mm"] == 5.0
+    assert result["state"] == "chlorides_reached_steel"
+
+
+def test_cover_survey_adequate_margin() -> None:
+    result = ndt.cover_survey_assessment(
+        mean_cover_mm=55.0,
+        minimum_cover_mm=46.0,
+        specified_cover_mm=40.0,
+        chloride_front_mm=18.0,
+    )
+    assert result["chloride_margin_mm"] == 28.0
+    assert result["cover_shortfall_mm"] == 0.0
+    assert result["state"] == "cover_adequate"
