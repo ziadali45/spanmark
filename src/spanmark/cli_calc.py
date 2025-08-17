@@ -117,6 +117,7 @@ from spanmark import (
     modular_joint,
     movable,
     navigation,
+    ndt,
     noise,
     outlook,
     overlay,
@@ -468,6 +469,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("defect-queue", analytics.defect_queue_outlook),
     ("score-ageing", prioritisation.score_ageing_outlook),
     ("sinking-fund", economics.renewal_sinking_fund),
+    ("half-cell", ndt.half_cell_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
