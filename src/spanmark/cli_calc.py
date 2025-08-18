@@ -471,6 +471,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("sinking-fund", economics.renewal_sinking_fund),
     ("half-cell", ndt.half_cell_assessment),
     ("cover-survey", ndt.cover_survey_assessment),
+    ("carbon-priced-life", whole_life.carbon_priced_life),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

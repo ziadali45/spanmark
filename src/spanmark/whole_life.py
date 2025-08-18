@@ -228,21 +228,72 @@ def break_even_discount(
     low_diff, high_diff = difference(low), difference(high)
     if low_diff == 0.0 or high_diff == 0.0 or (low_diff < 0.0) == (high_diff < 0.0):
         verdict = "first_always_cheaper" if low_diff < 0.0 else "second_always_cheaper"
-        return {
-            "break_even_discount_pct": None,
-            "difference_at_zero_cents": round(low_diff),
-            "difference_at_fifty_pct_cents": round(high_diff),
-            "state": verdict,
-        }
+        return state_result(
+            verdict,
+            break_even_discount_pct=None,
+            difference_at_zero_cents=round(low_diff),
+            difference_at_fifty_pct_cents=round(high_diff),
+        )
     for _ in range(60):
         middle = (low + high) / 2.0
         if (difference(middle) < 0.0) == (low_diff < 0.0):
             low = middle
         else:
             high = middle
-    return {
-        "break_even_discount_pct": round(100.0 * (low + high) / 2.0, 3),
-        "difference_at_zero_cents": round(low_diff),
-        "difference_at_fifty_pct_cents": round(high_diff),
-        "state": "crossover_within_range",
-    }
+    return state_result(
+        "crossover_within_range",
+        break_even_discount_pct=round(100.0 * (low + high) / 2.0, 3),
+        difference_at_zero_cents=round(low_diff),
+        difference_at_fifty_pct_cents=round(high_diff),
+    )
+
+
+def carbon_priced_life(
+    *,
+    upfront_cents: int,
+    annual_maintenance_cents: int,
+    horizon_years: int,
+    discount_rate_pct: float,
+    embodied_tonnes: float,
+    annual_tonnes: float,
+    carbon_price_cents_per_tonne: int,
+) -> dict[str, Any]:
+    """Whole-life cost with carbon priced beside the money.
+
+    An intervention can win on cash and lose once its
+    embodied carbon is priced, especially where replacement
+    pours new concrete against a repair that keeps the old
+    deck working. Pricing upfront tonnes today and annual
+    tonnes as they arise, both discounted at the same rate
+    as the money, states the carbon share of the decision
+    rather than leaving it as an unpriced footnote that
+    loses every argument against a priced saving.
+    """
+    upfront = _cents_count(upfront_cents, "upfront_cents")
+    annual = _cents_count(annual_maintenance_cents, "annual_maintenance_cents")
+    horizon = require_count(horizon_years, "horizon_years", max_count=200, min_count=1)
+    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 20.0) / 100.0
+    embodied = require_finite_range(embodied_tonnes, "embodied_tonnes", 0.0, 1_000_000.0)
+    yearly_tonnes = require_finite_range(annual_tonnes, "annual_tonnes", 0.0, 100_000.0)
+    carbon_price = _cents_count(carbon_price_cents_per_tonne, "carbon_price_cents_per_tonne")
+    cash_present = _option_present_cents(upfront, annual, horizon, rate)
+    carbon_present = embodied * carbon_price + sum(
+        _present_value(yearly_tonnes * carbon_price, float(year), rate)
+        for year in range(1, horizon + 1)
+    )
+    total_present = cash_present + carbon_present
+    carbon_share = carbon_present / total_present if total_present else 0.0
+    state = first_failure_state(
+        (carbon_share >= 0.25, "carbon_dominates_the_decision"),
+        (carbon_share >= 0.1, "carbon_material_to_choice"),
+        (carbon_present > 0.0, "carbon_priced_but_minor"),
+        ok_state="no_carbon_priced",
+    )
+    return state_result(
+        state,
+        cash_present_cents=round(cash_present),
+        carbon_present_cents=round(carbon_present),
+        total_present_cents=round(total_present),
+        carbon_share=round(carbon_share, 4),
+        lifetime_tonnes=round(embodied + yearly_tonnes * horizon, 2),
+    )
