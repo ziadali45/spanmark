@@ -7,6 +7,7 @@ import pytest
 from spanmark.errors import ValidationError
 from spanmark.whole_life import (
     break_even_discount,
+    carbon_priced_life,
     cost_sensitivity,
     option_comparison,
     whole_life_cost,
@@ -109,3 +110,24 @@ def test_negative_upfront_rejected() -> None:
             discount_rate_pct=3.5,
             residual_share=0.5,
         )
+
+
+def test_carbon_priced_life_undiscounted() -> None:
+    # Cash: 1000000 + 10 * 50000 = 1500000. Carbon at 10000
+    # cents a tonne: 40 embodied plus 2 a year for ten years
+    # is 60 tonnes, 600000 cents, share 600/2100 = 0.2857.
+    result = carbon_priced_life(
+        upfront_cents=1_000_000,
+        annual_maintenance_cents=50_000,
+        horizon_years=10,
+        discount_rate_pct=0.0,
+        embodied_tonnes=40.0,
+        annual_tonnes=2.0,
+        carbon_price_cents_per_tonne=10_000,
+    )
+    assert result["cash_present_cents"] == 1_500_000
+    assert result["carbon_present_cents"] == 600_000
+    assert result["total_present_cents"] == 2_100_000
+    assert result["carbon_share"] == 0.2857
+    assert result["lifetime_tonnes"] == 60.0
+    assert result["state"] == "carbon_dominates_the_decision"
