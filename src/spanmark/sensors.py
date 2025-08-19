@@ -23,6 +23,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    state_result,
 )
 
 SENSOR_TYPES = (
@@ -98,18 +99,18 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         row,
         "sensor_id",
         "sensor_type",
-        {
-            "location": row["location"],
-            "sampling_hz": float(row["sampling_hz"]),
-            "last_calibrated_on": row["last_calibrated_on"],
-            "calibration_due_on": due.isoformat(),
-            "calibration_overdue_days": calibration_overdue_days,
-            "battery_pct": float(battery) if battery is not None else None,
-            "completeness_pct": completeness,
-            "drift_pct": drift,
-            "reading_on": row["reading_on"],
-            "state": state,
-        },
+        state_result(
+            state,
+            location=row["location"],
+            sampling_hz=float(row["sampling_hz"]),
+            last_calibrated_on=row["last_calibrated_on"],
+            calibration_due_on=due.isoformat(),
+            calibration_overdue_days=calibration_overdue_days,
+            battery_pct=float(battery) if battery is not None else None,
+            completeness_pct=completeness,
+            drift_pct=drift,
+            reading_on=row["reading_on"],
+        ),
     )
 
 
