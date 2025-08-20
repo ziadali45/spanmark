@@ -14,6 +14,7 @@ from spanmark.validation import (
     require_positive,
     require_text,
     require_window,
+    state_result,
 )
 
 
@@ -209,12 +210,12 @@ def crew_day_capacity(
         verdict = "day_well_loaded"
     else:
         verdict = "day_underloaded_add_visits"
-    return {
-        "visits": stops,
-        "work_minutes": round(work_minutes, 1),
-        "travel_minutes": round(travel_minutes, 1),
-        "total_minutes": round(total_minutes, 1),
-        "slack_minutes": round(slack, 1),
-        "utilisation_share": round(utilisation, 4),
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        visits=stops,
+        work_minutes=round(work_minutes, 1),
+        travel_minutes=round(travel_minutes, 1),
+        total_minutes=round(total_minutes, 1),
+        slack_minutes=round(slack, 1),
+        utilisation_share=round(utilisation, 4),
+    )

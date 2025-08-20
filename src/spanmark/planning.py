@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_horizon_years,
     require_window,
+    state_result,
 )
 
 
@@ -80,14 +81,14 @@ def spend_projection(
         verdict = "underspend_projected_at_current_pace"
     else:
         verdict = "spending_on_pace_for_allocation"
-    return {
-        "utilisation_pct": round(utilisation_pct, 2),
-        "projected_year_end_cents": projected,
-        "uncommitted_cents": uncommitted,
-        "months_remaining": round(months_remaining, 2),
-        "monthly_allowance_cents": monthly,
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        utilisation_pct=round(utilisation_pct, 2),
+        projected_year_end_cents=projected,
+        uncommitted_cents=uncommitted,
+        months_remaining=round(months_remaining, 2),
+        monthly_allowance_cents=monthly,
+    )
 
 
 def closure_calendar(store: Store, *, starts_on: str, ends_on: str) -> list[dict[str, Any]]:
