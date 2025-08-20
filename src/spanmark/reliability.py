@@ -193,3 +193,49 @@ def inspection_interval(
         current_annual_cost_cents=round(current_cost),
         saving_share=round(saving_share, 4),
     )
+
+
+def remaining_life_quantile(
+    *,
+    age_years: float,
+    characteristic_life_years: float,
+    shape: float,
+    target_failure_probability: float,
+) -> dict[str, Any]:
+    """Years until conditional failure probability reaches a target.
+
+    A failure probability over a stated horizon answers the
+    question backwards: owners usually hold a risk appetite
+    and ask how long they have. Inverting the conditional
+    Weibull survival gives that year directly. Shape above
+    one means wear-out, so the remaining quantile shrinks
+    faster than the calendar; shape below one means infant
+    mortality, and a survivor's remaining life actually
+    stretches as the weak cohort members fail around it.
+    """
+    age = require_finite_range(age_years, "age_years", 0.0, 500.0)
+    life = require_positive(
+        characteristic_life_years, "characteristic_life_years", max_value=1_000.0
+    )
+    beta = require_finite_range(shape, "shape", 0.1, 10.0)
+    target = require_share(target_failure_probability, "target_failure_probability")
+    if target <= 0.0 or target >= 1.0:
+        raise ValidationError("target_failure_probability must lie between zero and one")
+    survived_exponent = (age / life) ** beta
+    target_exponent = survived_exponent - math.log(1.0 - target)
+    quantile_age = life * target_exponent ** (1.0 / beta)
+    remaining = max(quantile_age - age, 0.0)
+    if beta > 1.5:
+        state = "wear_out_quantile_closing_fast"
+    elif beta < 0.8:
+        state = "survivor_quantile_stretching"
+    elif remaining < 5.0:
+        state = "target_probability_near"
+    else:
+        state = "quantile_beyond_planning_horizon"
+    return state_result(
+        state,
+        remaining_years_to_target=round(remaining, 2),
+        age_at_target_years=round(quantile_age, 2),
+        target_failure_probability=target,
+    )

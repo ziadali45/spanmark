@@ -9,6 +9,7 @@ from spanmark.reliability import (
     girder_line_survival,
     inspection_interval,
     redundancy_benefit,
+    remaining_life_quantile,
     weibull_failure_probability,
 )
 
@@ -107,4 +108,28 @@ def test_probability_out_of_range_rejected() -> None:
             single_path_failure_probability=1.5,
             paths=2,
             correlation_share=0.0,
+        )
+
+
+def test_remaining_life_quantile_exponential_median() -> None:
+    # Shape one is memoryless: the median remaining life is
+    # 100 * ln(2) = 69.31 years at any age.
+    result = remaining_life_quantile(
+        age_years=50.0,
+        characteristic_life_years=100.0,
+        shape=1.0,
+        target_failure_probability=0.5,
+    )
+    assert result["remaining_years_to_target"] == 69.31
+    assert result["age_at_target_years"] == 119.31
+    assert result["state"] == "quantile_beyond_planning_horizon"
+
+
+def test_remaining_life_quantile_rejects_certainty() -> None:
+    with pytest.raises(ValidationError):
+        remaining_life_quantile(
+            age_years=10.0,
+            characteristic_life_years=100.0,
+            shape=2.0,
+            target_failure_probability=1.0,
         )
