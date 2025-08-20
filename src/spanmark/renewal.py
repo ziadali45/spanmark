@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_finite_range,
     require_horizon_years,
     require_positive,
+    state_result,
 )
 
 # Planning renewal rates, cents per unit of element quantity.
@@ -151,11 +152,11 @@ def deferral_cost(
         verdict = "deferral_saves_in_present_value"
     else:
         verdict = "deferral_roughly_neutral"
-    return {
-        "cost_now_cents": round(cost_now),
-        "deferred_quantity": round(deferred_quantity, 2),
-        "deferred_nominal_cents": round(deferred_nominal),
-        "deferred_present_cents": round(deferred_present),
-        "change_share": round(change_share, 4),
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        cost_now_cents=round(cost_now),
+        deferred_quantity=round(deferred_quantity, 2),
+        deferred_nominal_cents=round(deferred_nominal),
+        deferred_present_cents=round(deferred_present),
+        change_share=round(change_share, 4),
+    )
