@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import percent_change, require_count, require_finite_range
+from spanmark.validation import percent_change, require_count, require_finite_range, state_result
 
 
 def _performance_fields(row: dict[str, Any]) -> dict[str, Any]:
@@ -146,10 +146,10 @@ def contractor_scorecard(
         verdict = "adequate_contractor"
     else:
         verdict = "contractor_needs_watching"
-    return {
-        "completed_orders": completed,
-        "raw_score": round(raw, 2),
-        "score": round(score, 2),
-        "shrink_share": round(shrink, 4),
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        completed_orders=completed,
+        raw_score=round(raw, 2),
+        score=round(score, 2),
+        shrink_share=round(shrink, 4),
+    )
