@@ -18,6 +18,7 @@ from spanmark.validation import (
     paired_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Driver reaction time and comfortable braking deceleration used
@@ -118,11 +119,11 @@ def geometry_assessment(
         first_deficient_state="sight_deficient",
         second_deficient_state="curve_deficient",
     )
-    return {
-        "required_sight_m": required_sight,
-        "available_sight_m": available_sight,
-        "sight_margin_m": round(available_sight - required_sight, 2),
-        "required_radius_m": required_radius,
-        "available_radius_m": radius,
-        "state": state,
-    }
+    return state_result(
+        state,
+        required_sight_m=required_sight,
+        available_sight_m=available_sight,
+        sight_margin_m=round(available_sight - required_sight, 2),
+        required_radius_m=required_radius,
+        available_radius_m=radius,
+    )
