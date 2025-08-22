@@ -473,6 +473,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("cover-survey", ndt.cover_survey_assessment),
     ("carbon-priced-life", whole_life.carbon_priced_life),
     ("remaining-life", reliability.remaining_life_quantile),
+    ("sea-level-freeboard", climate.sea_level_freeboard),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
