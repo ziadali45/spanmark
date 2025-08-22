@@ -21,6 +21,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Headwater above this multiple of barrel diameter puts the
@@ -102,12 +103,12 @@ def culvert_assessment(
         (velocity > OUTLET_VELOCITY_LIMIT_M_S, "outlet_scour_risk"),
         ok_state="adequate",
     )
-    return {
-        "inlet_capacity_m3_s": inlet,
-        "outlet_capacity_m3_s": outlet,
-        "governing_capacity_m3_s": governing,
-        "control": "inlet" if inlet <= outlet else "outlet",
-        "headwater_ratio": round(headwater / diameter, 3),
-        "outlet_velocity_m_s": velocity,
-        "state": state,
-    }
+    return state_result(
+        state,
+        inlet_capacity_m3_s=inlet,
+        outlet_capacity_m3_s=outlet,
+        governing_capacity_m3_s=governing,
+        control="inlet" if inlet <= outlet else "outlet",
+        headwater_ratio=round(headwater / diameter, 3),
+        outlet_velocity_m_s=velocity,
+    )
