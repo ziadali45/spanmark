@@ -180,16 +180,23 @@ def gumbel_return_level(
     reduced_variate = -math.log(-math.log(1.0 - 1.0 / period))
     level = location + scale * reduced_variate
     encounter = _encounter_probability(period, life)
-    return {
-        "record_years": len(values),
-        "mean_annual_maximum": round(mean, 3),
-        "scale": round(scale, 3),
-        "location": round(location, 3),
-        "return_years": period,
-        "return_level": round(level, 3),
-        "encounter_probability_in_life": round(encounter, 4),
-        "extrapolation_ratio": round(period / len(values), 2),
-    }
+    extrapolation = period / len(values)
+    state = first_failure_state(
+        (extrapolation > 10.0, "return_level_far_beyond_record"),
+        (extrapolation > 4.0, "return_level_extrapolated"),
+        ok_state="return_level_within_record_reach",
+    )
+    return state_result(
+        state,
+        record_years=len(values),
+        mean_annual_maximum=round(mean, 3),
+        scale=round(scale, 3),
+        location=round(location, 3),
+        return_years=period,
+        return_level=round(level, 3),
+        encounter_probability_in_life=round(encounter, 4),
+        extrapolation_ratio=round(extrapolation, 2),
+    )
 
 
 def adaptation_benefit(
@@ -234,4 +241,57 @@ def adaptation_benefit(
         present_benefit_cents=round(present_benefit),
         benefit_cost_ratio=round(benefit_ratio, 3),
         payback_year=payback_year,
+    )
+
+
+def sea_level_freeboard(
+    *,
+    freeboard_m: float,
+    rise_rate_mm_per_year: float,
+    acceleration_mm_per_year2: float,
+    horizon_years: int,
+    subsidence_mm_per_year: float,
+) -> dict[str, Any]:
+    """Years until rising water consumes the stated freeboard.
+
+    Sea level does not rise at a constant rate, and the land
+    under a coastal crossing may itself be sinking, so the
+    water gains on the deck from both directions. Solving
+    the quadratic of rate plus acceleration against the
+    freeboard names the year the margin is gone, which is
+    the year raising the deck stops being optional. A
+    negative acceleration is refused by the bounds rather
+    than modelled, because planning on deceleration is how
+    freeboard arguments are lost.
+    """
+    freeboard_mm = require_finite_range(freeboard_m, "freeboard_m", 0.0, 20.0) * 1_000.0
+    rise = require_finite_range(rise_rate_mm_per_year, "rise_rate_mm_per_year", 0.0, 50.0)
+    acceleration = require_finite_range(
+        acceleration_mm_per_year2, "acceleration_mm_per_year2", 0.0, 1.0
+    )
+    horizon = require_count(horizon_years, "horizon_years", max_count=200)
+    subsidence = require_finite_range(subsidence_mm_per_year, "subsidence_mm_per_year", 0.0, 50.0)
+    closing_rate = rise + subsidence
+    rise_at_horizon = closing_rate * horizon + 0.5 * acceleration * horizon**2
+    remaining_mm = freeboard_mm - rise_at_horizon
+    if closing_rate == 0.0 and acceleration == 0.0:
+        years_to_exhaust: float | None = None
+    elif acceleration == 0.0:
+        years_to_exhaust = freeboard_mm / closing_rate
+    else:
+        discriminant = closing_rate**2 + 2.0 * acceleration * freeboard_mm
+        years_to_exhaust = (-closing_rate + math.sqrt(discriminant)) / acceleration
+    state = first_failure_state(
+        (remaining_mm < 0.0, "freeboard_exhausted_within_horizon"),
+        (remaining_mm < 300.0, "freeboard_thin_at_horizon"),
+        (subsidence > rise, "subsidence_dominates_rise"),
+        ok_state="freeboard_holds_at_horizon",
+    )
+    return state_result(
+        state,
+        rise_at_horizon_mm=round(rise_at_horizon, 1),
+        remaining_freeboard_m=round(remaining_mm / 1_000.0, 3),
+        years_until_freeboard_gone=(
+            round(years_to_exhaust, 1) if years_to_exhaust is not None else None
+        ),
     )

@@ -10,6 +10,7 @@ from spanmark.climate import (
     freeze_thaw_exposure,
     gumbel_return_level,
     heat_expansion_margin,
+    sea_level_freeboard,
 )
 from spanmark.errors import ValidationError
 
@@ -111,3 +112,32 @@ def test_extreme_shift_rejected() -> None:
             freeboard_m=1.0,
             stage_rise_per_pct_m=0.02,
         )
+
+
+def test_sea_level_freeboard_linear_rise() -> None:
+    # Three millimetres of rise plus one of subsidence over
+    # fifty years consumes 200 of 500 millimetres; the whole
+    # freeboard lasts 125 years at that closing rate.
+    result = sea_level_freeboard(
+        freeboard_m=0.5,
+        rise_rate_mm_per_year=3.0,
+        acceleration_mm_per_year2=0.0,
+        horizon_years=50,
+        subsidence_mm_per_year=1.0,
+    )
+    assert result["rise_at_horizon_mm"] == 200.0
+    assert result["remaining_freeboard_m"] == 0.3
+    assert result["years_until_freeboard_gone"] == 125.0
+    assert result["state"] == "freeboard_holds_at_horizon"
+
+
+def test_sea_level_freeboard_exhausted() -> None:
+    result = sea_level_freeboard(
+        freeboard_m=0.2,
+        rise_rate_mm_per_year=5.0,
+        acceleration_mm_per_year2=0.1,
+        horizon_years=50,
+        subsidence_mm_per_year=0.0,
+    )
+    assert result["remaining_freeboard_m"] < 0.0
+    assert result["state"] == "freeboard_exhausted_within_horizon"
