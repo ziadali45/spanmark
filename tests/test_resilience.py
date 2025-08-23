@@ -9,6 +9,7 @@ from spanmark.resilience import (
     allocate_diverted_traffic,
     deferred_closure_cost,
     detour_cost,
+    recovery_curve,
     severance_risk,
 )
 
@@ -92,3 +93,18 @@ def test_capacity_out_of_range_rejected() -> None:
             closure_days=30.0,
             detour_capacity_share=3.0,
         )
+
+
+def test_recovery_curve_trapezoid() -> None:
+    # Half capacity at day ten, full at day thirty: lost
+    # area is 10 * 0.75 + 20 * 0.25 = 12.5 capacity-days.
+    result = recovery_curve(
+        partial_reopen_day=10.0,
+        partial_capacity_share=0.5,
+        full_reopen_day=30.0,
+        vehicles_per_day=20_000.0,
+    )
+    assert result["lost_capacity_days"] == 12.5
+    assert result["vehicle_days_displaced"] == 250_000
+    assert result["mean_capacity_share"] == 0.5833
+    assert result["state"] == "long_tail_to_full_reopening"

@@ -217,3 +217,46 @@ def deferred_closure_cost(
         deferred_closure_days=round(later_days, 2),
         change_share=round(change_share, 4),
     )
+
+
+def recovery_curve(
+    *,
+    partial_reopen_day: float,
+    partial_capacity_share: float,
+    full_reopen_day: float,
+    vehicles_per_day: float,
+) -> dict[str, Any]:
+    """Lost capacity while a crossing recovers in two stages.
+
+    Reopening is rarely a single morning: one lane under
+    signals first, full width weeks later. The area between
+    the capacity curve and full capacity is the true
+    closure, in capacity-days, and multiplying by daily
+    traffic turns it into vehicle-days of demand the network
+    had to absorb elsewhere. A plan that reaches half
+    capacity quickly can beat a plan that reopens fully a
+    week sooner, which the trapezoid states plainly.
+    """
+    partial_day = require_positive(partial_reopen_day, "partial_reopen_day", max_value=3_650.0)
+    partial_share = require_share(partial_capacity_share, "partial_capacity_share")
+    full_day = require_positive(full_reopen_day, "full_reopen_day", max_value=3_650.0)
+    vehicles = require_positive(vehicles_per_day, "vehicles_per_day", max_value=1_000_000.0)
+    if full_day < partial_day:
+        raise ValidationError("full_reopen_day must not precede partial_reopen_day")
+    first_stage_lost = partial_day * (1.0 - partial_share / 2.0)
+    second_stage_lost = (full_day - partial_day) * (1.0 - partial_share) / 2.0
+    lost_capacity_days = first_stage_lost + second_stage_lost
+    equivalent_full_closure = lost_capacity_days
+    state = first_failure_state(
+        (partial_share >= 0.75, "partial_reopening_restores_most_capacity"),
+        (full_day - partial_day > partial_day, "long_tail_to_full_reopening"),
+        (partial_share < 0.25, "partial_reopening_token_only"),
+        ok_state="staged_recovery_balanced",
+    )
+    return state_result(
+        state,
+        lost_capacity_days=round(lost_capacity_days, 2),
+        equivalent_full_closure_days=round(equivalent_full_closure, 2),
+        vehicle_days_displaced=round(lost_capacity_days * vehicles),
+        mean_capacity_share=round(1.0 - lost_capacity_days / full_day, 4),
+    )
