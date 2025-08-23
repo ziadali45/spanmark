@@ -340,3 +340,21 @@ def test_level_shift_step_detected() -> None:
         recent_readings=16,
     )
     assert consistent["state"] == "level_consistent_with_baseline"
+
+
+def test_forecast_interval_band_reaches_threshold() -> None:
+    # Projection 10 + 1*5 = 15; half width 1.96 * 2 * sqrt(2)
+    # = 5.543, so the band reaches past a threshold of 20
+    # even though the line itself stops at 15.
+    result = trends.forecast_interval(
+        fitted_latest=10.0,
+        slope_per_year=1.0,
+        rmse=2.0,
+        horizon_years=5.0,
+        series_span_years=5.0,
+        threshold=20.0,
+    )
+    assert result["projected_value"] == 15.0
+    assert result["half_width"] == 5.543
+    assert result["interval_high"] == 20.543
+    assert result["state"] == "band_reaches_threshold"
