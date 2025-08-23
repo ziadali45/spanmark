@@ -21,6 +21,7 @@ from spanmark.validation import (
     percent_change,
     require_choice,
     require_positive,
+    state_result,
 )
 
 ANCHOR_TYPES = ("strand", "bar", "removable_strand", "double_corrosion_protected")
@@ -96,22 +97,22 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         row,
         "anchor_id",
         "anchor_type",
-        {
-            "location": row["location"],
-            "design_load_kn": design,
-            "lock_off_load_kn": lock_off,
-            "free_length_m": float(row["free_length_m"]),
-            "bonded_length_m": float(row["bonded_length_m"]),
-            "lift_off_load_kn": float(lift_off) if lift_off is not None else None,
-            "load_loss_pct": round(load_loss_pct, 2) if load_loss_pct is not None else None,
-            "design_utilisation": (
+        state_result(
+            state,
+            location=row["location"],
+            design_load_kn=design,
+            lock_off_load_kn=lock_off,
+            free_length_m=float(row["free_length_m"]),
+            bonded_length_m=float(row["bonded_length_m"]),
+            lift_off_load_kn=float(lift_off) if lift_off is not None else None,
+            load_loss_pct=round(load_loss_pct, 2) if load_loss_pct is not None else None,
+            design_utilisation=(
                 round(design_utilisation, 3) if design_utilisation is not None else None
             ),
-            "head_displacement_mm": displacement,
-            "corrosion_pct": corrosion,
-            "reading_on": row["reading_on"],
-            "state": state,
-        },
+            head_displacement_mm=displacement,
+            corrosion_pct=corrosion,
+            reading_on=row["reading_on"],
+        ),
     )
 
 
