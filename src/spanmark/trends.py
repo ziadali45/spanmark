@@ -166,15 +166,17 @@ def robust_trend(readings: list[tuple[str, float]]) -> dict[str, Any]:
     sen_intercept = median([value - sen_slope * day for day, value in points])
     ols_slope, _, _ = least_squares(points)
     directed = rising + falling
-    return {
-        "readings": len(points),
-        "span_days": int(points[-1][0]),
-        "theil_sen_slope_per_year": round(sen_slope * DAYS_PER_YEAR, 4),
-        "least_squares_slope_per_year": round(ols_slope * DAYS_PER_YEAR, 4),
-        "fitted_latest": round(sen_intercept + sen_slope * points[-1][0], 4),
-        "rising_pair_share": round(rising / directed, 4) if directed else None,
-        "outlier_suspected": abs(sen_slope - ols_slope) > abs(sen_slope) * 0.5 and sen_slope != 0.0,
-    }
+    outlier = abs(sen_slope - ols_slope) > abs(sen_slope) * 0.5 and sen_slope != 0.0
+    return state_result(
+        "outlier_distorts_least_squares" if outlier else "slopes_agree",
+        readings=len(points),
+        span_days=int(points[-1][0]),
+        theil_sen_slope_per_year=round(sen_slope * DAYS_PER_YEAR, 4),
+        least_squares_slope_per_year=round(ols_slope * DAYS_PER_YEAR, 4),
+        fitted_latest=round(sen_intercept + sen_slope * points[-1][0], 4),
+        rising_pair_share=round(rising / directed, 4) if directed else None,
+        outlier_suspected=outlier,
+    )
 
 
 def level_shift(
@@ -212,6 +214,54 @@ def level_shift(
         shift_in_baseline_std=round(shift / spread, 3),
         z_score=round(z_score, 3),
         recent_readings=count,
+    )
+
+
+def forecast_interval(
+    *,
+    fitted_latest: float,
+    slope_per_year: float,
+    rmse: float,
+    horizon_years: float,
+    series_span_years: float,
+    threshold: float,
+) -> dict[str, Any]:
+    """Projected value with its widening uncertainty band.
+
+    A trend line projected a decade past a two-year series
+    is a guess wearing a ruler. The prediction band widens
+    with the square root of how far beyond the observed
+    span the projection reaches, so the same slope earns a
+    narrow band inside the data and an honest one outside
+    it. Whether the band, not just the line, crosses the
+    threshold is the planning question: a line below the
+    threshold whose band is above it is not reassurance.
+    """
+    fitted = require_finite_range(fitted_latest, "fitted_latest", -1_000_000.0, 1_000_000.0)
+    slope = require_finite_range(slope_per_year, "slope_per_year", -1_000_000.0, 1_000_000.0)
+    residual = require_finite_range(rmse, "rmse", 0.0, 1_000_000.0)
+    horizon = require_positive(horizon_years, "horizon_years", max_value=200.0)
+    span = require_positive(series_span_years, "series_span_years", max_value=200.0)
+    limit = require_finite_range(threshold, "threshold", -1_000_000.0, 1_000_000.0)
+    projected = fitted + slope * horizon
+    half_width = 1.96 * residual * math.sqrt(1.0 + horizon / span)
+    upper = projected + half_width
+    lower = projected - half_width
+    rising = slope > 0.0
+    state = first_failure_state(
+        (rising and lower >= limit, "band_entirely_past_threshold"),
+        (rising and upper >= limit, "band_reaches_threshold"),
+        (not rising and upper <= limit, "band_entirely_past_threshold"),
+        (not rising and lower <= limit, "band_reaches_threshold"),
+        ok_state="band_clear_of_threshold",
+    )
+    return state_result(
+        state,
+        projected_value=round(projected, 4),
+        interval_low=round(lower, 4),
+        interval_high=round(upper, 4),
+        half_width=round(half_width, 4),
+        extrapolation_ratio=round(horizon / span, 3),
     )
 
 

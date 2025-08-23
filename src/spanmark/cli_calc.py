@@ -475,6 +475,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("remaining-life", reliability.remaining_life_quantile),
     ("sea-level-freeboard", climate.sea_level_freeboard),
     ("recovery-curve", resilience.recovery_curve),
+    ("forecast-interval", trends.forecast_interval),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
