@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from itertools import pairwise
 from typing import Any
 
@@ -244,12 +245,13 @@ def condition_transitions(store: Store, bridge_id: int) -> dict[str, Any]:
                 ],
             }
         )
-    return {
-        "bridge_id": bridge_id,
-        "completed_inspections": len(grades),
-        "transitions": max(0, len(grades) - 1),
-        "matrix": matrix,
-    }
+    return state_result(
+        "transitions_observed" if len(grades) > 1 else "single_inspection_no_transition",
+        bridge_id=bridge_id,
+        completed_inspections=len(grades),
+        transitions=max(0, len(grades) - 1),
+        matrix=matrix,
+    )
 
 
 def defect_ageing(store: Store, *, as_of: str) -> list[dict[str, Any]]:
@@ -419,3 +421,50 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
             }
         )
     return {"completed": len(rows), "by_priority": priorities}
+
+
+def detection_sample_size(
+    *,
+    defect_prevalence_share: float,
+    confidence_share: float,
+    elements_available: int,
+) -> dict[str, Any]:
+    """Elements to inspect to be confident of finding a defect.
+
+    Inspecting a sample and finding nothing proves little
+    unless the sample was sized for the prevalence worth
+    catching. If five percent of elements carry the defect,
+    each clean element multiplies the chance of having
+    missed them all by 0.95; the sample that drives that
+    product under five percent is the smallest inspection
+    whose clean result means anything. When the required
+    sample exceeds the elements that exist, the honest
+    answer is a census, and the achieved confidence of
+    inspecting everything is reported instead of a sample
+    size nobody can take.
+    """
+    prevalence = require_finite_range(
+        defect_prevalence_share, "defect_prevalence_share", 0.0001, 1.0
+    )
+    confidence = require_finite_range(confidence_share, "confidence_share", 0.5, 0.999)
+    available = require_count(elements_available, "elements_available", max_count=10_000_000)
+    if prevalence >= 1.0:
+        required = 1
+    else:
+        required = math.ceil(math.log(1.0 - confidence) / math.log(1.0 - prevalence))
+    inspected = min(required, available)
+    achieved = 1.0 - (1.0 - prevalence) ** inspected
+    if required > available:
+        verdict = "census_required_sample_exceeds_population"
+    elif required >= available * 0.8:
+        verdict = "sample_nearly_a_census"
+    else:
+        verdict = "sample_sized_for_prevalence"
+    return state_result(
+        verdict,
+        required_sample=required,
+        elements_available=available,
+        inspected_share=round(inspected / available, 4),
+        achieved_confidence_share=round(achieved, 4),
+        miss_probability_share=round(1.0 - achieved, 4),
+    )
