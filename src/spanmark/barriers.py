@@ -144,19 +144,19 @@ def barrier_assessment(store: Store, barrier_id: int) -> dict[str, Any]:
         (required is None, "unknown_exposure"),
         ok_state="adequate",
     )
-    return {
-        "barrier_id": barrier["id"],
-        "bridge_id": barrier["bridge_id"],
-        "code": barrier["code"],
-        "side": barrier["side"],
-        "state": state,
-        "containment": barrier["containment"],
-        "required_containment": required,
-        "trucks_per_day": trucks,
-        "unrepaired_m": unrepaired,
-        "open_impacts": int(damage["open_impacts"]) if damage else 0,
-        "length_m": barrier["length_m"],
-    }
+    return state_result(
+        state,
+        barrier_id=barrier["id"],
+        bridge_id=barrier["bridge_id"],
+        code=barrier["code"],
+        side=barrier["side"],
+        containment=barrier["containment"],
+        required_containment=required,
+        trucks_per_day=trucks,
+        unrepaired_m=unrepaired,
+        open_impacts=int(damage["open_impacts"]) if damage else 0,
+        length_m=barrier["length_m"],
+    )
 
 
 def barrier_attention(store: Store) -> dict[str, Any]:
