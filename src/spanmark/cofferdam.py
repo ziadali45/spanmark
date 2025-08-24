@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_above,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Factor against piping below this leaves no room for the
@@ -90,13 +91,13 @@ def cofferdam_assessment(
         (inflow > pumps, "pump_capacity_exceeded"),
         (embedment < depth / 2.0, "toe_embedment_low"),
     )
-    return {
-        "critical_gradient": critical,
-        "exit_gradient": round(exit_gradient, 4),
-        "piping_factor": round(piping_factor, 3),
-        "seepage_inflow_l_s": inflow,
-        "state": state,
-    }
+    return state_result(
+        state,
+        critical_gradient=critical,
+        exit_gradient=round(exit_gradient, 4),
+        piping_factor=round(piping_factor, 3),
+        seepage_inflow_l_s=inflow,
+    )
 
 
 def dewatering_assessment(
@@ -127,4 +128,4 @@ def dewatering_assessment(
         (standby < inflow, "standby_capacity_insufficient"),
         (hours_to_overtop < response, "flood_outruns_response"),
     )
-    return {"hours_to_overtop": round(hours_to_overtop, 4), "state": state}
+    return state_result(state, hours_to_overtop=round(hours_to_overtop, 4))

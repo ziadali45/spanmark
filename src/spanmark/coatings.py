@@ -85,19 +85,19 @@ def _assess(coating: dict[str, Any], latest_pct: float | None, as_of: str) -> di
         ok_state="in_life",
     )
     rate = RECOAT_CENTS_PER_M2[str(coating["system"])]
-    return {
-        "coating_id": coating["id"],
-        "bridge_id": coating["bridge_id"],
-        "code": coating["code"],
-        "zone": coating["zone"],
-        "system": coating["system"],
-        "state": state,
-        "recoat_due_on": due,
-        "remaining_days": remaining,
-        "latest_breakdown_pct": latest_pct,
-        "area_m2": coating["area_m2"],
-        "recoat_cents": round(float(coating["area_m2"]) * rate),
-    }
+    return state_result(
+        state,
+        coating_id=coating["id"],
+        bridge_id=coating["bridge_id"],
+        code=coating["code"],
+        zone=coating["zone"],
+        system=coating["system"],
+        recoat_due_on=due,
+        remaining_days=remaining,
+        latest_breakdown_pct=latest_pct,
+        area_m2=coating["area_m2"],
+        recoat_cents=round(float(coating["area_m2"]) * rate),
+    )
 
 
 def coating_assessment(store: Store, coating_id: int, *, as_of: str) -> dict[str, Any]:
