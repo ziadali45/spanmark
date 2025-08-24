@@ -344,7 +344,7 @@ def test_level_shift_step_detected() -> None:
 
 def test_forecast_interval_band_reaches_threshold() -> None:
     # Projection 10 + 1*5 = 15; half width 1.96 * 2 * sqrt(2)
-    # = 5.543, so the band reaches past a threshold of 20
+    # = 5.5437, so the band reaches past a threshold of 20
     # even though the line itself stops at 15.
     result = trends.forecast_interval(
         fitted_latest=10.0,
@@ -355,6 +355,6 @@ def test_forecast_interval_band_reaches_threshold() -> None:
         threshold=20.0,
     )
     assert result["projected_value"] == 15.0
-    assert result["half_width"] == 5.543
-    assert result["interval_high"] == 20.543
+    assert result["half_width"] == 5.5437
+    assert result["interval_high"] == 20.5437
     assert result["state"] == "band_reaches_threshold"
