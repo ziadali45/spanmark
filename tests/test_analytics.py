@@ -234,3 +234,17 @@ def test_defect_queue_grows_when_closures_lag() -> None:
     assert result["months_to_target"] is None
     assert result["open_after_twelve_months"] == 180.0
     assert result["state"] == "queue_growing_away_from_target"
+
+
+def test_detection_sample_size_for_five_percent_prevalence() -> None:
+    # ln(0.05) / ln(0.95) = 58.4, so 59 clean elements are
+    # needed before a clean sample means 95% confidence.
+    result = analytics.detection_sample_size(
+        defect_prevalence_share=0.05,
+        confidence_share=0.95,
+        elements_available=400,
+    )
+    assert result["required_sample"] == 59
+    assert result["inspected_share"] == 0.1475
+    assert result["achieved_confidence_share"] == 0.9515
+    assert result["state"] == "sample_sized_for_prevalence"
