@@ -103,17 +103,17 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         row,
         "bearing_id",
         "bearing_type",
-        {
-            "installed_on": row["installed_on"],
-            "replacement_due_on": due,
-            "remaining_days": remaining,
-            "state": state,
-            "latest_offset_mm": offset,
-            "latest_rotation_mrad": (
+        state_result(
+            state,
+            installed_on=row["installed_on"],
+            replacement_due_on=due,
+            remaining_days=remaining,
+            latest_offset_mm=offset,
+            latest_rotation_mrad=(
                 float(row["rotation_mrad"]) if row["rotation_mrad"] is not None else None
             ),
-            "replacement_cents": REPLACEMENT_CENTS[str(row["bearing_type"])],
-        },
+            replacement_cents=REPLACEMENT_CENTS[str(row["bearing_type"])],
+        ),
     )
 
 

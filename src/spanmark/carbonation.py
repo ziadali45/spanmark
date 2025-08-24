@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_cover_mm,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Front within this share of the cover is treated as at the
@@ -85,11 +86,11 @@ def carbonation_assessment(
         (remaining < HORIZON_YEARS, "depassivation_within_horizon"),
         ok_state="cover_adequate",
     )
-    return {
-        "measured_depth_mm": measured,
-        "predicted_depth_mm": predicted,
-        "cover_mm": cover,
-        "remaining_cover_mm": round(cover - measured, 2),
-        "years_to_cover": remaining,
-        "state": state,
-    }
+    return state_result(
+        state,
+        measured_depth_mm=measured,
+        predicted_depth_mm=predicted,
+        cover_mm=cover,
+        remaining_cover_mm=round(cover - measured, 2),
+        years_to_cover=remaining,
+    )
