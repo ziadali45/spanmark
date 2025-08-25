@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Capture below this share of removed coating mass fails
@@ -61,12 +62,12 @@ def containment_assessment(
         (capture < CAPTURE_SHARE_MIN, "capture_rate_low"),
         (air_changes < 4.0, "air_changes_insufficient"),
     )
-    return {
-        "wind_pressure_kpa": pressure,
-        "wind_load_kn": round(wind_load, 4),
-        "air_changes_per_hour": round(air_changes, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        wind_pressure_kpa=pressure,
+        wind_load_kn=round(wind_load, 4),
+        air_changes_per_hour=round(air_changes, 4),
+    )
 
 
 def blast_vent_assessment(
@@ -97,4 +98,4 @@ def blast_vent_assessment(
         (vent_ratio < ratio, "vent_area_insufficient"),
         (clear < 1.0, "vent_discharge_obstructed"),
     )
-    return {"vent_ratio": round(vent_ratio, 4), "state": state}
+    return state_result(state, vent_ratio=round(vent_ratio, 4))
