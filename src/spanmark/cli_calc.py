@@ -135,6 +135,7 @@ from spanmark import (
     prestress,
     prioritisation,
     pump_station,
+    quality,
     rain_wind,
     ratcheting,
     rating_factor,
@@ -478,6 +479,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("forecast-interval", trends.forecast_interval),
     ("detection-sample", analytics.detection_sample_size),
     ("depreciation-gap", economics.depreciation_gap),
+    ("completeness-score", quality.completeness_score),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
