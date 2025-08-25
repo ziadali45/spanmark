@@ -208,3 +208,18 @@ def test_score_ageing_outlook_capped() -> None:
     assert result["score_at_horizon"] == 50
     assert result["days_until_age_cap"] == 0
     assert result["state"] == "age_points_already_capped"
+
+
+def test_completeness_score_penalises_critical_gaps() -> None:
+    # 900 complete of 1000, 100 of those stale at half
+    # weight, and half the 100 incomplete are critical:
+    # score = (900 - 50 - 50) / 1000 = 0.8.
+    result = quality.completeness_score(
+        records_total=1000,
+        records_complete=900,
+        records_stale=100,
+        critical_share_of_incomplete=0.5,
+    )
+    assert result["completeness_score"] == 0.8
+    assert result["critical_incomplete_records"] == 50
+    assert result["state"] == "register_gaps_distort_planning"
