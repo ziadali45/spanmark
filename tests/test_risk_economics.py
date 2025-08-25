@@ -161,3 +161,19 @@ def test_sinking_fund_discount_shrinks_deposit() -> None:
     assert result["required_annual_deposit_cents"] == 4_761_905
     assert result["coverage_share"] == 1.0
     assert result["state"] == "fund_on_track_for_renewal"
+
+
+def test_depreciation_gap_condition_behind_books() -> None:
+    # Thirty years into a hundred-year life the books carry
+    # 70M of the 100M replacement; inspectors find 40M, so
+    # the bridge reads as sixty years old, not thirty.
+    result = economics.depreciation_gap(
+        replacement_cents=100_000_000,
+        depreciated_cents=40_000_000,
+        age_years=30.0,
+        design_life_years=100.0,
+    )
+    assert result["straight_line_cents"] == 70_000_000
+    assert result["gap_cents"] == -30_000_000
+    assert result["implied_age_years"] == 60.0
+    assert result["state"] == "condition_well_behind_the_books"
