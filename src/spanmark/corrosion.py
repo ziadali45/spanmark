@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    state_result,
 )
 
 # First-year corrosion loss by environment class, micrometres,
@@ -115,11 +116,11 @@ def corrosion_assessment(
         (remaining <= minimum_thickness_mm, "below_minimum"),
         (years_left <= 10.0, "intervention_due"),
     )
-    return {
-        "environment": environment,
-        "remaining_thickness_mm": remaining,
-        "minimum_thickness_mm": minimum_thickness_mm,
-        "capacity_ratio": round((remaining / original_thickness_mm) ** 2, 4),
-        "years_to_minimum": years_left,
-        "state": state,
-    }
+    return state_result(
+        state,
+        environment=environment,
+        remaining_thickness_mm=remaining,
+        minimum_thickness_mm=minimum_thickness_mm,
+        capacity_ratio=round((remaining / original_thickness_mm) ** 2, 4),
+        years_to_minimum=years_left,
+    )
