@@ -126,14 +126,15 @@ def lifecycle_cost(
     annual = int(value["annual_maintenance_cents"])
     rate = discount / 100.0
     present = sum(annual / (1.0 + rate) ** year for year in range(1, horizon + 1))
-    return {
-        "bridge_id": bridge_id,
-        "years": horizon,
-        "discount_pct": discount,
-        "annual_maintenance_cents": annual,
-        "undiscounted_cents": annual * horizon,
-        "present_value_cents": round(present),
-    }
+    return state_result(
+        "lifecycle_cost_present_valued",
+        bridge_id=bridge_id,
+        years=horizon,
+        discount_pct=discount,
+        annual_maintenance_cents=annual,
+        undiscounted_cents=annual * horizon,
+        present_value_cents=round(present),
+    )
 
 
 def maintenance_adequacy(
@@ -233,4 +234,53 @@ def renewal_sinking_fund(
         current_annual_deposit_cents=current_deposit,
         accumulated_at_current_cents=round(accumulated_at_current),
         coverage_share=round(coverage, 4),
+    )
+
+
+def depreciation_gap(
+    *,
+    replacement_cents: int,
+    depreciated_cents: int,
+    age_years: float,
+    design_life_years: float,
+) -> dict[str, Any]:
+    """Condition value against the straight-line age value.
+
+    Accounts depreciate a bridge by the calendar; inspectors
+    depreciate it by what they find. Where the condition
+    value sits far below the straight-line value, the stock
+    is consuming its life faster than the books admit, and
+    the gap is the unfunded renewal already incurred. Where
+    it sits above, maintenance is buying life the accounts
+    have already written off. Either way the comparison
+    states whether the balance sheet and the inspection
+    report describe the same bridge.
+    """
+    replacement = require_cents(replacement_cents, "replacement_cents", allow_zero=False)
+    depreciated = require_cents(depreciated_cents, "depreciated_cents")
+    age = require_finite_range(age_years, "age_years", 0.0, 300.0)
+    life = require_finite_range(design_life_years, "design_life_years", 1.0, 300.0)
+    remaining_share = max(0.0, 1.0 - age / life)
+    straight_line = round(replacement * remaining_share)
+    gap = depreciated - straight_line
+    gap_share = gap / replacement
+    implied_age = life * (1.0 - depreciated / replacement)
+    if gap_share <= -0.15:
+        verdict = "condition_well_behind_the_books"
+    elif gap_share < -0.05:
+        verdict = "condition_behind_the_books"
+    elif gap_share >= 0.15:
+        verdict = "condition_well_ahead_of_the_books"
+    elif gap_share > 0.05:
+        verdict = "condition_ahead_of_the_books"
+    else:
+        verdict = "condition_matches_straight_line"
+    return state_result(
+        verdict,
+        straight_line_cents=straight_line,
+        depreciated_cents=depreciated,
+        gap_cents=gap,
+        gap_share_of_replacement=round(gap_share, 4),
+        implied_age_years=round(implied_age, 1),
+        age_years=age,
     )

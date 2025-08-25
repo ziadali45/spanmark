@@ -477,6 +477,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("recovery-curve", resilience.recovery_curve),
     ("forecast-interval", trends.forecast_interval),
     ("detection-sample", analytics.detection_sample_size),
+    ("depreciation-gap", economics.depreciation_gap),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
