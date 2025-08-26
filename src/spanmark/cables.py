@@ -115,13 +115,13 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
         ok_state=state,
     )
     result.update(
-        {
-            "state": state,
-            "latest_tension_kn": measured,
-            "deviation_pct": deviation,
-            "broken_wires": broken,
-            "measured_on": latest["measured_on"],
-        }
+        state_result(
+            state,
+            latest_tension_kn=measured,
+            deviation_pct=deviation,
+            broken_wires=broken,
+            measured_on=latest["measured_on"],
+        )
     )
     return result
 
