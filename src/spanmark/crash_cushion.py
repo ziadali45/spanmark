@@ -18,6 +18,7 @@ from spanmark.validation import (
     kmh_to_m_s,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Average deceleration ceiling in g for a survivable
@@ -69,8 +70,8 @@ def crash_cushion_assessment(
         (deceleration > DECELERATION_LIMIT_G, "deceleration_high"),
         (redirect < 1.0, "not_redirective"),
     )
-    return {
-        "kinetic_energy_kj": energy,
-        "average_deceleration_g": deceleration,
-        "state": state,
-    }
+    return state_result(
+        state,
+        kinetic_energy_kj=energy,
+        average_deceleration_g=deceleration,
+    )
