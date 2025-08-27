@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Spread rate beyond this wastes salt to traffic throw-off
@@ -72,9 +73,9 @@ def deicing_assessment(
         (required > stock, "salt_stock_insufficient"),
         (spread_rate_g_m2 > SPREAD_RATE_LIMIT_G_M2, "spread_rate_excessive"),
     )
-    return {
-        "freezing_point_c": freezing,
-        "salt_required_kg": required,
-        "effective_rate_g_m2": round(effective_rate, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        freezing_point_c=freezing,
+        salt_required_kg=required,
+        effective_rate_g_m2=round(effective_rate, 4),
+    )
