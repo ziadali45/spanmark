@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_pile_length_m,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Drag load beyond this share of working load consumes the
@@ -86,17 +87,17 @@ def downdrag_assessment(
         (drag / working > DRAG_SHARE_LIMIT, "drag_share_high"),
         (settling_depth_m >= pile_length_m, "no_bearing_layer_reached"),
     )
-    return {
-        "drag_load_kn": drag,
-        "total_load_kn": round(total, 3),
-        "drag_share": round(drag / working, 4),
-        "neutral_plane_m": neutral_plane_m(
+    return state_result(
+        state,
+        drag_load_kn=drag,
+        total_load_kn=round(total, 3),
+        drag_share=round(drag / working, 4),
+        neutral_plane_m=neutral_plane_m(
             settling_depth_m=settling_depth_m,
             pile_length_m=pile_length_m,
             toe_stiffness_ratio=toe_stiffness_ratio,
         ),
-        "state": state,
-    }
+    )
 
 
 def slip_layer_assessment(
