@@ -166,12 +166,13 @@ def crew_day_route(
                 if tour_km(candidate) < tour_km(route) - 1e-9:
                     route = candidate
                     improved = True
-    return {
-        "visits": len(route),
-        "order": [stop[0] for stop in route],
-        "route_km": round(tour_km(route), 3),
-        "longest_leg_km": round(max(_tour_legs(home, route)), 3),
-    }
+    return state_result(
+        "route_optimised",
+        visits=len(route),
+        order=[stop[0] for stop in route],
+        route_km=round(tour_km(route), 3),
+        longest_leg_km=round(max(_tour_legs(home, route)), 3),
+    )
 
 
 def crew_day_capacity(
@@ -218,4 +219,90 @@ def crew_day_capacity(
         total_minutes=round(total_minutes, 1),
         slack_minutes=round(slack, 1),
         utilisation_share=round(utilisation, 4),
+    )
+
+
+def critical_path(
+    *,
+    tasks: list[tuple[str, float, tuple[str, ...]]],
+) -> dict[str, Any]:
+    """Longest chain through a task network, with float per task.
+
+    Each task is (name, duration days, predecessors). A
+    forward pass finds the earliest each task can finish;
+    a backward pass from the project end finds the latest
+    it can finish without delaying reopening. The gap is
+    float, and the tasks with none are the critical path:
+    the chain where a day lost anywhere is a day added to
+    the closure. Naming float per task tells the planner
+    where contingency actually lives, instead of spreading
+    it evenly over work that cannot delay anything.
+    """
+    if not tasks:
+        raise ValidationError("tasks must not be empty")
+    durations: dict[str, float] = {}
+    predecessors: dict[str, tuple[str, ...]] = {}
+    for name, duration, before in tasks:
+        clean = require_text(name, "task name")
+        if clean in durations:
+            raise ValidationError(f"duplicate task {clean}")
+        durations[clean] = require_finite_range(duration, "duration_days", 0.0, 3_650.0)
+        predecessors[clean] = tuple(require_text(item, "predecessor") for item in before)
+    for clean, before in predecessors.items():
+        for item in before:
+            if item not in durations:
+                raise ValidationError(f"task {clean} depends on unknown task {item}")
+    earliest_finish: dict[str, float] = {}
+    visiting: set[str] = set()
+
+    def finish_of(name: str) -> float:
+        if name in earliest_finish:
+            return earliest_finish[name]
+        if name in visiting:
+            raise ValidationError(f"task network has a cycle at {name}")
+        visiting.add(name)
+        start = max((finish_of(item) for item in predecessors[name]), default=0.0)
+        visiting.discard(name)
+        earliest_finish[name] = start + durations[name]
+        return earliest_finish[name]
+
+    for name in durations:
+        finish_of(name)
+    project_days = max(earliest_finish.values())
+    successors: dict[str, list[str]] = {name: [] for name in durations}
+    for name, before in predecessors.items():
+        for item in before:
+            successors[item].append(name)
+    latest_finish: dict[str, float] = {}
+
+    def latest_of(name: str) -> float:
+        if name not in latest_finish:
+            if successors[name]:
+                latest_finish[name] = min(
+                    latest_of(child) - durations[child] for child in successors[name]
+                )
+            else:
+                latest_finish[name] = project_days
+        return latest_finish[name]
+
+    rows = []
+    for name in sorted(durations, key=lambda item: earliest_finish[item]):
+        float_days = latest_of(name) - earliest_finish[name]
+        rows.append(
+            {
+                "task": name,
+                "duration_days": durations[name],
+                "earliest_finish_day": round(earliest_finish[name], 2),
+                "float_days": round(float_days, 2),
+                "critical": abs(float_days) < 1e-9,
+            }
+        )
+    critical = [row["task"] for row in rows if row["critical"]]
+    return state_result(
+        "critical_path_identified",
+        project_days=round(project_days, 2),
+        tasks=len(rows),
+        critical_tasks=critical,
+        critical_share=round(len(critical) / len(rows), 4),
+        schedule=rows,
     )
