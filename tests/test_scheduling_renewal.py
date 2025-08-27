@@ -174,3 +174,21 @@ def test_crew_day_capacity_overruns() -> None:
     )
     assert result["slack_minutes"] == -90.0
     assert result["state"] == "day_overruns_the_shift"
+
+
+def test_critical_path_float() -> None:
+    # Scaffold (5) then bearings (10) then reopen (2) is
+    # seventeen days; painting (4) after scaffold floats
+    # six days against the bearing chain.
+    result = scheduling.critical_path(
+        tasks=[
+            ("scaffold", 5.0, ()),
+            ("bearings", 10.0, ("scaffold",)),
+            ("painting", 4.0, ("scaffold",)),
+            ("reopen", 2.0, ("bearings", "painting")),
+        ]
+    )
+    assert result["project_days"] == 17.0
+    assert result["critical_tasks"] == ["scaffold", "bearings", "reopen"]
+    painting = next(row for row in result["schedule"] if row["task"] == "painting")
+    assert painting["float_days"] == 6.0
