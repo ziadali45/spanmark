@@ -480,6 +480,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("detection-sample", analytics.detection_sample_size),
     ("depreciation-gap", economics.depreciation_gap),
     ("completeness-score", quality.completeness_score),
+    ("marginal-budget", allocation.marginal_budget_value),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
