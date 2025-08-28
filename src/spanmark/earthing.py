@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Touch voltage ceiling for publicly accessible steelwork
@@ -70,12 +71,12 @@ def earthing_assessment(
         (resistance > 10.0, "earth_resistance_high"),
         (density > 0.01, "stray_current_density_high"),
     )
-    return {
-        "earth_resistance_ohm": resistance,
-        "touch_voltage_v": round(touch, 4),
-        "stray_density_a_m2": round(density, 6),
-        "state": state,
-    }
+    return state_result(
+        state,
+        earth_resistance_ohm=resistance,
+        touch_voltage_v=round(touch, 4),
+        stray_density_a_m2=round(density, 6),
+    )
 
 
 def down_conductor_assessment(
