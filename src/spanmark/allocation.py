@@ -14,7 +14,12 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import first_failure_state, require_cents, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_cents,
+    require_finite_range,
+    state_result,
+)
 
 # Priority weights: emergency work dominates any number of low items
 # of comparable cost, but cost still breaks ties inside a class.
@@ -105,14 +110,15 @@ def allocate_budget(
     chosen_indexes, total_value = _knapsack(candidates, capacity)
     chosen = [candidates[index] for index in chosen_indexes]
     spent = sum(int(item["estimated_cents"]) for item in chosen)
-    return {
-        "budget_cents": budget,
-        "candidates": len(candidates),
-        "selected": len(chosen),
-        "total_value": total_value,
-        "spent_cents": spent,
-        "unallocated_cents": budget - spent,
-        "items": [
+    return state_result(
+        "programme_selected" if chosen else "nothing_affordable_selected",
+        budget_cents=budget,
+        candidates=len(candidates),
+        selected=len(chosen),
+        total_value=total_value,
+        spent_cents=spent,
+        unallocated_cents=budget - spent,
+        items=[
             {
                 "work_order_id": item["id"],
                 "code": item["code"],
@@ -123,7 +129,7 @@ def allocate_budget(
             }
             for item in chosen
         ],
-    }
+    )
 
 
 def allocation_efficiency(
@@ -164,4 +170,50 @@ def allocation_efficiency(
         unallocated_cents=budget - spent,
         unfunded_value=available - selected,
         candidate_cost_cents=candidate_cost,
+    )
+
+
+def marginal_budget_value(
+    *,
+    current_value: int,
+    value_with_increment: int,
+    increment_cents: int,
+    previous_increment_value_per_million: float,
+) -> dict[str, Any]:
+    """What the next slice of budget buys, against the last.
+
+    The first money into a programme buys emergency work;
+    later money buys progressively less urgent work, and
+    somewhere the curve flattens into cosmetics. Pricing
+    the next increment's value per million beside the
+    previous increment's states where on that curve the
+    programme sits, which is the honest form of a budget
+    bid: not that more is better, but what this much more
+    specifically purchases.
+    """
+    current = require_cents(current_value, "current_value")
+    enlarged = require_cents(value_with_increment, "value_with_increment")
+    increment = require_cents(increment_cents, "increment_cents", allow_zero=False)
+    previous_rate = require_finite_range(
+        previous_increment_value_per_million,
+        "previous_increment_value_per_million",
+        0.0,
+        1_000_000.0,
+    )
+    gained = enlarged - current
+    rate = gained / (increment / 100_000_000.0)
+    if gained <= 0:
+        verdict = "increment_buys_no_value"
+    elif previous_rate and rate < 0.25 * previous_rate:
+        verdict = "marginal_value_collapsed"
+    elif previous_rate and rate < 0.6 * previous_rate:
+        verdict = "marginal_value_fading"
+    else:
+        verdict = "increment_still_buys_real_work"
+    return state_result(
+        verdict,
+        value_gained=gained,
+        value_per_million_cents=round(rate, 2),
+        previous_value_per_million=previous_rate,
+        rate_ratio=round(rate / previous_rate, 4) if previous_rate else None,
     )

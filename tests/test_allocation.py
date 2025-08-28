@@ -63,3 +63,19 @@ def test_allocation_efficiency_value_capture() -> None:
     assert result["value_capture_share"] == 0.95
     assert result["unfunded_value"] == 50
     assert result["state"] == "budget_captures_most_value"
+
+
+def test_marginal_budget_value_fading() -> None:
+    # An extra 50M cents lifts value 2000 to 2400: 800
+    # value per million, half the previous increment's
+    # 1600, so the curve is fading but not collapsed.
+    result = allocation.marginal_budget_value(
+        current_value=2000,
+        value_with_increment=2400,
+        increment_cents=50_000_000,
+        previous_increment_value_per_million=1600.0,
+    )
+    assert result["value_gained"] == 400
+    assert result["value_per_million_cents"] == 800.0
+    assert result["rate_ratio"] == 0.5
+    assert result["state"] == "marginal_value_fading"
