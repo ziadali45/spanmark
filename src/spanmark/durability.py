@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_cover_mm,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Chloride content at the steel, by mass of cement, at which the
@@ -148,16 +149,16 @@ def remaining_initiation_life(
         (remaining <= 15.0, "initiation_within_planning_horizon"),
         ok_state="passive",
     )
-    return {
-        "cover_mm": cover,
-        "age_years": age,
-        "carbonation_coefficient": round(coefficient, 3),
-        "carbonation_arrival_age_years": round(carbonation_age, 2),
-        "chloride_arrival_age_years": chloride_age,
-        "governing_route": governing,
-        "remaining_years": round(remaining, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        cover_mm=cover,
+        age_years=age,
+        carbonation_coefficient=round(coefficient, 3),
+        carbonation_arrival_age_years=round(carbonation_age, 2),
+        chloride_arrival_age_years=chloride_age,
+        governing_route=governing,
+        remaining_years=round(remaining, 2),
+    )
 
 
 def check_survey_age(cast_on_year: int, surveyed_on_year: int) -> int:

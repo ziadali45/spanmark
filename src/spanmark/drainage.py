@@ -78,18 +78,18 @@ def _assess(asset: dict[str, Any], blockage_pct: float | None) -> dict[str, Any]
         (effective < design * 1.25, "marginal"),
         ok_state="adequate",
     )
-    return {
-        "drainage_id": asset["id"],
-        "bridge_id": asset["bridge_id"],
-        "code": asset["code"],
-        "kind": asset["kind"],
-        "state": state,
-        "design_flow_l_s": design,
-        "capacity_l_s": asset["capacity_l_s"],
-        "blockage_pct": blockage_pct,
-        "effective_capacity_l_s": effective,
-        "headroom_l_s": round(effective - design, 3),
-    }
+    return state_result(
+        state,
+        drainage_id=asset["id"],
+        bridge_id=asset["bridge_id"],
+        code=asset["code"],
+        kind=asset["kind"],
+        design_flow_l_s=design,
+        capacity_l_s=asset["capacity_l_s"],
+        blockage_pct=blockage_pct,
+        effective_capacity_l_s=effective,
+        headroom_l_s=round(effective - design, 3),
+    )
 
 
 def drainage_assessment(store: Store, drainage_id: int) -> dict[str, Any]:
