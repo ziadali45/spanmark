@@ -103,14 +103,15 @@ def renewal_programme(
     for row in candidates:
         code = str(row["bridge_code"])
         by_bridge[code] = by_bridge.get(code, 0) + int(row["estimated_cents"])
-    return {
-        "horizon_years": horizon_years,
-        "threshold_pct": threshold_pct,
-        "candidates": len(candidates),
-        "total_estimated_cents": sum(int(row["estimated_cents"]) for row in candidates),
-        "by_bridge_cents": by_bridge,
-        "items": candidates,
-    }
+    return state_result(
+        "renewal_candidates_found" if candidates else "no_renewal_candidates_in_horizon",
+        horizon_years=horizon_years,
+        threshold_pct=threshold_pct,
+        candidates=len(candidates),
+        total_estimated_cents=sum(int(row["estimated_cents"]) for row in candidates),
+        by_bridge_cents=by_bridge,
+        items=candidates,
+    )
 
 
 def deferral_cost(
@@ -159,4 +160,61 @@ def deferral_cost(
         deferred_nominal_cents=round(deferred_nominal),
         deferred_present_cents=round(deferred_present),
         change_share=round(change_share, 4),
+    )
+
+
+def partial_renewal_economics(
+    *,
+    element_quantity: float,
+    severe_share: float,
+    full_rate_cents_per_unit: int,
+    patch_rate_cents_per_unit: int,
+    patch_life_years: float,
+    full_life_years: float,
+) -> dict[str, Any]:
+    """Patch the severe part now, or renew the whole element.
+
+    Patching only the severe quantity looks cheap until its
+    shorter life is priced: a patch that lasts a third as
+    long must be bought three times, with three mobilisations,
+    three traffic arrangements, and three rounds of breakout
+    undermining the patch edges. Annualising both options
+    over their own lives puts them in the same unit, and the
+    break-even severe share states the point where patching
+    stops being thrift and becomes repetition. Above that
+    share the element is mostly severe anyway, so the
+    untouched remainder the patch was preserving barely
+    exists; below it, full renewal discards sound material
+    whose remaining life had real value. The mobilisation
+    count is reported beside the money because each return
+    visit is also a closure the network must absorb, and a
+    comparison that prices only invoices will always favour
+    the option that closes the bridge most often.
+    """
+    quantity = require_positive(element_quantity, "element_quantity", max_value=1_000_000.0)
+    severe = require_finite_range(severe_share, "severe_share", 0.0, 1.0)
+    patch_years = require_positive(patch_life_years, "patch_life_years", max_value=100.0)
+    full_years = require_positive(full_life_years, "full_life_years", max_value=200.0)
+    patch_cost = quantity * severe * patch_rate_cents_per_unit
+    full_cost = quantity * full_rate_cents_per_unit
+    patch_annual = patch_cost / patch_years
+    full_annual = full_cost / full_years
+    break_even_share = (full_rate_cents_per_unit / full_years) / (
+        patch_rate_cents_per_unit / patch_years
+    )
+    visits_per_full_life = full_years / patch_years
+    if severe >= break_even_share:
+        verdict = "full_renewal_cheaper_per_year"
+    elif severe >= 0.8 * break_even_share:
+        verdict = "patching_near_break_even"
+    else:
+        verdict = "patching_cheaper_per_year"
+    return state_result(
+        verdict,
+        patch_cost_cents=round(patch_cost),
+        full_cost_cents=round(full_cost),
+        patch_annual_cents=round(patch_annual),
+        full_annual_cents=round(full_annual),
+        break_even_severe_share=round(break_even_share, 4),
+        patch_visits_per_full_life=round(visits_per_full_life, 2),
     )

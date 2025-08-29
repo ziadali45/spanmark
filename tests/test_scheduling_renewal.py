@@ -192,3 +192,21 @@ def test_critical_path_float() -> None:
     assert result["critical_tasks"] == ["scaffold", "bearings", "reopen"]
     painting = next(row for row in result["schedule"] if row["task"] == "painting")
     assert painting["float_days"] == 6.0
+
+
+def test_partial_renewal_break_even() -> None:
+    # Full renewal annualises at 180000/60 = 3000 per unit;
+    # patching at 90000/15 = 6000 per severe unit, so the
+    # break-even severe share is exactly one half.
+    result = renewal.partial_renewal_economics(
+        element_quantity=100.0,
+        severe_share=0.6,
+        full_rate_cents_per_unit=180_000,
+        patch_rate_cents_per_unit=90_000,
+        patch_life_years=15.0,
+        full_life_years=60.0,
+    )
+    assert result["break_even_severe_share"] == 0.5
+    assert result["patch_annual_cents"] == 360_000
+    assert result["full_annual_cents"] == 300_000
+    assert result["state"] == "full_renewal_cheaper_per_year"
