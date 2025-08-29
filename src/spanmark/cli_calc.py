@@ -482,6 +482,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("completeness-score", quality.completeness_score),
     ("marginal-budget", allocation.marginal_budget_value),
     ("partial-renewal", renewal.partial_renewal_economics),
+    ("retrofit-benefit", response.retrofit_benefit),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
