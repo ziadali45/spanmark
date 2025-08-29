@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_deck_length_m,
     require_finite_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -106,8 +107,4 @@ def joint_capacity_assessment(
     )
     total = float(budget["total_movement_mm"])
     state = utilisation_state(total / capacity, over_state="joint_over_travelled")
-    return {
-        **budget,
-        "joint_capacity_mm": capacity,
-        "state": state,
-    }
+    return state_result(state, **budget, joint_capacity_mm=capacity)
