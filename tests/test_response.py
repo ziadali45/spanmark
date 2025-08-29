@@ -65,3 +65,24 @@ def test_damping_reduction_and_isolation() -> None:
     assert result["isolated_period_s"] > 2.0
     assert result["damped_spectral_acceleration_g"] < result["spectral_acceleration_g"]
     assert result["state"] in ("acceptable", "travel_exceeded")
+
+
+def test_retrofit_benefit_expected_loss() -> None:
+    # Damage share falls 0.75 to 0.15; a certain event in
+    # the horizon (probability 1) on 100M replacement
+    # avoids 60M against a 30M retrofit: ratio exactly 2.
+    result = response.retrofit_benefit(
+        ductility_before=5.0,
+        ductility_after=2.0,
+        unseating_share_before=0.15,
+        unseating_share_after=0.0,
+        retrofit_cost_cents=30_000_000,
+        replacement_cents=100_000_000,
+        annual_earthquake_probability=1.0,
+        horizon_years=30.0,
+    )
+    assert result["damage_share_before"] == 0.75
+    assert result["damage_share_after"] == 0.15
+    assert result["expected_avoided_loss_cents"] == 60_000_000
+    assert result["benefit_cost_ratio"] == 2.0
+    assert result["state"] == "expected_benefit_covers_cost"
