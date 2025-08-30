@@ -181,12 +181,13 @@ def cost_sensitivity(
             }
         )
     drivers.sort(key=lambda item: -int(item["swing_cents"]))
-    return {
-        "base_net_present_cents": base,
-        "swing_share": swing,
-        "dominant_input": drivers[0]["input"],
-        "drivers": drivers,
-    }
+    return state_result(
+        "sensitivity_ranked",
+        base_net_present_cents=base,
+        swing_share=swing,
+        dominant_input=drivers[0]["input"],
+        drivers=drivers,
+    )
 
 
 def _option_present_cents(upfront: int, annual: int, horizon: int, rate: float) -> float:
@@ -296,4 +297,60 @@ def carbon_priced_life(
         total_present_cents=round(total_present),
         carbon_share=round(carbon_share, 4),
         lifetime_tonnes=round(embodied + yearly_tonnes * horizon, 2),
+    )
+
+
+def residual_value_credit(
+    *,
+    intervention_cost_cents: int,
+    design_life_years: float,
+    horizon_years: float,
+    discount_rate_pct: float,
+    condition_share_at_horizon: float,
+) -> dict[str, Any]:
+    """Credit for life an intervention still holds at the horizon.
+
+    Whole-life comparisons cut off at an arbitrary horizon,
+    and the cut is not neutral: a durable intervention whose
+    life runs decades past the horizon is charged its full
+    cost and credited only the years inside the window,
+    while a short-lived patch that expires exactly at the
+    boundary looks efficient by construction. Crediting the
+    remaining life, scaled by the condition the asset is
+    actually expected to be in and discounted back to today,
+    restores the comparison the horizon distorted. The
+    credit is capped at the intervention cost because an
+    asset cannot be worth more at the horizon than it cost
+    to create, and it falls to zero when the life ends
+    inside the window, where no correction is owed. Where
+    the credit is a large share of cost, the ranking of
+    options is mostly a statement about the horizon rather
+    than about the engineering, and the decision deserves
+    that warning in plain terms.
+    """
+    cost = _cents_count(intervention_cost_cents, "intervention_cost_cents")
+    life = require_positive(design_life_years, "design_life_years", max_value=300.0)
+    horizon = require_positive(horizon_years, "horizon_years", max_value=300.0)
+    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 20.0) / 100.0
+    condition = require_share(condition_share_at_horizon, "condition_share_at_horizon")
+    remaining_share = max(0.0, (life - horizon) / life)
+    undiscounted_credit = cost * remaining_share * condition
+    credit = _present_value(undiscounted_credit, horizon, rate)
+    credit = min(credit, float(cost))
+    credit_share = credit / cost if cost else 0.0
+    if remaining_share == 0.0:
+        verdict = "life_ends_inside_horizon_no_credit"
+    elif credit_share >= 0.3:
+        verdict = "ranking_dominated_by_horizon_choice"
+    elif credit_share >= 0.1:
+        verdict = "residual_credit_material"
+    else:
+        verdict = "residual_credit_minor"
+    return state_result(
+        verdict,
+        remaining_life_share=round(remaining_share, 4),
+        undiscounted_credit_cents=round(undiscounted_credit),
+        residual_credit_cents=round(credit),
+        net_cost_after_credit_cents=round(cost - credit),
+        credit_share_of_cost=round(credit_share, 4),
     )
