@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
 )
 
 FENDER_TYPES = ("cone", "cell", "arch", "cylindrical", "pneumatic", "foam_filled")
@@ -123,21 +124,21 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         row,
         "fender_id",
         "fender_type",
-        {
-            "location": row["location"],
-            "rated_energy_kj": float(row["rated_energy_kj"]),
-            "rated_reaction_kn": float(row["rated_reaction_kn"]),
-            "rated_deflection_mm": rated_deflection,
-            "design_vessel_tonnes": float(row["design_vessel_tonnes"]),
-            "deflection_mm": float(deflection) if deflection is not None else None,
-            "utilisation": round(utilisation, 3) if utilisation is not None else None,
-            "estimated_reaction_kn": round(reaction, 1) if reaction is not None else None,
-            "absorbed_energy_kj": round(absorbed, 1) if absorbed is not None else None,
-            "permanent_set_mm": permanent_set,
-            "panel_damage_pct": panel_damage,
-            "reading_on": row["reading_on"],
-            "state": state,
-        },
+        state_result(
+            state,
+            location=row["location"],
+            rated_energy_kj=float(row["rated_energy_kj"]),
+            rated_reaction_kn=float(row["rated_reaction_kn"]),
+            rated_deflection_mm=rated_deflection,
+            design_vessel_tonnes=float(row["design_vessel_tonnes"]),
+            deflection_mm=float(deflection) if deflection is not None else None,
+            utilisation=round(utilisation, 3) if utilisation is not None else None,
+            estimated_reaction_kn=round(reaction, 1) if reaction is not None else None,
+            absorbed_energy_kj=round(absorbed, 1) if absorbed is not None else None,
+            permanent_set_mm=permanent_set,
+            panel_damage_pct=panel_damage,
+            reading_on=row["reading_on"],
+        ),
     )
 
 
