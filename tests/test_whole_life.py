@@ -10,6 +10,7 @@ from spanmark.whole_life import (
     carbon_priced_life,
     cost_sensitivity,
     option_comparison,
+    residual_value_credit,
     whole_life_cost,
 )
 
@@ -131,3 +132,19 @@ def test_carbon_priced_life_undiscounted() -> None:
     assert result["carbon_share"] == 0.2857
     assert result["lifetime_tonnes"] == 60.0
     assert result["state"] == "carbon_dominates_the_decision"
+
+
+def test_residual_value_credit_undiscounted() -> None:
+    # Half the life remains at the horizon and condition is
+    # perfect, undiscounted: credit is half the 100M cost.
+    result = residual_value_credit(
+        intervention_cost_cents=100_000_000,
+        design_life_years=80.0,
+        horizon_years=40.0,
+        discount_rate_pct=0.0,
+        condition_share_at_horizon=1.0,
+    )
+    assert result["remaining_life_share"] == 0.5
+    assert result["residual_credit_cents"] == 50_000_000
+    assert result["net_cost_after_credit_cents"] == 50_000_000
+    assert result["state"] == "ranking_dominated_by_horizon_choice"
