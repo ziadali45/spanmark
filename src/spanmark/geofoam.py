@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Sustained stress beyond this share of compressive
@@ -68,11 +69,11 @@ def geofoam_assessment(
         (cover < 0.6, "cover_depth_insufficient"),
         (stress / resistance > CREEP_SHARE_LIMIT, "creep_stress_high"),
     )
-    return {
-        "stress_share": round(stress / resistance, 4),
-        "uplift_kn_per_m": uplift,
-        "state": state,
-    }
+    return state_result(
+        state,
+        stress_share=round(stress / resistance, 4),
+        uplift_kn_per_m=uplift,
+    )
 
 
 def sliding_assessment(

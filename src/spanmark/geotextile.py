@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Fabric permeability must exceed soil permeability by
 # this ratio before the filter stops throttling drainage.
@@ -57,8 +62,8 @@ def geotextile_assessment(
         (gradient > 3.0, "clogging_risk"),
         (load > strength, "installation_strength_exceeded"),
     )
-    return {
-        "retention_ratio": retention,
-        "permeability_ratio": round(permeability_ratio, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        retention_ratio=retention,
+        permeability_ratio=round(permeability_ratio, 4),
+    )
