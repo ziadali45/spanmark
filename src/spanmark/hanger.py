@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Neighbour overload beyond this share of capacity turns
@@ -71,8 +72,8 @@ def hanger_assessment(
         (lift > limit, "deck_lift_excessive"),
         (neighbour_total / capacity > NEIGHBOUR_SHARE_LIMIT, "neighbour_share_high"),
     )
-    return {
-        "transferred_load_kn": transferred,
-        "neighbour_total_kn": round(neighbour_total, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        transferred_load_kn=transferred,
+        neighbour_total_kn=round(neighbour_total, 4),
+    )

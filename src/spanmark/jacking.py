@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Differential lift beyond this across one bearing line
@@ -83,12 +84,12 @@ def jacking_assessment(
         (differential > DIFFERENTIAL_LIFT_LIMIT_MM, "lift_out_of_sync"),
         (pressure > SUPPORT_PRESSURE_LIMIT_MPA, "support_pressure_high"),
     )
-    return {
-        "worst_jack_load_kn": worst,
-        "jack_utilisation": round(worst / capacity, 4),
-        "oil_volume_litres": lift_volume_litres(
+    return state_result(
+        state,
+        worst_jack_load_kn=worst,
+        jack_utilisation=round(worst / capacity, 4),
+        oil_volume_litres=lift_volume_litres(
             piston_area_cm2=piston_area_cm2, lift_mm=lift_mm, jack_count=jack_count
         ),
-        "support_pressure_mpa": round(pressure, 3),
-        "state": state,
-    }
+        support_pressure_mpa=round(pressure, 3),
+    )

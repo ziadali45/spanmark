@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_finite_range,
     require_pier_width_m,
     require_positive,
+    state_result,
 )
 
 ICE_DENSITY_KG_M3 = 917.0
@@ -143,15 +144,15 @@ def ice_assessment(
         (thrust > 0.8 * capacity, "thrust_high"),
         (years_to_alert < 10.0, "abrasion_watch"),
     )
-    return {
-        "crushing_thrust_kn": thrust,
-        "pier_capacity_kn": capacity,
-        "capacity_utilisation": round(thrust / capacity, 3),
-        "abrasion_depth_mm": depth,
-        "abrasion_rate_mm_year": rate,
-        "years_to_abrasion_alert": round(years_to_alert, 1),
-        "state": state,
-    }
+    return state_result(
+        state,
+        crushing_thrust_kn=thrust,
+        pier_capacity_kn=capacity,
+        capacity_utilisation=round(thrust / capacity, 3),
+        abrasion_depth_mm=depth,
+        abrasion_rate_mm_year=rate,
+        years_to_abrasion_alert=round(years_to_alert, 1),
+    )
 
 
 def accretion_load_kn_per_m(
