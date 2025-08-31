@@ -197,3 +197,22 @@ def test_condition_index_outlook_holds_and_rejects_empty() -> None:
             floor_index=50.0,
             horizon_years=10,
         )
+
+
+def test_treatment_effect_resets_mid_states() -> None:
+    # No drift, full treatment in year one: cs2 and cs3
+    # reset to cs1, lifting the index from 80.5 to 100.
+    result = forecast.treatment_effect(
+        cs1=50.0,
+        cs2=30.0,
+        cs3=20.0,
+        cs4=0.0,
+        annual_rate=0.0,
+        treatment_year=1,
+        treated_share=1.0,
+        horizon_years=10,
+    )
+    assert result["index_without_treatment"] == 80.5
+    assert result["index_with_treatment"] == 100.0
+    assert result["condition_points_bought"] == 19.5
+    assert result["state"] == "treatment_buys_substantial_condition"
