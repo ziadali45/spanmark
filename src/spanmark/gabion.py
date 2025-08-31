@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Minimum factors of safety for gravity wall screening.
 SLIDING_FACTOR_MIN = 1.5
@@ -65,10 +70,10 @@ def gabion_assessment(
         (overturning < OVERTURNING_FACTOR_MIN, "overturning_factor_low"),
         (pressure > bearing, "bearing_pressure_exceeded"),
     )
-    return {
-        "wall_weight_kn_per_m": weight,
-        "sliding_factor": round(sliding, 4),
-        "overturning_factor": round(overturning, 4),
-        "bearing_pressure_kpa": round(pressure, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        wall_weight_kn_per_m=weight,
+        sliding_factor=round(sliding, 4),
+        overturning_factor=round(overturning, 4),
+        bearing_pressure_kpa=round(pressure, 4),
+    )
