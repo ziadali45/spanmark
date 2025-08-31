@@ -102,14 +102,15 @@ def bridge_forecast(store: Store, bridge_id: int, *, years: int) -> dict[str, An
         quantity += float(element["quantity"])
         for key in totals:
             totals[key] += projected[key]
-    return {
-        "bridge_id": bridge_id,
-        "bridge_code": bridge["code"],
-        "years": years,
-        "elements": len(elements),
+    return state_result(
+        "bridge_forecast_projected",
+        bridge_id=bridge_id,
+        bridge_code=bridge["code"],
+        years=years,
+        elements=len(elements),
         **{key: round(value, 4) for key, value in totals.items()},
-        "cs4_pct": round(100.0 * totals["cs4"] / quantity, 2) if quantity else 0.0,
-    }
+        cs4_pct=round(100.0 * totals["cs4"] / quantity, 2) if quantity else 0.0,
+    )
 
 
 def years_until_severe(
@@ -259,4 +260,81 @@ def condition_index_outlook(
         index_at_horizon=round(index_at_horizon, 2),
         decay_points_per_year=round(decay_per_year, 3),
         years_until_floor=crossing_year,
+    )
+
+
+def treatment_effect(
+    *,
+    cs1: float,
+    cs2: float,
+    cs3: float,
+    cs4: float,
+    annual_rate: float,
+    treatment_year: int,
+    treated_share: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Condition at the horizon with and without one treatment.
+
+    A preservation treatment does not stop deterioration; it
+    resets the treated share of cs2 and cs3 quantity back to
+    cs1 in the year it is applied, and the Markov drift then
+    resumes from the improved state. Comparing the horizon
+    index against the untreated path prices the treatment in
+    condition points bought, and dividing by the treated
+    share states the return per unit of work, which is how
+    a programme manager chooses between treating more
+    elements lightly and fewer elements thoroughly. Timing
+    matters in the arithmetic itself: treating early resets
+    quantity that would have drifted anyway, treating late
+    leaves less horizon for the benefit to compound, and
+    the same treatment at different years is genuinely a
+    different purchase. The severe share is reported beside
+    the index because a treatment that lifts the index by
+    polishing cs2 while cs4 keeps growing has improved the
+    average and ignored the liability.
+    """
+    opening = [
+        require_finite_range(value, name, 0.0, 1_000_000.0)
+        for value, name in ((cs1, "cs1"), (cs2, "cs2"), (cs3, "cs3"), (cs4, "cs4"))
+    ]
+    total_quantity = sum(opening)
+    if total_quantity <= 0:
+        raise ValidationError("condition quantities must total more than zero")
+    drift_rate = require_finite_range(annual_rate, "annual_rate", 0.0, 0.5)
+    treat_at = require_count(treatment_year, "treatment_year", max_count=100, min_count=0)
+    share_treated = require_finite_range(treated_share, "treated_share", 0.0, 1.0)
+    horizon = require_count(horizon_years, "horizon_years", max_count=100, min_count=0)
+    untreated = opening
+    for _year in range(horizon):
+        untreated = _step(untreated, drift_rate)
+    treated = opening
+    for year in range(1, horizon + 1):
+        treated = _step(treated, drift_rate)
+        if year == treat_at:
+            reset = share_treated * (treated[1] + treated[2])
+            treated = [
+                treated[0] + reset,
+                treated[1] * (1.0 - share_treated),
+                treated[2] * (1.0 - share_treated),
+                treated[3],
+            ]
+    index_untreated = _condition_index(untreated, total_quantity)
+    index_treated = _condition_index(treated, total_quantity)
+    points_bought = index_treated - index_untreated
+    if treat_at > horizon:
+        verdict = "treatment_after_horizon_no_effect"
+    elif points_bought <= 0.0:
+        verdict = "treatment_buys_no_condition"
+    elif points_bought >= 5.0:
+        verdict = "treatment_buys_substantial_condition"
+    else:
+        verdict = "treatment_buys_modest_condition"
+    return state_result(
+        verdict,
+        index_without_treatment=round(index_untreated, 2),
+        index_with_treatment=round(index_treated, 2),
+        condition_points_bought=round(points_bought, 2),
+        severe_share_without=round(untreated[3] / total_quantity, 4),
+        severe_share_with=round(treated[3] / total_quantity, 4),
     )
