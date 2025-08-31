@@ -18,7 +18,13 @@ from typing import Any
 from spanmark import reports
 from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_count, require_finite_range, state_result
+from spanmark.validation import (
+    parse_date,
+    require_count,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Overdue inspections, the rating in force, and the latest traffic
 # count are correlated subqueries over indexed bridge_id columns; the
@@ -105,7 +111,12 @@ def risk_bands(store: Store, *, as_of: str) -> dict[str, Any]:
     bands = {"high": 0, "medium": 0, "low": 0}
     for row in ranked:
         bands[str(row["band"])] += 1
-    return {"as_of": as_of, "bridges": len(ranked), **bands}
+    return state_result(
+        "high_band_bridges_present" if bands["high"] else "no_high_band_bridges",
+        as_of=as_of,
+        bridges=len(ranked),
+        **bands,
+    )
 
 
 # Exposure weight per risk band: a square metre of high-band
@@ -205,4 +216,58 @@ def band_crossing_outlook(
         score_at_horizon=round(final_score, 2),
         years_until_high_band=crossing_year,
         drift_only_crossing_year=drift_only_year,
+    )
+
+
+def tail_risk_share(
+    *,
+    worst_decile_score_sum: float,
+    total_score_sum: float,
+    worst_bridge_score: float,
+    bridges_in_worst_decile: int,
+    bridges_total: int,
+) -> dict[str, Any]:
+    """How much of the network's risk the worst tenth carries.
+
+    A mean risk score describes a network that does not
+    exist: nobody drives over the average bridge, and
+    failures come from the tail, not the middle. Summing
+    the worst decile against the whole stock states whether
+    the risk is a short list that a targeted programme can
+    retire or a broad condition that only a network-wide
+    budget touches. The single worst bridge is reported
+    beside the decile because a tail dominated by one
+    structure is a different problem from a tail of ten
+    merely bad ones — the first wants a project, the second
+    wants a programme, and confusing them wastes the
+    mobilisation either way. Where the decile carries most
+    of the score, the honest headline is the list itself,
+    not the network average that dilutes it into comfort.
+    """
+    decile_sum = require_finite_range(worst_decile_score_sum, "worst_decile_score_sum", 0.0, 1e9)
+    total_sum = require_positive(total_score_sum, "total_score_sum", max_value=1e9)
+    worst = require_finite_range(worst_bridge_score, "worst_bridge_score", 0.0, 200.0)
+    decile_count = require_count(
+        bridges_in_worst_decile, "bridges_in_worst_decile", max_count=100_000
+    )
+    stock = require_count(bridges_total, "bridges_total", max_count=100_000)
+    tail_share = decile_sum / total_sum
+    worst_share_of_tail = worst / decile_sum if decile_sum else 0.0
+    decile_mean = decile_sum / decile_count if decile_count else 0.0
+    stock_mean = total_sum / stock if stock else 0.0
+    if tail_share >= 0.5:
+        verdict = "risk_concentrated_in_worst_decile"
+    elif worst_share_of_tail >= 0.5:
+        verdict = "single_bridge_dominates_the_tail"
+    elif tail_share >= 0.3:
+        verdict = "tail_carries_material_share"
+    else:
+        verdict = "risk_spread_across_stock"
+    return state_result(
+        verdict,
+        tail_share_of_score=round(tail_share, 4),
+        worst_share_of_tail=round(worst_share_of_tail, 4),
+        worst_decile_mean_score=round(decile_mean, 2),
+        stock_mean_score=round(stock_mean, 2),
+        tail_to_stock_mean_ratio=round(decile_mean / stock_mean, 3) if stock_mean else None,
     )

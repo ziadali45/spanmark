@@ -52,7 +52,14 @@ def test_bridge_risk_components(store: Store) -> None:
     assert result["risk_score"] == 23.0
     assert result["band"] == "low"
     bands = risk.risk_bands(store, as_of="2026-01-01")
-    assert bands == {"as_of": "2026-01-01", "bridges": 1, "high": 0, "medium": 0, "low": 1}
+    assert bands == {
+        "as_of": "2026-01-01",
+        "bridges": 1,
+        "high": 0,
+        "medium": 0,
+        "low": 1,
+        "state": "no_high_band_bridges",
+    }
 
 
 def test_exposure_concentration_spread() -> None:
@@ -177,3 +184,20 @@ def test_depreciation_gap_condition_behind_books() -> None:
     assert result["gap_cents"] == -30_000_000
     assert result["implied_age_years"] == 60.0
     assert result["state"] == "condition_well_behind_the_books"
+
+
+def test_tail_risk_share_concentrated() -> None:
+    # Worst ten of a hundred bridges carry 600 of 1000
+    # total score: sixty percent in the tail, mean 60
+    # against a stock mean of 10.
+    result = risk.tail_risk_share(
+        worst_decile_score_sum=600.0,
+        total_score_sum=1000.0,
+        worst_bridge_score=90.0,
+        bridges_in_worst_decile=10,
+        bridges_total=100,
+    )
+    assert result["tail_share_of_score"] == 0.6
+    assert result["worst_decile_mean_score"] == 60.0
+    assert result["tail_to_stock_mean_ratio"] == 6.0
+    assert result["state"] == "risk_concentrated_in_worst_decile"
