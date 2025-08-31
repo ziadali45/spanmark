@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Tie load beyond this share of capacity leaves no room
 # for the vibrator surge that spikes local pressure.
@@ -70,9 +75,9 @@ def formwork_assessment(
         (deflection > limit, "face_deflection_excessive"),
         (load / capacity > TIE_SHARE_LIMIT, "tie_load_high"),
     )
-    return {
-        "fluid_depth_m": round(fluid_depth, 4),
-        "pressure_kpa": pressure,
-        "tie_load_kn": load,
-        "state": state,
-    }
+    return state_result(
+        state,
+        fluid_depth_m=round(fluid_depth, 4),
+        pressure_kpa=pressure,
+        tie_load_kn=load,
+    )

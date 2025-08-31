@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Substrate pull-off strength below this, failure runs
@@ -87,12 +88,12 @@ def frp_assessment(
         (anchorage < bond_length, "anchorage_length_low"),
         (pull_off < PULL_OFF_LIMIT_MPA, "substrate_pull_off_low"),
     )
-    return {
-        "debonding_strain": debond,
-        "effective_bond_length_mm": bond_length,
-        "fibre_force_kn": round(force_kn, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        debonding_strain=debond,
+        effective_bond_length_mm=bond_length,
+        fibre_force_kn=round(force_kn, 3),
+    )
 
 
 def fire_assessment(
