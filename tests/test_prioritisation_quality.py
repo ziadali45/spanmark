@@ -223,3 +223,20 @@ def test_completeness_score_penalises_critical_gaps() -> None:
     assert result["completeness_score"] == 0.8
     assert result["critical_incomplete_records"] == 50
     assert result["state"] == "register_gaps_distort_planning"
+
+
+def test_score_composition_severity_dominated() -> None:
+    # Severity 100 of a 125 total is eighty percent of the
+    # ranking; the defect sits 25 points above the cutoff.
+    result = prioritisation.score_composition(
+        severity_points=100,
+        age_points=5,
+        criticality_points=20,
+        status_points=0,
+        cutoff_score=100,
+    )
+    assert result["total_score"] == 125
+    assert result["dominant_driver"] == "severity"
+    assert result["dominant_share"] == 0.8
+    assert result["margin_to_cutoff"] == 25
+    assert result["state"] == "score_dominated_by_severity"

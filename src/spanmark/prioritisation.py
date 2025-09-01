@@ -131,18 +131,20 @@ def budget_selection(store: Store, *, as_of: str, budget_cents: int) -> dict[str
         )
     spend, total, chosen = frontier[-1]
     chosen_ids = set(chosen)
-    return {
-        "budget_cents": budget,
-        "spend_cents": spend,
-        "unspent_cents": budget - spend,
-        "total_score": total,
-        "selected_defect_ids": sorted(chosen_ids),
-        "selected": [row for row in priced if int(row["id"]) in chosen_ids],
-        "unpriced_defects": len(ranked) - len(priced),
-        "severe_left_unfunded": sum(
-            1 for row in priced if int(row["severity"]) == 1 and int(row["id"]) not in chosen_ids
-        ),
-    }
+    severe_left = sum(
+        1 for row in priced if int(row["severity"]) == 1 and int(row["id"]) not in chosen_ids
+    )
+    return state_result(
+        "severe_defects_left_unfunded" if severe_left else "budget_clears_severe_defects",
+        budget_cents=budget,
+        spend_cents=spend,
+        unspent_cents=budget - spend,
+        total_score=total,
+        selected_defect_ids=sorted(chosen_ids),
+        selected=[row for row in priced if int(row["id"]) in chosen_ids],
+        unpriced_defects=len(ranked) - len(priced),
+        severe_left_unfunded=severe_left,
+    )
 
 
 def bundle_saving(
@@ -260,4 +262,62 @@ def ranked_work(store: Store, *, as_of: str) -> list[dict[str, Any]]:
                  days_late DESC, w.planned_start, w.id
         """,
         (day, day),
+    )
+
+
+def score_composition(
+    *,
+    severity_points: int,
+    age_points: int,
+    criticality_points: int,
+    status_points: int,
+    cutoff_score: int,
+) -> dict[str, Any]:
+    """What a defect's ranking is actually made of.
+
+    Two defects can share a score for opposite reasons: one
+    severe and new, one minor and ancient on a closed
+    bridge. The ranking treats them as equals, but the
+    response should not — the first wants an engineer, the
+    second wants a decision about the closure. Decomposing
+    the score into shares names the dominant driver, and
+    measuring the distance to the funding cutoff states how
+    much of that driver would have to change before the
+    defect moves lists. A score dominated by age is a
+    statement about the owner's backlog discipline; a score
+    dominated by severity is a statement about the bridge.
+    Reporting both in one verdict keeps the ranking honest
+    about which conversation it is asking for.
+    """
+    parts = {
+        "severity": require_count(severity_points, "severity_points", max_count=1_000, min_count=0),
+        "age": require_count(age_points, "age_points", max_count=1_000, min_count=0),
+        "criticality": require_count(
+            criticality_points, "criticality_points", max_count=1_000, min_count=0
+        ),
+        "status": require_count(status_points, "status_points", max_count=1_000, min_count=-100),
+    }
+    cutoff = require_count(cutoff_score, "cutoff_score", max_count=10_000, min_count=0)
+    total_score = sum(parts.values())
+    dominant_driver = max(parts, key=lambda name: parts[name])
+    dominant_share = parts[dominant_driver] / total_score if total_score else 0.0
+    margin_to_cutoff = total_score - cutoff
+    if total_score <= 0:
+        verdict = "score_has_no_positive_driver"
+    elif dominant_share >= 0.6:
+        verdict = f"score_dominated_by_{dominant_driver}"
+    elif margin_to_cutoff >= 0:
+        verdict = "above_cutoff_mixed_drivers"
+    else:
+        verdict = "below_cutoff_mixed_drivers"
+    return state_result(
+        verdict,
+        total_score=total_score,
+        dominant_driver=dominant_driver,
+        dominant_share=round(dominant_share, 4),
+        margin_to_cutoff=margin_to_cutoff,
+        shares={
+            name: round(points / total_score, 4) if total_score else 0.0
+            for name, points in parts.items()
+        },
     )
