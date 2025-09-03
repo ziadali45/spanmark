@@ -17,6 +17,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Force below this share of design means losses have
@@ -52,12 +53,12 @@ def liftoff_assessment(
         (deviation > 0.1, "elongation_deviation_high"),
         (seating > 6.0, "wedge_seating_excessive"),
     )
-    return {
-        "force_share": round(measured / design, 4),
-        "expected_elongation_mm": expected,
-        "elongation_deviation": round(deviation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        force_share=round(measured / design, 4),
+        expected_elongation_mm=expected,
+        elongation_deviation=round(deviation, 4),
+    )
 
 
 def restress_assessment(

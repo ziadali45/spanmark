@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_deck_length_m,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Sliding friction above this on PTFE pads means the pads
@@ -88,12 +89,12 @@ def launching_assessment(
         (friction_coefficient > FRICTION_LIMIT, "sliding_friction_high"),
         (pressure > BEARING_PRESSURE_LIMIT_MPA, "temporary_bearing_pressure_high"),
     )
-    return {
-        "launch_force_kn": push,
-        "nose_root_moment_knm": moment,
-        "bearing_pressure_mpa": round(pressure, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        launch_force_kn=push,
+        nose_root_moment_knm=moment,
+        bearing_pressure_mpa=round(pressure, 3),
+    )
 
 
 def lateral_guide_assessment(

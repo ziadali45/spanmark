@@ -109,16 +109,16 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         ok_state="moving",
     )
     result.update(
-        {
-            "state": state,
-            "measured_on": row["measured_on"],
-            "gap_mm": float(row["gap_mm"]),
-            "temperature_c": float(row["temperature_c"]),
-            "reference_gap_mm": reference,
-            "closure_margin_mm": reference,
-            "opening_margin_mm": round(capacity - reference, 2),
-            "reading_age_days": age_days,
-        }
+        state_result(
+            state,
+            measured_on=row["measured_on"],
+            gap_mm=float(row["gap_mm"]),
+            temperature_c=float(row["temperature_c"]),
+            reference_gap_mm=reference,
+            closure_margin_mm=reference,
+            opening_margin_mm=round(capacity - reference, 2),
+            reading_age_days=age_days,
+        )
     )
     return result
 
