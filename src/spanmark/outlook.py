@@ -49,17 +49,20 @@ def budget_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
     committed_cents = _row_int(committed, "committed_cents")
     backlog_cents = _row_int(backlog, "backlog_cents")
     remaining = allocated - committed_cents
-    return {
-        "fiscal_year": fiscal_year,
-        "allocated_cents": allocated,
-        "committed_cents": committed_cents,
-        "spent_cents": _row_int(committed, "spent_cents"),
-        "remaining_cents": remaining,
-        "backlog_cents": backlog_cents,
-        "open_defects": _row_int(backlog, "open_defects"),
-        "backlog_covered": remaining >= backlog_cents,
-        "budgets": budgets,
-    }
+    return state_result(
+        "backlog_covered_by_remaining_budget"
+        if remaining >= backlog_cents
+        else "backlog_exceeds_remaining_budget",
+        fiscal_year=fiscal_year,
+        allocated_cents=allocated,
+        committed_cents=committed_cents,
+        spent_cents=_row_int(committed, "spent_cents"),
+        remaining_cents=remaining,
+        backlog_cents=backlog_cents,
+        open_defects=_row_int(backlog, "open_defects"),
+        backlog_covered=remaining >= backlog_cents,
+        budgets=budgets,
+    )
 
 
 def investment_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
@@ -228,4 +231,54 @@ def funding_ramp(
         cumulative_available_cents=round(cumulative_available),
         peak_backlog_cents=round(max(peak_backlog, 0.0)),
         backlog_after_horizon_cents=round(max(backlog, 0.0)),
+    )
+
+
+def commitment_profile(
+    *,
+    annual_budget_cents: int,
+    committed_next_year_cents: int,
+    committed_year_after_cents: int,
+    committed_later_cents: int,
+    backlog_cents: int,
+) -> dict[str, Any]:
+    """How much of future budgets is already spoken for.
+
+    A budget looks generous until the commitments carried
+    into it are counted: multi-year contracts, deferred
+    renewals, and work approved but not yet done all arrive
+    before the year does. Profiling the committed share of
+    the next two years and everything beyond states how
+    much genuine choice the owner still has, and comparing
+    the uncommitted remainder against the backlog says
+    whether that choice is large enough to matter. Where
+    later commitments already exceed a full year's budget,
+    the programme is borrowing from successors who have not
+    agreed to lend, and the profile names that plainly
+    instead of letting each year discover it separately.
+    """
+    budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
+    next_year = require_cents(committed_next_year_cents, "committed_next_year_cents")
+    year_after = require_cents(committed_year_after_cents, "committed_year_after_cents")
+    later = require_cents(committed_later_cents, "committed_later_cents")
+    backlog = require_cents(backlog_cents, "backlog_cents")
+    total_committed = next_year + year_after + later
+    free_next_year = budget - next_year
+    backlog_coverage = free_next_year / backlog if backlog else None
+    if next_year > budget:
+        verdict = "next_year_overcommitted"
+    elif later > budget:
+        verdict = "later_years_borrowed_against"
+    elif backlog and free_next_year < backlog:
+        verdict = "free_budget_cannot_cover_backlog"
+    else:
+        verdict = "commitments_leave_real_choice"
+    return state_result(
+        verdict,
+        total_committed_cents=total_committed,
+        committed_years_of_budget=round(total_committed / budget, 3),
+        next_year_committed_share=round(next_year / budget, 4),
+        year_after_committed_share=round(year_after / budget, 4),
+        free_next_year_cents=free_next_year,
+        backlog_coverage_share=round(backlog_coverage, 4) if backlog_coverage else None,
     )

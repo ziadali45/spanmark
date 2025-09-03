@@ -114,3 +114,19 @@ def test_funding_ramp_never_catches_growing_backlog() -> None:
     assert result["cleared_in_years"] is None
     assert result["state"] == "ramp_never_catches_backlog"
     assert result["backlog_after_horizon_cents"] > 1_000_000
+
+
+def test_commitment_profile_free_budget() -> None:
+    # Half of next year's 100M budget is committed, leaving
+    # 50M free against a 25M backlog: coverage exactly two.
+    result = outlook.commitment_profile(
+        annual_budget_cents=100_000_000,
+        committed_next_year_cents=50_000_000,
+        committed_year_after_cents=25_000_000,
+        committed_later_cents=25_000_000,
+        backlog_cents=25_000_000,
+    )
+    assert result["total_committed_cents"] == 100_000_000
+    assert result["committed_years_of_budget"] == 1.0
+    assert result["backlog_coverage_share"] == 2.0
+    assert result["state"] == "commitments_leave_real_choice"
