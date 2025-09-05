@@ -22,6 +22,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
 )
 
 LAMP_TYPES = ("led", "sodium", "metal_halide", "fluorescent")
@@ -155,16 +156,16 @@ def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[st
         (average < required, "under_lit"),
         (uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
     )
-    return {
-        "readings": summary["readings"],
-        "required_lux": required,
-        "average_lux": summary["mean"],
-        "minimum_lux": summary["minimum"],
-        "maximum_lux": summary["maximum"],
-        "uniformity": round(uniformity, 4),
-        "dark_points": dark,
-        "state": state,
-    }
+    return state_result(
+        state,
+        readings=summary["readings"],
+        required_lux=required,
+        average_lux=summary["mean"],
+        minimum_lux=summary["minimum"],
+        maximum_lux=summary["maximum"],
+        uniformity=round(uniformity, 4),
+        dark_points=dark,
+    )
 
 
 def annual_energy_kwh(
