@@ -108,6 +108,7 @@ def bridge_cost_history(store: Store, bridge_id: int) -> dict[str, Any]:
     if totals is not None:
         result.update({key: (value if value is not None else 0) for key, value in totals.items()})
     result["by_year"] = by_year
+    result["state"] = "cost_history_recorded" if by_year else "no_completed_work_recorded"
     return result
 
 
@@ -152,4 +153,63 @@ def contractor_scorecard(
         raw_score=round(raw, 2),
         score=round(score, 2),
         shrink_share=round(shrink, 4),
+    )
+
+
+def capacity_headroom(
+    *,
+    crews_available: int,
+    crew_days_committed: float,
+    crew_days_in_period: float,
+    emergency_reserve_share: float,
+    programme_crew_days: float,
+) -> dict[str, Any]:
+    """Whether the contractor base can absorb the programme.
+
+    Awarding work faster than crews exist to do it does not
+    accelerate anything; it queues, and queued work ages
+    into next year's backlog at this year's prices. The
+    headroom calculation reserves a share of capacity for
+    emergencies first, because a programme planned to one
+    hundred percent of crew-days has already decided that
+    the first storm or strike will be paid for by slipping
+    planned work. What remains after commitments and the
+    reserve is the honest capacity a new programme can
+    claim, and expressing the shortfall in crews rather
+    than days states the recruitment or procurement problem
+    in the unit that solves it.
+    """
+    crews = require_count(crews_available, "crews_available", max_count=100_000)
+    committed_days = require_finite_range(
+        crew_days_committed, "crew_days_committed", 0.0, 10_000_000.0
+    )
+    period_days = require_finite_range(crew_days_in_period, "crew_days_in_period", 1.0, 366.0)
+    reserve_share = require_finite_range(
+        emergency_reserve_share, "emergency_reserve_share", 0.0, 1.0
+    )
+    programme_days = require_finite_range(
+        programme_crew_days, "programme_crew_days", 0.0, 10_000_000.0
+    )
+    gross_capacity = crews * period_days
+    reserve_days = gross_capacity * reserve_share
+    usable_capacity = gross_capacity - reserve_days
+    headroom_days = usable_capacity - committed_days
+    shortfall_days = programme_days - headroom_days
+    utilisation = committed_days / usable_capacity if usable_capacity else 0.0
+    if shortfall_days > 0.0:
+        verdict = "programme_exceeds_crew_capacity"
+    elif utilisation >= 0.9:
+        verdict = "capacity_committed_to_the_reserve"
+    elif headroom_days >= programme_days * 2.0:
+        verdict = "ample_capacity_headroom"
+    else:
+        verdict = "programme_fits_with_headroom"
+    return state_result(
+        verdict,
+        gross_capacity_crew_days=round(gross_capacity, 1),
+        reserve_crew_days=round(reserve_days, 1),
+        headroom_crew_days=round(headroom_days, 1),
+        shortfall_crew_days=round(max(shortfall_days, 0.0), 1),
+        additional_crews_needed=round(max(shortfall_days, 0.0) / period_days, 2),
+        committed_utilisation_share=round(utilisation, 4),
     )
