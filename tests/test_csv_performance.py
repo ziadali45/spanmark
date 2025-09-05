@@ -131,3 +131,20 @@ def test_contractor_scorecard_shrinks_small_samples() -> None:
     assert thin["raw_score"] == 100.0
     assert thin["score"] == 68.75
     assert thin["state"] == "insufficient_history_to_rank"
+
+
+def test_capacity_headroom_shortfall_in_crews() -> None:
+    # Ten crews over 100 days, ten percent reserved: usable
+    # 900, committed 800, headroom 100 against a 300-day
+    # programme, so two more crews are needed.
+    result = performance.capacity_headroom(
+        crews_available=10,
+        crew_days_committed=800.0,
+        crew_days_in_period=100.0,
+        emergency_reserve_share=0.1,
+        programme_crew_days=300.0,
+    )
+    assert result["headroom_crew_days"] == 100.0
+    assert result["shortfall_crew_days"] == 200.0
+    assert result["additional_crews_needed"] == 2.0
+    assert result["state"] == "programme_exceeds_crew_capacity"
