@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Collection area of a structure is taken as the footprint plus
@@ -123,9 +124,9 @@ def lightning_assessment(
         (poor_earth, "earthing_marginal"),
         (strikes >= 1.0, "frequent_strikes_well_earthed"),
     )
-    return {
-        "collection_area_m2": collection_area_m2(length_m, width_m, height_m),
-        "expected_strikes_per_year": strikes,
-        "earth_resistance_ohm": resistance,
-        "state": state,
-    }
+    return state_result(
+        state,
+        collection_area_m2=collection_area_m2(length_m, width_m, height_m),
+        expected_strikes_per_year=strikes,
+        earth_resistance_ohm=resistance,
+    )
