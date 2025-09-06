@@ -489,6 +489,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("score-composition", prioritisation.score_composition),
     ("commitment-profile", outlook.commitment_profile),
     ("capacity-headroom", performance.capacity_headroom),
+    ("programme-smoothness", planning.programme_smoothness),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

@@ -151,3 +151,18 @@ def test_spend_projection_overspend() -> None:
     )
     assert result["projected_year_end_cents"] == 1_800_000
     assert result["state"] == "overspend_projected_at_current_pace"
+
+
+def test_programme_smoothness_spike_over_budget() -> None:
+    # A 500M peak in a 1000M ten-year programme is five
+    # times the mean year and 200M over the annual budget.
+    result = planning.programme_smoothness(
+        peak_year_cents=500_000_000,
+        total_programme_cents=1_000_000_000,
+        programme_years=10,
+        annual_budget_cents=300_000_000,
+    )
+    assert result["mean_year_cents"] == 100_000_000
+    assert result["spike_ratio"] == 5.0
+    assert result["excess_over_budget_cents"] == 200_000_000
+    assert result["state"] == "peak_year_exceeds_annual_budget"
