@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_span_m,
+    state_result,
     utilisation_state,
 )
 
@@ -108,15 +109,15 @@ def crossing_assessment(
         ok_state="permit",
         alert=UTILISATION_ALERT,
     )
-    return {
-        "axle_group_load_kn": group,
-        "dynamic_allowance": dynamic,
-        "girder_share": share,
-        "girder_demand_kn": round(demand, 2),
-        "girder_capacity_kn": capacity,
-        "utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        axle_group_load_kn=group,
+        dynamic_allowance=dynamic,
+        girder_share=share,
+        girder_demand_kn=round(demand, 2),
+        girder_capacity_kn=capacity,
+        utilisation=round(utilisation, 4),
+    )
 
 
 def permit_conditions(

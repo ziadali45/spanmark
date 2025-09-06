@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_modulus_gpa,
     require_positive,
+    state_result,
 )
 
 # Settlement at working load beyond this share of pile
@@ -97,13 +98,13 @@ def pile_test_assessment(
         (creep > CREEP_RATE_LIMIT_MM, "creep_rate_high"),
         (residual > 0.5 * at_test, "residual_settlement_high"),
     )
-    return {
-        "proof_ratio": round(test / working, 3),
-        "creep_rate_mm_per_cycle": creep,
-        "elastic_shortening_mm": shortening,
-        "soil_movement_mm": round(at_test - shortening, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        proof_ratio=round(test / working, 3),
+        creep_rate_mm_per_cycle=creep,
+        elastic_shortening_mm=shortening,
+        soil_movement_mm=round(at_test - shortening, 4),
+    )
 
 
 def integrity_assessment(
