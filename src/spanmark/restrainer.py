@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Cable strain beyond this share of ultimate leaves no
 # room for the aftershock that follows the main shock.
@@ -57,8 +62,8 @@ def restrainer_assessment(
         (anchor < cable, "anchor_weaker_than_cable"),
         (strain / ultimate > STRAIN_SHARE_LIMIT, "strain_share_high"),
     )
-    return {
-        "cable_strain": strain,
-        "strain_share": round(strain / ultimate, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        cable_strain=strain,
+        strain_share=round(strain / ultimate, 4),
+    )

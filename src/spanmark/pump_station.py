@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Motor starts beyond this per hour cook windings and
 # contactors years before the pump wears out.
@@ -65,8 +70,8 @@ def pump_station_assessment(
         (storage < outage, "outage_storage_insufficient"),
         (starts > STARTS_LIMIT_PER_HOUR, "starts_per_hour_high"),
     )
-    return {
-        "cycle_time_minutes": cycle,
-        "starts_per_hour": starts,
-        "state": state,
-    }
+    return state_result(
+        state,
+        cycle_time_minutes=cycle,
+        starts_per_hour=starts,
+    )
