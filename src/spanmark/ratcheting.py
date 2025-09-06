@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Ratcheted pressure beyond this multiple of at-rest
@@ -59,8 +60,8 @@ def ratcheting_assessment(
         (effective / at_rest_kpa > PRESSURE_FACTOR_LIMIT, "pressure_ratcheted_high"),
         (displacement > 50.0 and relief < 0.3, "relief_provision_low"),
     )
-    return {
-        "ratcheted_pressure_kpa": pressure,
-        "effective_pressure_kpa": round(effective, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        ratcheted_pressure_kpa=pressure,
+        effective_pressure_kpa=round(effective, 4),
+    )

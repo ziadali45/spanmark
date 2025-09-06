@@ -17,6 +17,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Layer thinner than this many stone diameters leaves
@@ -77,12 +78,12 @@ def riprap_assessment(
         (placed / filter_stone > FILTER_RATIO_LIMIT, "filter_incompatible"),
         (apron < 2.0 * scour, "apron_too_narrow"),
     )
-    return {
-        "required_stone_mm": required,
-        "layer_diameters": round(layer / placed, 3),
-        "filter_ratio": round(placed / filter_stone, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        required_stone_mm=required,
+        layer_diameters=round(layer / placed, 3),
+        filter_ratio=round(placed / filter_stone, 3),
+    )
 
 
 def grouted_assessment(
