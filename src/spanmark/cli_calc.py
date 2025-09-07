@@ -131,6 +131,7 @@ from spanmark import (
     planning,
     plinth,
     ponding,
+    portfolio,
     pounding,
     prestress,
     prioritisation,
@@ -492,6 +493,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("capacity-headroom", performance.capacity_headroom),
     ("programme-smoothness", planning.programme_smoothness),
     ("inspector-capacity", programme.inspector_capacity),
+    ("age-profile", portfolio.age_profile),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

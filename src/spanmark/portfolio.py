@@ -6,7 +6,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import parse_date, require_finite_range, state_result
 
 
 def by_owner(store: Store) -> list[dict[str, Any]]:
@@ -158,15 +158,17 @@ def replacement_wave(store: Store, *, as_of: str, horizon_years: int = 30) -> di
             _wave_add(decades.setdefault(ends // 10 * 10, _wave_bucket()), row)
     wave = [{"decade": decade, **_wave_rounded(decades[decade])} for decade in sorted(decades)]
     peak = max(wave, key=lambda item: item["deck_area_m2"], default=None)
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        "planning_life_years": PLANNING_LIFE_YEARS,
-        "already_past_planning_life": _wave_rounded(overdue),
-        "beyond_horizon": beyond,
-        "peak_decade": peak["decade"] if peak else None,
-        "wave": wave,
-    }
+    overdue_rounded = _wave_rounded(overdue)
+    return state_result(
+        "bridges_past_planning_life" if overdue_rounded["bridges"] else "wave_within_horizon",
+        as_of=as_of,
+        horizon_years=horizon_years,
+        planning_life_years=PLANNING_LIFE_YEARS,
+        already_past_planning_life=overdue_rounded,
+        beyond_horizon=beyond,
+        peak_decade=peak["decade"] if peak else None,
+        wave=wave,
+    )
 
 
 def deck_area_by_status(store: Store) -> list[dict[str, Any]]:
@@ -187,4 +189,58 @@ def deck_area_by_status(store: Store) -> list[dict[str, Any]]:
         GROUP BY status
         ORDER BY deck_area_m2 DESC, status
         """
+    )
+
+
+def age_profile(
+    *,
+    mean_age_years: float,
+    median_age_years: float,
+    share_over_sixty_years: float,
+    share_under_twenty_years: float,
+    planning_life_years: float,
+) -> dict[str, Any]:
+    """The shape of a stock's age, not just its average.
+
+    A mean age of forty can describe a stock built steadily
+    over eighty years or two booms, one ancient and one
+    new, with nothing between. The median beside the mean
+    separates those histories: where the mean runs well
+    ahead of the median, a long tail of old bridges is
+    pulling the average, and renewal demand will arrive as
+    that tail reaches planning life together. The shares
+    over sixty and under twenty state the two ends
+    directly, because a stock with few young bridges has
+    stopped renewing itself whatever its average claims,
+    and the remaining-life share of the mean bridge says
+    how much of the planning horizon the typical structure
+    has already spent.
+    """
+    mean_age = require_finite_range(mean_age_years, "mean_age_years", 0.0, 300.0)
+    median_age = require_finite_range(median_age_years, "median_age_years", 0.0, 300.0)
+    old_share = require_finite_range(share_over_sixty_years, "share_over_sixty_years", 0.0, 1.0)
+    young_share = require_finite_range(
+        share_under_twenty_years, "share_under_twenty_years", 0.0, 1.0
+    )
+    planning_life = require_finite_range(planning_life_years, "planning_life_years", 10.0, 300.0)
+    skew_years = mean_age - median_age
+    life_spent_share = mean_age / planning_life
+    if old_share >= 0.4:
+        verdict = "stock_dominated_by_old_cohort"
+    elif skew_years >= 10.0:
+        verdict = "old_tail_pulls_the_average"
+    elif young_share < 0.05:
+        verdict = "renewal_has_stalled"
+    elif life_spent_share >= 0.6:
+        verdict = "mean_bridge_past_mid_life"
+    else:
+        verdict = "age_profile_balanced"
+    return state_result(
+        verdict,
+        mean_age_years=mean_age,
+        median_age_years=median_age,
+        skew_years=round(skew_years, 2),
+        share_over_sixty_years=old_share,
+        share_under_twenty_years=young_share,
+        mean_life_spent_share=round(life_spent_share, 4),
     )
