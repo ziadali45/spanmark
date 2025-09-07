@@ -216,3 +216,21 @@ def test_treatment_effect_resets_mid_states() -> None:
     assert result["index_with_treatment"] == 100.0
     assert result["condition_points_bought"] == 19.5
     assert result["state"] == "treatment_buys_substantial_condition"
+
+
+def test_inspector_capacity_counts_report_days() -> None:
+    # Two inspectors, ten weeks, two field inspections a
+    # week each carrying 1.5 report days: capacity is 25
+    # inspections against 40 due.
+    result = programme.inspector_capacity(
+        bridges_due=40,
+        inspectors_available=2,
+        inspections_per_inspector_week=2.0,
+        weeks_available=10.0,
+        report_days_per_inspection=1.5,
+        working_days_per_week=5.0,
+    )
+    assert result["capacity_inspections"] == 25.0
+    assert result["shortfall_inspections"] == 15.0
+    assert result["inspector_weeks_needed"] == 32.0
+    assert result["state"] == "due_list_exceeds_inspector_capacity"
