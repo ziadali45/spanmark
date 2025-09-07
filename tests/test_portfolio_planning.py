@@ -166,3 +166,18 @@ def test_programme_smoothness_spike_over_budget() -> None:
     assert result["spike_ratio"] == 5.0
     assert result["excess_over_budget_cents"] == 200_000_000
     assert result["state"] == "peak_year_exceeds_annual_budget"
+
+
+def test_age_profile_old_tail() -> None:
+    # Mean 55 against median 40: a fifteen-year skew, with
+    # a third of the stock over sixty.
+    result = portfolio.age_profile(
+        mean_age_years=55.0,
+        median_age_years=40.0,
+        share_over_sixty_years=0.33,
+        share_under_twenty_years=0.1,
+        planning_life_years=100.0,
+    )
+    assert result["skew_years"] == 15.0
+    assert result["mean_life_spent_share"] == 0.55
+    assert result["state"] == "old_tail_pulls_the_average"
