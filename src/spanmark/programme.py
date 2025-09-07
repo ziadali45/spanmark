@@ -17,8 +17,11 @@ from spanmark.validation import (
     parse_date,
     require_actor,
     require_choice,
+    require_count,
+    require_finite_range,
     require_text,
     require_window,
+    state_result,
 )
 
 _DUE_SQL = """
@@ -80,9 +83,68 @@ def schedule_programme(
                 )
             )
             bridge_codes.append(str(row["bridge_code"]))
-    return {
-        "kind": kind,
-        "scheduled": len(created),
-        "bridge_codes": sorted(bridge_codes),
-        "inspection_ids": [int(row["id"]) for row in created],
-    }
+    return state_result(
+        "programme_scheduled" if created else "nothing_due_to_schedule",
+        kind=kind,
+        scheduled=len(created),
+        bridge_codes=sorted(bridge_codes),
+        inspection_ids=[int(row["id"]) for row in created],
+    )
+
+
+def inspector_capacity(
+    *,
+    bridges_due: int,
+    inspectors_available: int,
+    inspections_per_inspector_week: float,
+    weeks_available: float,
+    report_days_per_inspection: float,
+    working_days_per_week: float,
+) -> dict[str, Any]:
+    """Whether the due list fits the inspector team that exists.
+
+    Inspection programmes are usually written as if
+    inspectors were elastic. The fieldwork is only part of
+    the load: every inspection carries report days that
+    compete with the next bridge, so capacity stated in
+    inspections per week must be discounted by the writing
+    each one generates. Comparing the due list with that
+    honest capacity states the shortfall in inspector-weeks,
+    the unit a manager can actually buy, borrow, or defer
+    against. Where the list fits only by consuming every
+    week, the programme has no slack for the findings that
+    demand re-inspection, and the verdict says so before
+    the season discovers it.
+    """
+    due = require_count(bridges_due, "bridges_due", max_count=100_000, min_count=0)
+    inspectors = require_count(inspectors_available, "inspectors_available", max_count=10_000)
+    weekly_rate = require_finite_range(
+        inspections_per_inspector_week, "inspections_per_inspector_week", 0.1, 50.0
+    )
+    weeks = require_finite_range(weeks_available, "weeks_available", 0.0, 104.0)
+    report_days = require_finite_range(
+        report_days_per_inspection, "report_days_per_inspection", 0.0, 30.0
+    )
+    working_days = require_finite_range(working_days_per_week, "working_days_per_week", 1.0, 7.0)
+    field_days_each = working_days / weekly_rate
+    cycle_days_each = field_days_each + report_days
+    capacity_each_week = working_days / cycle_days_each
+    total_capacity = inspectors * weeks * capacity_each_week
+    shortfall = due - total_capacity
+    utilisation = due / total_capacity if total_capacity else 0.0
+    if shortfall > 0.0:
+        verdict = "due_list_exceeds_inspector_capacity"
+    elif utilisation >= 0.9:
+        verdict = "programme_consumes_all_capacity"
+    elif utilisation >= 0.6:
+        verdict = "programme_fits_with_slack"
+    else:
+        verdict = "capacity_well_ahead_of_due_list"
+    return state_result(
+        verdict,
+        capacity_inspections=round(total_capacity, 1),
+        shortfall_inspections=round(max(shortfall, 0.0), 1),
+        inspector_weeks_needed=round(due / capacity_each_week, 2),
+        inspector_weeks_available=round(inspectors * weeks, 2),
+        utilisation_share=round(utilisation, 4),
+    )
