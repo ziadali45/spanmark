@@ -17,9 +17,11 @@ from spanmark.validation import (
     optional_choice,
     parse_date,
     require_choice,
+    require_finite_range,
     require_int_range,
     require_text,
     require_window,
+    state_result,
 )
 
 INSPECTION_KINDS = ("routine", "in_depth", "fracture_critical", "underwater", "damage")
@@ -151,4 +153,60 @@ def overdue_inspections(store: Store, *, as_of: str) -> list[dict[str, Any]]:
         ORDER BY days_overdue DESC, i.id
         """,
         (day, day),
+    )
+
+
+def interval_extension_risk(
+    *,
+    current_interval_months: int,
+    proposed_interval_months: int,
+    defect_arrival_per_year: float,
+    detection_share: float,
+    consequence_cents: int,
+) -> dict[str, Any]:
+    """Expected undetected-defect exposure from a longer interval.
+
+    Extending an inspection interval saves visits with
+    certainty and buys risk in expectation: defects arrive
+    through the gap, and the longer the gap the longer each
+    one sits undetected. The average undetected age is half
+    the interval, so exposure grows with the square of the
+    interval once arrivals are counted — doubling the gap
+    quadruples the defect-years at risk, which is the fact
+    interval debates usually miss. Detection share discounts
+    what an inspection would have caught anyway, and pricing
+    the added exposure beside the visits saved states the
+    trade in one currency instead of letting the saving
+    arrive as money and the risk arrive as adjectives.
+    """
+    current = require_int_range(current_interval_months, "current_interval_months", 1, 240)
+    proposed = require_int_range(proposed_interval_months, "proposed_interval_months", 1, 240)
+    arrivals = require_finite_range(
+        defect_arrival_per_year, "defect_arrival_per_year", 0.0, 1_000.0
+    )
+    detection = require_finite_range(detection_share, "detection_share", 0.0, 1.0)
+    consequence = require_finite_range(float(consequence_cents), "consequence_cents", 0.0, 1e12)
+
+    def exposure_defect_years(interval_months: int) -> float:
+        years = interval_months / 12.0
+        return arrivals * years * years / 2.0 * detection
+
+    added_exposure = exposure_defect_years(proposed) - exposure_defect_years(current)
+    visits_saved_per_decade = 120.0 / current - 120.0 / proposed
+    expected_added_cost = added_exposure * consequence
+    if proposed <= current:
+        verdict = "interval_not_extended"
+    elif added_exposure >= 1.0:
+        verdict = "extension_adds_material_exposure"
+    elif added_exposure > 0.0:
+        verdict = "extension_adds_modest_exposure"
+    else:
+        verdict = "extension_adds_no_exposure"
+    return state_result(
+        verdict,
+        exposure_now_defect_years=round(exposure_defect_years(current), 4),
+        exposure_proposed_defect_years=round(exposure_defect_years(proposed), 4),
+        added_exposure_defect_years=round(added_exposure, 4),
+        visits_saved_per_decade=round(visits_saved_per_decade, 2),
+        expected_added_cost_cents=round(expected_added_cost),
     )

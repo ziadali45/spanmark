@@ -104,6 +104,7 @@ from spanmark import (
     ice_jam,
     icing,
     inlet,
+    inspections,
     integral,
     isolation,
     jacking,
@@ -496,6 +497,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("inspector-capacity", programme.inspector_capacity),
     ("age-profile", portfolio.age_profile),
     ("virement", budgets.virement_assessment),
+    ("interval-risk", inspections.interval_extension_risk),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
