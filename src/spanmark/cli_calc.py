@@ -33,6 +33,7 @@ from spanmark import (
     berthing,
     biofouling,
     birds,
+    budgets,
     buffeting,
     camber,
     cantilever,
@@ -494,6 +495,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("programme-smoothness", planning.programme_smoothness),
     ("inspector-capacity", programme.inspector_capacity),
     ("age-profile", portfolio.age_profile),
+    ("virement", budgets.virement_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
