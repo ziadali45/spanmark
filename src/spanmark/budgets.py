@@ -11,7 +11,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import require_cents, require_choice, require_int_range
+from spanmark.validation import (
+    require_cents,
+    require_choice,
+    require_finite_range,
+    require_int_range,
+    state_result,
+)
 
 BUDGET_CATEGORIES = (
     "routine_maintenance",
@@ -54,12 +60,17 @@ def create_budget(
         return store.create_unique("budgets", values, actor, "budget", category, conflict)
 
 
+def _remaining(row: dict[str, Any]) -> int:
+    """Allocated minus committed and spent for one utilisation row."""
+    return int(row["allocated_cents"]) - int(row["committed_cents"]) - int(row["spent_cents"])
+
+
 def budget_utilisation(store: Store, *, fiscal_year: int | None = None) -> list[dict[str, Any]]:
     rows = store.fetch_all(_UTILISATION_SQL, (fiscal_year, fiscal_year, None, None))
     for row in rows:
         allocated = int(row["allocated_cents"])
         used = int(row["committed_cents"]) + int(row["spent_cents"])
-        row["remaining_cents"] = allocated - used
+        row["remaining_cents"] = _remaining(row)
         row["utilisation_pct"] = round(100.0 * used / allocated, 2) if allocated else 0.0
     return rows
 
@@ -70,5 +81,57 @@ def remaining_cents(store: Store, budget_id: int) -> int:
     if not rows:
         store.require_row("budgets", budget_id)
         return 0
-    row = rows[0]
-    return int(row["allocated_cents"]) - int(row["committed_cents"]) - int(row["spent_cents"])
+    return _remaining(rows[0])
+
+
+def virement_assessment(
+    *,
+    donor_allocated_cents: int,
+    donor_committed_cents: int,
+    donor_spent_cents: int,
+    transfer_cents: int,
+    donor_floor_share: float,
+    recipient_shortfall_cents: int,
+) -> dict[str, Any]:
+    """Whether moving budget between categories is safe.
+
+    Virement rescues a category that is overspending from
+    one that is not, but the donor's apparent headroom is
+    often committed work that has not yet billed. Only the
+    uncommitted remainder can move, and a floor share of
+    the donor allocation stays behind for the emergencies
+    the category exists to absorb. The transfer is judged
+    against the recipient shortfall too: moving more than
+    the shortfall merely relocates the idle money, and
+    moving a token share of it solves neither category's
+    problem while consuming the approval that a real
+    transfer would have needed anyway.
+    """
+    allocated = require_cents(donor_allocated_cents, "donor_allocated_cents", allow_zero=False)
+    committed = require_cents(donor_committed_cents, "donor_committed_cents")
+    spent = require_cents(donor_spent_cents, "donor_spent_cents")
+    transfer = require_cents(transfer_cents, "transfer_cents", allow_zero=False)
+    floor_share = require_finite_range(donor_floor_share, "donor_floor_share", 0.0, 1.0)
+    shortfall = require_cents(recipient_shortfall_cents, "recipient_shortfall_cents")
+    donor_remaining = allocated - committed - spent
+    floor_cents = round(allocated * floor_share)
+    movable = max(0, donor_remaining - floor_cents)
+    coverage = transfer / shortfall if shortfall else None
+    if transfer > donor_remaining:
+        verdict = "transfer_exceeds_donor_headroom"
+    elif transfer > movable:
+        verdict = "transfer_breaches_donor_floor"
+    elif coverage is not None and coverage < 0.5:
+        verdict = "transfer_too_small_to_rescue_recipient"
+    elif coverage is not None and coverage > 1.5:
+        verdict = "transfer_exceeds_recipient_need"
+    else:
+        verdict = "virement_sound"
+    return state_result(
+        verdict,
+        donor_remaining_cents=donor_remaining,
+        donor_floor_cents=floor_cents,
+        movable_cents=movable,
+        transfer_cents=transfer,
+        recipient_coverage_share=round(coverage, 4) if coverage is not None else None,
+    )

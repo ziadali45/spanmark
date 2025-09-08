@@ -81,3 +81,20 @@ def test_approval_fits_remaining_budget_exactly(store: Store) -> None:
     utilisation = budgets.budget_utilisation(store, fiscal_year=2026)
     assert utilisation[0]["committed_cents"] == 60_000
     assert utilisation[0]["remaining_cents"] == 40_000
+
+
+def test_virement_sound_within_floor() -> None:
+    # Donor has 40M remaining, floor keeps 10M, so 30M is
+    # movable; a 20M transfer covers the 20M shortfall.
+    result = budgets.virement_assessment(
+        donor_allocated_cents=100_000_000,
+        donor_committed_cents=40_000_000,
+        donor_spent_cents=20_000_000,
+        transfer_cents=20_000_000,
+        donor_floor_share=0.1,
+        recipient_shortfall_cents=20_000_000,
+    )
+    assert result["donor_remaining_cents"] == 40_000_000
+    assert result["movable_cents"] == 30_000_000
+    assert result["recipient_coverage_share"] == 1.0
+    assert result["state"] == "virement_sound"
