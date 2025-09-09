@@ -15,7 +15,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import first_failure_state
+from spanmark.validation import first_failure_state, state_result
 
 DEVICE_TYPES = (
     "viscous_damper",
@@ -81,19 +81,19 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         row,
         "device_id",
         "device_type",
-        {
-            "location": row["location"],
-            "design_displacement_mm": design,
-            "force_capacity_kn": capacity,
-            "gap_mm": float(row["gap_mm"]),
-            "latest_displacement_mm": displacement,
-            "latest_force_kn": force,
-            "utilisation": round(utilisation, 3) if utilisation is not None else None,
-            "remaining_travel_mm": (
+        state_result(
+            state,
+            location=row["location"],
+            design_displacement_mm=design,
+            force_capacity_kn=capacity,
+            gap_mm=float(row["gap_mm"]),
+            latest_displacement_mm=displacement,
+            latest_force_kn=force,
+            utilisation=round(utilisation, 3) if utilisation is not None else None,
+            remaining_travel_mm=(
                 round(design - abs(displacement), 1) if displacement is not None else None
             ),
-            "state": state,
-        },
+        ),
     )
 
 

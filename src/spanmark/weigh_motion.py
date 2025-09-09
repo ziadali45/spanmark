@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Gross weight error beyond this share fails enforcement
 # screening use, whatever the capture rate.
@@ -52,9 +57,9 @@ def weigh_motion_assessment(
         (capture < 0.95, "capture_rate_low"),
         (speed > limit, "speed_beyond_calibration"),
     )
-    return {
-        "error_share": error,
-        "drift_share": drift,
-        "capture_share": capture,
-        "state": state,
-    }
+    return state_result(
+        state,
+        error_share=error,
+        drift_share=drift,
+        capture_share=capture,
+    )
