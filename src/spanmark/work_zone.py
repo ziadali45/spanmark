@@ -17,6 +17,7 @@ from spanmark.validation import (
     kmh_to_m_s,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Advance warning signs closer than this at highway speed
@@ -78,8 +79,8 @@ def work_zone_assessment(
         (queue > warning, "queue_beyond_warning"),
         (spacing < SIGN_SPACING_MIN_M, "signs_too_close"),
     )
-    return {
-        "taper_length_m": taper,
-        "stopping_distance_m": stopping,
-        "state": state,
-    }
+    return state_result(
+        state,
+        taper_length_m=taper,
+        stopping_distance_m=stopping,
+    )
