@@ -103,3 +103,17 @@ def test_audit_trail_records_mutations(store: Store) -> None:
     assert rows[0]["entity_id"] == bridge["id"]
     with pytest.raises(ValidationError):
         reports.audit_trail(store, limit=0)
+
+
+def test_health_decomposition_defect_dominated() -> None:
+    # Deductions 5 + 24 + 4 = 33, health 67, and defects
+    # carry 24/33 of the drag.
+    result = reports.health_decomposition(
+        deterioration_cost=5.0,
+        defect_cost=24.0,
+        condition_cost=4.0,
+    )
+    assert result["health_index"] == 67.0
+    assert result["dominant_signal"] == "defects"
+    assert result["dominant_share"] == 0.7273
+    assert result["state"] == "health_dragged_by_defects"

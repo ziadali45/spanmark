@@ -146,6 +146,7 @@ from spanmark import (
     rating_factor,
     reliability,
     renewal,
+    reports,
     resilience,
     response,
     restrainer,
@@ -500,6 +501,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("virement", budgets.virement_assessment),
     ("interval-risk", inspections.interval_extension_risk),
     ("recurrence-risk", defects.recurrence_risk),
+    ("health-decomposition", reports.health_decomposition),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

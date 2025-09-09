@@ -15,7 +15,7 @@ from typing import Any
 
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_count
+from spanmark.validation import parse_date, require_count, require_finite_range, state_result
 
 
 def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -59,6 +59,9 @@ def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
                 {key: (value if value is not None else 0) for key, value in part.items()}
             )
     summary["as_of"] = day
+    summary["state"] = (
+        "closed_bridges_present" if summary.get("closed_count") else "no_closed_bridges"
+    )
     return summary
 
 
@@ -183,4 +186,57 @@ def audit_trail(
     return store.fetch_all(
         "SELECT * FROM audit_log WHERE (? IS NULL OR entity = ?) ORDER BY id DESC LIMIT ?",
         (entity, entity, limit),
+    )
+
+
+def health_decomposition(
+    *,
+    deterioration_cost: float,
+    defect_cost: float,
+    condition_cost: float,
+) -> dict[str, Any]:
+    """Which signal is dragging a bridge's health index down.
+
+    The index blends element deterioration, open severe
+    defects, and the latest inspection condition into one
+    number, and one number cannot say what to do next.
+    Decomposing the deduction into shares separates the
+    bridge that is wearing out evenly from the bridge with
+    two severe defects and sound elements: the first wants
+    a renewal programme, the second wants two repairs, and
+    treating either as the other wastes the budget the
+    index was meant to direct. Where no signal deducts
+    anything, the decomposition says the index is at its
+    ceiling and further spending buys no measured health.
+    """
+    deterioration = require_finite_range(deterioration_cost, "deterioration_cost", 0.0, 100.0)
+    defects = require_finite_range(defect_cost, "defect_cost", 0.0, 100.0)
+    condition = require_finite_range(condition_cost, "condition_cost", 0.0, 100.0)
+    parts = {
+        "deterioration": deterioration,
+        "defects": defects,
+        "condition": condition,
+    }
+    total_deduction = sum(parts.values())
+    health_index = max(0.0, 100.0 - total_deduction)
+    dominant = max(parts, key=lambda name: parts[name])
+    dominant_share = parts[dominant] / total_deduction if total_deduction else 0.0
+    if total_deduction == 0.0:
+        verdict = "health_at_ceiling_no_deductions"
+    elif dominant_share >= 0.6:
+        verdict = f"health_dragged_by_{dominant}"
+    elif health_index < 50.0:
+        verdict = "health_low_from_mixed_signals"
+    else:
+        verdict = "health_deductions_mixed"
+    return state_result(
+        verdict,
+        health_index=round(health_index, 2),
+        total_deduction=round(total_deduction, 2),
+        dominant_signal=dominant,
+        dominant_share=round(dominant_share, 4),
+        shares={
+            name: round(points / total_deduction, 4) if total_deduction else 0.0
+            for name, points in parts.items()
+        },
     )
