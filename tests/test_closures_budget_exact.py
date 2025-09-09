@@ -98,3 +98,19 @@ def test_virement_sound_within_floor() -> None:
     assert result["movable_cents"] == 30_000_000
     assert result["recipient_coverage_share"] == 1.0
     assert result["state"] == "virement_sound"
+
+
+def test_closure_burden_equivalent_days() -> None:
+    # 30 full + 40 partial + 80 lane days weight to
+    # 30 + 20 + 20 = 70 equivalent days of a 365-day year.
+    result = closures.closure_burden(
+        full_closure_days=30.0,
+        partial_closure_days=40.0,
+        lane_closure_days=80.0,
+        period_days=365.0,
+        vehicles_per_day=10_000.0,
+    )
+    assert result["equivalent_full_closure_days"] == 70.0
+    assert result["burden_share_of_period"] == 0.1918
+    assert result["vehicle_days_displaced"] == 700_000
+    assert result["state"] == "closure_burden_material"

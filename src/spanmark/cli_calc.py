@@ -41,6 +41,7 @@ from spanmark import (
     carbonation,
     chloride,
     climate,
+    closures,
     cofferdam,
     collision,
     column,
@@ -502,6 +503,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("interval-risk", inspections.interval_extension_risk),
     ("recurrence-risk", defects.recurrence_risk),
     ("health-decomposition", reports.health_decomposition),
+    ("closure-burden", closures.closure_burden),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
