@@ -193,3 +193,19 @@ def test_interval_extension_risk_quadratic() -> None:
     assert result["added_exposure_defect_years"] == 6.0
     assert result["visits_saved_per_decade"] == 2.5
     assert result["state"] == "extension_adds_material_exposure"
+
+
+def test_recurrence_risk_untouched_cause() -> None:
+    # Four occurrences in ten years, cause untouched: the
+    # next decade expects four more at 5M cents each.
+    result = defects.recurrence_risk(
+        previous_occurrences=4,
+        years_since_first=10.0,
+        root_cause_addressed_share=0.0,
+        repair_cost_cents=5_000_000,
+        horizon_years=10.0,
+    )
+    assert result["historical_rate_per_year"] == 0.4
+    assert result["expected_returns_in_horizon"] == 4.0
+    assert result["expected_recurrence_cost_cents"] == 20_000_000
+    assert result["state"] == "recurrence_cycle_will_continue"
