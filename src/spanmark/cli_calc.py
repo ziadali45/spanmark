@@ -56,6 +56,7 @@ from spanmark import (
     culvert,
     curing,
     debris,
+    defects,
     deflection,
     dehumidification,
     deicing,
@@ -498,6 +499,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("age-profile", portfolio.age_profile),
     ("virement", budgets.virement_assessment),
     ("interval-risk", inspections.interval_extension_risk),
+    ("recurrence-risk", defects.recurrence_risk),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
