@@ -17,8 +17,10 @@ from spanmark.validation import (
     optional_choice,
     parse_date,
     require_choice,
+    require_finite_range,
     require_text,
     require_window,
+    state_result,
 )
 
 CLOSURE_KINDS = ("full", "partial", "lane")
@@ -111,4 +113,51 @@ def list_closures(
         ORDER BY c.starts_on, c.id
         """,
         (bridge_id, bridge_id, status, status, day, day, day),
+    )
+
+
+def closure_burden(
+    *,
+    full_closure_days: float,
+    partial_closure_days: float,
+    lane_closure_days: float,
+    period_days: float,
+    vehicles_per_day: float,
+) -> dict[str, Any]:
+    """How much of a period a bridge spent restricted.
+
+    Counting closures flatters a bridge with many short
+    lane closures over one with a single long full closure,
+    and counting days alone treats a lane closure at night
+    like a full closure at peak. Weighting each kind by
+    the capacity it removes — full closure all of it,
+    partial half, a lane a quarter — gives equivalent
+    full-closure days, and dividing by the period states
+    the share of the year the crossing was not really
+    there. Multiplied by daily traffic, the same figure is
+    the vehicle-days of demand the network had to place
+    somewhere else, which is the number neighbouring
+    bridges feel.
+    """
+    full_days = require_finite_range(full_closure_days, "full_closure_days", 0.0, 3_650.0)
+    partial_days = require_finite_range(partial_closure_days, "partial_closure_days", 0.0, 3_650.0)
+    lane_days = require_finite_range(lane_closure_days, "lane_closure_days", 0.0, 3_650.0)
+    period = require_finite_range(period_days, "period_days", 1.0, 3_650.0)
+    vehicles = require_finite_range(vehicles_per_day, "vehicles_per_day", 0.0, 1_000_000.0)
+    equivalent_days = full_days + 0.5 * partial_days + 0.25 * lane_days
+    burden_share = equivalent_days / period
+    if burden_share >= 0.25:
+        verdict = "bridge_restricted_quarter_of_period"
+    elif burden_share >= 0.1:
+        verdict = "closure_burden_material"
+    elif equivalent_days > 0.0:
+        verdict = "closure_burden_light"
+    else:
+        verdict = "no_closure_burden"
+    return state_result(
+        verdict,
+        equivalent_full_closure_days=round(equivalent_days, 2),
+        burden_share_of_period=round(burden_share, 4),
+        vehicle_days_displaced=round(equivalent_days * vehicles),
+        unrestricted_days=round(max(period - equivalent_days, 0.0), 2),
     )
