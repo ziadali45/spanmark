@@ -16,6 +16,7 @@ from spanmark.validation import (
     first_failure_state,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Tie force beyond this share of anchor capacity leaves
@@ -61,4 +62,4 @@ def crane_tie_assessment(
         (free > limit, "free_height_exceeded"),
         (force / capacity > TIE_SHARE_LIMIT, "tie_force_share_high"),
     )
-    return {"tie_force_kn": force, "state": state}
+    return state_result(state, tie_force_kn=force)

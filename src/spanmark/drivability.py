@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_pile_length_m,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Blow count beyond this per metre is practical refusal:
@@ -65,4 +66,4 @@ def drivability_assessment(
         (blows > REFUSAL_BLOWS_PER_M, "practical_refusal"),
         (driven < length, "pile_not_at_depth"),
     )
-    return {"blow_count_per_m": blows, "state": state}
+    return state_result(state, blow_count_per_m=blows)
