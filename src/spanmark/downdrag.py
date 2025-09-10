@@ -129,4 +129,4 @@ def slip_layer_assessment(
         (thickness < 1.0, "coating_too_thin"),
         (residual > 0.3, "residual_drag_high"),
     )
-    return {"effective_drag_kn": round(effective, 4), "state": state}
+    return state_result(state, effective_drag_kn=round(effective, 4))

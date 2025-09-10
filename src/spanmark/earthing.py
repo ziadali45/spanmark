@@ -107,4 +107,4 @@ def down_conductor_assessment(
         (separation < required, "separation_distance_insufficient"),
         (bend < 200.0, "bend_radius_too_tight"),
     )
-    return {"current_per_conductor_ka": round(per_conductor, 4), "state": state}
+    return state_result(state, current_per_conductor_ka=round(per_conductor, 4))
