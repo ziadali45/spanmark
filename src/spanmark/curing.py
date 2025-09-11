@@ -14,6 +14,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
+    state_result,
 )
 
 # Evaporation above this rate outruns bleed; cracking is likely.
@@ -88,9 +89,9 @@ def curing_assessment(
         verdict = "curing_still_owed"
     else:
         verdict = "curing_complete"
-    return {
-        "evaporation_rate_kg_m2_h": rate,
-        "compound_litres_one_coat": compound_litres(deck_area_m2=deck_area_m2, coats=1),
-        "curing_shortfall_days": shortfall,
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        evaporation_rate_kg_m2_h=rate,
+        compound_litres_one_coat=compound_litres(deck_area_m2=deck_area_m2, coats=1),
+        curing_shortfall_days=shortfall,
+    )
