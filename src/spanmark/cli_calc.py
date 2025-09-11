@@ -33,6 +33,7 @@ from spanmark import (
     berthing,
     biofouling,
     birds,
+    bridges,
     budgets,
     buffeting,
     camber,
@@ -506,6 +507,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("health-decomposition", reports.health_decomposition),
     ("closure-burden", closures.closure_burden),
     ("estimate-maturity", work_orders.estimate_maturity),
+    ("record-completeness", bridges.record_completeness),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
