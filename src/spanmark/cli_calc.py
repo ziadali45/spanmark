@@ -196,6 +196,7 @@ from spanmark import (
     wildlife,
     wind,
     wind_uplift,
+    work_orders,
     work_zone,
 )
 from spanmark.cli import (
@@ -504,6 +505,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("recurrence-risk", defects.recurrence_risk),
     ("health-decomposition", reports.health_decomposition),
     ("closure-burden", closures.closure_burden),
+    ("estimate-maturity", work_orders.estimate_maturity),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
