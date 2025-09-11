@@ -11,9 +11,11 @@ from spanmark.validation import (
     optional_choice,
     require_choice,
     require_code,
+    require_finite_range,
     require_int_range,
     require_positive,
     require_text,
+    state_result,
 )
 
 BRIDGE_STATUSES = ("open", "restricted", "closed", "retired")
@@ -120,3 +122,56 @@ def set_bridge_status(store: Store, *, actor: str, bridge_id: int, status: str) 
             if open_work is not None and int(open_work["n"]) > 0:
                 raise StateError("bridge has open work orders and cannot retire")
         return store.set_status("bridges", bridge_id, status, actor, "bridge", current)
+
+
+def record_completeness(
+    *,
+    elements_recorded_share: float,
+    spans_recorded_share: float,
+    inspections_recorded_share: float,
+    drawings_held_share: float,
+    load_rating_current: int,
+) -> dict[str, Any]:
+    """How much of a bridge the register actually knows.
+
+    Every downstream number — health, risk, value — is
+    computed from the record, and a bridge whose elements
+    were never enumerated scores the health of the
+    elements somebody happened to write down. Completeness
+    weights the parts by what they feed: elements and
+    spans carry condition and quantity, inspections carry
+    recency, drawings carry the ability to plan work
+    without a survey, and a current load rating is the
+    one field whose absence should stop a restriction
+    decision being made from the desk at all.
+    """
+    elements = require_finite_range(elements_recorded_share, "elements_recorded_share", 0.0, 1.0)
+    spans = require_finite_range(spans_recorded_share, "spans_recorded_share", 0.0, 1.0)
+    inspections = require_finite_range(
+        inspections_recorded_share, "inspections_recorded_share", 0.0, 1.0
+    )
+    drawings = require_finite_range(drawings_held_share, "drawings_held_share", 0.0, 1.0)
+    rating = require_int_range(load_rating_current, "load_rating_current", 0, 1)
+    score = 0.3 * elements + 0.2 * spans + 0.2 * inspections + 0.15 * drawings + 0.15 * rating
+    if rating == 0:
+        verdict = "no_current_load_rating_on_record"
+    elif score >= 0.9:
+        verdict = "record_complete_for_decisions"
+    elif score >= 0.7:
+        verdict = "record_usable_with_gaps_named"
+    else:
+        verdict = "record_too_thin_to_rely_on"
+    return state_result(
+        verdict,
+        completeness_score=round(score, 4),
+        weakest_part=min(
+            (
+                ("elements", elements),
+                ("spans", spans),
+                ("inspections", inspections),
+                ("drawings", drawings),
+                ("load_rating", float(rating)),
+            ),
+            key=lambda part: part[1],
+        )[0],
+    )
