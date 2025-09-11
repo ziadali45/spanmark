@@ -292,14 +292,15 @@ def closure_impact(store: Store, closure_id: int) -> dict[str, Any]:
     )
     days = int(row["days"]) if row is not None else 0
     vehicles = row["vehicles_per_day"] if row is not None else None
-    return {
-        "closure_id": closure_id,
-        "bridge_id": closure["bridge_id"],
-        "kind": closure["kind"],
-        "days": days,
-        "vehicles_per_day": vehicles,
-        "vehicle_days_affected": days * int(vehicles) if vehicles is not None else None,
-    }
+    return state_result(
+        "closure_impact_weighted" if vehicles is not None else "closure_without_traffic_count",
+        closure_id=closure_id,
+        bridge_id=closure["bridge_id"],
+        kind=closure["kind"],
+        days=days,
+        vehicles_per_day=vehicles,
+        vehicle_days_affected=days * int(vehicles) if vehicles is not None else None,
+    )
 
 
 def inspection_latency(store: Store) -> dict[str, Any]:
@@ -334,11 +335,15 @@ def inspection_latency(store: Store) -> dict[str, Any]:
             }
         )
     on_time = sum(1 for row in rows if int(row["late_days"]) <= 0)
-    return {
-        "completed": len(rows),
-        "on_time_share": _share(on_time, len(rows)),
-        "by_kind": kinds,
-    }
+    on_time_share = _share(on_time, len(rows))
+    return state_result(
+        "inspections_mostly_on_time"
+        if on_time_share is not None and on_time_share >= 0.8
+        else "inspection_latency_material",
+        completed=len(rows),
+        on_time_share=on_time_share,
+        by_kind=kinds,
+    )
 
 
 def defect_severity_mix(store: Store) -> dict[str, Any]:
@@ -374,12 +379,13 @@ def defect_severity_mix(store: Store) -> dict[str, Any]:
         for row in rows
     ]
     severe = sum(int(row["defects"]) for row in rows if int(row["severity"]) >= 4)
-    return {
-        "open_defects": total_defects,
-        "estimated_cents": total_cents,
-        "severe_share": _share(severe, total_defects),
-        "bands": bands,
-    }
+    return state_result(
+        "open_defects_present" if total_defects else "no_open_defects",
+        open_defects=total_defects,
+        estimated_cents=total_cents,
+        severe_share=_share(severe, total_defects),
+        bands=bands,
+    )
 
 
 def work_order_cycle_time(store: Store) -> dict[str, Any]:
@@ -420,7 +426,11 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
                 "finished_early": sum(1 for pair in pairs if pair[1] < pair[0]),
             }
         )
-    return {"completed": len(rows), "by_priority": priorities}
+    return state_result(
+        "cycle_time_measured" if rows else "no_completed_work_to_measure",
+        completed=len(rows),
+        by_priority=priorities,
+    )
 
 
 def detection_sample_size(
