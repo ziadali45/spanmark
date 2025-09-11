@@ -19,7 +19,9 @@ from spanmark.validation import (
     require_cents,
     require_choice,
     require_code,
+    require_finite_range,
     require_text,
+    state_result,
 )
 
 PRIORITIES = ("emergency", "high", "normal", "low")
@@ -210,4 +212,54 @@ def list_work_orders(
                  w.planned_start, w.id
         """,
         (bridge_id, bridge_id, status, status, priority, priority),
+    )
+
+
+def estimate_maturity(
+    *,
+    estimated_cents: int,
+    scope_defined_share: float,
+    quantities_measured_share: float,
+    rates_from_history_share: float,
+    contingency_share: float,
+) -> dict[str, Any]:
+    """Whether an estimate is mature enough to approve against.
+
+    An estimate is not a number but a claim about how much
+    is known: scope defined, quantities measured rather
+    than assumed, and rates drawn from the owner's own
+    completed work rather than a catalogue. Approving a
+    budget commitment against an immature estimate does
+    not make the money firmer, it makes the overrun a
+    surprise with a signature on it. The maturity score
+    weights the three evidences, and the contingency is
+    judged against what the immaturity implies: a thin
+    scope with a thin contingency is the combination that
+    produces the variance the analytics later report.
+    """
+    estimate = require_cents(estimated_cents, "estimated_cents", allow_zero=False)
+    scope = require_finite_range(scope_defined_share, "scope_defined_share", 0.0, 1.0)
+    quantities = require_finite_range(
+        quantities_measured_share, "quantities_measured_share", 0.0, 1.0
+    )
+    rates = require_finite_range(rates_from_history_share, "rates_from_history_share", 0.0, 1.0)
+    contingency = require_finite_range(contingency_share, "contingency_share", 0.0, 2.0)
+    maturity = 0.4 * scope + 0.35 * quantities + 0.25 * rates
+    implied_contingency = 0.5 * (1.0 - maturity)
+    contingency_gap = implied_contingency - contingency
+    if maturity >= 0.85:
+        verdict = "estimate_mature_for_approval"
+    elif contingency_gap > 0.1:
+        verdict = "contingency_thin_for_estimate_maturity"
+    elif maturity >= 0.6:
+        verdict = "estimate_approvable_with_contingency"
+    else:
+        verdict = "estimate_too_immature_to_approve"
+    return state_result(
+        verdict,
+        maturity_score=round(maturity, 4),
+        implied_contingency_share=round(implied_contingency, 4),
+        contingency_share=contingency,
+        contingency_gap_share=round(contingency_gap, 4),
+        approval_ceiling_cents=round(estimate * (1.0 + contingency)),
     )

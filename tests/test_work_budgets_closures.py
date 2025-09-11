@@ -228,3 +228,19 @@ def test_full_closure_requires_detour(store: Store) -> None:
     )
     assert lane["status"] == "planned"
     assert len(closures.list_closures(store, on_date="2026-04-01")) == 1
+
+
+def test_estimate_maturity_weighted_evidence() -> None:
+    # Scope and quantities fully known, rates not from
+    # history: maturity 0.75, implied contingency 12.5%.
+    result = work_orders.estimate_maturity(
+        estimated_cents=10_000_000,
+        scope_defined_share=1.0,
+        quantities_measured_share=1.0,
+        rates_from_history_share=0.0,
+        contingency_share=0.05,
+    )
+    assert result["maturity_score"] == 0.75
+    assert result["implied_contingency_share"] == 0.125
+    assert result["approval_ceiling_cents"] == 10_500_000
+    assert result["state"] == "estimate_approvable_with_contingency"
