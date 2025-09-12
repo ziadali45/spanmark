@@ -177,6 +177,7 @@ from spanmark import (
     spalling,
     spectrum,
     stay_vibration,
+    structure,
     stud_fatigue,
     sulfate,
     surfacing,
@@ -510,6 +511,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("estimate-maturity", work_orders.estimate_maturity),
     ("record-completeness", bridges.record_completeness),
     ("workload-concentration", contractors.workload_concentration),
+    ("condition-state-balance", structure.condition_state_balance),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
