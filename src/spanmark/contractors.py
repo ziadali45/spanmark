@@ -12,7 +12,16 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_active, require_code, require_text
+from spanmark.validation import (
+    parse_date,
+    require_active,
+    require_cents,
+    require_code,
+    require_finite_range,
+    require_int_range,
+    require_text,
+    state_result,
+)
 
 
 def create_contractor(
@@ -62,3 +71,50 @@ def require_assignable(store: Store, contractor_id: int, start: date) -> dict[st
             f"contractor {contractor['code']} insurance expired on {expiry.isoformat()}"
         )
     return contractor
+
+
+def workload_concentration(
+    *,
+    contractor_committed_cents: int,
+    network_committed_cents: int,
+    contractor_open_orders: int,
+    network_open_orders: int,
+    insurance_months_remaining: float,
+) -> dict[str, Any]:
+    """How much of the programme rides on one contractor.
+
+    Awarding work to the contractor who already holds most
+    of it is efficient until the week they fail, when the
+    network discovers its maintenance programme was a
+    single point of failure with a purchase order. The
+    committed-money share states the exposure, the order
+    share states the operational tangle of re-letting, and
+    insurance months remaining states whether the cover
+    even spans the work already awarded — a contractor
+    can be solvent, busy, and uninsured for the tail of
+    their own programme at the same time.
+    """
+    committed = require_cents(contractor_committed_cents, "contractor_committed_cents")
+    network = require_cents(network_committed_cents, "network_committed_cents", allow_zero=False)
+    orders = require_int_range(contractor_open_orders, "contractor_open_orders", 0, 100_000)
+    network_orders = require_int_range(network_open_orders, "network_open_orders", 1, 100_000)
+    insurance = require_finite_range(
+        insurance_months_remaining, "insurance_months_remaining", 0.0, 240.0
+    )
+    money_share = committed / network
+    order_share = orders / network_orders
+    if insurance < 3.0:
+        verdict = "insurance_expiring_under_committed_work"
+    elif money_share >= 0.5:
+        verdict = "half_the_programme_on_one_contractor"
+    elif money_share >= 0.3:
+        verdict = "contractor_concentration_material"
+    else:
+        verdict = "workload_spread_across_contractors"
+    return state_result(
+        verdict,
+        committed_share=round(money_share, 4),
+        open_order_share=round(order_share, 4),
+        committed_cents=committed,
+        insurance_months_remaining=insurance,
+    )

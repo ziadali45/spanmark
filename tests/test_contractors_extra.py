@@ -62,3 +62,16 @@ def test_defects_csv_export(store: Store) -> None:
     lines = text.strip().splitlines()
     assert lines[0].startswith("id,bridge_code,element_kind")
     assert "BR-001,deck,corrosion,2,open,2026-01-15,5000" in lines[1]
+
+
+def test_workload_concentration_half_the_programme() -> None:
+    result = contractors.workload_concentration(
+        contractor_committed_cents=60_000_000,
+        network_committed_cents=100_000_000,
+        contractor_open_orders=30,
+        network_open_orders=50,
+        insurance_months_remaining=12.0,
+    )
+    assert result["committed_share"] == 0.6
+    assert result["open_order_share"] == 0.6
+    assert result["state"] == "half_the_programme_on_one_contractor"
