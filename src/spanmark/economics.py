@@ -108,12 +108,13 @@ def replacement_value(store: Store, bridge_id: int) -> dict[str, Any]:
 
 def network_value(store: Store) -> dict[str, Any]:
     values = bridge_values(store, None)
-    return {
-        "bridges": len(values),
-        "replacement_cents": _sum_field(values, "replacement_cents"),
-        "depreciated_cents": _sum_field(values, "depreciated_cents"),
-        "annual_maintenance_cents": _sum_field(values, "annual_maintenance_cents"),
-    }
+    return state_result(
+        "network_valued" if values else "no_bridges_to_value",
+        bridges=len(values),
+        replacement_cents=_sum_field(values, "replacement_cents"),
+        depreciated_cents=_sum_field(values, "depreciated_cents"),
+        annual_maintenance_cents=_sum_field(values, "annual_maintenance_cents"),
+    )
 
 
 def lifecycle_cost(
