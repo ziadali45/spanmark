@@ -12,7 +12,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_positive, require_share, require_slab_thickness_mm
+from spanmark.validation import (
+    require_positive,
+    require_share,
+    require_slab_thickness_mm,
+    state_result,
+)
 
 # Step height at which ride quality and impact loading force
 # intervention rather than monitoring, millimetres.
@@ -83,9 +88,9 @@ def faulting_assessment(
         verdict = "diamond_grind_the_step"
     else:
         verdict = "monitor_fault_growth"
-    return {
-        "load_transfer_efficiency": efficiency,
-        "grind_depth_mm": grind,
-        "remaining_thickness_mm": round(thickness - grind, 2),
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        load_transfer_efficiency=efficiency,
+        grind_depth_mm=grind,
+        remaining_thickness_mm=round(thickness - grind, 2),
+    )

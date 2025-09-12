@@ -57,11 +57,12 @@ def movement_budget_mm(
     creep = require_finite_range(creep_microstrain, "creep_microstrain", 0.0, 1_500.0)
     thermal = thermal_movement_mm(deck_length_m=length, temperature_range_c=temperature_range_c)
     shortening = round(length * (shrinkage + creep) / 1000.0, 2)
-    return {
-        "thermal_movement_mm": thermal,
-        "shortening_mm": shortening,
-        "total_movement_mm": round(thermal + shortening, 2),
-    }
+    return state_result(
+        "movement_budget_stated",
+        thermal_movement_mm=thermal,
+        shortening_mm=shortening,
+        total_movement_mm=round(thermal + shortening, 2),
+    )
 
 
 def preset_gap_mm(
@@ -106,5 +107,6 @@ def joint_capacity_assessment(
         creep_microstrain=creep_microstrain,
     )
     total = float(budget["total_movement_mm"])
+    budget.pop("state")
     state = utilisation_state(total / capacity, over_state="joint_over_travelled")
     return state_result(state, **budget, joint_capacity_mm=capacity)

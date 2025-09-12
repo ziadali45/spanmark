@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_count, require_positive, require_share
+from spanmark.validation import require_count, require_positive, require_share, state_result
 
 # Bulk density of the porous carbonate crust, kg/m3; far below
 # solid calcite because the bloom is mostly air.
@@ -86,10 +86,10 @@ def efflorescence_assessment(
         verdict = "moisture_active_watch_face"
     else:
         verdict = "cosmetic_relic_leave_to_weather"
-    return {
-        "deposit_load_g_m2": load,
-        "salt_mass_kg": round(load * area / 1000.0, 3),
-        "days_to_visible": recurrence,
-        "wash_water_litres": wash_water_litres(face_area_m2=area, passes=2),
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        deposit_load_g_m2=load,
+        salt_mass_kg=round(load * area / 1000.0, 3),
+        days_to_visible=recurrence,
+        wash_water_litres=wash_water_litres(face_area_m2=area, passes=2),
+    )
