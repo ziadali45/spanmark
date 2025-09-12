@@ -49,6 +49,7 @@ from spanmark import (
     concrete,
     consolidation,
     containment,
+    contractors,
     corrosion,
     crack,
     crane_lift,
@@ -508,6 +509,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("closure-burden", closures.closure_burden),
     ("estimate-maturity", work_orders.estimate_maturity),
     ("record-completeness", bridges.record_completeness),
+    ("workload-concentration", contractors.workload_concentration),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
