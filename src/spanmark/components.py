@@ -41,6 +41,7 @@ from spanmark import (
     wim,
 )
 from spanmark.store import Store
+from spanmark.validation import state_result
 
 # States that need action before the next routine cycle, per register.
 _URGENT = {"closure_risk", "over_open", "offset_alert", "breakdown_alert", "overdue"}
@@ -209,12 +210,13 @@ def bridge_component_risk(store: Store, *, as_of: str) -> dict[str, Any]:
     )
     for entry in ranked:
         entry["registers_affected"] = sorted(entry["registers_affected"])
-    return {
-        "as_of": as_of,
-        "bridges_at_risk": len(ranked),
-        "total_risk_score": sum(int(entry["risk_score"]) for entry in ranked),
-        "bridges": ranked,
-    }
+    return state_result(
+        "bridges_carry_component_risk" if ranked else "no_component_risk",
+        as_of=as_of,
+        bridges_at_risk=len(ranked),
+        total_risk_score=sum(int(entry["risk_score"]) for entry in ranked),
+        bridges=ranked,
+    )
 
 
 def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
@@ -266,6 +268,7 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
         answer[answer_key] = programme[due_key]
     answer["total_cents"] = sum(int(programme["total_cents"]) for _n, _d, programme in programmes)
     answer["by_year"] = by_year
+    answer["state"] = "renewal_cashflow_due" if answer["total_cents"] else "no_renewal_due"
     return answer
 
 
@@ -308,14 +311,16 @@ def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     rows, _skipped = registers.fleet_verdicts(
         store, as_of, channel_readiness, skip_verdict="not_applicable"
     )
-    return {
-        "as_of": as_of,
-        "channels_checked": len(rows),
-        "ready": registers.verdict_codes(rows, "ready"),
-        "blocked": registers.verdict_codes(rows, "blocked"),
-        "unproven": registers.verdict_codes(rows, "unproven"),
-        "channels": rows,
-    }
+    blocked = registers.verdict_codes(rows, "blocked")
+    return state_result(
+        "channels_blocked" if blocked else "channels_ready_or_unproven",
+        as_of=as_of,
+        channels_checked=len(rows),
+        ready=registers.verdict_codes(rows, "ready"),
+        blocked=blocked,
+        unproven=registers.verdict_codes(rows, "unproven"),
+        channels=rows,
+    )
 
 
 def register_health_summary(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -337,13 +342,16 @@ def register_health_summary(store: Store, *, as_of: str) -> dict[str, Any]:
     total = sum(int(row["urgent"]) for row in counts)
     worst = counts[0] if counts and int(counts[0]["urgent"]) > 0 else None
     worst_share = round(int(worst["urgent"]) / total, 4) if worst and total else 0.0
-    return {
-        "as_of": as_of,
-        "registers_checked": len(counts),
-        "urgent_total": total,
-        "registers_with_urgent": sum(1 for row in counts if int(row["urgent"]) > 0),
-        "worst_register": worst["register"] if worst else None,
-        "worst_share": worst_share,
-        "concentrated": worst_share >= 0.5 and total > 0,
-        "registers": counts,
-    }
+    return state_result(
+        "urgent_concentrated_in_one_register"
+        if worst_share >= 0.5 and total > 0
+        else "urgent_spread_or_none",
+        as_of=as_of,
+        registers_checked=len(counts),
+        urgent_total=total,
+        registers_with_urgent=sum(1 for row in counts if int(row["urgent"]) > 0),
+        worst_register=worst["register"] if worst else None,
+        worst_share=worst_share,
+        concentrated=worst_share >= 0.5 and total > 0,
+        registers=counts,
+    )
