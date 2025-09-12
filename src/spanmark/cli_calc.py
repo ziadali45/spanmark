@@ -186,6 +186,7 @@ from spanmark import (
     termite,
     thermal,
     thermal_gradient,
+    traffic,
     trends,
     tsunami,
     uplift,
@@ -512,6 +513,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("record-completeness", bridges.record_completeness),
     ("workload-concentration", contractors.workload_concentration),
     ("condition-state-balance", structure.condition_state_balance),
+    ("count-reliability", traffic.count_reliability),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

@@ -12,6 +12,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    state_result,
 )
 
 COUNT_METHODS = ("automatic", "manual", "estimate")
@@ -177,3 +178,56 @@ def forecast_vehicles_per_day(
     horizon = require_finite_range(years, "years", 0.0, 100.0)
     forecast: int = round(float(current) * (1.0 + growth / 100.0) ** horizon)
     return forecast
+
+
+def count_reliability(
+    *,
+    count_age_years: float,
+    count_duration_days: float,
+    seasonal_factor_applied: int,
+    method_is_automatic: int,
+    annual_growth_pct: float,
+) -> dict[str, Any]:
+    """Whether a traffic count still describes the bridge.
+
+    Exposure arithmetic is only as honest as the count
+    underneath it. A week-long automatic count from last
+    year, seasonally adjusted, is a measurement; a
+    one-day manual count from a decade ago is a memory
+    with a number attached, and on a route growing three
+    percent a year it understates today's traffic by a
+    third before any other error is considered. The
+    reliability score weighs age against growth — an old
+    count on a stable route ages gracefully — duration
+    against the weekly cycle it must average over, and
+    method, because estimates entered to fill a field
+    have a way of being quoted later as counts. Where
+    the score is low, the honest output is a recount
+    instruction, not a wider confidence interval nobody
+    reads.
+    """
+    age = require_finite_range(count_age_years, "count_age_years", 0.0, 60.0)
+    duration = require_finite_range(count_duration_days, "count_duration_days", 0.0, 366.0)
+    seasonal = require_int_range(seasonal_factor_applied, "seasonal_factor_applied", 0, 1)
+    automatic = require_int_range(method_is_automatic, "method_is_automatic", 0, 1)
+    growth = require_finite_range(annual_growth_pct, "annual_growth_pct", -20.0, 20.0)
+    drift_share = abs((1.0 + growth / 100.0) ** age - 1.0)
+    age_score = max(0.0, 1.0 - drift_share)
+    duration_score = min(duration / 7.0, 1.0)
+    method_score = 1.0 if automatic else 0.5
+    seasonal_score = 1.0 if seasonal or duration >= 30.0 else 0.6
+    score = 0.4 * age_score + 0.25 * duration_score + 0.2 * method_score + 0.15 * seasonal_score
+    if score >= 0.85:
+        verdict = "count_reliable_for_exposure"
+    elif drift_share >= 0.25:
+        verdict = "count_stale_against_growth_recount"
+    elif score >= 0.6:
+        verdict = "count_usable_with_caution"
+    else:
+        verdict = "count_too_weak_recount"
+    return state_result(
+        verdict,
+        reliability_score=round(score, 4),
+        traffic_drift_share=round(drift_share, 4),
+        count_age_years=age,
+    )

@@ -248,3 +248,17 @@ def test_detection_sample_size_for_five_percent_prevalence() -> None:
     assert result["inspected_share"] == 0.1475
     assert result["achieved_confidence_share"] == 0.9515
     assert result["state"] == "sample_sized_for_prevalence"
+
+
+def test_count_reliability_stale_against_growth() -> None:
+    # Ten years at 3% growth drifts traffic by 34.39%;
+    # a one-day manual count cannot carry that.
+    result = traffic.count_reliability(
+        count_age_years=10.0,
+        count_duration_days=1.0,
+        seasonal_factor_applied=0,
+        method_is_automatic=0,
+        annual_growth_pct=3.0,
+    )
+    assert result["traffic_drift_share"] == 0.3439
+    assert result["state"] == "count_stale_against_growth_recount"
