@@ -147,6 +147,7 @@ from spanmark import (
     rain_wind,
     ratcheting,
     rating_factor,
+    ratings,
     reliability,
     renewal,
     reports,
@@ -514,6 +515,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("workload-concentration", contractors.workload_concentration),
     ("condition-state-balance", structure.condition_state_balance),
     ("count-reliability", traffic.count_reliability),
+    ("posting-consistency", ratings.posting_consistency),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
