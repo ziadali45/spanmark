@@ -132,6 +132,7 @@ from spanmark import (
     parapet,
     pedestrian,
     performance,
+    permits,
     pile_group,
     pile_test,
     planning,
@@ -516,6 +517,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("condition-state-balance", structure.condition_state_balance),
     ("count-reliability", traffic.count_reliability),
     ("posting-consistency", ratings.posting_consistency),
+    ("permit-burden", permits.permit_burden),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

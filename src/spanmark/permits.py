@@ -18,9 +18,12 @@ from spanmark.validation import (
     require_below,
     require_choice,
     require_code,
+    require_finite_range,
+    require_int_range,
     require_positive,
     require_text,
     require_window,
+    state_result,
 )
 
 PERMIT_STATUSES = ("issued", "used", "expired", "revoked")
@@ -109,4 +112,62 @@ def list_permits(
         ORDER BY p.valid_from, p.id
         """,
         (bridge_id, bridge_id, status, status),
+    )
+
+
+def permit_burden(
+    *,
+    permits_per_year: int,
+    mean_excess_tonnes: float,
+    operating_tonnes: float,
+    escort_required_share: float,
+    fee_income_cents: int,
+    inspection_cost_per_permit_cents: int,
+) -> dict[str, Any]:
+    """When permitted crossings stop being exceptions.
+
+    A permit regime exists for the load that could not
+    reasonably be split: the transformer, the vessel,
+    the one movement a year that justifies an escort and
+    a crawling speed over the deck. When permits arrive
+    weekly, the exception has become a freight route
+    that the rating was never asked about, and the fee
+    income — usually trivial against the fatigue life
+    being spent — is not compensation but a receipt.
+    The burden weighs frequency against the operating
+    rating headroom each crossing consumes, because fifty
+    crossings at ninety percent of operating rating spend
+    more life than five at the limit, whatever the count
+    of paper says. Escort share matters separately: a
+    crossing that needs the bridge emptied is also a
+    closure, and its cost lands on everyone else. Where
+    fees do not cover even the inspection each permit
+    should trigger, the regime is subsidising the heaviest
+    user of the asset out of the maintenance budget.
+    """
+    permits = require_int_range(permits_per_year, "permits_per_year", 0, 100_000)
+    excess = require_finite_range(mean_excess_tonnes, "mean_excess_tonnes", 0.0, 1_000.0)
+    operating = require_finite_range(operating_tonnes, "operating_tonnes", 1.0, 1_000.0)
+    escort = require_finite_range(escort_required_share, "escort_required_share", 0.0, 1.0)
+    fees = require_int_range(fee_income_cents, "fee_income_cents", 0, 10**12)
+    inspection = require_int_range(
+        inspection_cost_per_permit_cents, "inspection_cost_per_permit_cents", 0, 10**9
+    )
+    excess_tonne_crossings = permits * excess
+    headroom_share = excess / operating
+    fee_coverage = fees / (permits * inspection) if permits and inspection else None
+    if permits >= 52 and headroom_share >= 0.1:
+        verdict = "permit_route_not_exception_rerate"
+    elif fee_coverage is not None and fee_coverage < 1.0:
+        verdict = "permit_fees_below_inspection_cost"
+    elif permits >= 26:
+        verdict = "permit_frequency_material"
+    else:
+        verdict = "permits_remain_exceptions"
+    return state_result(
+        verdict,
+        excess_tonne_crossings=round(excess_tonne_crossings, 2),
+        mean_headroom_share=round(headroom_share, 4),
+        escorted_crossings=round(permits * escort, 2),
+        fee_coverage_share=round(fee_coverage, 4) if fee_coverage is not None else None,
     )
