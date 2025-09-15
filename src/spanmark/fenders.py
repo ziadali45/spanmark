@@ -189,11 +189,12 @@ def design_berthing_energy_kj(
         softness_factor=softness_factor,
     )
     factor = ABNORMAL_FACTOR[vessel_class]
-    return {
-        "normal_energy_kj": normal,
-        "abnormal_factor": factor,
-        "design_energy_kj": round(normal * factor, 2),
-    }
+    return state_result(
+        "design_energy_for_fender_selection",
+        normal_energy_kj=normal,
+        abnormal_factor=factor,
+        design_energy_kj=round(normal * factor, 2),
+    )
 
 
 def fenders_required(*, design_energy_kj: float, rated_energy_kj: float) -> int:
