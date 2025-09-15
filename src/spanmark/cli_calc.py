@@ -25,6 +25,7 @@ from spanmark import (
     apron,
     arch,
     ashfall,
+    audit_report,
     avalanche,
     bank_migration,
     barriers,
@@ -518,6 +519,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("count-reliability", traffic.count_reliability),
     ("posting-consistency", ratings.posting_consistency),
     ("permit-burden", permits.permit_burden),
+    ("audit-coverage", audit_report.audit_coverage),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
