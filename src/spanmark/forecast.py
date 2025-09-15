@@ -79,13 +79,14 @@ def element_forecast(store: Store, element_id: int, *, years: int) -> dict[str, 
     element = store.require_row("elements", element_id)
     projected = project_states(str(element["kind"]), *_row_state(element), years)
     quantity = float(element["quantity"])
-    return {
-        "element_id": element_id,
-        "kind": element["kind"],
-        "years": years,
+    return state_result(
+        "element_forecast_projected",
+        element_id=element_id,
+        kind=element["kind"],
+        years=years,
         **projected,
-        "cs4_pct": round(100.0 * projected["cs4"] / quantity, 2),
-    }
+        cs4_pct=round(100.0 * projected["cs4"] / quantity, 2),
+    )
 
 
 def bridge_forecast(store: Store, bridge_id: int, *, years: int) -> dict[str, Any]:
@@ -125,14 +126,20 @@ def years_until_severe(
     for years in range(0, 101):
         severe_pct = 100.0 * round(state[3], 4) / quantity
         if severe_pct >= threshold:
-            return {
-                "element_id": element_id,
-                "threshold_pct": threshold,
-                "years": years,
-                "cs4_pct": round(severe_pct, 2),
-            }
+            return state_result(
+                "severe_threshold_reached",
+                element_id=element_id,
+                threshold_pct=threshold,
+                years=years,
+                cs4_pct=round(severe_pct, 2),
+            )
         state = _step(state, rate)
-    return {"element_id": element_id, "threshold_pct": threshold, "years": None}
+    return state_result(
+        "severe_threshold_beyond_horizon",
+        element_id=element_id,
+        threshold_pct=threshold,
+        years=None,
+    )
 
 
 def intervention_window(
