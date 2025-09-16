@@ -50,3 +50,15 @@ def test_audit_coverage_shared_login() -> None:
     )
     assert result["actor_coverage_share"] == 1.0
     assert result["state"] == "audit_actor_is_a_shared_login"
+
+
+def test_demo_fidelity_pristine_demo_teaches_nothing() -> None:
+    result = demo.demo_fidelity(
+        bridges_seeded=3,
+        registers_seeded_share=0.4,
+        states_exercised_share=0.1,
+        years_of_history=1.0,
+        defects_open_share=0.0,
+    )
+    assert result["fidelity_score"] == 0.195
+    assert result["state"] == "demo_cannot_produce_a_red_verdict"

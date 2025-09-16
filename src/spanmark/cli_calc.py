@@ -65,6 +65,7 @@ from spanmark import (
     dehumidification,
     deicing,
     delamination,
+    demo,
     distribution,
     downdrag,
     drainage,
@@ -520,6 +521,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("posting-consistency", ratings.posting_consistency),
     ("permit-burden", permits.permit_burden),
     ("audit-coverage", audit_report.audit_coverage),
+    ("demo-fidelity", demo.demo_fidelity),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
