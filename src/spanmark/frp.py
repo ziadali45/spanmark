@@ -125,4 +125,4 @@ def fire_assessment(
         (rating < duration, "fire_protection_insufficient"),
         (uv > 0.5 and thickness < 5.0, "uv_protection_insufficient"),
     )
-    return {"temperature_margin_c": round(margin, 4), "state": state}
+    return state_result(state, temperature_margin_c=round(margin, 4))
