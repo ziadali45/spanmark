@@ -164,3 +164,16 @@ def test_permit_burden_weekly_crossings_are_a_route() -> None:
     assert result["excess_tonne_crossings"] == 360.0
     assert result["escorted_crossings"] == 30.0
     assert result["state"] == "permit_route_not_exception_rerate"
+
+
+def test_inspector_agreement_bias_without_severe() -> None:
+    result = findings.inspector_agreement(
+        paired_elements=200,
+        exact_agreements=120,
+        within_one_agreements=190,
+        mean_signed_difference=0.7,
+        severe_disagreements=0,
+    )
+    assert result["exact_agreement_share"] == 0.6
+    assert result["within_one_share"] == 0.95
+    assert result["state"] == "inspector_bias_calibrate"
