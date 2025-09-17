@@ -83,6 +83,7 @@ from spanmark import (
     expansive_clay,
     falsework,
     faulting,
+    findings,
     fish_passage,
     flexure,
     flutter,
@@ -522,6 +523,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("permit-burden", permits.permit_burden),
     ("audit-coverage", audit_report.audit_coverage),
     ("demo-fidelity", demo.demo_fidelity),
+    ("inspector-agreement", findings.inspector_agreement),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
