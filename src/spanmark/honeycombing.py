@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import require_finite_range, require_positive, state_result
 
 # Strength falls faster than void share because voids cluster
 # at aggregate interfaces; this factor prices that clustering.
@@ -84,12 +84,12 @@ def honeycombing_assessment(
         verdict = "pressure_grout_voids"
     else:
         verdict = "surface_seal_and_monitor"
-    return {
-        "retained_strength_share": retained,
-        "depth_share_of_member": depth_share,
-        "grout_volume_litres": grout_volume_litres(
+    return state_result(
+        verdict,
+        retained_strength_share=retained,
+        depth_share_of_member=depth_share,
+        grout_volume_litres=grout_volume_litres(
             area_m2=area_m2, depth_mm=depth, void_share=void_share
         ),
-        "breakout_volume_m3": breakout_volume_m3(area_m2=area_m2, depth_mm=depth),
-        "state": verdict,
-    }
+        breakout_volume_m3=breakout_volume_m3(area_m2=area_m2, depth_mm=depth),
+    )

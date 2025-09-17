@@ -106,4 +106,4 @@ def sliding_assessment(
         (slope > 5.0 and key < 100.0, "slope_unkeyed"),
         (factor < 1.5, "sliding_factor_low"),
     )
-    return {"sliding_factor": round(factor, 4), "state": state}
+    return state_result(state, sliding_factor=round(factor, 4))
