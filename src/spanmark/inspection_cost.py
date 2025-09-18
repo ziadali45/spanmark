@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark.inspections import INSPECTION_KINDS
 from spanmark.store import Store
-from spanmark.validation import require_choice
+from spanmark.validation import require_choice, state_result
 
 # Base cost in cents plus cents per metre of bridge length.
 BASE_CENTS: dict[str, int] = {
@@ -58,9 +58,10 @@ def programme_cost(store: Store, *, kind: str) -> dict[str, Any]:
         "SELECT id, code, length_m FROM bridges WHERE status != 'retired' ORDER BY code"
     )
     items = [_estimate(bridge, kind) for bridge in bridges]
-    return {
-        "kind": kind,
-        "bridges": len(items),
-        "total_estimated_cents": sum(int(item["estimated_cents"]) for item in items),
-        "items": items,
-    }
+    return state_result(
+        "programme_cost_estimated" if items else "no_bridges_to_inspect",
+        kind=kind,
+        bridges=len(items),
+        total_estimated_cents=sum(int(item["estimated_cents"]) for item in items),
+        items=items,
+    )

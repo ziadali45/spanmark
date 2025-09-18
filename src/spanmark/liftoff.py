@@ -90,4 +90,4 @@ def restress_assessment(
         (target > jack, "jack_capacity_insufficient"),
         (deficit <= 0, "no_restress_needed"),
     )
-    return {"force_deficit_kn": round(deficit, 4), "state": state}
+    return state_result(state, force_deficit_kn=round(deficit, 4))

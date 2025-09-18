@@ -123,4 +123,4 @@ def preparation_assessment(
         (moisture < 0.5 or moisture > 0.95, "surface_moisture_wrong"),
         (laitance > 0.05, "laitance_remaining"),
     )
-    return {"removal_margin_mm": round(removal - chloride, 4), "state": state}
+    return state_result(state, removal_margin_mm=round(removal - chloride, 4))
