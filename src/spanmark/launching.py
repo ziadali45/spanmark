@@ -124,4 +124,4 @@ def lateral_guide_assessment(
         (offset > tolerance, "lateral_offset_excessive"),
         (drift_mm > tolerance, "skew_drift_excessive"),
     )
-    return {"skew_drift_mm": round(drift_mm, 4), "state": state}
+    return state_result(state, skew_drift_mm=round(drift_mm, 4))

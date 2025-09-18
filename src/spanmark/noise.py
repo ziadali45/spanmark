@@ -139,4 +139,4 @@ def barrier_wind_assessment(
         (wind + vehicle > panel, "panel_pressure_exceeded"),
         (moment / post > 0.85, "post_share_high"),
     )
-    return {"post_moment_knm": round(moment, 4), "state": state}
+    return state_result(state, post_moment_knm=round(moment, 4))
