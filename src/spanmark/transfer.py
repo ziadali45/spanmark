@@ -19,6 +19,7 @@ import jsonschema
 from spanmark import bridges, structure
 from spanmark.errors import EnvironmentError_, SpanError, ValidationError
 from spanmark.store import TABLES, Store
+from spanmark.validation import require_finite_range, require_int_range, state_result
 
 EXPORT_TABLES = (
     "bridges",
@@ -249,4 +250,61 @@ def verify_backup(path: str | Path) -> dict[str, Any]:
         "missing_tables": missing,
         "counts": counts,
         "ok": bool(integrity and integrity[0] == "ok" and not missing),
+        "state": (
+            "backup_verified"
+            if integrity and integrity[0] == "ok" and not missing
+            else "backup_unusable"
+        ),
     }
+
+
+def backup_posture(
+    *,
+    hours_since_backup: float,
+    backups_retained: int,
+    restore_tested_days_ago: float,
+    offsite_copies: int,
+    mutations_per_day: float,
+) -> dict[str, Any]:
+    """Whether the register could survive losing its disk.
+
+    The bridge register is the memory of every inspection,
+    defect, and rating the network owns; losing it is not
+    an IT inconvenience but the loss of the evidence base
+    for every posting and programme. Posture therefore
+    measures exposure in the units that hurt: mutations
+    since the last backup are the work that would have to
+    be reconstructed from paper, retained backups are the
+    depth of history if corruption is discovered late,
+    and offsite copies are the difference between a disk
+    failure and a building fire. The restore test is the
+    term most often missing, because a backup that has
+    never been restored is a hypothesis — the first
+    restore should not be the one performed under
+    incident conditions, discovering the missing table
+    or the truncated file with the network waiting.
+    """
+    hours = require_finite_range(hours_since_backup, "hours_since_backup", 0.0, 100_000.0)
+    retained = require_int_range(backups_retained, "backups_retained", 0, 100_000)
+    tested = require_finite_range(
+        restore_tested_days_ago, "restore_tested_days_ago", 0.0, 100_000.0
+    )
+    offsite = require_int_range(offsite_copies, "offsite_copies", 0, 1_000)
+    mutations = require_finite_range(mutations_per_day, "mutations_per_day", 0.0, 1_000_000.0)
+    exposed = mutations * hours / 24.0
+    if retained == 0:
+        verdict = "no_backups_retained"
+    elif offsite == 0:
+        verdict = "backups_share_the_building_risk"
+    elif tested > 90.0:
+        verdict = "restore_never_recently_tested"
+    elif exposed > 500.0:
+        verdict = "backup_interval_exposes_too_much_work"
+    else:
+        verdict = "backup_posture_sound"
+    return state_result(
+        verdict,
+        mutations_exposed=round(exposed, 2),
+        backups_retained=retained,
+        offsite_copies=offsite,
+    )

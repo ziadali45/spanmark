@@ -193,6 +193,7 @@ from spanmark import (
     thermal,
     thermal_gradient,
     traffic,
+    transfer,
     trends,
     tsunami,
     uplift,
@@ -526,6 +527,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("demo-fidelity", demo.demo_fidelity),
     ("inspector-agreement", findings.inspector_agreement),
     ("import-readiness", csv_transfer.import_readiness),
+    ("backup-posture", transfer.backup_posture),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
