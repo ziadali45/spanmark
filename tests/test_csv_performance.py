@@ -148,3 +148,15 @@ def test_capacity_headroom_shortfall_in_crews() -> None:
     assert result["shortfall_crew_days"] == 200.0
     assert result["additional_crews_needed"] == 2.0
     assert result["state"] == "programme_exceeds_crew_capacity"
+
+
+def test_import_readiness_duplicates_outrank_validity() -> None:
+    result = csv_transfer.import_readiness(
+        rows_offered=500,
+        rows_valid_share=0.99,
+        duplicate_codes=3,
+        columns_recognised_share=1.0,
+        units_declared=1,
+    )
+    assert result["rows_needing_repair"] == 5
+    assert result["state"] == "duplicate_codes_resolve_before_import"
