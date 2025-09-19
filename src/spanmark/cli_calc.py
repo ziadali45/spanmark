@@ -57,6 +57,7 @@ from spanmark import (
     crane_tie,
     crash_cushion,
     creep,
+    csv_transfer,
     culvert,
     curing,
     debris,
@@ -524,6 +525,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("audit-coverage", audit_report.audit_coverage),
     ("demo-fidelity", demo.demo_fidelity),
     ("inspector-agreement", findings.inspector_agreement),
+    ("import-readiness", csv_transfer.import_readiness),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
