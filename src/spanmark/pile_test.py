@@ -135,4 +135,4 @@ def integrity_assessment(
         (change < -0.3 and depth < length, "section_loss_suspected"),
         (change > 0.5, "bulge_suspected"),
     )
-    return {"depth_share": round(depth / length, 4), "state": state}
+    return state_result(state, depth_share=round(depth / length, 4))
