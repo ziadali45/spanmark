@@ -195,14 +195,15 @@ def programme_summary(
     systems) but the horizon, money, and item list mean the same
     thing in every programme, so they are assembled once here.
     """
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        due_key: len(due),
-        "total_cents": total_cents,
-        "by_year_cents": by_year_cents,
-        "items": due,
-    }
+    return state_result(
+        "renewals_due_in_horizon" if due else "nothing_due_in_horizon",
+        as_of=as_of,
+        horizon_years=horizon_years,
+        **{due_key: len(due)},
+        total_cents=total_cents,
+        by_year_cents=by_year_cents,
+        items=due,
+    )
 
 
 def due_programme(
