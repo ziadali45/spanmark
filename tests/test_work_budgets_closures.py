@@ -244,3 +244,14 @@ def test_estimate_maturity_weighted_evidence() -> None:
     assert result["implied_contingency_share"] == 0.125
     assert result["approval_ceiling_cents"] == 10_500_000
     assert result["state"] == "estimate_approvable_with_contingency"
+
+
+def test_transition_table_health_unknown_target() -> None:
+    from spanmark import transitions
+
+    result = transitions.transition_table_health(
+        {"draft": ("approved", "archived"), "approved": ("done",), "done": ()}
+    )
+    assert result["unknown_targets"] == ["archived"]
+    assert result["terminal_states"] == ["done"]
+    assert result["state"] == "transition_targets_not_states"
