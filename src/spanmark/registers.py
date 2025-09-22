@@ -691,6 +691,39 @@ def verdict_codes(rows: list[dict[str, Any]], verdict: str) -> list[str]:
     return [str(row["bridge_code"]) for row in rows if row["verdict"] == verdict]
 
 
+def fleet_verdict_summary(
+    as_of: str,
+    rows: list[dict[str, Any]],
+    *,
+    counted_verdict: str,
+    listed_verdicts: tuple[str, ...],
+    without_key: str,
+    without: list[str],
+    alarm_verdict: str,
+    alarm_state: str,
+    calm_state: str,
+) -> dict[str, Any]:
+    """Fleet readiness answer shape shared by verdict registers.
+
+    Every fleet view counts its good verdict, lists the
+    bridges in each bad one by code, and names the bridges
+    the check did not apply to; only the vocabulary and
+    which verdict alarms differ, so those arrive as data
+    and the assembly is made once here.
+    """
+    fields: dict[str, Any] = {
+        "as_of": as_of,
+        "bridges_checked": len(rows),
+        counted_verdict: len(verdict_codes(rows, counted_verdict)),
+    }
+    for verdict in listed_verdicts:
+        fields[verdict] = verdict_codes(rows, verdict)
+    fields[without_key] = without
+    fields["bridges"] = rows
+    alarm = bool(fields.get(alarm_verdict))
+    return state_result(alarm_state if alarm else calm_state, **fields)
+
+
 def dated_views(
     spec: RegisterSpec,
     latest_sql: str,

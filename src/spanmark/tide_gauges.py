@@ -143,6 +143,7 @@ def flood_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, An
         "bridge_id": bridge_id,
         "as_of": as_of,
         "verdict": verdict,
+        "state": verdict,
         "gauges_checked": len(assessed),
         "alerting": [row["code"] for row in alerting],
         "dark": [row["code"] for row in dark],
@@ -156,13 +157,14 @@ def fleet_flood_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     rows, without_gauges = registers.fleet_verdicts(
         store, as_of, flood_readiness, skip_verdict="no_gauges"
     )
-    return {
-        "as_of": as_of,
-        "bridges_checked": len(rows),
-        "clear": len(registers.verdict_codes(rows, "clear")),
-        "flood_alert": registers.verdict_codes(rows, "flood_alert"),
-        "watch": registers.verdict_codes(rows, "watch"),
-        "unproven": registers.verdict_codes(rows, "unproven"),
-        "without_gauges": without_gauges,
-        "bridges": rows,
-    }
+    return registers.fleet_verdict_summary(
+        as_of,
+        rows,
+        counted_verdict="clear",
+        listed_verdicts=("flood_alert", "watch", "unproven"),
+        without_key="without_gauges",
+        without=without_gauges,
+        alarm_verdict="flood_alert",
+        alarm_state="flood_alert_somewhere",
+        calm_state="no_flood_alert",
+    )
