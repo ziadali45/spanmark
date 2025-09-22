@@ -30,6 +30,7 @@ from spanmark.validation import (
     require_int_range,
     require_positive,
     require_text,
+    state_result,
 )
 
 # A component leaves service exactly once: it is replaced by a new
@@ -465,7 +466,12 @@ def attention_summary(
     knows what was swept; the urgent items arrive already ranked
     worst-first by the register that knows its own severity.
     """
-    return {checked_key: len(assessed), "needing_attention": len(urgent), "items": urgent}
+    return state_result(
+        "attention_needed" if urgent else "register_healthy",
+        **{checked_key: len(assessed)},
+        needing_attention=len(urgent),
+        items=urgent,
+    )
 
 
 def assessed_attention(
@@ -613,8 +619,8 @@ def assessed_fields(
     fields: dict[str, Any] = {"location": row["location"]}
     fields.update(measured)
     fields.update(life_fields(age_years, design_life_years))
-    fields.update({"reading_on": row["reading_on"], "state": state})
-    return fields
+    fields["reading_on"] = row["reading_on"]
+    return state_result(state, **fields)
 
 
 def identity_result(
