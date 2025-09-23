@@ -186,14 +186,14 @@ def fleet_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     rows, without_units = registers.fleet_verdicts(
         store, as_of, opening_readiness, skip_verdict="no_units"
     )
-    blocked = registers.verdict_codes(rows, "blocked")
-    return state_result(
-        "machinery_blocked_somewhere" if blocked else "machinery_ready_or_unproven",
-        as_of=as_of,
-        bridges_checked=len(rows),
-        ready=len(registers.verdict_codes(rows, "ready")),
-        blocked=blocked,
-        unproven=registers.verdict_codes(rows, "unproven"),
-        without_units=without_units,
-        bridges=rows,
+    return registers.fleet_verdict_summary(
+        as_of,
+        rows,
+        counted_verdict="ready",
+        listed_verdicts=("blocked", "unproven"),
+        without_key="without_units",
+        without=without_units,
+        alarm_verdict="blocked",
+        alarm_state="machinery_blocked_somewhere",
+        calm_state="machinery_ready_or_unproven",
     )
