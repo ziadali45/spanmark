@@ -56,22 +56,24 @@ def exposure(store: Store, bridge_id: int) -> dict[str, Any]:
     bridge = store.require_row("bridges", bridge_id)
     latest = latest_count(store, bridge_id)
     if latest is None:
-        return {
-            "bridge_id": bridge_id,
-            "bridge_code": bridge["code"],
-            "counted": False,
-            "trucks_per_day": None,
-        }
+        return state_result(
+            "traffic_not_counted",
+            bridge_id=bridge_id,
+            bridge_code=bridge["code"],
+            counted=False,
+            trucks_per_day=None,
+        )
     trucks = round(int(latest["vehicles_per_day"]) * float(latest["trucks_pct"]) / 100.0, 1)
-    return {
-        "bridge_id": bridge_id,
-        "bridge_code": bridge["code"],
-        "counted": True,
-        "counted_on": latest["counted_on"],
-        "vehicles_per_day": latest["vehicles_per_day"],
-        "trucks_pct": latest["trucks_pct"],
-        "trucks_per_day": trucks,
-    }
+    return state_result(
+        "traffic_exposure_counted",
+        bridge_id=bridge_id,
+        bridge_code=bridge["code"],
+        counted=True,
+        counted_on=latest["counted_on"],
+        vehicles_per_day=latest["vehicles_per_day"],
+        trucks_pct=latest["trucks_pct"],
+        trucks_per_day=trucks,
+    )
 
 
 def busiest_bridges(store: Store, *, limit: int = 10) -> list[dict[str, Any]]:
@@ -97,26 +99,31 @@ def count_growth(store: Store, bridge_id: int) -> dict[str, Any]:
     store.require_row("bridges", bridge_id)
     rows = store.rows("traffic_counts", "counted_on, id", "bridge_id = ?", (bridge_id,))
     if len(rows) < 2:
-        return {"bridge_id": bridge_id, "counts": len(rows), "growth_pct": None}
+        return state_result(
+            "growth_needs_two_counts", bridge_id=bridge_id, counts=len(rows), growth_pct=None
+        )
     first, last = rows[0], rows[-1]
     years = (
         parse_date(str(last["counted_on"]), "counted_on")
         - parse_date(str(first["counted_on"]), "counted_on")
     ).days / DAYS_PER_YEAR
     if years <= 0 or int(first["vehicles_per_day"]) == 0:
-        return {"bridge_id": bridge_id, "counts": len(rows), "growth_pct": None}
+        return state_result(
+            "growth_not_measurable", bridge_id=bridge_id, counts=len(rows), growth_pct=None
+        )
     total = (
         100.0
         * (int(last["vehicles_per_day"]) - int(first["vehicles_per_day"]))
         / int(first["vehicles_per_day"])
     )
-    return {
-        "bridge_id": bridge_id,
-        "counts": len(rows),
-        "years": round(years, 2),
-        "growth_pct": round(total, 2),
-        "annual_growth_pct": round(total / years, 2),
-    }
+    return state_result(
+        "traffic_growing" if total > 0 else "traffic_flat_or_falling",
+        bridge_id=bridge_id,
+        counts=len(rows),
+        years=round(years, 2),
+        growth_pct=round(total, 2),
+        annual_growth_pct=round(total / years, 2),
+    )
 
 
 # Standard axle load for equivalent single axle load arithmetic,
@@ -152,13 +159,14 @@ def daily_esals(
     axles = require_positive(axles_per_truck, "axles_per_truck", max_value=12.0)
     trucks_per_day = vehicles * trucks / 100.0
     esals = trucks_per_day * axles * axle_damage_factor(mean_axle_load_kn)
-    return {
-        "vehicles_per_day": vehicles,
-        "trucks_per_day": round(trucks_per_day, 2),
-        "axle_damage_factor": axle_damage_factor(mean_axle_load_kn),
-        "daily_esals": round(esals, 2),
-        "annual_esals": round(esals * 365.0, 2),
-    }
+    return state_result(
+        "axle_exposure_stated",
+        vehicles_per_day=vehicles,
+        trucks_per_day=round(trucks_per_day, 2),
+        axle_damage_factor=axle_damage_factor(mean_axle_load_kn),
+        daily_esals=round(esals, 2),
+        annual_esals=round(esals * 365.0, 2),
+    )
 
 
 def forecast_vehicles_per_day(
