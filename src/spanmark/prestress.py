@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import require_finite_range, require_positive, state_result
 
 # Strand modulus for seven-wire prestressing strand, in gigapascals.
 STRAND_MODULUS_GPA = 195.0
@@ -220,18 +220,18 @@ def prestress_assessment(
     time_loss = creep + shrinkage + relaxation
     total = immediate + time_loss
     total_pct = total / jacking * 100.0
-    return {
-        "jacking_stress_mpa": jacking,
-        "friction_loss_mpa": round(friction, 2),
-        "anchorage_slip_loss_mpa": slip,
-        "elastic_shortening_loss_mpa": elastic,
-        "immediate_loss_mpa": round(immediate, 2),
-        "creep_loss_mpa": creep,
-        "shrinkage_loss_mpa": shrinkage,
-        "relaxation_loss_mpa": relaxation,
-        "time_loss_mpa": round(time_loss, 2),
-        "total_loss_mpa": round(total, 2),
-        "total_loss_pct": round(total_pct, 2),
-        "effective_stress_mpa": round(jacking - total, 2),
-        "state": "losses_excessive" if total_pct > TOTAL_LOSS_ALERT_PCT else "acceptable",
-    }
+    return state_result(
+        "losses_excessive" if total_pct > TOTAL_LOSS_ALERT_PCT else "acceptable",
+        jacking_stress_mpa=jacking,
+        friction_loss_mpa=round(friction, 2),
+        anchorage_slip_loss_mpa=slip,
+        elastic_shortening_loss_mpa=elastic,
+        immediate_loss_mpa=round(immediate, 2),
+        creep_loss_mpa=creep,
+        shrinkage_loss_mpa=shrinkage,
+        relaxation_loss_mpa=relaxation,
+        time_loss_mpa=round(time_loss, 2),
+        total_loss_mpa=round(total, 2),
+        total_loss_pct=round(total_pct, 2),
+        effective_stress_mpa=round(jacking - total, 2),
+    )

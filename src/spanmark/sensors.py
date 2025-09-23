@@ -153,13 +153,15 @@ def drift_corrected_reading(
     interval = require_int_range(calibration_interval_months, "calibration_interval_months", 1, 120)
     accrued_pct = drift * min(months / interval, 1.0)
     corrected = value / (1.0 + accrued_pct / 100.0)
-    return {
-        "reading": value,
-        "accrued_drift_pct": round(accrued_pct, 4),
-        "corrected_reading": round(corrected, 4),
-        "calibration_overdue": months > interval,
-        "trustworthy": months <= interval and abs(accrued_pct) <= DRIFT_ALERT_PCT,
-    }
+    trustworthy = months <= interval and abs(accrued_pct) <= DRIFT_ALERT_PCT
+    return state_result(
+        "reading_trustworthy" if trustworthy else "reading_not_trustworthy",
+        reading=value,
+        accrued_drift_pct=round(accrued_pct, 4),
+        corrected_reading=round(corrected, 4),
+        calibration_overdue=months > interval,
+        trustworthy=trustworthy,
+    )
 
 
 def battery_life_days(
@@ -234,11 +236,12 @@ def kalman_drift_estimate(
             (1.0 - gain_level) * p_cross,
             p_drift - gain_drift * p_cross,
         )
-    return {
-        "readings": len(values),
-        "level_estimate": round(level, 4),
-        "drift_per_reading": round(drift, 4),
-        "level_uncertainty": round(p_level**0.5, 4),
-        "largest_innovation": round(largest_innovation, 4),
-        "next_reading_forecast": round(level + drift, 4),
-    }
+    return state_result(
+        "sensor_drifting" if abs(drift) > DRIFT_ALERT_PCT / 100.0 else "sensor_level_tracked",
+        readings=len(values),
+        level_estimate=round(level, 4),
+        drift_per_reading=round(drift, 4),
+        level_uncertainty=round(p_level**0.5, 4),
+        largest_innovation=round(largest_innovation, 4),
+        next_reading_forecast=round(level + drift, 4),
+    )
