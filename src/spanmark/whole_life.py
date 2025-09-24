@@ -81,16 +81,17 @@ def whole_life_cost(
     residual_pv = _present_value(renewal * unused_share * residual, float(horizon), rate)
     total = upfront + maintenance_pv + renewal_pv - residual_pv
     undiscounted = upfront + annual * horizon + renewal * len(renewal_years)
-    return {
-        "upfront_cents": upfront,
-        "maintenance_present_cents": round(maintenance_pv),
-        "renewal_present_cents": round(renewal_pv),
-        "renewals": len(renewal_years),
-        "residual_credit_cents": round(residual_pv),
-        "net_present_cents": round(total),
-        "undiscounted_cents": undiscounted,
-        "equivalent_annual_cents": round(_equivalent_annual_cents(total, horizon, rate)),
-    }
+    return state_result(
+        "whole_life_cost_stated",
+        upfront_cents=upfront,
+        maintenance_present_cents=round(maintenance_pv),
+        renewal_present_cents=round(renewal_pv),
+        renewals=len(renewal_years),
+        residual_credit_cents=round(residual_pv),
+        net_present_cents=round(total),
+        undiscounted_cents=undiscounted,
+        equivalent_annual_cents=round(_equivalent_annual_cents(total, horizon, rate)),
+    )
 
 
 def option_comparison(

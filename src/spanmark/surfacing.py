@@ -179,15 +179,15 @@ def skid_life_assessment(
     required = require_finite_range(required_skid, "required_skid", 20.0, 80.0)
     polishing = require_positive(polishing_per_year, "polishing_per_year", max_value=20.0)
     years = max((current - required) / polishing, 0.0)
-    return {
-        "current_skid": current,
-        "required_skid": required,
-        "years_to_required": round(years, 2),
-        "wet_braking_distance_m": wet_braking_distance_m(
+    return state_result(
+        "skid_deficient" if current < required else "acceptable",
+        current_skid=current,
+        required_skid=required,
+        years_to_required=round(years, 2),
+        wet_braking_distance_m=wet_braking_distance_m(
             speed_kmh=speed_kmh, skid_resistance=max(current, 1.0)
         ),
-        "state": "skid_deficient" if current < required else "acceptable",
-    }
+    )
 
 
 def aquaplaning_speed_kmh(*, tyre_pressure_kpa: float, water_depth_mm: float) -> float:
