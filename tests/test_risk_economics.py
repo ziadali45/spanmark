@@ -201,3 +201,19 @@ def test_tail_risk_share_concentrated() -> None:
     assert result["worst_decile_mean_score"] == 60.0
     assert result["tail_to_stock_mean_ratio"] == 6.0
     assert result["state"] == "risk_concentrated_in_worst_decile"
+
+
+def test_score_stability_band_held_by_paperwork() -> None:
+    # Score 85 is high band, but 35 paperwork points hold
+    # it there; filing alone drops it to 50, medium.
+    result = risk.score_stability(
+        risk_score=85.0,
+        health_points=30.0,
+        traffic_points=10.0,
+        overdue_points=15.0,
+        rating_points=20.0,
+        age_points=10.0,
+    )
+    assert result["stable_points"] == 50.0
+    assert result["score_after_paperwork"] == 50.0
+    assert result["state"] == "band_held_by_paperwork_points"
