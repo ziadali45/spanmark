@@ -529,6 +529,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("import-readiness", csv_transfer.import_readiness),
     ("backup-posture", transfer.backup_posture),
     ("score-stability", risk.score_stability),
+    ("calendar-collision", planning.calendar_collision),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

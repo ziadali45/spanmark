@@ -181,3 +181,15 @@ def test_age_profile_old_tail() -> None:
     assert result["skew_years"] == 15.0
     assert result["mean_life_spent_share"] == 0.55
     assert result["state"] == "old_tail_pulls_the_average"
+
+
+def test_calendar_collision_detour_closed() -> None:
+    result = planning.calendar_collision(
+        closures_planned=14,
+        overlapping_pairs=3,
+        same_route_overlaps=0,
+        detour_route_closures=1,
+        window_days=28,
+    )
+    assert result["closures_per_week"] == 3.5
+    assert result["state"] == "detour_route_itself_closed_reschedule"
