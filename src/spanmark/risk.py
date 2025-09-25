@@ -63,18 +63,19 @@ def _score(row: dict[str, Any], health_index: float, day: date) -> dict[str, Any
         2,
     )
     band = "high" if score >= 80 else "medium" if score >= 45 else "low"
-    return {
-        "bridge_id": int(row["bridge_id"]),
-        "bridge_code": row["bridge_code"],
-        "risk_score": score,
-        "band": band,
-        "health_points": health_points,
-        "traffic_points": round(traffic_points, 2),
-        "overdue_points": overdue_points,
-        "rating_points": rating_points,
-        "age_points": age_points,
-        "age_years": age,
-    }
+    return state_result(
+        f"risk_band_{band}",
+        bridge_id=int(row["bridge_id"]),
+        bridge_code=row["bridge_code"],
+        risk_score=score,
+        band=band,
+        health_points=health_points,
+        traffic_points=round(traffic_points, 2),
+        overdue_points=overdue_points,
+        rating_points=rating_points,
+        age_points=age_points,
+        age_years=age,
+    )
 
 
 def risk_rows(store: Store, *, as_of: str, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
@@ -270,4 +271,64 @@ def tail_risk_share(
         worst_decile_mean_score=round(decile_mean, 2),
         stock_mean_score=round(stock_mean, 2),
         tail_to_stock_mean_ratio=round(decile_mean / stock_mean, 3) if stock_mean else None,
+    )
+
+
+def score_stability(
+    *,
+    risk_score: float,
+    health_points: float,
+    traffic_points: float,
+    overdue_points: float,
+    rating_points: float,
+    age_points: float,
+) -> dict[str, Any]:
+    """How much of a risk score would survive its own inputs.
+
+    A ranking score blends measured condition with
+    administrative signals, and the blend hides which
+    kind of attention a bridge needs. Health and age
+    points move slowly and only with work or time;
+    overdue and rating points vanish the week somebody
+    files the paperwork, without a single bolt being
+    touched. A bridge high in the ranking on paperwork
+    points is an administrative emergency, not a
+    structural one, and sending engineers before clerks
+    wastes both. The stable share — health, traffic,
+    and age over the total — states how much of the
+    score is still there after every form is filed,
+    and the distance to the next band states whether
+    that filing alone would move the bridge out of the
+    band the capital plan is arguing about.
+    """
+    score = require_finite_range(risk_score, "risk_score", 0.0, 200.0)
+    health = require_finite_range(health_points, "health_points", 0.0, 100.0)
+    traffic = require_finite_range(traffic_points, "traffic_points", 0.0, 30.0)
+    overdue = require_finite_range(overdue_points, "overdue_points", 0.0, 15.0)
+    rating = require_finite_range(rating_points, "rating_points", 0.0, 20.0)
+    age = require_finite_range(age_points, "age_points", 0.0, 15.0)
+    stable = health + traffic + age
+    paperwork = overdue + rating
+    stable_share = stable / score if score else 0.0
+    if score >= 80.0:
+        band_floor, next_band = 80.0, "high"
+    elif score >= 45.0:
+        band_floor, next_band = 45.0, "medium"
+    else:
+        band_floor, next_band = 0.0, "low"
+    if paperwork and score - paperwork < band_floor:
+        verdict = "band_held_by_paperwork_points"
+    elif stable_share >= 0.8:
+        verdict = "score_mostly_structural"
+    elif paperwork >= stable:
+        verdict = "score_mostly_administrative"
+    else:
+        verdict = "score_mixed_stable_and_paperwork"
+    return state_result(
+        verdict,
+        band=next_band,
+        stable_points=round(stable, 2),
+        paperwork_points=round(paperwork, 2),
+        stable_share=round(stable_share, 4),
+        score_after_paperwork=round(score - paperwork, 2),
     )
