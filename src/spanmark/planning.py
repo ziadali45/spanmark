@@ -25,11 +25,12 @@ from spanmark.validation import (
 def _burn_fields(utilisation_pct: float, elapsed_pct: float) -> dict[str, Any]:
     """Burn ratio against the elapsed share of the fiscal year."""
     burn_ratio = round(utilisation_pct / elapsed_pct, 3) if elapsed_pct else None
-    return {
-        "elapsed_pct": elapsed_pct,
-        "burn_ratio": burn_ratio,
-        "over_pace": bool(burn_ratio and burn_ratio > 1.0),
-    }
+    return state_result(
+        "budget_burning_over_pace" if burn_ratio and burn_ratio > 1.0 else "budget_on_pace",
+        elapsed_pct=elapsed_pct,
+        burn_ratio=burn_ratio,
+        over_pace=bool(burn_ratio and burn_ratio > 1.0),
+    )
 
 
 def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str, Any]]:
@@ -360,4 +361,57 @@ def programme_smoothness(
         spike_ratio=round(spike_ratio, 3),
         peak_share_of_programme=round(peak / total, 4) if total else 0.0,
         excess_over_budget_cents=excess_over_budget,
+    )
+
+
+def calendar_collision(
+    *,
+    closures_planned: int,
+    overlapping_pairs: int,
+    same_route_overlaps: int,
+    detour_route_closures: int,
+    window_days: int,
+) -> dict[str, Any]:
+    """Whether planned closures collide on the network.
+
+    Each closure is planned against its own bridge, and
+    each is reasonable alone. The network failure is
+    combinatorial: two crossings closed the same week,
+    or a bridge closed while its signed detour crosses
+    another closed bridge, turns two maintenance windows
+    into a severed route. Overlap pairs count the raw
+    collisions, same-route overlaps weight the ones
+    traffic cannot route around by staying on its road,
+    and detour closures are the unforgivable class,
+    because the detour was the promise made to drivers
+    when the first closure was approved. Density over
+    the window separates a busy season, which staffing
+    can absorb, from a pile-up, which only rescheduling
+    can fix.
+    """
+    planned = require_count(closures_planned, "closures_planned", max_count=100_000, min_count=0)
+    overlaps = require_count(overlapping_pairs, "overlapping_pairs", max_count=100_000, min_count=0)
+    same_route = require_count(
+        same_route_overlaps, "same_route_overlaps", max_count=100_000, min_count=0
+    )
+    detour = require_count(
+        detour_route_closures, "detour_route_closures", max_count=100_000, min_count=0
+    )
+    window = require_count(window_days, "window_days", max_count=3_650)
+    density = planned / window if window else 0.0
+    if detour > 0:
+        verdict = "detour_route_itself_closed_reschedule"
+    elif same_route > 0:
+        verdict = "same_route_closures_overlap"
+    elif overlaps >= 5:
+        verdict = "closure_calendar_piled_up"
+    elif overlaps > 0:
+        verdict = "closures_overlap_manageable"
+    else:
+        verdict = "closure_calendar_clear"
+    return state_result(
+        verdict,
+        closures_planned=planned,
+        overlapping_pairs=overlaps,
+        closures_per_week=round(density * 7.0, 2),
     )
