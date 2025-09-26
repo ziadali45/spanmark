@@ -131,3 +131,14 @@ def test_backup_posture_untested_restore() -> None:
     )
     assert result["mutations_exposed"] == 200.0
     assert result["state"] == "restore_never_recently_tested"
+
+
+def test_report_freshness_uninspected_quarter() -> None:
+    result = reports.report_freshness(
+        oldest_signal_days=2_190.0,
+        median_signal_days=400.0,
+        bridges_without_recent_inspection_share=0.3,
+        defects_unpriced_share=0.1,
+    )
+    assert result["oldest_signal_years"] == 6.0
+    assert result["state"] == "quarter_of_network_uninspected_recently"
