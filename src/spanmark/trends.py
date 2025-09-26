@@ -542,14 +542,67 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
     by_register: dict[str, int] = {}
     for item in crossings:
         by_register[item["register"]] = by_register.get(item["register"], 0) + 1
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        "horizon_end": horizon_end.isoformat(),
-        "components_checked": checked,
-        "insufficient_data": insufficient,
-        "crossings_due": len(crossings),
-        "already_crossed": sum(1 for item in crossings if item["state"] == "threshold_reached"),
-        "by_register": by_register,
-        "items": crossings,
-    }
+    already = sum(1 for item in crossings if item["state"] == "threshold_reached")
+    return state_result(
+        "thresholds_already_crossed" if already else "crossings_approaching_only",
+        as_of=as_of,
+        horizon_years=horizon_years,
+        horizon_end=horizon_end.isoformat(),
+        components_checked=checked,
+        insufficient_data=insufficient,
+        crossings_due=len(crossings),
+        already_crossed=already,
+        by_register=by_register,
+        items=crossings,
+    )
+
+
+def trend_coverage(
+    *,
+    components_total: int,
+    components_with_trend: int,
+    median_readings_per_component: float,
+    median_series_years: float,
+    registers_covered_share: float,
+) -> dict[str, Any]:
+    """How much of the fleet trend forecasting can see.
+
+    A crossing forecast is only as complete as the
+    reading history behind it. Components with two
+    readings cannot be fitted, registers whose readings
+    began last year have no slope worth the name, and
+    the fleet view silently becomes a view of the
+    well-instrumented subset — usually the newest
+    bridges, which needed the forecast least. Coverage
+    states the fitted share, the typical series length
+    in readings and years, and whether whole registers
+    are dark, because a planning horizon built on a
+    third of the fleet should be argued about as a
+    third, not discovered as one when the unfitted
+    components fail on their own schedule.
+    """
+    total = require_int_range(components_total, "components_total", 1, 10_000_000)
+    fitted = require_int_range(components_with_trend, "components_with_trend", 0, 10_000_000)
+    readings = require_finite_range(
+        median_readings_per_component, "median_readings_per_component", 0.0, 100_000.0
+    )
+    years = require_finite_range(median_series_years, "median_series_years", 0.0, 200.0)
+    registers = require_finite_range(registers_covered_share, "registers_covered_share", 0.0, 1.0)
+    fitted_share = fitted / total
+    if registers < 0.7:
+        verdict = "whole_registers_dark_to_trends"
+    elif fitted_share < 0.5:
+        verdict = "minority_of_fleet_fitted"
+    elif years < 2.0:
+        verdict = "series_too_short_for_slopes"
+    elif fitted_share >= 0.85:
+        verdict = "trend_coverage_sound"
+    else:
+        verdict = "trend_coverage_partial"
+    return state_result(
+        verdict,
+        fitted_share=round(fitted_share, 4),
+        median_readings=readings,
+        median_series_years=years,
+        registers_covered_share=registers,
+    )

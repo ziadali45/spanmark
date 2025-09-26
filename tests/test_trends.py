@@ -358,3 +358,15 @@ def test_forecast_interval_band_reaches_threshold() -> None:
     assert result["half_width"] == 5.5437
     assert result["interval_high"] == 20.5437
     assert result["state"] == "band_reaches_threshold"
+
+
+def test_trend_coverage_minority_fitted() -> None:
+    result = trends.trend_coverage(
+        components_total=1000,
+        components_with_trend=400,
+        median_readings_per_component=6.0,
+        median_series_years=4.0,
+        registers_covered_share=0.9,
+    )
+    assert result["fitted_share"] == 0.4
+    assert result["state"] == "minority_of_fleet_fitted"
