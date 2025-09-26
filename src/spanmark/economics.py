@@ -45,16 +45,17 @@ def _value(
     else:
         value = float(bridge["length_m"]) * width * DEFAULT_RATE_CENTS
         basis = "bridge_length_default_rate"
-    return {
-        "bridge_id": int(bridge["id"]),
-        "bridge_code": bridge["code"],
-        "basis": basis,
-        "deck_area_m2": round(float(bridge["length_m"]) * width, 2),
-        "replacement_cents": round(value),
-        "depreciated_cents": round(value * health_index / 100.0),
-        "health_index": health_index,
-        "annual_maintenance_cents": round(value * ANNUAL_MAINTENANCE_PCT / 100.0),
-    }
+    return state_result(
+        "valued_from_spans" if basis == "spans" else "valued_at_default_rate",
+        bridge_id=int(bridge["id"]),
+        bridge_code=bridge["code"],
+        basis=basis,
+        deck_area_m2=round(float(bridge["length_m"]) * width, 2),
+        replacement_cents=round(value),
+        depreciated_cents=round(value * health_index / 100.0),
+        health_index=health_index,
+        annual_maintenance_cents=round(value * ANNUAL_MAINTENANCE_PCT / 100.0),
+    )
 
 
 def _spans_by_bridge(
@@ -284,4 +285,54 @@ def depreciation_gap(
         gap_share_of_replacement=round(gap_share, 4),
         implied_age_years=round(implied_age, 1),
         age_years=age,
+    )
+
+
+def unit_rate_sensitivity(
+    *,
+    deck_area_m2: float,
+    unit_rate_cents: int,
+    rate_uncertainty_share: float,
+    default_rate_share_of_network: float,
+    annual_budget_cents: int,
+) -> dict[str, Any]:
+    """How much of the valuation is the rate assumption.
+
+    Replacement value is deck area times a unit rate,
+    and the rate is a planning figure with honest
+    uncertainty around it. Multiplied over a network,
+    a ten percent rate error is a capital programme
+    appearing or vanishing on paper, and the bridges
+    valued at the default rate — no spans recorded,
+    no structure type priced — carry the widest error
+    of all while looking identical in the total. The
+    sensitivity states the value band the rate
+    uncertainty implies and compares its width with
+    the annual budget, because an uncertainty wider
+    than a year of funding is not a footnote to the
+    valuation but a rival to it.
+    """
+    area = require_finite_range(deck_area_m2, "deck_area_m2", 0.0, 10_000_000.0)
+    rate = require_cents(unit_rate_cents, "unit_rate_cents", allow_zero=False)
+    uncertainty = require_finite_range(rate_uncertainty_share, "rate_uncertainty_share", 0.0, 2.0)
+    default_share = require_finite_range(
+        default_rate_share_of_network, "default_rate_share_of_network", 0.0, 1.0
+    )
+    budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
+    value = area * rate
+    band = value * uncertainty
+    if default_share >= 0.3:
+        verdict = "third_of_network_at_default_rate"
+    elif band > budget:
+        verdict = "rate_uncertainty_wider_than_annual_budget"
+    elif uncertainty >= 0.25:
+        verdict = "unit_rate_poorly_known"
+    else:
+        verdict = "valuation_rate_sound"
+    return state_result(
+        verdict,
+        replacement_cents=round(value),
+        uncertainty_band_cents=round(band),
+        band_share_of_budget=round(band / budget, 4),
+        default_rate_share=default_share,
     )

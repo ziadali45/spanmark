@@ -217,3 +217,18 @@ def test_score_stability_band_held_by_paperwork() -> None:
     assert result["stable_points"] == 50.0
     assert result["score_after_paperwork"] == 50.0
     assert result["state"] == "band_held_by_paperwork_points"
+
+
+def test_unit_rate_sensitivity_band_wider_than_budget() -> None:
+    # 10,000 m2 at 500,000 cents is 5e9 cents; ten percent
+    # uncertainty is a 5e8 band against a 4e8 budget.
+    result = economics.unit_rate_sensitivity(
+        deck_area_m2=10_000.0,
+        unit_rate_cents=500_000,
+        rate_uncertainty_share=0.1,
+        default_rate_share_of_network=0.05,
+        annual_budget_cents=400_000_000,
+    )
+    assert result["uncertainty_band_cents"] == 500_000_000
+    assert result["band_share_of_budget"] == 1.25
+    assert result["state"] == "rate_uncertainty_wider_than_annual_budget"
