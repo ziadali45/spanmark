@@ -118,18 +118,20 @@ def allocate_budget(
         total_value=total_value,
         spent_cents=spent,
         unallocated_cents=budget - spent,
-        items=[
-            {
-                "work_order_id": item["id"],
-                "code": item["code"],
-                "bridge_id": item["bridge_id"],
-                "priority": item["priority"],
-                "estimated_cents": item["estimated_cents"],
-                "value": item["value"],
-            }
-            for item in chosen
-        ],
+        items=[_selected_item(item) for item in chosen],
     )
+
+
+def _selected_item(item: dict[str, Any]) -> dict[str, Any]:
+    """The public shape of one selected candidate."""
+    return {
+        "work_order_id": item["id"],
+        "code": item["code"],
+        "bridge_id": item["bridge_id"],
+        "priority": item["priority"],
+        "estimated_cents": item["estimated_cents"],
+        "value": item["value"],
+    }
 
 
 def allocation_efficiency(
@@ -216,4 +218,54 @@ def marginal_budget_value(
         value_per_million_cents=round(rate, 2),
         previous_value_per_million=previous_rate,
         rate_ratio=round(rate / previous_rate, 4) if previous_rate else None,
+    )
+
+
+def allocation_regret(
+    *,
+    optimal_value: int,
+    greedy_value: int,
+    optimal_spent_cents: int,
+    greedy_spent_cents: int,
+    candidates: int,
+) -> dict[str, Any]:
+    """What a greedy programme would have left on the table.
+
+    The exact program exists because greedy selection —
+    take the best value per cent until the money runs
+    out — feels optimal and usually is not, stranding
+    budget in gaps no remaining candidate fits while a
+    different combination would have filled them. Regret
+    prices that feeling: the value difference between
+    the provable optimum and the greedy set, beside the
+    spend difference, because a greedy set that spends
+    less and captures nearly the value is a defensible
+    simplification, while one that spends the same for
+    materially less value is money converted into the
+    appearance of decisiveness. Where regret is small
+    across many programmes, the exact machinery can be
+    retired honestly; where it is not, this is the
+    evidence that keeps it.
+    """
+    optimal = require_cents(optimal_value, "optimal_value")
+    greedy = require_cents(greedy_value, "greedy_value")
+    optimal_spent = require_cents(optimal_spent_cents, "optimal_spent_cents")
+    greedy_spent = require_cents(greedy_spent_cents, "greedy_spent_cents")
+    count = require_finite_range(float(candidates), "candidates", 0.0, 1_000_000.0)
+    regret = optimal - greedy
+    regret_share = regret / optimal if optimal else 0.0
+    if regret <= 0:
+        verdict = "greedy_matches_optimum_here"
+    elif regret_share >= 0.15:
+        verdict = "greedy_leaves_material_value"
+    elif greedy_spent < optimal_spent and regret_share < 0.05:
+        verdict = "greedy_defensible_simplification"
+    else:
+        verdict = "exact_programme_earns_its_keep"
+    return state_result(
+        verdict,
+        regret_value=regret,
+        regret_share=round(regret_share, 4),
+        spend_difference_cents=optimal_spent - greedy_spent,
+        candidates=int(count),
     )
