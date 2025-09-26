@@ -79,3 +79,16 @@ def test_marginal_budget_value_fading() -> None:
     assert result["value_per_million_cents"] == 800.0
     assert result["rate_ratio"] == 0.5
     assert result["state"] == "marginal_value_fading"
+
+
+def test_allocation_regret_greedy_leaves_value() -> None:
+    result = allocation.allocation_regret(
+        optimal_value=1000,
+        greedy_value=800,
+        optimal_spent_cents=50_000_000,
+        greedy_spent_cents=49_000_000,
+        candidates=40,
+    )
+    assert result["regret_value"] == 200
+    assert result["regret_share"] == 0.2
+    assert result["state"] == "greedy_leaves_material_value"
