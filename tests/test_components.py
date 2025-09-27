@@ -332,3 +332,15 @@ def test_register_health_summary_quiet_fleet(store: Store) -> None:
     assert result["worst_register"] is None
     assert result["worst_share"] == 0.0
     assert result["concentrated"] is False
+
+
+def test_register_breadth_half_unenrolled() -> None:
+    result = components.register_breadth(
+        registers_total=30,
+        registers_populated=28,
+        components_total=5000,
+        bridges_with_any_component_share=0.4,
+        median_components_per_bridge=12.0,
+    )
+    assert result["populated_register_share"] == 0.9333
+    assert result["state"] == "half_the_network_unenrolled"
