@@ -41,7 +41,7 @@ from spanmark import (
     wim,
 )
 from spanmark.store import Store
-from spanmark.validation import state_result
+from spanmark.validation import require_finite_range, require_int_range, state_result
 
 # States that need action before the next routine cycle, per register.
 _URGENT = {"closure_risk", "over_open", "offset_alert", "breakdown_alert", "overdue"}
@@ -295,15 +295,16 @@ def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
         verdict = "unproven"
     else:
         verdict = "ready"
-    return {
-        "bridge_id": bridge_id,
-        "as_of": as_of,
-        "verdict": verdict,
-        "machinery_verdict": opening["verdict"],
-        "marks_checked": len(marks),
-        "dark_marks": [{"code": row["code"], "state": row["state"]} for row in dark],
-        "unread_marks": unread,
-    }
+    return state_result(
+        verdict,
+        bridge_id=bridge_id,
+        as_of=as_of,
+        verdict=verdict,
+        machinery_verdict=opening["verdict"],
+        marks_checked=len(marks),
+        dark_marks=[{"code": row["code"], "state": row["state"]} for row in dark],
+        unread_marks=unread,
+    )
 
 
 def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -354,4 +355,57 @@ def register_health_summary(store: Store, *, as_of: str) -> dict[str, Any]:
         worst_share=worst_share,
         concentrated=worst_share >= 0.5 and total > 0,
         registers=counts,
+    )
+
+
+def register_breadth(
+    *,
+    registers_total: int,
+    registers_populated: int,
+    components_total: int,
+    bridges_with_any_component_share: float,
+    median_components_per_bridge: float,
+) -> dict[str, Any]:
+    """Whether the component registers describe the network.
+
+    A register system can be immaculate for the bridges
+    somebody enrolled and silent about the rest, and
+    every fleet view then describes the enrolled subset
+    with network language. Breadth measures the enrolment
+    itself: registers populated against registers defined,
+    bridges carrying any component record at all, and the
+    typical depth per bridge, because one bearing recorded
+    on a bridge with forty is enrolment in name only.
+    Where breadth is thin, the honest programme is a
+    registration drive before a renewal programme, since
+    renewals computed from a partial register will miss
+    exactly the components nobody wrote down — which are
+    rarely the newest ones.
+    """
+    total_registers = require_int_range(registers_total, "registers_total", 1, 10_000)
+    populated = require_int_range(registers_populated, "registers_populated", 0, 10_000)
+    components = require_int_range(components_total, "components_total", 0, 10_000_000)
+    bridge_share = require_finite_range(
+        bridges_with_any_component_share, "bridges_with_any_component_share", 0.0, 1.0
+    )
+    median_depth = require_finite_range(
+        median_components_per_bridge, "median_components_per_bridge", 0.0, 100_000.0
+    )
+    populated_share = populated / total_registers
+    if bridge_share < 0.5:
+        verdict = "half_the_network_unenrolled"
+    elif populated_share < 0.7:
+        verdict = "registers_defined_but_empty"
+    elif median_depth < 3.0:
+        verdict = "enrolment_shallow_per_bridge"
+    elif populated_share >= 0.95 and bridge_share >= 0.9:
+        verdict = "register_breadth_sound"
+    else:
+        verdict = "register_breadth_partial"
+    return state_result(
+        verdict,
+        populated_register_share=round(populated_share, 4),
+        components_total=components,
+        bridges_with_components_share=bridge_share,
+        median_components_per_bridge=median_depth,
     )

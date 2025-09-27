@@ -47,6 +47,7 @@ from spanmark import (
     cofferdam,
     collision,
     column,
+    components,
     concrete,
     consolidation,
     containment,
@@ -534,6 +535,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("unit-rate-sensitivity", economics.unit_rate_sensitivity),
     ("trend-coverage", trends.trend_coverage),
     ("allocation-regret", allocation.allocation_regret),
+    ("register-breadth", components.register_breadth),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
