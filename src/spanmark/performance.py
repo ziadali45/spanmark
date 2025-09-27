@@ -24,11 +24,15 @@ def _performance_fields(row: dict[str, Any]) -> dict[str, Any]:
     estimated = int(row["estimated_cents"])
     actual = int(row["actual_cents"])
     dated = int(row["dated_completions"] or 0)
-    return {
-        "variance_cents": actual - estimated,
-        "variance_pct": round(percent_change(actual, estimated), 2) if estimated else None,
-        "on_time_pct": round(100.0 * int(row["on_time"] or 0) / dated, 2) if dated else None,
-    }
+    variance_pct = round(percent_change(actual, estimated), 2) if estimated else None
+    return state_result(
+        "contractor_overrunning_estimates"
+        if variance_pct is not None and variance_pct > 10.0
+        else "contractor_within_estimates",
+        variance_cents=actual - estimated,
+        variance_pct=variance_pct,
+        on_time_pct=round(100.0 * int(row["on_time"] or 0) / dated, 2) if dated else None,
+    )
 
 
 def contractor_performance(store: Store) -> list[dict[str, Any]]:
@@ -212,4 +216,55 @@ def capacity_headroom(
         shortfall_crew_days=round(max(shortfall_days, 0.0), 1),
         additional_crews_needed=round(max(shortfall_days, 0.0) / period_days, 2),
         committed_utilisation_share=round(utilisation, 4),
+    )
+
+
+def variance_credibility(
+    *,
+    completed_orders: int,
+    mean_variance_pct: float,
+    variance_spread_pct: float,
+    largest_order_share: float,
+    dated_share: float,
+) -> dict[str, Any]:
+    """Whether a contractor variance figure can be trusted.
+
+    A mean variance over three orders, one of them
+    enormous, is a story about that order wearing the
+    contractor's name. Credibility weighs the count of
+    completed orders, the spread around the mean, and
+    the share of the money in the single largest job,
+    because each decides whether the next estimate from
+    this contractor should be adjusted by the mean or
+    merely watched. The dated share matters separately:
+    on-time percentages computed over the minority of
+    orders that carried a planned end date describe the
+    dated subset, and a contractor whose undated work
+    is the late work will look punctual in exact
+    proportion to how little was scheduled.
+    """
+    completed = require_count(
+        completed_orders, "completed_orders", max_count=1_000_000, min_count=0
+    )
+    mean = require_finite_range(mean_variance_pct, "mean_variance_pct", -100.0, 1_000.0)
+    spread = require_finite_range(variance_spread_pct, "variance_spread_pct", 0.0, 1_000.0)
+    largest = require_finite_range(largest_order_share, "largest_order_share", 0.0, 1.0)
+    dated = require_finite_range(dated_share, "dated_share", 0.0, 1.0)
+    standard_error = spread / completed**0.5 if completed else None
+    if completed < 5:
+        verdict = "too_few_orders_to_judge_variance"
+    elif largest >= 0.5:
+        verdict = "variance_is_one_large_order"
+    elif dated < 0.5:
+        verdict = "on_time_figure_covers_minority"
+    elif standard_error is not None and abs(mean) > 2.0 * standard_error:
+        verdict = "variance_bias_is_real_adjust_estimates"
+    else:
+        verdict = "variance_within_noise"
+    return state_result(
+        verdict,
+        completed_orders=completed,
+        mean_variance_pct=mean,
+        standard_error_pct=round(standard_error, 3) if standard_error is not None else None,
+        largest_order_share=largest,
     )

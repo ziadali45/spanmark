@@ -160,3 +160,17 @@ def test_import_readiness_duplicates_outrank_validity() -> None:
     )
     assert result["rows_needing_repair"] == 5
     assert result["state"] == "duplicate_codes_resolve_before_import"
+
+
+def test_variance_credibility_real_bias() -> None:
+    # Mean +12% over 100 orders with 20% spread: standard
+    # error 2%, so the bias is six errors from zero.
+    result = performance.variance_credibility(
+        completed_orders=100,
+        mean_variance_pct=12.0,
+        variance_spread_pct=20.0,
+        largest_order_share=0.1,
+        dated_share=0.9,
+    )
+    assert result["standard_error_pct"] == 2.0
+    assert result["state"] == "variance_bias_is_real_adjust_estimates"
