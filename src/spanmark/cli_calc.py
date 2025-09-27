@@ -113,6 +113,7 @@ from spanmark import (
     ice_jam,
     icing,
     inlet,
+    inspection_cost,
     inspections,
     integral,
     isolation,
@@ -537,6 +538,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("allocation-regret", allocation.allocation_regret),
     ("register-breadth", components.register_breadth),
     ("variance-credibility", performance.variance_credibility),
+    ("rate-card-age", inspection_cost.rate_card_age),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
