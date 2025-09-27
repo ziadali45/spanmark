@@ -536,6 +536,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("trend-coverage", trends.trend_coverage),
     ("allocation-regret", allocation.allocation_regret),
     ("register-breadth", components.register_breadth),
+    ("variance-credibility", performance.variance_credibility),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
