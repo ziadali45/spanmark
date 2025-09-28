@@ -11,15 +11,14 @@ from typing import Any
 
 from spanmark import planning, quality
 from spanmark.store import Store
+from spanmark.validation import require_finite_range, require_int_range, state_result
 
 
 def _section(title: str, rows: list[dict[str, Any]], fields: tuple[str, ...]) -> list[str]:
     lines = [f"{title} ({len(rows)})"]
     if not rows:
-        lines.append("  none")
-        return lines
-    for row in rows:
-        lines.append("  " + "  ".join(f"{field}={row.get(field)}" for field in fields))
+        return [*lines, "  none"]
+    lines.extend("  " + "  ".join(f"{field}={row.get(field)}" for field in fields) for row in rows)
     return lines
 
 
@@ -53,3 +52,52 @@ def digest_text(store: Store, *, as_of: str, horizon_days: int = 90) -> str:
         ("code", "name", "insurance_expiry"),
     )
     return "\n".join(lines)
+
+
+def digest_burden(
+    *,
+    attention_items: int,
+    items_actioned_share: float,
+    repeat_items_share: float,
+    digest_interval_days: float,
+    recipients: int,
+) -> dict[str, Any]:
+    """Whether the digest still changes behaviour.
+
+    A digest exists to convert a register into action,
+    and it fails in a recognisable way: the same items
+    recur week after week, recipients learn the message
+    contains nothing new, and the one week it does is
+    the week nobody reads it. Burden therefore weighs
+    the actioned share against the repeat share — a
+    digest whose items are mostly repeats is reporting
+    a management failure in the format of a reminder —
+    and the interval against the rate items arrive,
+    because a monthly digest of weekly problems is a
+    history lesson. Recipients matter last: a digest
+    sent to everyone is owned by no one, and the items
+    actioned share usually says so before anyone admits
+    it in a meeting.
+    """
+    items = require_int_range(attention_items, "attention_items", 0, 10_000_000)
+    actioned = require_finite_range(items_actioned_share, "items_actioned_share", 0.0, 1.0)
+    repeat = require_finite_range(repeat_items_share, "repeat_items_share", 0.0, 1.0)
+    interval = require_finite_range(digest_interval_days, "digest_interval_days", 0.0, 366.0)
+    audience = require_int_range(recipients, "recipients", 0, 100_000)
+    if repeat >= 0.7:
+        verdict = "digest_repeating_unactioned_items"
+    elif actioned < 0.3 and items > 0:
+        verdict = "digest_not_changing_behaviour"
+    elif interval > 31.0:
+        verdict = "digest_too_infrequent_for_its_items"
+    elif audience == 0:
+        verdict = "digest_has_no_recipients"
+    else:
+        verdict = "digest_earning_its_send"
+    return state_result(
+        verdict,
+        attention_items=items,
+        actioned_share=actioned,
+        repeat_share=repeat,
+        recipients=audience,
+    )
