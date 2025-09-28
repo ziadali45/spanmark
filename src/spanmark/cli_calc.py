@@ -107,6 +107,7 @@ from spanmark import (
     gusset,
     hail,
     hanger,
+    health,
     honeycombing,
     hydraulics,
     ice,
@@ -539,6 +540,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("register-breadth", components.register_breadth),
     ("variance-credibility", performance.variance_credibility),
     ("rate-card-age", inspection_cost.rate_card_age),
+    ("database-growth", health.database_growth),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
