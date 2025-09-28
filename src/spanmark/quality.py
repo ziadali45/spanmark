@@ -12,7 +12,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_count, require_share, state_result
+from spanmark.validation import (
+    parse_date,
+    require_count,
+    require_finite_range,
+    require_share,
+    state_result,
+)
 
 
 def bridges_without_spans(store: Store) -> list[dict[str, Any]]:
@@ -222,4 +228,58 @@ def completeness_score(
         stale_share=round(stale / total, 4),
         incomplete_records=incomplete,
         critical_incomplete_records=round(incomplete * critical_share),
+    )
+
+
+def issue_ageing(
+    *,
+    issues_open: int,
+    issues_closed_last_period: int,
+    issues_opened_last_period: int,
+    median_issue_age_days: float,
+    oldest_issue_days: float,
+) -> dict[str, Any]:
+    """Whether data-quality debt is being paid or refinanced.
+
+    A quality report that lists the same count every
+    quarter can mean two opposite things: a stable
+    residue being worked at the rate new issues arrive,
+    or a frozen list nobody touches while new issues
+    replace closed ones by coincidence. The flow decides:
+    closures against openings states whether the stock
+    is shrinking, and the median age states whether the
+    stock is the same issues ageing in place. An oldest
+    issue measured in years is its own verdict — some
+    record has been wrong since before the current
+    programme was planned from it, and every decision
+    that read it inherited the error.
+    """
+    open_count = require_count(issues_open, "issues_open", max_count=10_000_000, min_count=0)
+    closed = require_count(
+        issues_closed_last_period, "issues_closed_last_period", max_count=10_000_000, min_count=0
+    )
+    opened = require_count(
+        issues_opened_last_period, "issues_opened_last_period", max_count=10_000_000, min_count=0
+    )
+    median_age = require_finite_range(
+        median_issue_age_days, "median_issue_age_days", 0.0, 100_000.0
+    )
+    oldest = require_finite_range(oldest_issue_days, "oldest_issue_days", 0.0, 100_000.0)
+    net = opened - closed
+    if oldest >= 1_095.0:
+        verdict = "quality_issue_over_three_years_old"
+    elif net > 0 and median_age > 365.0:
+        verdict = "quality_debt_growing_and_ageing"
+    elif net > 0:
+        verdict = "quality_issues_arriving_faster_than_closed"
+    elif open_count == 0:
+        verdict = "no_open_quality_issues"
+    else:
+        verdict = "quality_debt_shrinking"
+    return state_result(
+        verdict,
+        issues_open=open_count,
+        net_change_last_period=net,
+        median_age_years=round(median_age / 365.0, 2),
+        oldest_issue_years=round(oldest / 365.0, 2),
     )

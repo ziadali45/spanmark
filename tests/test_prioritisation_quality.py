@@ -240,3 +240,16 @@ def test_score_composition_severity_dominated() -> None:
     assert result["dominant_share"] == 0.8
     assert result["margin_to_cutoff"] == 25
     assert result["state"] == "score_dominated_by_severity"
+
+
+def test_issue_ageing_oldest_issue() -> None:
+    result = quality.issue_ageing(
+        issues_open=30,
+        issues_closed_last_period=10,
+        issues_opened_last_period=8,
+        median_issue_age_days=200.0,
+        oldest_issue_days=1_460.0,
+    )
+    assert result["net_change_last_period"] == -2
+    assert result["oldest_issue_years"] == 4.0
+    assert result["state"] == "quality_issue_over_three_years_old"
