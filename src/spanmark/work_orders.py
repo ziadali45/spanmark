@@ -86,7 +86,7 @@ def create_work_order(
         return store.create_unique("work_orders", values, actor, "work_order", conflict=conflict)
 
 
-def _move(store: Store, order: dict[str, Any], target: str) -> None:
+def _move(order: dict[str, Any], target: str) -> None:
     require_transition(
         WORK_TRANSITIONS, label="work order", current=str(order["status"]), target=target
     )
@@ -95,7 +95,7 @@ def _move(store: Store, order: dict[str, Any], target: str) -> None:
 def approve_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
         order = store.require_row("work_orders", order_id)
-        _move(store, order, "approved")
+        _move(order, "approved")
         if order["budget_id"] is not None:
             remaining = budgets.remaining_cents(store, int(order["budget_id"]))
             if int(order["estimated_cents"]) > remaining:
@@ -133,7 +133,7 @@ def assign_contractor(
 def start_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
         order = store.require_row("work_orders", order_id)
-        _move(store, order, "in_progress")
+        _move(order, "in_progress")
         if order["contractor_id"] is None:
             raise StateError("work order has no contractor assigned")
         values = {"status": "in_progress"}
@@ -152,7 +152,7 @@ def complete_work_order(
     completed = parse_date(completed_on, "completed_on")
     with store.transaction():
         order = store.require_row("work_orders", order_id)
-        _move(store, order, "completed")
+        _move(order, "completed")
         if order["planned_start"] is not None and completed < parse_date(
             str(order["planned_start"]), "planned_start"
         ):
@@ -176,7 +176,7 @@ def complete_work_order(
 def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
         order = store.require_row("work_orders", order_id)
-        _move(store, order, "cancelled")
+        _move(order, "cancelled")
         if order["defect_id"] is not None:
             # Cancelling the repair returns the defect to the open backlog;
             # it must not stay "planned" behind work that will never run.
