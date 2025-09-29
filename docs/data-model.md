@@ -34,7 +34,7 @@ and every mutation writes an `audit_log` row in the same transaction.
 
 ## Component registers
 
-Twenty component registers share one spine (`registers.py`):
+Twenty-six component registers share one spine (`registers.py`):
 each component row carries bridge, code, condition, location,
 and installed date; each reading row carries the measured
 values, date, and reader. Registers: joints, bearings,
@@ -42,7 +42,9 @@ coatings, drainage, barriers, cables, fatigue details,
 cathodic systems, seismic devices, tendons, settlement points,
 surfacing layers, fenders, anchors, sensors, lighting units,
 dehumidification plant, access equipment, movable-span
-machinery, and navigation marks. Status
+machinery, navigation marks, tide gauges, drainage pumps,
+standby generators, weigh-in-motion stations, traffic signals,
+and barrier machines. Status
 transitions are guarded per register; terminal states never
 return. Assessments judge the latest reading, and renewal
 programmes cost the components whose remaining life falls

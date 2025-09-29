@@ -42,7 +42,7 @@ cancel the conflicting planned closure first.
 ## A component register shows urgent states
 
 `component attention --as-of <today>` lists every urgent
-component across the eighteen registers; `component risk`
+component across the twenty-six registers; `component risk`
 ranks bridges by severity-weighted urgency. An urgent state
 is judged from the latest reading, so first check the reading
 is current (`component trend <register> <id>` shows the
