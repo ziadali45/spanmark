@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Outlet drop beyond this defeats weak-swimming species
 # that cannot leap, whatever the barrel velocity.
@@ -61,8 +66,8 @@ def fish_passage_assessment(
         (depth_m < minimum, "depth_insufficient"),
         (spacing > length, "no_resting_pools"),
     )
-    return {
-        "barrel_velocity_m_s": velocity,
-        "velocity_share": round(velocity / swim, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        barrel_velocity_m_s=velocity,
+        velocity_share=round(velocity / swim, 4),
+    )

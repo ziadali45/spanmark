@@ -1,0 +1,110 @@
+"""Resilience: detour cost and severance risk."""
+
+from __future__ import annotations
+
+import pytest
+
+from spanmark.errors import ValidationError
+from spanmark.resilience import (
+    allocate_diverted_traffic,
+    deferred_closure_cost,
+    detour_cost,
+    recovery_curve,
+    severance_risk,
+)
+
+
+def test_detour_cost_exact() -> None:
+    result = detour_cost(
+        vehicles_per_day=20_000.0,
+        trucks_share=0.15,
+        detour_km=18.0,
+        closure_days=30.0,
+        detour_capacity_share=0.85,
+    )
+    assert result["vehicle_km"] == 10_800_000
+    assert result["user_cost_cents"] == 319_140_000
+    assert result["daily_cost_cents"] == 10_638_000
+    assert result["state"] == "detour_strained"
+
+
+def test_severance_score() -> None:
+    result = severance_risk(
+        population_served=45_000.0,
+        alternative_crossings=0,
+        emergency_detour_minutes=55.0,
+        freight_tonnes_per_day=6_000.0,
+    )
+    assert result["severance_score"] == 37.8
+    assert result["isolated_population"] == 45_000
+    assert result["state"] == "lifeline_moderate"
+
+
+def test_allocation_fills_quickest_crossing_first() -> None:
+    result = allocate_diverted_traffic(
+        diverted_vehicles_per_day=10_000.0,
+        alternatives=[("far", 6_000.0, 40.0), ("near", 3_000.0, 10.0), ("mid", 4_000.0, 25.0)],
+    )
+    assert [row["name"] for row in result["allocation"]] == ["near", "mid", "far"]
+    assert [row["allocated_vehicles_per_day"] for row in result["allocation"]] == [
+        3_000.0,
+        4_000.0,
+        3_000.0,
+    ]
+    assert result["mean_extra_minutes"] == 25.0
+    assert result["unserved_vehicles_per_day"] == 0.0
+    assert result["state"] == "acceptable"
+
+
+def test_allocation_reports_unserved_demand() -> None:
+    result = allocate_diverted_traffic(
+        diverted_vehicles_per_day=20_000.0,
+        alternatives=[("near", 3_000.0, 10.0), ("far", 6_000.0, 40.0)],
+    )
+    assert result["served_vehicles_per_day"] == 9_000.0
+    assert result["unserved_vehicles_per_day"] == 11_000.0
+    assert result["state"] == "demand_unserved_by_alternatives"
+
+
+def test_deferred_closure_traffic_growth() -> None:
+    # Today: 10000 cars * 10 km * 5 days at 18c = 9,000,000.
+    # Two years at 10% growth diverts 12100 a day instead.
+    result = deferred_closure_cost(
+        vehicles_per_day=10_000.0,
+        trucks_share=0.0,
+        detour_km=10.0,
+        closure_days=5.0,
+        traffic_growth_pct=10.0,
+        duration_growth_pct=0.0,
+        defer_years=2,
+    )
+    assert result["cost_now_cents"] == 9_000_000
+    assert result["cost_deferred_cents"] == 10_890_000
+    assert result["change_share"] == 0.21
+    assert result["state"] == "deferral_grows_closure"
+
+
+def test_capacity_out_of_range_rejected() -> None:
+    with pytest.raises(ValidationError):
+        detour_cost(
+            vehicles_per_day=20_000.0,
+            trucks_share=0.15,
+            detour_km=18.0,
+            closure_days=30.0,
+            detour_capacity_share=3.0,
+        )
+
+
+def test_recovery_curve_trapezoid() -> None:
+    # Half capacity at day ten, full at day thirty: lost
+    # area is 10 * 0.75 + 20 * 0.25 = 12.5 capacity-days.
+    result = recovery_curve(
+        partial_reopen_day=10.0,
+        partial_capacity_share=0.5,
+        full_reopen_day=30.0,
+        vehicles_per_day=20_000.0,
+    )
+    assert result["lost_capacity_days"] == 12.5
+    assert result["vehicle_days_displaced"] == 250_000
+    assert result["mean_capacity_share"] == 0.5833
+    assert result["state"] == "long_tail_to_full_reopening"

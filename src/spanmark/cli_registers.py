@@ -51,7 +51,6 @@ from spanmark.cli import (
     forward_programme,
     forward_register_add,
     forward_register_reading,
-    forward_register_tail,
 )
 
 
@@ -67,27 +66,94 @@ def _dated_register_group(
     add_ints: tuple[str, ...],
     reading_floats: tuple[str, ...],
     reading_ints: tuple[str, ...] = (),
-    cost_flag: str = "--renewal-cost",
+    cost_flag: str | None = "--renewal-cost",
+    place: str | None = "--location",
+    dated: str = "--installed-on",
+    statuses: tuple[str, ...] | None = None,
+    as_of: bool = True,
+    attention: bool = True,
+    programme: bool = True,
 ) -> Subparsers:
     """One dated register group: add, reading, and tail leaves.
 
     Dated registers share one CLI shape; each states only its
     flags, and the forwards bind the same shape to its domain
-    functions.
+    functions. Registers that name their place or day
+    differently, carry no renewal cost, or lack an attention
+    or programme view state that difference here.
     """
     group = _group(subparsers, group_name)
-    add = _add_leaf(group, f"{prefix}_add", extra=(cost_flag,))
+    extra = (cost_flag,) if cost_flag else ()
+    add = _add_leaf(group, f"{prefix}_add", place=place, dated=dated, extra=extra)
     _choice(add, choice_flag, choice_values, required=True)
     if add_floats:
         _required_float(add, *add_floats)
-    _required_int(add, *add_ints)
+    if add_ints:
+        _required_int(add, *add_ints)
     reading = _reading_leaf(group, f"{prefix}_reading", id_name)
     if reading_floats:
         _required_float(reading, *reading_floats)
     if reading_ints:
         _required_int(reading, *reading_ints)
-    _tail_leaves(group, prefix, id_name, as_of=True, programme=True)
+    if statuses is None:
+        _tail_leaves(group, prefix, id_name, as_of=as_of, attention=attention, programme=programme)
+    else:
+        _tail_leaves(
+            group,
+            prefix,
+            id_name,
+            statuses,
+            as_of=as_of,
+            attention=attention,
+            programme=programme,
+        )
     return group
+
+
+def dated_group(
+    subparsers: Subparsers,
+    name: str,
+    id_name: str,
+    choice_flag: str,
+    choice_values: tuple[str, ...],
+    add_floats: tuple[str, ...],
+    add_ints: tuple[str, ...],
+    reading_floats: tuple[str, ...],
+    *,
+    reading_ints: tuple[str, ...] = (),
+    cost_flag: str | None = "--renewal-cost",
+    place: str | None = "--location",
+    dated: str = "--installed-on",
+    statuses: tuple[str, ...] | None = None,
+    as_of: bool = True,
+    attention: bool = True,
+    programme: bool = True,
+) -> Subparsers:
+    """A dated register group whose name is also its prefix.
+
+    Most registers name their command group and command prefix
+    alike; stating the name once keeps each group definition to
+    the flags that actually differ between registers.
+    """
+    return _dated_register_group(
+        subparsers,
+        group_name=name,
+        prefix=name,
+        id_name=id_name,
+        choice_flag=choice_flag,
+        choice_values=choice_values,
+        add_floats=add_floats,
+        add_ints=add_ints,
+        reading_floats=reading_floats,
+        reading_ints=reading_ints,
+        cost_flag=cost_flag,
+        place=place,
+        dated=dated,
+        statuses=statuses,
+        as_of=as_of,
+        attention=attention,
+        programme=programme,
+    )
 
 
 def _forward_dated_register(
@@ -97,77 +163,117 @@ def _forward_dated_register(
     record: Callable[..., Any],
     list_entries: Callable[..., Any],
     assess: Callable[..., Any],
-    attention: Callable[..., Any],
+    attention: Callable[..., Any] | None,
     transition: Callable[..., Any],
-    renewal: Callable[..., Any],
+    renewal: Callable[..., Any] | None = None,
     cents: dict[str, str] | None = None,
+    as_of: bool = True,
     **renames: str,
 ) -> None:
     """Bind one dated register group's commands to its functions."""
     if cents is None:
-        cents = {"renewal_cost_cents": "renewal_cost"}
+        cents = {"renewal_cost_cents": "renewal_cost"} if renewal is not None else {}
     forward_register_add(f"{prefix}_add", register, cents=cents, **renames)
     forward_register_reading(f"{prefix}_reading", record)
-    forward_register_tail(prefix, id_name, list_entries, assess, attention, transition, as_of=True)
-    forward_programme(f"{prefix}_programme", renewal)
+    dated = ("as_of",) if as_of else ()
+    forward(f"{prefix}_list", list_entries, ".bridge_id")
+    forward(f"{prefix}_assess", assess, f".{id_name}", *dated)
+    if attention is not None:
+        forward(f"{prefix}_attention", attention, *dated)
+    forward(f"{prefix}_status", transition, "actor", id_name, "status")
+    if renewal is not None:
+        forward_programme(f"{prefix}_programme", renewal)
 
 
 def add_joint_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "joint")
-    add = _add_leaf(group, "joint_add")
-    _choice(add, "--type", joints.JOINT_TYPES, required=True)
-    _required_float(add, "--capacity-mm")
-    reading = _reading_leaf(group, "joint_reading", "joint_id")
-    _required_float(reading, "--gap-mm", "--temperature-c")
-    _tail_leaves(group, "joint", "joint_id", joints.JOINT_STATUSES, as_of=True)
+    dated_group(
+        subparsers,
+        "joint",
+        "joint_id",
+        "--type",
+        joints.JOINT_TYPES,
+        ("--capacity-mm",),
+        (),
+        ("--gap-mm", "--temperature-c"),
+        cost_flag=None,
+        statuses=joints.JOINT_STATUSES,
+        programme=False,
+    )
 
 
-forward_register_add(
-    "joint_add", joints.register_joint, joint_type="type", movement_capacity_mm="capacity_mm"
+_forward_dated_register(
+    "joint",
+    "joint_id",
+    joints.register_joint,
+    joints.record_reading,
+    joints.list_joints,
+    joints.joint_assessment,
+    joints.joints_needing_attention,
+    joints.transition_joint,
+    joint_type="type",
+    movement_capacity_mm="capacity_mm",
 )
-forward_register_reading("joint_reading", joints.record_reading)
-forward("joint_list", joints.list_joints, ".bridge_id")
-forward("joint_assess", joints.joint_assessment, ".joint_id", "as_of")
-forward("joint_attention", joints.joints_needing_attention, "as_of")
-forward("joint_status", joints.transition_joint, "actor", "joint_id", "status")
 
 
 def add_bearing_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "bearing")
-    add = _add_leaf(group, "bearing_add")
-    _choice(add, "--type", bearings.BEARING_TYPES, required=True)
-    _required_int(add, "--design-life-years")
-    _required_float(add, "--vertical-capacity-kn")
-    reading = _reading_leaf(group, "bearing_reading", "bearing_id")
-    _required_float(reading, "--offset-mm", "--rotation-mrad")
-    _tail_leaves(group, "bearing", "bearing_id", as_of=True, attention=False, programme=True)
+    dated_group(
+        subparsers,
+        "bearing",
+        "bearing_id",
+        "--type",
+        bearings.BEARING_TYPES,
+        ("--vertical-capacity-kn",),
+        ("--design-life-years",),
+        ("--offset-mm", "--rotation-mrad"),
+        cost_flag=None,
+        attention=False,
+    )
 
 
-forward_register_add("bearing_add", bearings.register_bearing, bearing_type="type")
-forward_register_reading("bearing_reading", bearings.record_offset)
-forward("bearing_list", bearings.list_bearings, ".bridge_id")
-forward("bearing_assess", bearings.bearing_assessment, ".bearing_id", "as_of")
-forward_programme("bearing_programme", bearings.replacement_programme)
-forward("bearing_status", bearings.transition_bearing, "actor", "bearing_id", "status")
+_forward_dated_register(
+    "bearing",
+    "bearing_id",
+    bearings.register_bearing,
+    bearings.record_offset,
+    bearings.list_bearings,
+    bearings.bearing_assessment,
+    None,
+    bearings.transition_bearing,
+    bearings.replacement_programme,
+    cents={},
+    bearing_type="type",
+)
 
 
 def add_coating_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "coating")
-    add = _add_leaf(group, "coating_add", place="--zone", dated="--applied-on")
-    _choice(add, "--system", coatings.COATING_SYSTEMS, required=True)
-    _required_int(add, "--expected-life-years", "--dry-film-um")
-    _required_float(add, "--area-m2")
-    reading = _reading_leaf(group, "coating_reading", "coating_id")
-    _required_float(reading, "--breakdown-pct")
-    _tail_leaves(group, "coating", "coating_id", as_of=True, attention=False, programme=True)
+    dated_group(
+        subparsers,
+        "coating",
+        "coating_id",
+        "--system",
+        coatings.COATING_SYSTEMS,
+        ("--area-m2",),
+        ("--expected-life-years", "--dry-film-um"),
+        ("--breakdown-pct",),
+        cost_flag=None,
+        place="--zone",
+        dated="--applied-on",
+        attention=False,
+    )
 
 
-forward_register_add("coating_add", coatings.register_coating)
-forward_register_reading("coating_reading", coatings.record_breakdown)
-forward("coating_list", coatings.list_coatings, ".bridge_id")
-forward("coating_assess", coatings.coating_assessment, ".coating_id", "as_of")
-forward_programme("coating_programme", coatings.recoat_programme)
-forward("coating_status", coatings.transition_coating, "actor", "coating_id", "status")
+_forward_dated_register(
+    "coating",
+    "coating_id",
+    coatings.register_coating,
+    coatings.record_breakdown,
+    coatings.list_coatings,
+    coatings.coating_assessment,
+    None,
+    coatings.transition_coating,
+    coatings.recoat_programme,
+    cents={},
+)
 
 
 def add_component_commands(subparsers: Subparsers) -> None:
@@ -198,103 +304,132 @@ forward("component_health", components.register_health_summary, "as_of")
 
 
 def add_drainage_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "drainage")
-    add = _add_leaf(group, "drainage_add")
-    _choice(add, "--kind", drainage.DRAINAGE_KINDS, required=True)
-    _required_float(add, "--catchment-m2", "--runoff-coefficient", "--capacity-l-s")
-    reading = _reading_leaf(group, "drainage_reading", "drainage_id")
-    _required_float(reading, "--blockage-pct")
-    _tail_leaves(group, "drainage", "drainage_id")
+    dated_group(
+        subparsers,
+        "drainage",
+        "drainage_id",
+        "--kind",
+        drainage.DRAINAGE_KINDS,
+        ("--catchment-m2", "--runoff-coefficient", "--capacity-l-s"),
+        (),
+        ("--blockage-pct",),
+        cost_flag=None,
+        as_of=False,
+        programme=False,
+    )
 
 
-forward_register_add("drainage_add", drainage.register_drainage)
-forward_register_reading("drainage_reading", drainage.record_blockage)
-forward("drainage_list", drainage.list_drainage, ".bridge_id")
-forward("drainage_assess", drainage.drainage_assessment, ".drainage_id")
-forward("drainage_attention", drainage.drainage_attention)
-forward("drainage_status", drainage.transition_drainage, "actor", "drainage_id", "status")
+_forward_dated_register(
+    "drainage",
+    "drainage_id",
+    drainage.register_drainage,
+    drainage.record_blockage,
+    drainage.list_drainage,
+    drainage.drainage_assessment,
+    drainage.drainage_attention,
+    drainage.transition_drainage,
+    as_of=False,
+)
 
 
 def add_cathodic_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "cathodic")
-    add = _add_leaf(group, "cathodic_add", place="--zone")
-    _choice(add, "--type", cathodic.SYSTEM_TYPES, required=True)
-    _required_float(add, "--protected-area-m2", "--design-current-a")
-    _required_int(add, "--anode-life-years")
-    reading = _reading_leaf(group, "cathodic_reading", "system_id")
-    _required_float(reading, "--potential-mv", "--current-a")
-    _tail_leaves(group, "cathodic", "system_id", as_of=True, programme=True)
+    dated_group(
+        subparsers,
+        "cathodic",
+        "system_id",
+        "--type",
+        cathodic.SYSTEM_TYPES,
+        ("--protected-area-m2", "--design-current-a"),
+        ("--anode-life-years",),
+        ("--potential-mv", "--current-a"),
+        cost_flag=None,
+        place="--zone",
+    )
 
 
-forward_register_add("cathodic_add", cathodic.register_system, system_type="type")
-forward_register_reading("cathodic_reading", cathodic.record_potential)
-forward("cathodic_list", cathodic.list_systems, ".bridge_id")
-forward("cathodic_assess", cathodic.system_assessment, ".system_id", "as_of")
-forward("cathodic_attention", cathodic.cathodic_attention, "as_of")
-forward_programme("cathodic_programme", cathodic.anode_renewal_programme)
-forward("cathodic_status", cathodic.transition_system, "actor", "system_id", "status")
+_forward_dated_register(
+    "cathodic",
+    "system_id",
+    cathodic.register_system,
+    cathodic.record_potential,
+    cathodic.list_systems,
+    cathodic.system_assessment,
+    cathodic.cathodic_attention,
+    cathodic.transition_system,
+    cathodic.anode_renewal_programme,
+    cents={},
+    system_type="type",
+)
 
 
 def add_surfacing_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "surfacing")
-    add = _add_leaf(group, "surfacing_add", dated="--laid-on")
-    _choice(add, "--type", surfacing.SURFACE_TYPES, required=True)
-    _required_float(add, "--area-m2", "--thickness-mm", "--required-skid")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "surfacing_reading", "layer_id")
-    _required_float(reading, "--skid-resistance", "--rut-depth-mm", "--delamination-pct")
-    _tail_leaves(group, "surfacing", "layer_id", as_of=True, programme=True)
+    dated_group(
+        subparsers,
+        "surfacing",
+        "layer_id",
+        "--type",
+        surfacing.SURFACE_TYPES,
+        ("--area-m2", "--thickness-mm", "--required-skid"),
+        ("--design-life-years",),
+        ("--skid-resistance", "--rut-depth-mm", "--delamination-pct"),
+        cost_flag=None,
+        dated="--laid-on",
+    )
 
 
-forward_register_add("surfacing_add", surfacing.register_layer, surface_type="type")
-forward_register_reading("surfacing_reading", surfacing.record_survey)
-forward_register_tail(
+_forward_dated_register(
     "surfacing",
     "layer_id",
+    surfacing.register_layer,
+    surfacing.record_survey,
     surfacing.list_layers,
     surfacing.layer_assessment,
     surfacing.surfacing_attention,
     surfacing.transition_layer,
-    as_of=True,
+    surfacing.resurfacing_programme,
+    cents={},
+    surface_type="type",
 )
-forward_programme("surfacing_programme", surfacing.resurfacing_programme)
 
 
 def add_sensor_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "sensor")
-    add = _add_leaf(group, "sensor_add", extra=("--last-calibrated-on",))
-    _choice(add, "--type", sensors.SENSOR_TYPES, required=True)
-    _required_float(add, "--sampling-hz")
-    _required_int(add, "--calibration-interval-months")
-    reading = _reading_leaf(group, "sensor_reading", "sensor_id")
-    _required_float(reading, "--battery-pct", "--completeness-pct", "--drift-pct")
-    _tail_leaves(group, "sensor", "sensor_id", as_of=True)
+    dated_group(
+        subparsers,
+        "sensor",
+        "sensor_id",
+        "--type",
+        sensors.SENSOR_TYPES,
+        ("--sampling-hz",),
+        ("--calibration-interval-months",),
+        ("--battery-pct", "--completeness-pct", "--drift-pct"),
+        cost_flag="--last-calibrated-on",
+        programme=False,
+    )
 
 
-forward_register_add("sensor_add", sensors.register_sensor, sensor_type="type")
-forward_register_reading("sensor_reading", sensors.record_health)
-forward_register_tail(
+_forward_dated_register(
     "sensor",
     "sensor_id",
+    sensors.register_sensor,
+    sensors.record_health,
     sensors.list_sensors,
     sensors.sensor_assessment,
     sensors.sensor_attention,
     sensors.transition_sensor,
-    as_of=True,
+    sensor_type="type",
 )
 
 
 def add_lighting_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="lighting",
-        prefix="lighting",
-        id_name="unit_id",
-        choice_flag="--type",
-        choice_values=lighting.LAMP_TYPES,
-        add_floats=("--column-height-m", "--required-lux"),
-        add_ints=("--wattage-w", "--design-life-years"),
-        reading_floats=("--average-lux", "--minimum-lux"),
+        "lighting",
+        "unit_id",
+        "--type",
+        lighting.LAMP_TYPES,
+        ("--column-height-m", "--required-lux"),
+        ("--wattage-w", "--design-life-years"),
+        ("--average-lux", "--minimum-lux"),
         reading_ints=("--outages",),
         cost_flag="--relamp-cost",
     )
@@ -316,16 +451,15 @@ _forward_dated_register(
 
 
 def add_dehumidification_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="dehumidification",
-        prefix="dehumidification",
-        id_name="system_id",
-        choice_flag="--space",
-        choice_values=dehumidification.PROTECTED_SPACES,
-        add_floats=("--capacity-kg-day", "--target-rh-pct"),
-        add_ints=("--design-life-years",),
-        reading_floats=("--relative-humidity-pct", "--temperature-c", "--downtime-hours"),
+        "dehumidification",
+        "system_id",
+        "--space",
+        dehumidification.PROTECTED_SPACES,
+        ("--capacity-kg-day", "--target-rh-pct"),
+        ("--design-life-years",),
+        ("--relative-humidity-pct", "--temperature-c", "--downtime-hours"),
     )
 
 
@@ -344,16 +478,15 @@ _forward_dated_register(
 
 
 def add_access_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="access",
-        prefix="access",
-        id_name="unit_id",
-        choice_flag="--unit-type",
-        choice_values=access.UNIT_TYPES,
-        add_floats=("--rated-load-kg", "--reach-m"),
-        add_ints=("--design-life-years",),
-        reading_floats=("--load-test-kg", "--deflection-mm", "--corrosion-pct"),
+        "access",
+        "unit_id",
+        "--unit-type",
+        access.UNIT_TYPES,
+        ("--rated-load-kg", "--reach-m"),
+        ("--design-life-years",),
+        ("--load-test-kg", "--deflection-mm", "--corrosion-pct"),
     )
 
 
@@ -371,53 +504,44 @@ _forward_dated_register(
 
 
 def add_machinery_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "machinery")
-    add = _add_leaf(group, "machinery_add", extra=("--renewal-cost",))
-    _choice(add, "--unit-type", machinery.UNIT_TYPES, required=True)
-    _required_float(add, "--rated-torque-knm", "--rated-power-kw", "--rated-current-a")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "machinery_reading", "unit_id")
-    _required_float(
-        reading, "--current-a", "--vibration-mm-s", "--oil-temperature-c", "--operating-hours"
+    group = dated_group(
+        subparsers,
+        "machinery",
+        "unit_id",
+        "--unit-type",
+        machinery.UNIT_TYPES,
+        ("--rated-torque-knm", "--rated-power-kw", "--rated-current-a"),
+        ("--design-life-years",),
+        ("--current-a", "--vibration-mm-s", "--oil-temperature-c", "--operating-hours"),
     )
-    _tail_leaves(group, "machinery", "unit_id", as_of=True, programme=True)
     readiness = _dated_leaf(group, "readiness", "machinery_readiness")
     _ids(readiness, "bridge_id")
 
 
-forward_register_add(
-    "machinery_add", machinery.register_unit, cents={"renewal_cost_cents": "renewal_cost"}
-)
-forward_register_reading("machinery_reading", machinery.record_health)
-forward_register_tail(
+_forward_dated_register(
     "machinery",
     "unit_id",
+    machinery.register_unit,
+    machinery.record_health,
     machinery.list_units,
     machinery.unit_assessment,
     machinery.machinery_attention,
     machinery.transition_unit,
-    as_of=True,
+    machinery.renewal_programme,
 )
-forward_programme("machinery_programme", machinery.renewal_programme)
 forward("machinery_readiness", machinery.opening_readiness, ".bridge_id", "as_of")
 
 
 def add_navmark_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="navmark",
-        prefix="navmark",
-        id_name="unit_id",
-        choice_flag="--mark-type",
-        choice_values=navmarks.MARK_TYPES,
-        add_floats=("--required-range-nm", "--lamp-watts", "--battery-capacity-ah"),
-        add_ints=("--design-life-years",),
-        reading_floats=(
-            "--visible-range-nm",
-            "--battery-voltage-v",
-            "--lamp-current-a",
-            "--outage-hours",
-        ),
+        "navmark",
+        "unit_id",
+        "--mark-type",
+        navmarks.MARK_TYPES,
+        ("--required-range-nm", "--lamp-watts", "--battery-capacity-ah"),
+        ("--design-life-years",),
+        ("--visible-range-nm", "--battery-voltage-v", "--lamp-current-a", "--outage-hours"),
     )
 
 
@@ -435,56 +559,46 @@ _forward_dated_register(
 
 
 def add_tide_commands(subparsers: Subparsers) -> None:
-    group = _group(subparsers, "tide")
-    add = _add_leaf(group, "tide_add", extra=("--renewal-cost",))
-    _choice(add, "--gauge-type", tide_gauges.GAUGE_TYPES, required=True)
-    _required_float(add, "--datum-offset-m", "--alert-level-m")
-    _required_int(add, "--design-life-years")
-    reading = _reading_leaf(group, "tide_reading", "gauge_id")
-    _required_float(
-        reading, "--water-level-m", "--rate-of-rise-m-h", "--battery-voltage-v", "--signal-pct"
+    group = dated_group(
+        subparsers,
+        "tide",
+        "gauge_id",
+        "--gauge-type",
+        tide_gauges.GAUGE_TYPES,
+        ("--datum-offset-m", "--alert-level-m"),
+        ("--design-life-years",),
+        ("--water-level-m", "--rate-of-rise-m-h", "--battery-voltage-v", "--signal-pct"),
     )
-    _tail_leaves(group, "tide", "gauge_id", as_of=True, programme=True)
     flood = _dated_leaf(group, "flood", "tide_flood")
     _ids(flood, "bridge_id")
     _dated_leaf(group, "fleet", "tide_fleet")
 
 
-forward_register_add(
-    "tide_add", tide_gauges.register_gauge, cents={"renewal_cost_cents": "renewal_cost"}
-)
-forward_register_reading("tide_reading", tide_gauges.record_level)
-forward_register_tail(
+_forward_dated_register(
     "tide",
     "gauge_id",
+    tide_gauges.register_gauge,
+    tide_gauges.record_level,
     tide_gauges.list_gauges,
     tide_gauges.gauge_assessment,
     tide_gauges.tide_attention,
     tide_gauges.transition_gauge,
-    as_of=True,
+    tide_gauges.renewal_programme,
 )
-forward_programme("tide_programme", tide_gauges.renewal_programme)
 forward("tide_flood", tide_gauges.flood_readiness, ".bridge_id", "as_of")
 forward("tide_fleet", tide_gauges.fleet_flood_readiness, "as_of")
 
 
 def add_pump_commands(subparsers: Subparsers) -> None:
-    group = _dated_register_group(
+    group = dated_group(
         subparsers,
-        group_name="pump",
-        prefix="pump",
-        id_name="pump_id",
-        choice_flag="--pump-type",
-        choice_values=pumps.PUMP_TYPES,
-        add_floats=("--rated-flow-l-s", "--rated-head-m", "--motor-kw"),
-        add_ints=("--design-life-years",),
-        reading_floats=(
-            "--flow-l-s",
-            "--head-m",
-            "--current-a",
-            "--vibration-mm-s",
-            "--starts-per-hour",
-        ),
+        "pump",
+        "pump_id",
+        "--pump-type",
+        pumps.PUMP_TYPES,
+        ("--rated-flow-l-s", "--rated-head-m", "--motor-kw"),
+        ("--design-life-years",),
+        ("--flow-l-s", "--head-m", "--current-a", "--vibration-mm-s", "--starts-per-hour"),
     )
     readiness = _dated_leaf(group, "readiness", "pump_readiness")
     _ids(readiness, "bridge_id")
@@ -507,16 +621,15 @@ forward("pump_fleet", pumps.fleet_station_readiness, "as_of")
 
 
 def add_generator_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="generator",
-        prefix="generator",
-        id_name="generator_id",
-        choice_flag="--fuel-type",
-        choice_values=generators.FUEL_TYPES,
-        add_floats=("--rated-kw", "--tank-litres"),
-        add_ints=("--design-life-years",),
-        reading_floats=("--load-kw", "--fuel-litres", "--battery-voltage-v", "--run-hours"),
+        "generator",
+        "generator_id",
+        "--fuel-type",
+        generators.FUEL_TYPES,
+        ("--rated-kw", "--tank-litres"),
+        ("--design-life-years",),
+        ("--load-kw", "--fuel-litres", "--battery-voltage-v", "--run-hours"),
         reading_ints=("--starts-failed",),
     )
 
@@ -535,16 +648,15 @@ _forward_dated_register(
 
 
 def add_wim_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="wim",
-        prefix="wim",
-        id_name="station_id",
-        choice_flag="--sensor-type",
-        choice_values=wim.SENSOR_TYPES,
-        add_floats=(),
-        add_ints=("--lanes", "--design-life-years"),
-        reading_floats=("--overloaded-share", "--calibration-error-pct", "--uptime-pct"),
+        "wim",
+        "station_id",
+        "--sensor-type",
+        wim.SENSOR_TYPES,
+        (),
+        ("--lanes", "--design-life-years"),
+        ("--overloaded-share", "--calibration-error-pct", "--uptime-pct"),
         reading_ints=("--vehicles-per-day",),
     )
 
@@ -563,16 +675,15 @@ _forward_dated_register(
 
 
 def add_signal_commands(subparsers: Subparsers) -> None:
-    _dated_register_group(
+    dated_group(
         subparsers,
-        group_name="signal",
-        prefix="signal",
-        id_name="signal_id",
-        choice_flag="--signal-type",
-        choice_values=signals.SIGNAL_TYPES,
-        add_floats=(),
-        add_ints=("--aspects", "--design-life-years"),
-        reading_floats=("--battery-voltage-v", "--uptime-pct"),
+        "signal",
+        "signal_id",
+        "--signal-type",
+        signals.SIGNAL_TYPES,
+        (),
+        ("--aspects", "--design-life-years"),
+        ("--battery-voltage-v", "--uptime-pct"),
         reading_ints=("--lamp-failures", "--conflict-faults"),
     )
 

@@ -11,7 +11,14 @@ from typing import Any
 
 from spanmark import forecast
 from spanmark.store import Store
-from spanmark.validation import require_horizon_years
+from spanmark.validation import (
+    require_cents,
+    require_count,
+    require_finite_range,
+    require_horizon_years,
+    require_positive,
+    state_result,
+)
 
 # Planning renewal rates, cents per unit of element quantity.
 RENEWAL_RATES_CENTS: dict[str, int] = {
@@ -29,6 +36,11 @@ RENEWAL_RATES_CENTS: dict[str, int] = {
     "drainage": 35_000,
 }
 DEFAULT_RENEWAL_CENTS = 200_000
+
+
+def _severe_pct(severe_quantity: float, quantity: float) -> float:
+    """Severe share of an element's quantity, as a rounded percent."""
+    return round(100.0 * severe_quantity / quantity, 2)
 
 
 def renewal_candidates(
@@ -59,8 +71,9 @@ def renewal_candidates(
             float(element["cs4"]),
             horizon_years,
         )
-        forecast_cs4_pct = round(100.0 * projected["cs4"] / float(element["quantity"]), 2)
-        current_pct = round(100.0 * float(element["cs4"]) / float(element["quantity"]), 2)
+        quantity = float(element["quantity"])
+        forecast_cs4_pct = _severe_pct(projected["cs4"], quantity)
+        current_pct = _severe_pct(float(element["cs4"]), quantity)
         if current_pct < threshold_pct and forecast_cs4_pct < threshold_pct:
             continue
         rate = RENEWAL_RATES_CENTS.get(str(element["kind"]), DEFAULT_RENEWAL_CENTS)
@@ -90,11 +103,118 @@ def renewal_programme(
     for row in candidates:
         code = str(row["bridge_code"])
         by_bridge[code] = by_bridge.get(code, 0) + int(row["estimated_cents"])
-    return {
-        "horizon_years": horizon_years,
-        "threshold_pct": threshold_pct,
-        "candidates": len(candidates),
-        "total_estimated_cents": sum(int(row["estimated_cents"]) for row in candidates),
-        "by_bridge_cents": by_bridge,
-        "items": candidates,
-    }
+    return state_result(
+        "renewal_candidates_found" if candidates else "no_renewal_candidates_in_horizon",
+        horizon_years=horizon_years,
+        threshold_pct=threshold_pct,
+        candidates=len(candidates),
+        total_estimated_cents=sum(int(row["estimated_cents"]) for row in candidates),
+        by_bridge_cents=by_bridge,
+        items=candidates,
+    )
+
+
+def deferral_cost(
+    *,
+    severe_quantity: float,
+    rate_cents_per_unit: int,
+    quantity_growth_pct: float,
+    cost_escalation_pct: float,
+    discount_pct: float,
+    defer_years: int,
+) -> dict[str, Any]:
+    """Present cost of renewing later against renewing now.
+
+    Deferral is not free storage: the severe quantity grows
+    as more of the element falls into cs3 and cs4, and unit
+    rates escalate, while discounting pulls the other way.
+    Comparing present values states which force wins at the
+    stated rates instead of letting the budget year decide.
+    """
+    quantity = require_positive(severe_quantity, "severe_quantity", max_value=1_000_000.0)
+    rate = require_cents(rate_cents_per_unit, "rate_cents_per_unit", allow_zero=False)
+    growth = require_finite_range(quantity_growth_pct, "quantity_growth_pct", -50.0, 100.0) / 100.0
+    escalation = (
+        require_finite_range(cost_escalation_pct, "cost_escalation_pct", -20.0, 50.0) / 100.0
+    )
+    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 25.0) / 100.0
+    years = require_count(defer_years, "defer_years", max_count=30, min_count=0)
+    cost_now = quantity * rate
+    deferred_quantity = quantity * (1.0 + growth) ** years
+    deferred_rate = rate * (1.0 + escalation) ** years
+    deferred_nominal = deferred_quantity * deferred_rate
+    deferred_present = deferred_nominal / (1.0 + discount) ** years
+    change_share = (deferred_present - cost_now) / cost_now if cost_now else 0.0
+    if years == 0:
+        verdict = "renewing_now_no_deferral"
+    elif change_share > 0.05:
+        verdict = "deferral_costs_more_than_it_saves"
+    elif change_share < -0.05:
+        verdict = "deferral_saves_in_present_value"
+    else:
+        verdict = "deferral_roughly_neutral"
+    return state_result(
+        verdict,
+        cost_now_cents=round(cost_now),
+        deferred_quantity=round(deferred_quantity, 2),
+        deferred_nominal_cents=round(deferred_nominal),
+        deferred_present_cents=round(deferred_present),
+        change_share=round(change_share, 4),
+    )
+
+
+def partial_renewal_economics(
+    *,
+    element_quantity: float,
+    severe_share: float,
+    full_rate_cents_per_unit: int,
+    patch_rate_cents_per_unit: int,
+    patch_life_years: float,
+    full_life_years: float,
+) -> dict[str, Any]:
+    """Patch the severe part now, or renew the whole element.
+
+    Patching only the severe quantity looks cheap until its
+    shorter life is priced: a patch that lasts a third as
+    long must be bought three times, with three mobilisations,
+    three traffic arrangements, and three rounds of breakout
+    undermining the patch edges. Annualising both options
+    over their own lives puts them in the same unit, and the
+    break-even severe share states the point where patching
+    stops being thrift and becomes repetition. Above that
+    share the element is mostly severe anyway, so the
+    untouched remainder the patch was preserving barely
+    exists; below it, full renewal discards sound material
+    whose remaining life had real value. The mobilisation
+    count is reported beside the money because each return
+    visit is also a closure the network must absorb, and a
+    comparison that prices only invoices will always favour
+    the option that closes the bridge most often.
+    """
+    quantity = require_positive(element_quantity, "element_quantity", max_value=1_000_000.0)
+    severe = require_finite_range(severe_share, "severe_share", 0.0, 1.0)
+    patch_years = require_positive(patch_life_years, "patch_life_years", max_value=100.0)
+    full_years = require_positive(full_life_years, "full_life_years", max_value=200.0)
+    patch_cost = quantity * severe * patch_rate_cents_per_unit
+    full_cost = quantity * full_rate_cents_per_unit
+    patch_annual = patch_cost / patch_years
+    full_annual = full_cost / full_years
+    break_even_share = (full_rate_cents_per_unit / full_years) / (
+        patch_rate_cents_per_unit / patch_years
+    )
+    visits_per_full_life = full_years / patch_years
+    if severe >= break_even_share:
+        verdict = "full_renewal_cheaper_per_year"
+    elif severe >= 0.8 * break_even_share:
+        verdict = "patching_near_break_even"
+    else:
+        verdict = "patching_cheaper_per_year"
+    return state_result(
+        verdict,
+        patch_cost_cents=round(patch_cost),
+        full_cost_cents=round(full_cost),
+        patch_annual_cents=round(patch_annual),
+        full_annual_cents=round(full_annual),
+        break_even_severe_share=round(break_even_share, 4),
+        patch_visits_per_full_life=round(visits_per_full_life, 2),
+    )

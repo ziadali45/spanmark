@@ -21,6 +21,7 @@ from spanmark.validation import (
     percent_change,
     require_choice,
     require_positive,
+    state_result,
 )
 
 ANCHOR_TYPES = ("strand", "bar", "removable_strand", "double_corrosion_protected")
@@ -53,7 +54,7 @@ record_lift_off = registers.reading_recorder(
     (
         ("lift_off_load_kn", registers.finite_field(0.0, 20_000.0)),
         ("head_displacement_mm", registers.finite_field(0.0, 500.0)),
-        ("corrosion_pct", registers.finite_field(0.0, 100.0)),
+        ("corrosion_pct", registers.percent_field()),
     ),
     lambda aid, values: f"ground anchor {aid} lifted off at {values['lift_off_load_kn']:g} kN",
 )
@@ -96,22 +97,22 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         row,
         "anchor_id",
         "anchor_type",
-        {
-            "location": row["location"],
-            "design_load_kn": design,
-            "lock_off_load_kn": lock_off,
-            "free_length_m": float(row["free_length_m"]),
-            "bonded_length_m": float(row["bonded_length_m"]),
-            "lift_off_load_kn": float(lift_off) if lift_off is not None else None,
-            "load_loss_pct": round(load_loss_pct, 2) if load_loss_pct is not None else None,
-            "design_utilisation": (
+        state_result(
+            state,
+            location=row["location"],
+            design_load_kn=design,
+            lock_off_load_kn=lock_off,
+            free_length_m=float(row["free_length_m"]),
+            bonded_length_m=float(row["bonded_length_m"]),
+            lift_off_load_kn=float(lift_off) if lift_off is not None else None,
+            load_loss_pct=round(load_loss_pct, 2) if load_loss_pct is not None else None,
+            design_utilisation=(
                 round(design_utilisation, 3) if design_utilisation is not None else None
             ),
-            "head_displacement_mm": displacement,
-            "corrosion_pct": corrosion,
-            "reading_on": row["reading_on"],
-            "state": state,
-        },
+            head_displacement_mm=displacement,
+            corrosion_pct=corrosion,
+            reading_on=row["reading_on"],
+        ),
     )
 
 

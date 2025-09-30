@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark.inspections import INSPECTION_KINDS
 from spanmark.store import Store
-from spanmark.validation import require_choice
+from spanmark.validation import require_choice, require_finite_range, state_result
 
 # Base cost in cents plus cents per metre of bridge length.
 BASE_CENTS: dict[str, int] = {
@@ -36,15 +36,16 @@ def _estimate(bridge: dict[str, Any], kind: str) -> dict[str, Any]:
     length = float(bridge["length_m"])
     base = BASE_CENTS[kind]
     per_metre = PER_METRE_CENTS[kind]
-    return {
-        "bridge_id": int(bridge["id"]),
-        "bridge_code": bridge["code"],
-        "kind": kind,
-        "length_m": length,
-        "base_cents": base,
-        "per_metre_cents": per_metre,
-        "estimated_cents": round(base + per_metre * length),
-    }
+    return state_result(
+        "inspection_cost_estimated",
+        bridge_id=int(bridge["id"]),
+        bridge_code=bridge["code"],
+        kind=kind,
+        length_m=length,
+        base_cents=base,
+        per_metre_cents=per_metre,
+        estimated_cents=round(base + per_metre * length),
+    )
 
 
 def estimate_inspection(store: Store, bridge_id: int, *, kind: str) -> dict[str, Any]:
@@ -58,9 +59,56 @@ def programme_cost(store: Store, *, kind: str) -> dict[str, Any]:
         "SELECT id, code, length_m FROM bridges WHERE status != 'retired' ORDER BY code"
     )
     items = [_estimate(bridge, kind) for bridge in bridges]
-    return {
-        "kind": kind,
-        "bridges": len(items),
-        "total_estimated_cents": sum(int(item["estimated_cents"]) for item in items),
-        "items": items,
-    }
+    return state_result(
+        "programme_cost_estimated" if items else "no_bridges_to_inspect",
+        kind=kind,
+        bridges=len(items),
+        total_estimated_cents=sum(int(item["estimated_cents"]) for item in items),
+        items=items,
+    )
+
+
+def rate_card_age(
+    *,
+    years_since_rate_review: float,
+    inflation_since_review_share: float,
+    actual_to_estimated_ratio: float,
+    kinds_priced_share: float,
+) -> dict[str, Any]:
+    """Whether the inspection rate card still prices reality.
+
+    Planning rates decay quietly. Inflation moves the
+    market, access methods change what an inspection
+    actually involves, and a rate card unreviewed for
+    years prices a programme nobody can buy at that
+    figure — so the budget built on it is short before
+    the year begins, and the shortfall is discovered as
+    inspections quietly not done. The actual-to-estimated
+    ratio from completed work is the ground truth: a
+    ratio persistently above one is the market voting
+    against the card. Kinds priced matters because an
+    unpriced kind defaults to somebody's guess at budget
+    time, which is the most expensive place to guess.
+    """
+    years = require_finite_range(years_since_rate_review, "years_since_rate_review", 0.0, 100.0)
+    inflation = require_finite_range(
+        inflation_since_review_share, "inflation_since_review_share", -0.5, 5.0
+    )
+    ratio = require_finite_range(actual_to_estimated_ratio, "actual_to_estimated_ratio", 0.0, 10.0)
+    priced = require_finite_range(kinds_priced_share, "kinds_priced_share", 0.0, 1.0)
+    if ratio >= 1.25:
+        verdict = "market_prices_above_rate_card"
+    elif years >= 5.0:
+        verdict = "rate_card_unreviewed_five_years"
+    elif priced < 1.0:
+        verdict = "some_inspection_kinds_unpriced"
+    elif inflation >= 0.15:
+        verdict = "inflation_has_moved_the_card"
+    else:
+        verdict = "rate_card_current"
+    return state_result(
+        verdict,
+        years_since_review=years,
+        implied_uplift_share=round(max(ratio - 1.0, inflation), 4),
+        actual_to_estimated_ratio=ratio,
+    )

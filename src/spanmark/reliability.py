@@ -1,0 +1,241 @@
+"""Reliability: failure probability and redundancy.
+
+Safety factors hide the question owners actually ask: how
+likely is failure before the next intervention, and how
+much does a second load path buy? A Weibull life model
+answers the first; parallel-system arithmetic answers the
+second, with the correlation caveat stated where it bites.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from spanmark.errors import ValidationError
+from spanmark.validation import (
+    first_failure_state,
+    require_cents,
+    require_count,
+    require_finite_range,
+    require_positive,
+    require_share,
+    state_result,
+)
+
+
+def weibull_failure_probability(
+    *,
+    age_years: float,
+    characteristic_life_years: float,
+    shape: float,
+    horizon_years: float,
+) -> dict[str, Any]:
+    """Probability of failure inside the horizon, given survival to now.
+
+    The conditional form matters: a bridge that has already
+    survived sixty years is not the average of its cohort,
+    and pricing its next decade as if it were overstates
+    the risk the owner carries.
+    """
+    age = require_finite_range(age_years, "age_years", 0.0, 500.0)
+    life = require_positive(
+        characteristic_life_years, "characteristic_life_years", max_value=1_000.0
+    )
+    beta = require_finite_range(shape, "shape", 0.1, 10.0)
+    horizon = require_positive(horizon_years, "horizon_years", max_value=200.0)
+    survived = math.exp(-((age / life) ** beta))
+    survives_horizon = math.exp(-(((age + horizon) / life) ** beta))
+    conditional = 1.0 - survives_horizon / survived if survived else 1.0
+    annual_hazard = (beta / life) * (age / life) ** (beta - 1.0) if age else 0.0
+    state = first_failure_state(
+        (conditional > 0.20, "failure_likely"),
+        (conditional > 0.05, "failure_credible"),
+        (conditional > 0.01, "failure_possible"),
+    )
+    return state_result(
+        state,
+        survival_to_date=round(survived, 4),
+        failure_probability=round(conditional, 4),
+        annual_hazard=round(annual_hazard, 5),
+    )
+
+
+def redundancy_benefit(
+    *,
+    single_path_failure_probability: float,
+    paths: int,
+    correlation_share: float,
+) -> dict[str, Any]:
+    """System failure probability with parallel load paths.
+
+    Independent paths multiply their failure probabilities;
+    shared causes — one flood, one fire, one design error —
+    do not. The correlation share splits the probability
+    into the part redundancy can cure and the part it cannot.
+    """
+    single = require_share(single_path_failure_probability, "single_path_failure_probability")
+    count = require_count(paths, "paths", max_count=10)
+    correlation = require_share(correlation_share, "correlation_share")
+    common_cause = single * correlation
+    independent = (single * (1.0 - correlation)) ** count
+    system = common_cause + (1.0 - common_cause) * independent
+    improvement = single / system if system else 999.0
+    state = first_failure_state(
+        (correlation > 0.5, "common_cause_dominates"),
+        (improvement < 2.0, "redundancy_weak"),
+    )
+    return state_result(
+        state,
+        system_failure_probability=round(system, 6),
+        common_cause_share=round(common_cause / system, 4) if system else 0.0,
+        improvement_factor=round(improvement, 2),
+    )
+
+
+def _binomial_survival(total: int, required: int, failure: float) -> float:
+    """Probability at least the required count of lines survive."""
+    survival = 1.0 - failure
+    return sum(
+        math.comb(total, sound) * survival**sound * failure ** (total - sound)
+        for sound in range(required, total + 1)
+    )
+
+
+def girder_line_survival(
+    *,
+    girder_lines: int,
+    lines_required: int,
+    line_failure_probability: float,
+) -> dict[str, Any]:
+    """Survival of a deck carried by parallel girder lines.
+
+    A two-girder bridge is fracture-critical: either line
+    failing drops the span. A five-girder deck that needs
+    three sound lines tolerates two losses, and the binomial
+    sum over surviving counts prices that tolerance exactly
+    instead of by the redundancy slogan. Independence is
+    the stated assumption; shared corrosion or one overload
+    event breaks it, which the state names when the margin
+    is a single line.
+    """
+    total = require_count(girder_lines, "girder_lines", max_count=24)
+    required = require_count(lines_required, "lines_required", max_count=24)
+    if required > total:
+        raise ValidationError("lines_required must not exceed girder_lines")
+    failure = require_share(line_failure_probability, "line_failure_probability")
+    system_survival = _binomial_survival(total, required, failure)
+    spare = total - required
+    if spare == 0:
+        state = "fracture_critical_no_spare_line"
+    elif spare == 1:
+        state = "one_spare_line_only"
+    else:
+        state = "load_path_redundancy_present"
+    return state_result(
+        state,
+        girder_lines=total,
+        lines_required=required,
+        spare_lines=spare,
+        system_survival_probability=round(system_survival, 6),
+        system_failure_probability=round(1.0 - system_survival, 6),
+    )
+
+
+def inspection_interval(
+    *,
+    defect_arrival_rate_per_year: float,
+    inspection_cost_cents: int,
+    failure_cost_cents: int,
+    detection_share: float,
+    current_interval_years: float,
+) -> dict[str, Any]:
+    """Inspection interval balancing visit cost against undetected defects.
+
+    Defects arrive at a steady rate and sit undetected for
+    half the interval on average; each undetected defect-year
+    carries its share of the failure cost. Annual cost is
+    visits plus that exposure, minimised where the marginal
+    visit buys exactly its worth of detection — the square
+    root rule stated here so the interval can be argued
+    from rates rather than inherited from habit.
+    """
+    arrival = require_positive(
+        defect_arrival_rate_per_year, "defect_arrival_rate_per_year", max_value=100.0
+    )
+    visit = require_cents(inspection_cost_cents, "inspection_cost_cents", allow_zero=False)
+    failure = require_cents(failure_cost_cents, "failure_cost_cents", allow_zero=False)
+    detection = require_share(detection_share, "detection_share")
+    current = require_positive(current_interval_years, "current_interval_years", max_value=50.0)
+    if detection == 0.0:
+        raise ValidationError("detection_share must be above zero to price an interval")
+    exposure_rate = arrival * failure * detection
+
+    def annual_cost(interval: float) -> float:
+        return visit / interval + exposure_rate * interval / 2.0
+
+    optimal = math.sqrt(2.0 * visit / exposure_rate)
+    optimal_cost = annual_cost(optimal)
+    current_cost = annual_cost(current)
+    saving_share = (current_cost - optimal_cost) / current_cost if current_cost else 0.0
+    if optimal < 0.5:
+        state = "inspect_more_than_twice_a_year"
+    elif current > optimal * 1.5:
+        state = "current_interval_too_long"
+    elif current < optimal / 1.5:
+        state = "current_interval_wastefully_short"
+    else:
+        state = "current_interval_near_optimal"
+    return state_result(
+        state,
+        optimal_interval_years=round(optimal, 3),
+        optimal_annual_cost_cents=round(optimal_cost),
+        current_annual_cost_cents=round(current_cost),
+        saving_share=round(saving_share, 4),
+    )
+
+
+def remaining_life_quantile(
+    *,
+    age_years: float,
+    characteristic_life_years: float,
+    shape: float,
+    target_failure_probability: float,
+) -> dict[str, Any]:
+    """Years until conditional failure probability reaches a target.
+
+    A failure probability over a stated horizon answers the
+    question backwards: owners usually hold a risk appetite
+    and ask how long they have. Inverting the conditional
+    Weibull survival gives that year directly. Shape above
+    one means wear-out, so the remaining quantile shrinks
+    faster than the calendar; shape below one means infant
+    mortality, and a survivor's remaining life actually
+    stretches as the weak cohort members fail around it.
+    """
+    age = require_finite_range(age_years, "age_years", 0.0, 500.0)
+    life = require_positive(
+        characteristic_life_years, "characteristic_life_years", max_value=1_000.0
+    )
+    beta = require_finite_range(shape, "shape", 0.1, 10.0)
+    target = require_share(target_failure_probability, "target_failure_probability")
+    if target <= 0.0 or target >= 1.0:
+        raise ValidationError("target_failure_probability must lie between zero and one")
+    survived_exponent = (age / life) ** beta
+    target_exponent = survived_exponent - math.log(1.0 - target)
+    quantile_age = life * target_exponent ** (1.0 / beta)
+    remaining = max(quantile_age - age, 0.0)
+    if beta > 1.5:
+        state = "wear_out_quantile_closing_fast"
+    elif beta < 0.8:
+        state = "survivor_quantile_stretching"
+    elif remaining < 5.0:
+        state = "target_probability_near"
+    else:
+        state = "quantile_beyond_planning_horizon"
+    return state_result(
+        state,
+        remaining_years_to_target=round(remaining, 2),
+        age_at_target_years=round(quantile_age, 2),
+        target_failure_probability=target,
+    )

@@ -68,3 +68,15 @@ def test_rating_nesting_and_current_window(store: Store) -> None:
     assert ratings.current_rating(store, bridge["id"], as_of="2028-01-02") is None
     expiring = ratings.expiring_ratings(store, as_of="2027-12-01", within_days=60)
     assert expiring[0]["bridge_code"] == bridge["code"]
+
+
+def test_posting_consistency_sign_above_operating() -> None:
+    result = ratings.posting_consistency(
+        inventory_tonnes=36.0,
+        operating_tonnes=45.0,
+        posted_tonnes=50.0,
+        heaviest_regular_tonnes=40.0,
+        detour_km=18.0,
+    )
+    assert result["posting_headroom_tonnes"] == 10.0
+    assert result["state"] == "posted_above_operating_rating_correct_sign"

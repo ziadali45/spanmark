@@ -76,4 +76,5 @@ def flexure_assessment(
             (applied > limit, "moment_capacity_exceeded"),
             (applied > 0.85 * limit, "moment_margin_low"),
         )
-    return {**capacity, "state": state}
+    capacity.pop("state")
+    return state_result(state, **capacity)

@@ -41,6 +41,7 @@ from spanmark import (
     wim,
 )
 from spanmark.store import Store
+from spanmark.validation import require_finite_range, require_int_range, state_result
 
 # States that need action before the next routine cycle, per register.
 _URGENT = {"closure_risk", "over_open", "offset_alert", "breakdown_alert", "overdue"}
@@ -209,12 +210,13 @@ def bridge_component_risk(store: Store, *, as_of: str) -> dict[str, Any]:
     )
     for entry in ranked:
         entry["registers_affected"] = sorted(entry["registers_affected"])
-    return {
-        "as_of": as_of,
-        "bridges_at_risk": len(ranked),
-        "total_risk_score": sum(int(entry["risk_score"]) for entry in ranked),
-        "bridges": ranked,
-    }
+    return state_result(
+        "bridges_carry_component_risk" if ranked else "no_component_risk",
+        as_of=as_of,
+        bridges_at_risk=len(ranked),
+        total_risk_score=sum(int(entry["risk_score"]) for entry in ranked),
+        bridges=ranked,
+    )
 
 
 def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> dict[str, Any]:
@@ -225,85 +227,29 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
     folded into one table keyed by register, keeping the older
     bearings/coatings count names existing readers use.
     """
-    # Register and programme due-count key; the combined answer
-    # names it after the register, except bearings/coatings keep
-    # their established count names.
-    programmes = (
-        (
-            "bearings",
-            "bearings_due",
-            bearings.replacement_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "coatings",
-            "zones_due",
-            coatings.recoat_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "surfacing",
-            "layers_due",
-            surfacing.resurfacing_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "lighting",
-            "units_due",
-            lighting.relamp_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "dehumidification",
-            "systems_due",
-            dehumidification.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "cathodic",
-            "systems_due",
-            cathodic.anode_renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "access",
-            "units_due",
-            access.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "machinery",
-            "units_due",
-            machinery.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "navmarks",
-            "marks_due",
-            navmarks.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "tide",
-            "gauges_due",
-            tide_gauges.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "pumps",
-            "pumps_due",
-            pumps.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "generators",
-            "generators_due",
-            generators.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "wim",
-            "stations_due",
-            wim.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "signals",
-            "signals_due",
-            signals.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
-        (
-            "barrier_machines",
-            "machines_due",
-            barrier_machines.renewal_programme(store, as_of=as_of, horizon_years=horizon_years),
-        ),
+    # Register, programme due-count key, and programme function;
+    # the combined answer names the count after the register,
+    # except bearings/coatings keep their established names.
+    programme_functions = (
+        ("bearings", "bearings_due", bearings.replacement_programme),
+        ("coatings", "zones_due", coatings.recoat_programme),
+        ("surfacing", "layers_due", surfacing.resurfacing_programme),
+        ("lighting", "units_due", lighting.relamp_programme),
+        ("dehumidification", "systems_due", dehumidification.renewal_programme),
+        ("cathodic", "systems_due", cathodic.anode_renewal_programme),
+        ("access", "units_due", access.renewal_programme),
+        ("machinery", "units_due", machinery.renewal_programme),
+        ("navmarks", "marks_due", navmarks.renewal_programme),
+        ("tide", "gauges_due", tide_gauges.renewal_programme),
+        ("pumps", "pumps_due", pumps.renewal_programme),
+        ("generators", "generators_due", generators.renewal_programme),
+        ("wim", "stations_due", wim.renewal_programme),
+        ("signals", "signals_due", signals.renewal_programme),
+        ("barrier_machines", "machines_due", barrier_machines.renewal_programme),
+    )
+    programmes = tuple(
+        (name, due_key, programme(store, as_of=as_of, horizon_years=horizon_years))
+        for name, due_key, programme in programme_functions
     )
     years = sorted(
         {year for _n, _d, programme in programmes for year in programme["by_year_cents"]}
@@ -322,6 +268,7 @@ def renewal_cashflow(store: Store, *, as_of: str, horizon_years: int = 10) -> di
         answer[answer_key] = programme[due_key]
     answer["total_cents"] = sum(int(programme["total_cents"]) for _n, _d, programme in programmes)
     answer["by_year"] = by_year
+    answer["state"] = "renewal_cashflow_due" if answer["total_cents"] else "no_renewal_due"
     return answer
 
 
@@ -348,15 +295,16 @@ def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
         verdict = "unproven"
     else:
         verdict = "ready"
-    return {
-        "bridge_id": bridge_id,
-        "as_of": as_of,
-        "verdict": verdict,
-        "machinery_verdict": opening["verdict"],
-        "marks_checked": len(marks),
-        "dark_marks": [{"code": row["code"], "state": row["state"]} for row in dark],
-        "unread_marks": unread,
-    }
+    return state_result(
+        verdict,
+        bridge_id=bridge_id,
+        as_of=as_of,
+        verdict=verdict,
+        machinery_verdict=opening["verdict"],
+        marks_checked=len(marks),
+        dark_marks=[{"code": row["code"], "state": row["state"]} for row in dark],
+        unread_marks=unread,
+    )
 
 
 def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -364,14 +312,16 @@ def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     rows, _skipped = registers.fleet_verdicts(
         store, as_of, channel_readiness, skip_verdict="not_applicable"
     )
-    return {
-        "as_of": as_of,
-        "channels_checked": len(rows),
-        "ready": registers.verdict_codes(rows, "ready"),
-        "blocked": registers.verdict_codes(rows, "blocked"),
-        "unproven": registers.verdict_codes(rows, "unproven"),
-        "channels": rows,
-    }
+    blocked = registers.verdict_codes(rows, "blocked")
+    return state_result(
+        "channels_blocked" if blocked else "channels_ready_or_unproven",
+        as_of=as_of,
+        channels_checked=len(rows),
+        ready=registers.verdict_codes(rows, "ready"),
+        blocked=blocked,
+        unproven=registers.verdict_codes(rows, "unproven"),
+        channels=rows,
+    )
 
 
 def register_health_summary(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -393,13 +343,69 @@ def register_health_summary(store: Store, *, as_of: str) -> dict[str, Any]:
     total = sum(int(row["urgent"]) for row in counts)
     worst = counts[0] if counts and int(counts[0]["urgent"]) > 0 else None
     worst_share = round(int(worst["urgent"]) / total, 4) if worst and total else 0.0
-    return {
-        "as_of": as_of,
-        "registers_checked": len(counts),
-        "urgent_total": total,
-        "registers_with_urgent": sum(1 for row in counts if int(row["urgent"]) > 0),
-        "worst_register": worst["register"] if worst else None,
-        "worst_share": worst_share,
-        "concentrated": worst_share >= 0.5 and total > 0,
-        "registers": counts,
-    }
+    return state_result(
+        "urgent_concentrated_in_one_register"
+        if worst_share >= 0.5 and total > 0
+        else "urgent_spread_or_none",
+        as_of=as_of,
+        registers_checked=len(counts),
+        urgent_total=total,
+        registers_with_urgent=sum(1 for row in counts if int(row["urgent"]) > 0),
+        worst_register=worst["register"] if worst else None,
+        worst_share=worst_share,
+        concentrated=worst_share >= 0.5 and total > 0,
+        registers=counts,
+    )
+
+
+def register_breadth(
+    *,
+    registers_total: int,
+    registers_populated: int,
+    components_total: int,
+    bridges_with_any_component_share: float,
+    median_components_per_bridge: float,
+) -> dict[str, Any]:
+    """Whether the component registers describe the network.
+
+    A register system can be immaculate for the bridges
+    somebody enrolled and silent about the rest, and
+    every fleet view then describes the enrolled subset
+    with network language. Breadth measures the enrolment
+    itself: registers populated against registers defined,
+    bridges carrying any component record at all, and the
+    typical depth per bridge, because one bearing recorded
+    on a bridge with forty is enrolment in name only.
+    Where breadth is thin, the honest programme is a
+    registration drive before a renewal programme, since
+    renewals computed from a partial register will miss
+    exactly the components nobody wrote down — which are
+    rarely the newest ones.
+    """
+    total_registers = require_int_range(registers_total, "registers_total", 1, 10_000)
+    populated = require_int_range(registers_populated, "registers_populated", 0, 10_000)
+    components = require_int_range(components_total, "components_total", 0, 10_000_000)
+    bridge_share = require_finite_range(
+        bridges_with_any_component_share, "bridges_with_any_component_share", 0.0, 1.0
+    )
+    median_depth = require_finite_range(
+        median_components_per_bridge, "median_components_per_bridge", 0.0, 100_000.0
+    )
+    populated_share = populated / total_registers
+    if bridge_share < 0.5:
+        verdict = "half_the_network_unenrolled"
+    elif populated_share < 0.7:
+        verdict = "registers_defined_but_empty"
+    elif median_depth < 3.0:
+        verdict = "enrolment_shallow_per_bridge"
+    elif populated_share >= 0.95 and bridge_share >= 0.9:
+        verdict = "register_breadth_sound"
+    else:
+        verdict = "register_breadth_partial"
+    return state_result(
+        verdict,
+        populated_register_share=round(populated_share, 4),
+        components_total=components,
+        bridges_with_components_share=bridge_share,
+        median_components_per_bridge=median_depth,
+    )

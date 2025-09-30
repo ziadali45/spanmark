@@ -32,8 +32,8 @@ register_signal = registers.component_register(
     (
         ("signal_type", registers.choice_field(SIGNAL_TYPES)),
         ("aspects", registers.int_field(1, 12)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 

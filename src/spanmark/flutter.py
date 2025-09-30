@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_deck_width_m,
     require_finite_range,
     require_positive,
     state_result,
@@ -43,7 +44,7 @@ def critical_wind_speed_m_s(*, torsional_hz: float, deck_width_m: float, ratio: 
     coincide flutter at modest wind.
     """
     torsional = require_positive(torsional_hz, "torsional_hz", max_value=20.0)
-    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    width = require_deck_width_m(deck_width_m)
     checked = require_finite_range(ratio, "ratio", 0.1, 10.0)
     factor = math.sqrt(max(checked**2 - 1.0, 0.0)) if checked > 1.0 else 0.0
     return round(3.7 * torsional * width * factor, 3)

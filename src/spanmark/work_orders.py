@@ -19,7 +19,9 @@ from spanmark.validation import (
     require_cents,
     require_choice,
     require_code,
+    require_finite_range,
     require_text,
+    state_result,
 )
 
 PRIORITIES = ("emergency", "high", "normal", "low")
@@ -84,7 +86,7 @@ def create_work_order(
         return store.create_unique("work_orders", values, actor, "work_order", conflict=conflict)
 
 
-def _move(store: Store, order: dict[str, Any], target: str) -> None:
+def _move(order: dict[str, Any], target: str) -> None:
     require_transition(
         WORK_TRANSITIONS, label="work order", current=str(order["status"]), target=target
     )
@@ -93,7 +95,7 @@ def _move(store: Store, order: dict[str, Any], target: str) -> None:
 def approve_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
         order = store.require_row("work_orders", order_id)
-        _move(store, order, "approved")
+        _move(order, "approved")
         if order["budget_id"] is not None:
             remaining = budgets.remaining_cents(store, int(order["budget_id"]))
             if int(order["estimated_cents"]) > remaining:
@@ -131,7 +133,7 @@ def assign_contractor(
 def start_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
         order = store.require_row("work_orders", order_id)
-        _move(store, order, "in_progress")
+        _move(order, "in_progress")
         if order["contractor_id"] is None:
             raise StateError("work order has no contractor assigned")
         values = {"status": "in_progress"}
@@ -150,7 +152,7 @@ def complete_work_order(
     completed = parse_date(completed_on, "completed_on")
     with store.transaction():
         order = store.require_row("work_orders", order_id)
-        _move(store, order, "completed")
+        _move(order, "completed")
         if order["planned_start"] is not None and completed < parse_date(
             str(order["planned_start"]), "planned_start"
         ):
@@ -174,7 +176,7 @@ def complete_work_order(
 def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
         order = store.require_row("work_orders", order_id)
-        _move(store, order, "cancelled")
+        _move(order, "cancelled")
         if order["defect_id"] is not None:
             # Cancelling the repair returns the defect to the open backlog;
             # it must not stay "planned" behind work that will never run.
@@ -210,4 +212,54 @@ def list_work_orders(
                  w.planned_start, w.id
         """,
         (bridge_id, bridge_id, status, status, priority, priority),
+    )
+
+
+def estimate_maturity(
+    *,
+    estimated_cents: int,
+    scope_defined_share: float,
+    quantities_measured_share: float,
+    rates_from_history_share: float,
+    contingency_share: float,
+) -> dict[str, Any]:
+    """Whether an estimate is mature enough to approve against.
+
+    An estimate is not a number but a claim about how much
+    is known: scope defined, quantities measured rather
+    than assumed, and rates drawn from the owner's own
+    completed work rather than a catalogue. Approving a
+    budget commitment against an immature estimate does
+    not make the money firmer, it makes the overrun a
+    surprise with a signature on it. The maturity score
+    weights the three evidences, and the contingency is
+    judged against what the immaturity implies: a thin
+    scope with a thin contingency is the combination that
+    produces the variance the analytics later report.
+    """
+    estimate = require_cents(estimated_cents, "estimated_cents", allow_zero=False)
+    scope = require_finite_range(scope_defined_share, "scope_defined_share", 0.0, 1.0)
+    quantities = require_finite_range(
+        quantities_measured_share, "quantities_measured_share", 0.0, 1.0
+    )
+    rates = require_finite_range(rates_from_history_share, "rates_from_history_share", 0.0, 1.0)
+    contingency = require_finite_range(contingency_share, "contingency_share", 0.0, 2.0)
+    maturity = 0.4 * scope + 0.35 * quantities + 0.25 * rates
+    implied_contingency = 0.5 * (1.0 - maturity)
+    contingency_gap = implied_contingency - contingency
+    if maturity >= 0.85:
+        verdict = "estimate_mature_for_approval"
+    elif contingency_gap > 0.1:
+        verdict = "contingency_thin_for_estimate_maturity"
+    elif maturity >= 0.6:
+        verdict = "estimate_approvable_with_contingency"
+    else:
+        verdict = "estimate_too_immature_to_approve"
+    return state_result(
+        verdict,
+        maturity_score=round(maturity, 4),
+        implied_contingency_share=round(implied_contingency, 4),
+        contingency_share=contingency,
+        contingency_gap_share=round(contingency_gap, 4),
+        approval_ceiling_cents=round(estimate * (1.0 + contingency)),
     )

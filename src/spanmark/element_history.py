@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
+from spanmark.validation import state_result
 
 
 def element_timeline(store: Store, element_id: int) -> dict[str, Any]:
@@ -30,19 +31,21 @@ def element_timeline(store: Store, element_id: int) -> dict[str, Any]:
         (element_id,),
     )
     severe = float(element["cs3"]) + float(element["cs4"])
-    return {
-        "element_id": element_id,
-        "kind": element["kind"],
-        "quantity": element["quantity"],
-        "unit": element["unit"],
-        "current_cs4_pct": round(100.0 * float(element["cs4"]) / float(element["quantity"]), 2),
-        "severe_quantity": severe,
-        "findings": findings,
-        "defects": defects,
-        "open_defects": sum(
-            1 for row in defects if row["status"] in ("open", "monitor", "repair_planned")
-        ),
-    }
+    open_defects = sum(
+        1 for row in defects if row["status"] in ("open", "monitor", "repair_planned")
+    )
+    return state_result(
+        "element_has_open_defects" if open_defects else "element_history_clear",
+        element_id=element_id,
+        kind=element["kind"],
+        quantity=element["quantity"],
+        unit=element["unit"],
+        current_cs4_pct=round(100.0 * float(element["cs4"]) / float(element["quantity"]), 2),
+        severe_quantity=severe,
+        findings=findings,
+        defects=defects,
+        open_defects=open_defects,
+    )
 
 
 def bridge_element_summary(store: Store, bridge_id: int) -> list[dict[str, Any]]:

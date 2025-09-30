@@ -29,8 +29,8 @@ register_machine = registers.component_register(
     (
         ("drive_type", registers.choice_field(DRIVE_TYPES)),
         ("boom_length_m", registers.positive_field(100.0)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 
@@ -40,7 +40,7 @@ record_cycle = registers.reading_recorder(
     (
         ("cycle_seconds", registers.finite_field(0.0, 600.0)),
         ("motor_current_a", registers.finite_field(0.0, 1_000.0)),
-        ("skirt_damage_pct", registers.finite_field(0.0, 100.0)),
+        ("skirt_damage_pct", registers.percent_field()),
         ("faults", registers.int_field(0, 1_000)),
     ),
     lambda mid, values: f"barrier machine {mid} cycled in {values['cycle_seconds']:g} s",

@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_below,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 
@@ -65,12 +66,12 @@ def grout_take_assessment(
         (ratio < 0.95, "under_grouted"),
         (ratio > 1.3, "excess_take_investigate"),
     )
-    return {
-        "theoretical_litres": theoretical,
-        "pumped_litres": pumped,
-        "take_ratio": round(ratio, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        theoretical_litres=theoretical,
+        pumped_litres=pumped,
+        take_ratio=round(ratio, 3),
+    )
 
 
 # Bleed water above this share of grout volume, after three
@@ -92,8 +93,4 @@ def bleed_assessment(*, bleed_pct: float, fluidity_seconds: float) -> dict[str, 
         (fluidity > 25.0, "too_stiff_to_pump"),
         (fluidity < 8.0, "over_fluid_segregation_risk"),
     )
-    return {
-        "bleed_pct": bleed,
-        "fluidity_seconds": fluidity,
-        "state": state,
-    }
+    return state_result(state, bleed_pct=bleed, fluidity_seconds=fluidity)

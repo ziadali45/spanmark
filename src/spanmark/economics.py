@@ -16,7 +16,7 @@ from typing import Any
 from spanmark import reports
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import require_count, require_finite_range
+from spanmark.validation import require_cents, require_count, require_finite_range, state_result
 
 # Planning unit rates, cents per square metre of deck area.
 UNIT_RATES_CENTS: dict[str, int] = {
@@ -45,16 +45,33 @@ def _value(
     else:
         value = float(bridge["length_m"]) * width * DEFAULT_RATE_CENTS
         basis = "bridge_length_default_rate"
-    return {
-        "bridge_id": int(bridge["id"]),
-        "bridge_code": bridge["code"],
-        "basis": basis,
-        "deck_area_m2": round(float(bridge["length_m"]) * width, 2),
-        "replacement_cents": round(value),
-        "depreciated_cents": round(value * health_index / 100.0),
-        "health_index": health_index,
-        "annual_maintenance_cents": round(value * ANNUAL_MAINTENANCE_PCT / 100.0),
-    }
+    return state_result(
+        "valued_from_spans" if basis == "spans" else "valued_at_default_rate",
+        bridge_id=int(bridge["id"]),
+        bridge_code=bridge["code"],
+        basis=basis,
+        deck_area_m2=round(float(bridge["length_m"]) * width, 2),
+        replacement_cents=round(value),
+        depreciated_cents=round(value * health_index / 100.0),
+        health_index=health_index,
+        annual_maintenance_cents=round(value * ANNUAL_MAINTENANCE_PCT / 100.0),
+    )
+
+
+def _spans_by_bridge(
+    grouped: list[dict[str, Any]],
+) -> dict[int, list[tuple[str, float]]]:
+    """Grouped span lengths keyed by bridge, structure types kept apart."""
+    spans: dict[int, list[tuple[str, float]]] = {}
+    for row in grouped:
+        spans.setdefault(int(row["bridge_id"]), []).append(
+            (str(row["structure_type"]), float(row["length_m"]))
+        )
+    return spans
+
+
+def _sum_field(values: list[dict[str, Any]], field: str) -> int:
+    return sum(int(row[field]) for row in values)
 
 
 def bridge_values(store: Store, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
@@ -72,11 +89,7 @@ def bridge_values(store: Store, bridge_ids: list[int] | None) -> list[dict[str, 
         "GROUP BY bridge_id, structure_type",
         (encoded, encoded),
     )
-    spans_by_bridge: dict[int, list[tuple[str, float]]] = {}
-    for row in grouped:
-        spans_by_bridge.setdefault(int(row["bridge_id"]), []).append(
-            (str(row["structure_type"]), float(row["length_m"]))
-        )
+    spans_by_bridge = _spans_by_bridge(grouped)
     health = {
         int(row["bridge_id"]): float(row["health_index"])
         for row in reports.health_rows(store, bridge_ids)
@@ -96,12 +109,13 @@ def replacement_value(store: Store, bridge_id: int) -> dict[str, Any]:
 
 def network_value(store: Store) -> dict[str, Any]:
     values = bridge_values(store, None)
-    return {
-        "bridges": len(values),
-        "replacement_cents": sum(int(row["replacement_cents"]) for row in values),
-        "depreciated_cents": sum(int(row["depreciated_cents"]) for row in values),
-        "annual_maintenance_cents": sum(int(row["annual_maintenance_cents"]) for row in values),
-    }
+    return state_result(
+        "network_valued" if values else "no_bridges_to_value",
+        bridges=len(values),
+        replacement_cents=_sum_field(values, "replacement_cents"),
+        depreciated_cents=_sum_field(values, "depreciated_cents"),
+        annual_maintenance_cents=_sum_field(values, "annual_maintenance_cents"),
+    )
 
 
 def lifecycle_cost(
@@ -114,11 +128,211 @@ def lifecycle_cost(
     annual = int(value["annual_maintenance_cents"])
     rate = discount / 100.0
     present = sum(annual / (1.0 + rate) ** year for year in range(1, horizon + 1))
-    return {
-        "bridge_id": bridge_id,
-        "years": horizon,
-        "discount_pct": discount,
-        "annual_maintenance_cents": annual,
-        "undiscounted_cents": annual * horizon,
-        "present_value_cents": round(present),
-    }
+    return state_result(
+        "lifecycle_cost_present_valued",
+        bridge_id=bridge_id,
+        years=horizon,
+        discount_pct=discount,
+        annual_maintenance_cents=annual,
+        undiscounted_cents=annual * horizon,
+        present_value_cents=round(present),
+    )
+
+
+def maintenance_adequacy(
+    *,
+    replacement_cents: int,
+    annual_budget_cents: int,
+    backlog_cents: int,
+) -> dict[str, Any]:
+    """Whether the annual budget covers steady-state upkeep plus backlog.
+
+    Holding condition steady costs the maintenance share of
+    replacement value every year; only budget above that
+    line retires backlog. A budget below the line is not
+    saving money, it is borrowing condition from the stock,
+    and the shortfall share states the borrowing rate.
+    """
+    replacement = require_cents(replacement_cents, "replacement_cents", allow_zero=False)
+    budget = require_cents(annual_budget_cents, "annual_budget_cents")
+    backlog = require_cents(backlog_cents, "backlog_cents")
+    required = round(replacement * ANNUAL_MAINTENANCE_PCT / 100.0)
+    surplus = budget - required
+    adequacy = budget / required if required else 0.0
+    if surplus < 0:
+        verdict = "budget_below_steady_state_upkeep"
+        years_to_clear: float | None = None
+    elif backlog == 0:
+        verdict = "upkeep_funded_no_backlog"
+        years_to_clear = 0.0
+    elif surplus == 0:
+        verdict = "upkeep_funded_backlog_never_clears"
+        years_to_clear = None
+    else:
+        verdict = "surplus_retires_backlog"
+        years_to_clear = round(backlog / surplus, 2)
+    return state_result(
+        verdict,
+        required_annual_cents=required,
+        annual_budget_cents=budget,
+        surplus_cents=surplus,
+        adequacy_share=round(adequacy, 4),
+        backlog_cents=backlog,
+        years_to_clear_backlog=years_to_clear,
+    )
+
+
+def renewal_sinking_fund(
+    *,
+    renewal_cost_cents: int,
+    years_until_renewal: int,
+    discount_pct: float,
+    construction_inflation_pct: float,
+    current_annual_deposit_cents: int,
+) -> dict[str, Any]:
+    """Annual deposit that accumulates to a future renewal bill.
+
+    Bearings, joints, and waterproofing come due in lumps a
+    single year's budget cannot absorb, so prudent owners
+    drip-feed a sinking fund. The bill inflates at
+    construction prices while deposits earn the discount
+    rate; only the gap between the two decides whether the
+    fund is a savings account or a treadmill. Comparing the
+    required deposit with the current one states the
+    shortfall while there is still time to close it gently,
+    rather than in the year the bearings actually fail.
+    """
+    cost_today = require_cents(renewal_cost_cents, "renewal_cost_cents", allow_zero=False)
+    years = require_count(years_until_renewal, "years_until_renewal", max_count=100)
+    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 20.0) / 100.0
+    inflation = (
+        require_finite_range(construction_inflation_pct, "construction_inflation_pct", 0.0, 20.0)
+        / 100.0
+    )
+    current_deposit = require_cents(current_annual_deposit_cents, "current_annual_deposit_cents")
+    inflated_bill = cost_today * (1.0 + inflation) ** years
+    if discount == 0.0:
+        required_deposit = inflated_bill / years
+    else:
+        required_deposit = inflated_bill * discount / ((1.0 + discount) ** years - 1.0)
+    accumulated_at_current = (
+        current_deposit * years
+        if discount == 0.0
+        else current_deposit * ((1.0 + discount) ** years - 1.0) / discount
+    )
+    coverage = accumulated_at_current / inflated_bill if inflated_bill else 0.0
+    if coverage >= 1.0:
+        verdict = "fund_on_track_for_renewal"
+    elif coverage >= 0.75:
+        verdict = "fund_close_but_short"
+    elif inflation > discount:
+        verdict = "inflation_outruns_the_fund"
+    else:
+        verdict = "fund_well_short_of_renewal"
+    return state_result(
+        verdict,
+        inflated_renewal_cents=round(inflated_bill),
+        required_annual_deposit_cents=round(required_deposit),
+        current_annual_deposit_cents=current_deposit,
+        accumulated_at_current_cents=round(accumulated_at_current),
+        coverage_share=round(coverage, 4),
+    )
+
+
+def depreciation_gap(
+    *,
+    replacement_cents: int,
+    depreciated_cents: int,
+    age_years: float,
+    design_life_years: float,
+) -> dict[str, Any]:
+    """Condition value against the straight-line age value.
+
+    Accounts depreciate a bridge by the calendar; inspectors
+    depreciate it by what they find. Where the condition
+    value sits far below the straight-line value, the stock
+    is consuming its life faster than the books admit, and
+    the gap is the unfunded renewal already incurred. Where
+    it sits above, maintenance is buying life the accounts
+    have already written off. Either way the comparison
+    states whether the balance sheet and the inspection
+    report describe the same bridge.
+    """
+    replacement = require_cents(replacement_cents, "replacement_cents", allow_zero=False)
+    depreciated = require_cents(depreciated_cents, "depreciated_cents")
+    age = require_finite_range(age_years, "age_years", 0.0, 300.0)
+    life = require_finite_range(design_life_years, "design_life_years", 1.0, 300.0)
+    remaining_share = max(0.0, 1.0 - age / life)
+    straight_line = round(replacement * remaining_share)
+    gap = depreciated - straight_line
+    gap_share = gap / replacement
+    implied_age = life * (1.0 - depreciated / replacement)
+    if gap_share <= -0.15:
+        verdict = "condition_well_behind_the_books"
+    elif gap_share < -0.05:
+        verdict = "condition_behind_the_books"
+    elif gap_share >= 0.15:
+        verdict = "condition_well_ahead_of_the_books"
+    elif gap_share > 0.05:
+        verdict = "condition_ahead_of_the_books"
+    else:
+        verdict = "condition_matches_straight_line"
+    return state_result(
+        verdict,
+        straight_line_cents=straight_line,
+        depreciated_cents=depreciated,
+        gap_cents=gap,
+        gap_share_of_replacement=round(gap_share, 4),
+        implied_age_years=round(implied_age, 1),
+        age_years=age,
+    )
+
+
+def unit_rate_sensitivity(
+    *,
+    deck_area_m2: float,
+    unit_rate_cents: int,
+    rate_uncertainty_share: float,
+    default_rate_share_of_network: float,
+    annual_budget_cents: int,
+) -> dict[str, Any]:
+    """How much of the valuation is the rate assumption.
+
+    Replacement value is deck area times a unit rate,
+    and the rate is a planning figure with honest
+    uncertainty around it. Multiplied over a network,
+    a ten percent rate error is a capital programme
+    appearing or vanishing on paper, and the bridges
+    valued at the default rate — no spans recorded,
+    no structure type priced — carry the widest error
+    of all while looking identical in the total. The
+    sensitivity states the value band the rate
+    uncertainty implies and compares its width with
+    the annual budget, because an uncertainty wider
+    than a year of funding is not a footnote to the
+    valuation but a rival to it.
+    """
+    area = require_finite_range(deck_area_m2, "deck_area_m2", 0.0, 10_000_000.0)
+    rate = require_cents(unit_rate_cents, "unit_rate_cents", allow_zero=False)
+    uncertainty = require_finite_range(rate_uncertainty_share, "rate_uncertainty_share", 0.0, 2.0)
+    default_share = require_finite_range(
+        default_rate_share_of_network, "default_rate_share_of_network", 0.0, 1.0
+    )
+    budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
+    value = area * rate
+    band = value * uncertainty
+    if default_share >= 0.3:
+        verdict = "third_of_network_at_default_rate"
+    elif band > budget:
+        verdict = "rate_uncertainty_wider_than_annual_budget"
+    elif uncertainty >= 0.25:
+        verdict = "unit_rate_poorly_known"
+    else:
+        verdict = "valuation_rate_sound"
+    return state_result(
+        verdict,
+        replacement_cents=round(value),
+        uncertainty_band_cents=round(band),
+        band_share_of_budget=round(band / budget, 4),
+        default_rate_share=default_share,
+    )

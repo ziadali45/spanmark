@@ -12,19 +12,30 @@ from datetime import date
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import (
+    parse_date,
+    require_cents,
+    require_count,
+    require_finite_range,
+    state_result,
+)
 
 SEVERITY_POINTS = {1: 100, 2: 60, 3: 30, 4: 10}
 CRITICAL_KINDS = {"girder", "cable", "hanger", "bearing", "pier", "foundation"}
 STATUS_POINTS = {"closed": 25, "restricted": 15, "open": 0, "retired": -50}
+# Age points accrue a point a month to this cap; beyond it a
+# defect is as old as the ranking can express, and only
+# severity or status can move it further.
+AGE_POINTS_CAP = 40
+DAYS_PER_AGE_POINT = 30
 
 
 def defect_score(
     *, severity: int, discovered_on: str, element_kind: str, bridge_status: str, as_of: date
 ) -> dict[str, Any]:
-    age_days = max(0, (as_of - date.fromisoformat(discovered_on)).days)
+    age_days = max(0, (as_of - parse_date(discovered_on, "discovered_on")).days)
     severity_points = SEVERITY_POINTS[severity]
-    age_points = min(40, age_days // 30)
+    age_points = min(AGE_POINTS_CAP, age_days // DAYS_PER_AGE_POINT)
     criticality_points = 20 if element_kind in CRITICAL_KINDS else 0
     status_points = STATUS_POINTS.get(bridge_status, 0)
     return {
@@ -65,6 +76,160 @@ def ranked_defects(store: Store, *, as_of: str, limit: int = 50) -> list[dict[st
     return rows[:limit]
 
 
+def _frontier_step(
+    frontier: list[tuple[int, int, tuple[int, ...]]],
+    *,
+    defect_id: int,
+    cost: int,
+    score: int,
+    budget: int,
+) -> list[tuple[int, int, tuple[int, ...]]]:
+    """Fold one defect into the Pareto frontier of spend against score.
+
+    Entries are (spend, score, defect ids). Growing every
+    entry by this defect and then pruning dominated entries
+    keeps the frontier exact: an entry survives only if no
+    cheaper entry scores as much.
+    """
+    grown = [
+        (spend + cost, total + score, (*ids, defect_id))
+        for spend, total, ids in frontier
+        if spend + cost <= budget
+    ]
+    pruned: list[tuple[int, int, tuple[int, ...]]] = []
+    best_score = -1
+    for spend, total, ids in sorted(frontier + grown):
+        if total > best_score:
+            pruned.append((spend, total, ids))
+            best_score = total
+    return pruned
+
+
+def budget_selection(store: Store, *, as_of: str, budget_cents: int) -> dict[str, Any]:
+    """Highest-scoring set of open defects a budget can clear.
+
+    Ranking alone spends greedily: one expensive severity-1
+    defect can crowd out five cheaper ones whose combined
+    score is higher. The Pareto frontier keeps, for every
+    reachable spend, only the best score at or below it, so
+    the answer is the exact optimum for the scored backlog
+    rather than the order the list happened to be in.
+    Defects without an estimate cannot be priced into the
+    set and are reported separately instead of guessed at.
+    """
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    ranked = ranked_defects(store, as_of=as_of, limit=10_000)
+    priced = [row for row in ranked if int(row["estimated_cost_cents"] or 0) > 0]
+    frontier: list[tuple[int, int, tuple[int, ...]]] = [(0, 0, ())]
+    for row in priced:
+        frontier = _frontier_step(
+            frontier,
+            defect_id=int(row["id"]),
+            cost=int(row["estimated_cost_cents"]),
+            score=int(row["score"]),
+            budget=budget,
+        )
+    spend, total, chosen = frontier[-1]
+    chosen_ids = set(chosen)
+    severe_left = sum(
+        1 for row in priced if int(row["severity"]) == 1 and int(row["id"]) not in chosen_ids
+    )
+    return state_result(
+        "severe_defects_left_unfunded" if severe_left else "budget_clears_severe_defects",
+        budget_cents=budget,
+        spend_cents=spend,
+        unspent_cents=budget - spend,
+        total_score=total,
+        selected_defect_ids=sorted(chosen_ids),
+        selected=[row for row in priced if int(row["id"]) in chosen_ids],
+        unpriced_defects=len(ranked) - len(priced),
+        severe_left_unfunded=severe_left,
+    )
+
+
+def bundle_saving(
+    *,
+    defect_count: int,
+    mobilisation_cents: int,
+    repair_cents_each: int,
+    coordination_share: float,
+) -> dict[str, Any]:
+    """Saving from clearing one bridge's defects in a single visit.
+
+    Mobilisation — access, traffic management, crew travel —
+    is paid per visit, not per defect, so ranked lists that
+    scatter a bridge's defects across years pay it repeatedly.
+    Bundling pays it once plus a coordination overhead on the
+    repair sum; the saving share says whether holding minor
+    defects for the bundle beats fixing each on discovery.
+    """
+    count = require_count(defect_count, "defect_count", max_count=10_000)
+    mobilisation = require_cents(mobilisation_cents, "mobilisation_cents")
+    repair = require_cents(repair_cents_each, "repair_cents_each", allow_zero=False)
+    coordination = require_finite_range(coordination_share, "coordination_share", 0.0, 1.0)
+    separate = count * (mobilisation + repair)
+    bundled = mobilisation + round(count * repair * (1.0 + coordination))
+    saving = separate - bundled
+    saving_share = saving / separate if separate else 0.0
+    if count == 1:
+        verdict = "single_defect_nothing_to_bundle"
+    elif saving_share >= 0.2:
+        verdict = "bundle_the_visit"
+    elif saving > 0:
+        verdict = "bundling_saves_a_little"
+    else:
+        verdict = "coordination_eats_the_saving"
+    return state_result(
+        verdict,
+        defect_count=count,
+        separate_visits_cents=separate,
+        bundled_visit_cents=bundled,
+        saving_cents=saving,
+        saving_share=round(saving_share, 4),
+    )
+
+
+def score_ageing_outlook(
+    *,
+    severity: int,
+    age_days: int,
+    critical_element: int,
+    status_points: int,
+    horizon_days: int,
+) -> dict[str, Any]:
+    """How a defect's priority score ages if nobody touches it.
+
+    Severity and criticality are fixed at discovery, but age
+    points accrue monthly to a cap, so a minor defect left
+    alone eventually outranks a fresh moderate one. Stating
+    the score now, at the horizon, and the days until age
+    stops adding points names when waiting stops changing
+    the ranking and only the defect itself matters.
+    """
+    severity_level = require_count(severity, "severity", max_count=4)
+    age = require_count(age_days, "age_days", max_count=36_500, min_count=0)
+    critical = require_count(critical_element, "critical_element", max_count=1, min_count=0)
+    status = require_count(status_points, "status_points", max_count=25, min_count=0)
+    horizon = require_count(horizon_days, "horizon_days", max_count=36_500, min_count=0)
+    fixed_points = SEVERITY_POINTS[severity_level] + 20 * critical + status
+    age_points_now = min(AGE_POINTS_CAP, age // DAYS_PER_AGE_POINT)
+    age_points_later = min(AGE_POINTS_CAP, (age + horizon) // DAYS_PER_AGE_POINT)
+    days_to_cap = max(AGE_POINTS_CAP * DAYS_PER_AGE_POINT - age, 0)
+    if age_points_now >= AGE_POINTS_CAP:
+        verdict = "age_points_already_capped"
+    elif days_to_cap <= horizon:
+        verdict = "age_points_cap_within_horizon"
+    else:
+        verdict = "score_still_ageing_at_horizon"
+    return state_result(
+        verdict,
+        score_now=fixed_points + age_points_now,
+        score_at_horizon=fixed_points + age_points_later,
+        age_points_now=age_points_now,
+        days_until_age_cap=days_to_cap,
+    )
+
+
 def backlog_value(store: Store) -> list[dict[str, Any]]:
     """Open defect count and estimated cost by severity, in SQL."""
     return store.fetch_all(
@@ -97,4 +262,62 @@ def ranked_work(store: Store, *, as_of: str) -> list[dict[str, Any]]:
                  days_late DESC, w.planned_start, w.id
         """,
         (day, day),
+    )
+
+
+def score_composition(
+    *,
+    severity_points: int,
+    age_points: int,
+    criticality_points: int,
+    status_points: int,
+    cutoff_score: int,
+) -> dict[str, Any]:
+    """What a defect's ranking is actually made of.
+
+    Two defects can share a score for opposite reasons: one
+    severe and new, one minor and ancient on a closed
+    bridge. The ranking treats them as equals, but the
+    response should not — the first wants an engineer, the
+    second wants a decision about the closure. Decomposing
+    the score into shares names the dominant driver, and
+    measuring the distance to the funding cutoff states how
+    much of that driver would have to change before the
+    defect moves lists. A score dominated by age is a
+    statement about the owner's backlog discipline; a score
+    dominated by severity is a statement about the bridge.
+    Reporting both in one verdict keeps the ranking honest
+    about which conversation it is asking for.
+    """
+    parts = {
+        "severity": require_count(severity_points, "severity_points", max_count=1_000, min_count=0),
+        "age": require_count(age_points, "age_points", max_count=1_000, min_count=0),
+        "criticality": require_count(
+            criticality_points, "criticality_points", max_count=1_000, min_count=0
+        ),
+        "status": require_count(status_points, "status_points", max_count=1_000, min_count=-100),
+    }
+    cutoff = require_count(cutoff_score, "cutoff_score", max_count=10_000, min_count=0)
+    total_score = sum(parts.values())
+    dominant_driver = max(parts, key=lambda name: parts[name])
+    dominant_share = parts[dominant_driver] / total_score if total_score else 0.0
+    margin_to_cutoff = total_score - cutoff
+    if total_score <= 0:
+        verdict = "score_has_no_positive_driver"
+    elif dominant_share >= 0.6:
+        verdict = f"score_dominated_by_{dominant_driver}"
+    elif margin_to_cutoff >= 0:
+        verdict = "above_cutoff_mixed_drivers"
+    else:
+        verdict = "below_cutoff_mixed_drivers"
+    return state_result(
+        verdict,
+        total_score=total_score,
+        dominant_driver=dominant_driver,
+        dominant_share=round(dominant_share, 4),
+        margin_to_cutoff=margin_to_cutoff,
+        shares={
+            name: round(points / total_score, 4) if total_score else 0.0
+            for name, points in parts.items()
+        },
     )

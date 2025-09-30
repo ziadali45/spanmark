@@ -49,3 +49,46 @@ def test_allocation_huge_budget_sizes_table_by_candidates(store: Store) -> None:
     result = allocation.allocate_budget(store, budget_cents=10**15)
     assert [item["code"] for item in result["items"]] == ["W-1"]
     assert result["unallocated_cents"] == 10**15 - 200_000
+
+
+def test_allocation_efficiency_value_capture() -> None:
+    result = allocation.allocation_efficiency(
+        budget_cents=1_000_000,
+        spent_cents=900_000,
+        selected_value=950,
+        candidate_value=1_000,
+        candidate_cost_cents=2_000_000,
+    )
+    assert result["spend_share"] == 0.9
+    assert result["value_capture_share"] == 0.95
+    assert result["unfunded_value"] == 50
+    assert result["state"] == "budget_captures_most_value"
+
+
+def test_marginal_budget_value_fading() -> None:
+    # An extra 50M cents lifts value 2000 to 2400: 800
+    # value per million, half the previous increment's
+    # 1600, so the curve is fading but not collapsed.
+    result = allocation.marginal_budget_value(
+        current_value=2000,
+        value_with_increment=2400,
+        increment_cents=50_000_000,
+        previous_increment_value_per_million=1600.0,
+    )
+    assert result["value_gained"] == 400
+    assert result["value_per_million_cents"] == 800.0
+    assert result["rate_ratio"] == 0.5
+    assert result["state"] == "marginal_value_fading"
+
+
+def test_allocation_regret_greedy_leaves_value() -> None:
+    result = allocation.allocation_regret(
+        optimal_value=1000,
+        greedy_value=800,
+        optimal_spent_cents=50_000_000,
+        greedy_spent_cents=49_000_000,
+        candidates=40,
+    )
+    assert result["regret_value"] == 200
+    assert result["regret_share"] == 0.2
+    assert result["state"] == "greedy_leaves_material_value"

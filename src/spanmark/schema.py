@@ -8,7 +8,13 @@ migration so an existing database and a fresh one converge.
 from __future__ import annotations
 
 from spanmark.schema_components import COMPONENT_MIGRATIONS
-from spanmark.schema_shape import component_migration
+from spanmark.schema_shape import (
+    DESIGN_LIFE_COLUMN,
+    INSTALLED_ON_COLUMN,
+    LOCATION_COLUMN,
+    RENEWAL_COST_COLUMN,
+    component_migration,
+)
 
 MIGRATIONS: tuple[tuple[int, str], ...] = (
     (
@@ -273,10 +279,10 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "joint_readings",
         "joint_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "joint_type TEXT NOT NULL",
             "movement_capacity_mm REAL NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         ("gap_mm REAL NOT NULL", "temperature_c REAL NOT NULL"),
         bridge_index="idx_joints_bridge",
@@ -287,10 +293,10 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "bearing_readings",
         "bearing_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "bearing_type TEXT NOT NULL",
-            "installed_on TEXT NOT NULL",
-            "design_life_years INTEGER NOT NULL",
+            INSTALLED_ON_COLUMN,
+            DESIGN_LIFE_COLUMN,
             "vertical_capacity_kn REAL NOT NULL",
         ),
         ("offset_mm REAL NOT NULL", "rotation_mrad REAL NOT NULL"),
@@ -317,11 +323,11 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "drainage_id",
         (
             "kind TEXT NOT NULL",
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "catchment_m2 REAL NOT NULL",
             "runoff_coefficient REAL NOT NULL",
             "capacity_l_s REAL NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         ("blockage_pct REAL NOT NULL",),
         bridge_index="idx_drainage_bridge",
@@ -367,7 +373,7 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             "anchor_location TEXT NOT NULL",
             "strand_count INTEGER NOT NULL",
             "design_tension_kn REAL NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         ("tension_kn REAL NOT NULL", "broken_wires INTEGER NOT NULL"),
     ),
@@ -377,12 +383,12 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "crack_readings",
         "detail_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "detail_category TEXT NOT NULL",
             "stress_range_mpa REAL NOT NULL",
             "cycles_per_year INTEGER NOT NULL",
             "critical_crack_mm REAL NOT NULL",
-            "installed_on TEXT NOT NULL",
+            INSTALLED_ON_COLUMN,
         ),
         ("crack_length_mm REAL NOT NULL",),
     ),
@@ -409,13 +415,13 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "tide_readings",
         "gauge_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "gauge_type TEXT NOT NULL",
             "datum_offset_m REAL NOT NULL",
             "alert_level_m REAL NOT NULL",
-            "design_life_years INTEGER NOT NULL",
-            "renewal_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            DESIGN_LIFE_COLUMN,
+            RENEWAL_COST_COLUMN,
+            INSTALLED_ON_COLUMN,
         ),
         (
             "water_level_m REAL NOT NULL",
@@ -430,14 +436,14 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "pump_readings",
         "pump_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "pump_type TEXT NOT NULL",
             "rated_flow_l_s REAL NOT NULL",
             "rated_head_m REAL NOT NULL",
             "motor_kw REAL NOT NULL",
-            "design_life_years INTEGER NOT NULL",
-            "renewal_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            DESIGN_LIFE_COLUMN,
+            RENEWAL_COST_COLUMN,
+            INSTALLED_ON_COLUMN,
         ),
         (
             "flow_l_s REAL NOT NULL",
@@ -453,13 +459,13 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "generator_readings",
         "generator_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "fuel_type TEXT NOT NULL",
             "rated_kw REAL NOT NULL",
             "tank_litres REAL NOT NULL",
-            "design_life_years INTEGER NOT NULL",
-            "renewal_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            DESIGN_LIFE_COLUMN,
+            RENEWAL_COST_COLUMN,
+            INSTALLED_ON_COLUMN,
         ),
         (
             "load_kw REAL NOT NULL",
@@ -475,12 +481,12 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "wim_readings",
         "station_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "sensor_type TEXT NOT NULL",
             "lanes INTEGER NOT NULL",
-            "design_life_years INTEGER NOT NULL",
-            "renewal_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            DESIGN_LIFE_COLUMN,
+            RENEWAL_COST_COLUMN,
+            INSTALLED_ON_COLUMN,
         ),
         (
             "vehicles_per_day INTEGER NOT NULL",
@@ -495,12 +501,12 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "signal_readings",
         "signal_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "signal_type TEXT NOT NULL",
             "aspects INTEGER NOT NULL",
-            "design_life_years INTEGER NOT NULL",
-            "renewal_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            DESIGN_LIFE_COLUMN,
+            RENEWAL_COST_COLUMN,
+            INSTALLED_ON_COLUMN,
         ),
         (
             "lamp_failures INTEGER NOT NULL",
@@ -515,12 +521,12 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         "barrier_machine_readings",
         "machine_id",
         (
-            "location TEXT NOT NULL",
+            LOCATION_COLUMN,
             "drive_type TEXT NOT NULL",
             "boom_length_m REAL NOT NULL",
-            "design_life_years INTEGER NOT NULL",
-            "renewal_cost_cents INTEGER NOT NULL",
-            "installed_on TEXT NOT NULL",
+            DESIGN_LIFE_COLUMN,
+            RENEWAL_COST_COLUMN,
+            INSTALLED_ON_COLUMN,
         ),
         (
             "cycle_seconds REAL NOT NULL",

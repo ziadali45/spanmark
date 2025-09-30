@@ -13,7 +13,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Interface shear beyond this share of pull-off strength
 # propagates debonding from every crack it crosses.
@@ -81,12 +86,12 @@ def overlay_assessment(
         (demand / pull_off > SHEAR_SHARE_LIMIT, "interface_shear_high"),
         (thickness < MINIMUM_THICKNESS_MM, "overlay_too_thin"),
     )
-    return {
-        "shrinkage_shear_mpa": shrinkage,
-        "thermal_shear_mpa": thermal,
-        "shear_share": round(demand / pull_off, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        shrinkage_shear_mpa=shrinkage,
+        thermal_shear_mpa=thermal,
+        shear_share=round(demand / pull_off, 4),
+    )
 
 
 def preparation_assessment(
@@ -118,4 +123,4 @@ def preparation_assessment(
         (moisture < 0.5 or moisture > 0.95, "surface_moisture_wrong"),
         (laitance > 0.05, "laitance_remaining"),
     )
-    return {"removal_margin_mm": round(removal - chloride, 4), "state": state}
+    return state_result(state, removal_margin_mm=round(removal - chloride, 4))

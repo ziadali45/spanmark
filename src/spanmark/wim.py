@@ -33,8 +33,8 @@ register_station = registers.component_register(
     (
         ("sensor_type", registers.choice_field(SENSOR_TYPES)),
         ("lanes", registers.int_field(1, 20)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 

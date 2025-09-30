@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import parse_date, require_finite_range, state_result
 
 
 def by_owner(store: Store) -> list[dict[str, Any]]:
@@ -95,4 +96,151 @@ def longest_bridges(store: Store, *, limit: int = 10) -> list[dict[str, Any]]:
         LIMIT ?
         """,
         (limit,),
+    )
+
+
+# Planning life assumed for cohort arithmetic. Bridges outlive
+# it routinely; the wave is a budgeting lens, not a demolition
+# schedule, and it is stated here so the lens can be argued with.
+PLANNING_LIFE_YEARS = 100
+
+
+def _wave_bucket() -> dict[str, Any]:
+    return {"bridges": 0, "deck_area_m2": 0.0, "lane_km": 0.0}
+
+
+def _wave_add(bucket: dict[str, Any], row: dict[str, Any]) -> None:
+    """Add one bridge's deck area and lane-kilometres to a bucket."""
+    bucket["bridges"] += 1
+    bucket["deck_area_m2"] += float(row["length_m"]) * float(row["width_m"])
+    bucket["lane_km"] += float(row["length_m"]) * int(row["lanes"]) / 1_000.0
+
+
+def _wave_rounded(bucket: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "bridges": bucket["bridges"],
+        "deck_area_m2": round(bucket["deck_area_m2"], 1),
+        "lane_km": round(bucket["lane_km"], 3),
+    }
+
+
+def replacement_wave(store: Store, *, as_of: str, horizon_years: int = 30) -> dict[str, Any]:
+    """Cohorts reaching planning life inside the horizon, by decade.
+
+    Networks built in a boom age in a boom: the replacement
+    bill arrives as a wave, not a trickle. Grouping bridges by
+    the decade their planning life ends shows the wave's shape
+    early enough to fund it, with deck area beside the count
+    because one long crossing outweighs a dozen culverts.
+    """
+    if horizon_years < 1 or horizon_years > 100:
+        raise ValidationError("horizon_years must be between 1 and 100")
+    start_year = parse_date(as_of, "as_of").year
+    end_year = start_year + horizon_years
+    rows = store.fetch_all(
+        """
+        SELECT year_built, length_m, width_m, lanes
+        FROM bridges
+        WHERE status != 'retired'
+        ORDER BY year_built, code
+        """
+    )
+    decades: dict[int, dict[str, Any]] = {}
+    overdue = _wave_bucket()
+    beyond = 0
+    for row in rows:
+        ends = int(row["year_built"]) + PLANNING_LIFE_YEARS
+        if ends < start_year:
+            _wave_add(overdue, row)
+        elif ends > end_year:
+            beyond += 1
+        else:
+            _wave_add(decades.setdefault(ends // 10 * 10, _wave_bucket()), row)
+    wave = [{"decade": decade, **_wave_rounded(decades[decade])} for decade in sorted(decades)]
+    peak = max(wave, key=lambda item: item["deck_area_m2"], default=None)
+    overdue_rounded = _wave_rounded(overdue)
+    return state_result(
+        "bridges_past_planning_life" if overdue_rounded["bridges"] else "wave_within_horizon",
+        as_of=as_of,
+        horizon_years=horizon_years,
+        planning_life_years=PLANNING_LIFE_YEARS,
+        already_past_planning_life=overdue_rounded,
+        beyond_horizon=beyond,
+        peak_decade=peak["decade"] if peak else None,
+        wave=wave,
+    )
+
+
+def deck_area_by_status(store: Store) -> list[dict[str, Any]]:
+    """Deck area and lane-kilometres carried by each status.
+
+    Counts flatter small bridges; area and lane-kilometres say
+    how much carriageway each status actually holds, which is
+    the number a closure programme spends.
+    """
+    return store.fetch_all(
+        """
+        SELECT status,
+               COUNT(*) AS bridges,
+               ROUND(SUM(length_m * width_m), 1) AS deck_area_m2,
+               ROUND(SUM(length_m * lanes) / 1000.0, 3) AS lane_km,
+               ROUND(AVG(width_m), 2) AS average_width_m
+        FROM bridges
+        GROUP BY status
+        ORDER BY deck_area_m2 DESC, status
+        """
+    )
+
+
+def age_profile(
+    *,
+    mean_age_years: float,
+    median_age_years: float,
+    share_over_sixty_years: float,
+    share_under_twenty_years: float,
+    planning_life_years: float,
+) -> dict[str, Any]:
+    """The shape of a stock's age, not just its average.
+
+    A mean age of forty can describe a stock built steadily
+    over eighty years or two booms, one ancient and one
+    new, with nothing between. The median beside the mean
+    separates those histories: where the mean runs well
+    ahead of the median, a long tail of old bridges is
+    pulling the average, and renewal demand will arrive as
+    that tail reaches planning life together. The shares
+    over sixty and under twenty state the two ends
+    directly, because a stock with few young bridges has
+    stopped renewing itself whatever its average claims,
+    and the remaining-life share of the mean bridge says
+    how much of the planning horizon the typical structure
+    has already spent.
+    """
+    mean_age = require_finite_range(mean_age_years, "mean_age_years", 0.0, 300.0)
+    median_age = require_finite_range(median_age_years, "median_age_years", 0.0, 300.0)
+    old_share = require_finite_range(share_over_sixty_years, "share_over_sixty_years", 0.0, 1.0)
+    young_share = require_finite_range(
+        share_under_twenty_years, "share_under_twenty_years", 0.0, 1.0
+    )
+    planning_life = require_finite_range(planning_life_years, "planning_life_years", 10.0, 300.0)
+    skew_years = mean_age - median_age
+    life_spent_share = mean_age / planning_life
+    if old_share >= 0.4:
+        verdict = "stock_dominated_by_old_cohort"
+    elif skew_years >= 10.0:
+        verdict = "old_tail_pulls_the_average"
+    elif young_share < 0.05:
+        verdict = "renewal_has_stalled"
+    elif life_spent_share >= 0.6:
+        verdict = "mean_bridge_past_mid_life"
+    else:
+        verdict = "age_profile_balanced"
+    return state_result(
+        verdict,
+        mean_age_years=mean_age,
+        median_age_years=median_age,
+        skew_years=round(skew_years, 2),
+        share_over_sixty_years=old_share,
+        share_under_twenty_years=young_share,
+        mean_life_spent_share=round(life_spent_share, 4),
     )

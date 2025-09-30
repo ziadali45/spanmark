@@ -21,6 +21,8 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
+    state_result,
 )
 
 LAMP_TYPES = ("led", "sodium", "metal_halide", "fluorescent")
@@ -38,7 +40,7 @@ register_unit = registers.component_register(
         ("column_height_m", registers.positive_field(60.0)),
         ("wattage_w", registers.int_field(1, 2_000)),
         ("required_lux", registers.positive_field(500.0)),
-        ("design_life_years", registers.int_field(1, 60)),
+        registers.DESIGN_LIFE_FIELD,
         ("relamp_cost_cents", registers.cents_field()),
     ),
 )
@@ -154,16 +156,16 @@ def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[st
         (average < required, "under_lit"),
         (uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
     )
-    return {
-        "readings": summary["readings"],
-        "required_lux": required,
-        "average_lux": summary["mean"],
-        "minimum_lux": summary["minimum"],
-        "maximum_lux": summary["maximum"],
-        "uniformity": round(uniformity, 4),
-        "dark_points": dark,
-        "state": state,
-    }
+    return state_result(
+        state,
+        readings=summary["readings"],
+        required_lux=required,
+        average_lux=summary["mean"],
+        minimum_lux=summary["minimum"],
+        maximum_lux=summary["maximum"],
+        uniformity=round(uniformity, 4),
+        dark_points=dark,
+    )
 
 
 def annual_energy_kwh(
@@ -182,6 +184,6 @@ def annual_energy_kwh(
     lamps = require_count(lamp_count, "lamp_count", max_count=100_000, min_count=0)
     watts = require_positive(lamp_watts, "lamp_watts", max_value=2_000.0)
     hours = require_finite_range(burning_hours_per_year, "burning_hours_per_year", 0.0, 8_760.0)
-    dimming = require_finite_range(dimming_share, "dimming_share", 0.0, 1.0)
+    dimming = require_share(dimming_share, "dimming_share")
     effective_hours = hours * (1.0 - 0.5 * dimming)
     return round(lamps * watts * effective_hours / 1000.0, 2)

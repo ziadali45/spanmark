@@ -18,7 +18,18 @@ from typing import Any
 from spanmark import joints
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import DAYS_PER_YEAR, parse_date, require_choice
+from spanmark.validation import (
+    DAYS_PER_YEAR,
+    first_failure_state,
+    median,
+    parse_date,
+    require_choice,
+    require_count,
+    require_finite_range,
+    require_int_range,
+    require_positive,
+    state_result,
+)
 
 # Reading series per register: parent table, readings table, the
 # foreign key, the measured column, and the alert threshold the
@@ -84,6 +95,11 @@ MIN_READINGS = 3
 MIN_SPAN_DAYS = 30
 
 
+def _residual_ss(points: list[tuple[float, float]], slope: float, intercept: float) -> float:
+    """Squared distance from the fitted line, summed over the series."""
+    return sum((y - (intercept + slope * x)) ** 2 for x, y in points)
+
+
 def least_squares(points: list[tuple[float, float]]) -> tuple[float, float, float]:
     """Fit y = intercept + slope * x; return slope, intercept, rmse.
 
@@ -99,7 +115,7 @@ def least_squares(points: list[tuple[float, float]]) -> tuple[float, float, floa
         raise ValidationError("readings share one date; no trend can be fitted")
     slope = sum((x - mean_x) * (y - mean_y) for x, y in points) / sxx
     intercept = mean_y - slope * mean_x
-    rmse = math.sqrt(sum((y - (intercept + slope * x)) ** 2 for x, y in points) / count)
+    rmse = math.sqrt(_residual_ss(points, slope, intercept) / count)
     return slope, intercept, rmse
 
 
@@ -115,8 +131,138 @@ def fit_r_squared(points: list[tuple[float, float]], slope: float, intercept: fl
     total = sum((y - mean_y) ** 2 for _, y in points)
     if total == 0:
         return 1.0
-    residual = sum((y - (intercept + slope * x)) ** 2 for x, y in points)
-    return max(0.0, 1.0 - residual / total)
+    return max(0.0, 1.0 - _residual_ss(points, slope, intercept) / total)
+
+
+def robust_trend(readings: list[tuple[str, float]]) -> dict[str, Any]:
+    """Theil-Sen slope of a dated series, beside the OLS slope.
+
+    One wild reading — a mis-keyed digit, a sensor swapped
+    mid-series — drags a least-squares line toward itself.
+    The median of every pairwise slope ignores it: half the
+    pairs must move before the estimate does. Reporting both
+    slopes turns their disagreement into a data-quality
+    signal instead of a silent choice between them.
+    """
+    if len(readings) < MIN_READINGS:
+        raise ValidationError(f"robust trend needs at least {MIN_READINGS} readings")
+    dated = sorted((parse_date(day, "measured_on"), float(value)) for day, value in readings)
+    origin = dated[0][0]
+    points = [(float((day - origin).days), value) for day, value in dated]
+    if points[-1][0] < MIN_SPAN_DAYS:
+        raise ValidationError(f"robust trend needs a span of at least {MIN_SPAN_DAYS} days")
+    pairs = [
+        (before, after)
+        for index, before in enumerate(points)
+        for after in points[index + 1 :]
+        if after[0] != before[0]
+    ]
+    pairwise_slopes = [(after[1] - before[1]) / (after[0] - before[0]) for before, after in pairs]
+    rising = sum(1 for before, after in pairs if after[1] > before[1])
+    falling = sum(1 for before, after in pairs if after[1] < before[1])
+    if not pairwise_slopes:
+        raise ValidationError("readings share one date; no trend can be fitted")
+    sen_slope = median(pairwise_slopes)
+    sen_intercept = median([value - sen_slope * day for day, value in points])
+    ols_slope, _, _ = least_squares(points)
+    directed = rising + falling
+    outlier = abs(sen_slope - ols_slope) > abs(sen_slope) * 0.5 and sen_slope != 0.0
+    return state_result(
+        "outlier_distorts_least_squares" if outlier else "slopes_agree",
+        readings=len(points),
+        span_days=int(points[-1][0]),
+        theil_sen_slope_per_year=round(sen_slope * DAYS_PER_YEAR, 4),
+        least_squares_slope_per_year=round(ols_slope * DAYS_PER_YEAR, 4),
+        fitted_latest=round(sen_intercept + sen_slope * points[-1][0], 4),
+        rising_pair_share=round(rising / directed, 4) if directed else None,
+        outlier_suspected=outlier,
+    )
+
+
+def level_shift(
+    *,
+    baseline_mean: float,
+    baseline_std: float,
+    recent_mean: float,
+    recent_readings: int,
+) -> dict[str, Any]:
+    """Whether recent readings have stepped away from the baseline.
+
+    A slope fit smears a sudden step — a sensor swap, a
+    bearing seating, a crack opening — across the whole
+    series. Comparing the recent mean with the baseline in
+    standard-error units names the step directly, and the
+    reading count keeps two odd values from posing as one.
+    """
+    baseline = require_finite_range(baseline_mean, "baseline_mean", -1_000_000.0, 1_000_000.0)
+    spread = require_positive(baseline_std, "baseline_std", max_value=1_000_000.0)
+    recent = require_finite_range(recent_mean, "recent_mean", -1_000_000.0, 1_000_000.0)
+    count = require_count(recent_readings, "recent_readings", max_count=100_000)
+    shift = recent - baseline
+    standard_error = spread / math.sqrt(count)
+    z_score = shift / standard_error if standard_error else 0.0
+    state = first_failure_state(
+        (count < 3, "too_few_recent_readings"),
+        (z_score >= 3.0, "level_shifted_up"),
+        (z_score <= -3.0, "level_shifted_down"),
+        (abs(z_score) >= 2.0, "level_shift_suspected"),
+        ok_state="level_consistent_with_baseline",
+    )
+    return state_result(
+        state,
+        shift=round(shift, 4),
+        shift_in_baseline_std=round(shift / spread, 3),
+        z_score=round(z_score, 3),
+        recent_readings=count,
+    )
+
+
+def forecast_interval(
+    *,
+    fitted_latest: float,
+    slope_per_year: float,
+    rmse: float,
+    horizon_years: float,
+    series_span_years: float,
+    threshold: float,
+) -> dict[str, Any]:
+    """Projected value with its widening uncertainty band.
+
+    A trend line projected a decade past a two-year series
+    is a guess wearing a ruler. The prediction band widens
+    with the square root of how far beyond the observed
+    span the projection reaches, so the same slope earns a
+    narrow band inside the data and an honest one outside
+    it. Whether the band, not just the line, crosses the
+    threshold is the planning question: a line below the
+    threshold whose band is above it is not reassurance.
+    """
+    fitted = require_finite_range(fitted_latest, "fitted_latest", -1_000_000.0, 1_000_000.0)
+    slope = require_finite_range(slope_per_year, "slope_per_year", -1_000_000.0, 1_000_000.0)
+    residual = require_finite_range(rmse, "rmse", 0.0, 1_000_000.0)
+    horizon = require_positive(horizon_years, "horizon_years", max_value=200.0)
+    span = require_positive(series_span_years, "series_span_years", max_value=200.0)
+    limit = require_finite_range(threshold, "threshold", -1_000_000.0, 1_000_000.0)
+    projected = fitted + slope * horizon
+    half_width = 1.96 * residual * math.sqrt(1.0 + horizon / span)
+    upper = projected + half_width
+    lower = projected - half_width
+    rising = slope > 0.0
+    state = first_failure_state(
+        (rising and lower >= limit, "band_entirely_past_threshold"),
+        (rising and upper >= limit, "band_reaches_threshold"),
+        (not rising and upper <= limit, "band_entirely_past_threshold"),
+        (not rising and lower <= limit, "band_reaches_threshold"),
+        ok_state="band_clear_of_threshold",
+    )
+    return state_result(
+        state,
+        projected_value=round(projected, 4),
+        interval_low=round(lower, 4),
+        interval_high=round(upper, 4),
+        half_width=round(half_width, 4),
+        extrapolation_ratio=round(horizon / span, 3),
+    )
 
 
 def _series_points(
@@ -362,8 +508,7 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
     because a crossing date invented from two readings would
     schedule real money on noise.
     """
-    if horizon_years < 1 or horizon_years > 50:
-        raise ValidationError("horizon_years must be between 1 and 50")
+    horizon_years = require_int_range(horizon_years, "horizon_years", 1, 50)
     start = parse_date(as_of, "as_of")
     horizon_end = start.replace(year=start.year + horizon_years)
     crossings: list[dict[str, Any]] = []
@@ -397,14 +542,67 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
     by_register: dict[str, int] = {}
     for item in crossings:
         by_register[item["register"]] = by_register.get(item["register"], 0) + 1
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        "horizon_end": horizon_end.isoformat(),
-        "components_checked": checked,
-        "insufficient_data": insufficient,
-        "crossings_due": len(crossings),
-        "already_crossed": sum(1 for item in crossings if item["state"] == "threshold_reached"),
-        "by_register": by_register,
-        "items": crossings,
-    }
+    already = sum(1 for item in crossings if item["state"] == "threshold_reached")
+    return state_result(
+        "thresholds_already_crossed" if already else "crossings_approaching_only",
+        as_of=as_of,
+        horizon_years=horizon_years,
+        horizon_end=horizon_end.isoformat(),
+        components_checked=checked,
+        insufficient_data=insufficient,
+        crossings_due=len(crossings),
+        already_crossed=already,
+        by_register=by_register,
+        items=crossings,
+    )
+
+
+def trend_coverage(
+    *,
+    components_total: int,
+    components_with_trend: int,
+    median_readings_per_component: float,
+    median_series_years: float,
+    registers_covered_share: float,
+) -> dict[str, Any]:
+    """How much of the fleet trend forecasting can see.
+
+    A crossing forecast is only as complete as the
+    reading history behind it. Components with two
+    readings cannot be fitted, registers whose readings
+    began last year have no slope worth the name, and
+    the fleet view silently becomes a view of the
+    well-instrumented subset — usually the newest
+    bridges, which needed the forecast least. Coverage
+    states the fitted share, the typical series length
+    in readings and years, and whether whole registers
+    are dark, because a planning horizon built on a
+    third of the fleet should be argued about as a
+    third, not discovered as one when the unfitted
+    components fail on their own schedule.
+    """
+    total = require_int_range(components_total, "components_total", 1, 10_000_000)
+    fitted = require_int_range(components_with_trend, "components_with_trend", 0, 10_000_000)
+    readings = require_finite_range(
+        median_readings_per_component, "median_readings_per_component", 0.0, 100_000.0
+    )
+    years = require_finite_range(median_series_years, "median_series_years", 0.0, 200.0)
+    registers = require_finite_range(registers_covered_share, "registers_covered_share", 0.0, 1.0)
+    fitted_share = fitted / total
+    if registers < 0.7:
+        verdict = "whole_registers_dark_to_trends"
+    elif fitted_share < 0.5:
+        verdict = "minority_of_fleet_fitted"
+    elif years < 2.0:
+        verdict = "series_too_short_for_slopes"
+    elif fitted_share >= 0.85:
+        verdict = "trend_coverage_sound"
+    else:
+        verdict = "trend_coverage_partial"
+    return state_result(
+        verdict,
+        fitted_share=round(fitted_share, 4),
+        median_readings=readings,
+        median_series_years=years,
+        registers_covered_share=registers,
+    )

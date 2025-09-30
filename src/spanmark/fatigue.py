@@ -31,6 +31,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # category -> (A constant in MPa^3, fatigue limit in MPa)
@@ -143,23 +144,23 @@ def _assess(detail: dict[str, Any], readings: list[dict[str, Any]], as_of: str) 
         (allowable is None, "below_fatigue_limit"),
         ok_state="in_life",
     )
-    return {
-        "detail_id": int(detail["id"]),
-        "bridge_id": int(detail["bridge_id"]),
-        "code": detail["code"],
-        "location": detail["location"],
-        "detail_category": category,
-        "stress_range_mpa": stress,
-        "cycles_per_year": cycles,
-        "age_years": round(age_years, 2),
-        "allowable_cycles": round(allowable) if allowable is not None else None,
-        "damage_fraction": round(damage, 4),
-        "remaining_life_years": remaining,
-        "latest_crack_mm": latest_crack,
-        "crack_growth_mm_per_year": growth,
-        "years_to_critical_crack": crack_years,
-        "state": state,
-    }
+    return state_result(
+        state,
+        detail_id=int(detail["id"]),
+        bridge_id=int(detail["bridge_id"]),
+        code=detail["code"],
+        location=detail["location"],
+        detail_category=category,
+        stress_range_mpa=stress,
+        cycles_per_year=cycles,
+        age_years=round(age_years, 2),
+        allowable_cycles=round(allowable) if allowable is not None else None,
+        damage_fraction=round(damage, 4),
+        remaining_life_years=remaining,
+        latest_crack_mm=latest_crack,
+        crack_growth_mm_per_year=growth,
+        years_to_critical_crack=crack_years,
+    )
 
 
 def _readings_for(store: Store, detail_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
@@ -239,12 +240,15 @@ def miner_damage(
                 "damage_per_year": round(band_damage, 8),
             }
         )
-    return {
-        "detail_category": detail_category,
-        "bands": bands,
-        "damage_per_year": round(damage_per_year, 8),
-        "remaining_life_years": round(1.0 / damage_per_year, 2) if damage_per_year else None,
-    }
+    return state_result(
+        "fatigue_life_below_a_decade"
+        if damage_per_year and 1.0 / damage_per_year < 10.0
+        else "fatigue_spectrum_assessed",
+        detail_category=detail_category,
+        bands=bands,
+        damage_per_year=round(damage_per_year, 8),
+        remaining_life_years=round(1.0 / damage_per_year, 2) if damage_per_year else None,
+    )
 
 
 # Paris law constants for structural steel in air: crack

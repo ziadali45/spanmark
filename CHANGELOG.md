@@ -5,6 +5,33 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-28
+
+### Added
+
+- Verdict (`state`) on every register attention sweep,
+  renewal programme, fleet readiness view, health row, and
+  scored risk row, through the shared `state_result` spine.
+- Planning and operations calculations: health decomposition,
+  closure burden, estimate maturity, record completeness,
+  condition-state balance, traffic-count reliability, posting
+  consistency, permit burden, audit coverage, demo fidelity,
+  inspector agreement, CSV import readiness, backup posture,
+  lifecycle-table health, risk-score stability, closure
+  calendar collision, report freshness, unit-rate sensitivity,
+  trend coverage, allocation regret, register breadth,
+  variance credibility, rate-card age, database growth, digest
+  burden, and quality-issue ageing — each as a `calc` leaf
+  with exact-value tests.
+- Shared fleet verdict summary in the register spine, used by
+  pump, tide-gauge, and machinery fleet readiness.
+
+### Fixed
+
+- Dead parameter in the work-order transition guard; register
+  counts in the runbook and data model (twenty-six registers).
+- Duplication ceiling tightened to 18.9%.
+
 ## [0.10.0] - 2026-12-28
 
 ### Added

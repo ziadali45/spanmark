@@ -172,15 +172,74 @@ def isolation_assessment(
     reduction = damping_reduction_factor(damping_ratio)
     damped = round(spectrum * reduction, 4)
     displacement = displacement_demand_mm(spectral_acceleration=damped, period_s=period)
-    return {
-        "isolated_period_s": period,
-        "spectral_acceleration_g": spectrum,
-        "damping_reduction_factor": reduction,
-        "damped_spectral_acceleration_g": damped,
-        "base_shear_kn": base_shear_kn(
+    return state_result(
+        "travel_exceeded" if displacement > capacity else "acceptable",
+        isolated_period_s=period,
+        spectral_acceleration_g=spectrum,
+        damping_reduction_factor=reduction,
+        damped_spectral_acceleration_g=damped,
+        base_shear_kn=base_shear_kn(
             seismic_weight_kn=seismic_weight_kn, spectral_acceleration=damped
         ),
-        "displacement_demand_mm": displacement,
-        "displacement_capacity_mm": capacity,
-        "state": "travel_exceeded" if displacement > capacity else "acceptable",
-    }
+        displacement_demand_mm=displacement,
+        displacement_capacity_mm=capacity,
+    )
+
+
+def retrofit_benefit(
+    *,
+    ductility_before: float,
+    ductility_after: float,
+    unseating_share_before: float,
+    unseating_share_after: float,
+    retrofit_cost_cents: int,
+    replacement_cents: int,
+    annual_earthquake_probability: float,
+    horizon_years: float,
+) -> dict[str, Any]:
+    """Expected loss avoided by a seismic retrofit, priced.
+
+    A retrofit is bought against an earthquake that may not
+    arrive inside the planning horizon, so its benefit is an
+    expectation, not a saving: the annual probability of the
+    design event, compounded over the horizon, times the
+    share of replacement value the retrofit stops the event
+    from destroying. Ductility and unseating are combined
+    because they destroy differently — a column that yields
+    beyond its confinement is a repair, a span off its seat
+    is a replacement — and a scheme that fixes one while
+    ignoring the other claims credit it has not earned. The
+    benefit-cost ratio is reported beside the probability
+    that the earthquake arrives at all, because a ratio
+    above one built on a near-certain event and the same
+    ratio built on a rare one are different decisions wearing
+    the same number, and owners deserve to see which they
+    are being asked to fund.
+    """
+    before = require_finite_range(ductility_before, "ductility_before", 0.0, 20.0)
+    after = require_finite_range(ductility_after, "ductility_after", 0.0, 20.0)
+    probability = require_finite_range(
+        annual_earthquake_probability, "annual_earthquake_probability", 0.0, 1.0
+    )
+    horizon = require_positive(horizon_years, "horizon_years", max_value=200.0)
+    damage_before = min(1.0, 0.15 * max(0.0, before - 1.0) + unseating_share_before)
+    damage_after = min(1.0, 0.15 * max(0.0, after - 1.0) + unseating_share_after)
+    event_probability = 1.0 - (1.0 - probability) ** horizon
+    avoided = event_probability * (damage_before - damage_after) * replacement_cents
+    ratio = avoided / retrofit_cost_cents if retrofit_cost_cents else 0.0
+    if damage_after >= damage_before:
+        verdict = "retrofit_does_not_reduce_damage"
+    elif ratio >= 1.0:
+        verdict = "expected_benefit_covers_cost"
+    elif ratio >= 0.5:
+        verdict = "benefit_partial_life_safety_case"
+    else:
+        verdict = "expected_benefit_well_below_cost"
+    return state_result(
+        verdict,
+        damage_share_before=round(damage_before, 4),
+        damage_share_after=round(damage_after, 4),
+        event_probability_in_horizon=round(event_probability, 4),
+        expected_avoided_loss_cents=round(avoided),
+        benefit_cost_ratio=round(ratio, 4),
+    )

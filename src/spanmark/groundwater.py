@@ -15,6 +15,7 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     require_finite_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -55,12 +56,12 @@ def buoyancy_assessment(
         low_margin_state="buoyancy_margin_low",
         alert=0.9,
     )
-    return {
-        "uplift_kn": round(uplift, 2),
-        "buoyancy_kn": round(buoyancy, 2),
-        "factor_against_flotation": round(resisting / demand, 3) if demand else None,
-        "state": state,
-    }
+    return state_result(
+        state,
+        uplift_kn=round(uplift, 2),
+        buoyancy_kn=round(buoyancy, 2),
+        factor_against_flotation=round(resisting / demand, 3) if demand else None,
+    )
 
 
 def drawdown_m(

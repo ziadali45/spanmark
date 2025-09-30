@@ -99,6 +99,17 @@ def require_positive(value: float, field: str, *, max_value: float = 1_000_000.0
     return number
 
 
+def require_share(value: float, field: str) -> float:
+    """A share of a whole, between none and all of it.
+
+    Cover, saturation, utilisation, and capture shares are the
+    same bounded quantity in every screen; stating the bounds
+    once keeps a share from being validated as a percentage in
+    one module and a ratio in another.
+    """
+    return require_finite_range(value, field, 0.0, 1.0)
+
+
 def require_span_m(span_m: float) -> float:
     """A bridge span in metres, bounded once for every screen."""
     return require_positive(span_m, "span_m", max_value=2_000.0)
@@ -137,6 +148,32 @@ def require_pile_length_m(pile_length_m: float) -> float:
 def require_pier_width_m(pier_width_m: float) -> float:
     """Pier width in metres, bounded once for every screen."""
     return require_positive(pier_width_m, "pier_width_m", max_value=50.0)
+
+
+def require_design_life_years(design_life_years: float) -> float:
+    """Design life in years, bounded once for every screen.
+
+    Two centuries is the longest life any screen prices; a
+    longer claim is a caller error, and stating the bound
+    once keeps one module from quietly accepting what
+    another refuses.
+    """
+    return require_positive(design_life_years, "design_life_years", max_value=200.0)
+
+
+def require_deck_width_m(deck_width_m: float) -> float:
+    """Deck width in metres, bounded once for every screen."""
+    return require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+
+
+def require_slab_thickness_mm(slab_thickness_mm: float) -> float:
+    """Slab thickness in millimetres, bounded once for every screen."""
+    return require_positive(slab_thickness_mm, "slab_thickness_mm", max_value=1_000.0)
+
+
+def require_diameter_m(diameter_m: float) -> float:
+    """Cylinder diameter in metres, bounded once for every screen."""
+    return require_positive(diameter_m, "diameter_m", max_value=5.0)
 
 
 def parse_date(value: str, field: str) -> date:
@@ -296,6 +333,21 @@ def deviation_state(
     if deviation_pct > tolerance_pct:
         return high_state
     return ok_state
+
+
+def median(values: Collection[float]) -> float:
+    """Median of a non-empty collection, halves averaged.
+
+    Latency medians and Theil-Sen slopes both need the middle
+    value stated the same way; one definition so an even
+    count cannot average in one view and pick a side in
+    another. Callers guarantee at least one value.
+    """
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return float(ordered[middle])
+    return (ordered[middle - 1] + ordered[middle]) / 2.0
 
 
 def percent_change(value: float, base: float) -> float:

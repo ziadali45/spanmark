@@ -148,3 +148,33 @@ def test_element_condition_states_must_sum(store: Store) -> None:
     )
     assert updated["cs4"] == 5.0
     assert [row["kind"] for row in structure.list_elements(store, bridge["id"])] == ["deck"]
+
+
+def test_record_completeness_missing_rating_dominates() -> None:
+    # Everything recorded except the load rating: score
+    # 0.85, but the verdict names the rating first.
+    result = bridges.record_completeness(
+        elements_recorded_share=1.0,
+        spans_recorded_share=1.0,
+        inspections_recorded_share=1.0,
+        drawings_held_share=1.0,
+        load_rating_current=0,
+    )
+    assert result["completeness_score"] == 0.85
+    assert result["weakest_part"] == "load_rating"
+    assert result["state"] == "no_current_load_rating_on_record"
+
+
+def test_condition_state_balance_growing_tail() -> None:
+    # Index 100*(0.6 + 0.1875 + 0.02) = 80.75 looks sound,
+    # but the severe tail grew from 3% to 10%.
+    result = structure.condition_state_balance(
+        cs1_share=0.6,
+        cs2_share=0.25,
+        cs3_share=0.05,
+        cs4_share=0.10,
+        previous_cs4_share=0.03,
+    )
+    assert result["weighted_condition_index"] == 80.75
+    assert result["severe_tail_growth"] == 0.07
+    assert result["state"] == "severe_tail_growing_fast"

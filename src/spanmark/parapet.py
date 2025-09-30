@@ -16,6 +16,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    state_result,
 )
 
 # Minimum parapet heights by use, metres.
@@ -52,10 +53,10 @@ def parapet_assessment(
         (opening > MAXIMUM_OPENING_MM, "openings_too_wide"),
         (rails > 2, "climbable_rails"),
     )
-    return {
-        "use": use,
-        "height_m": height,
-        "required_height_m": required,
-        "largest_opening_mm": opening,
-        "state": state,
-    }
+    return state_result(
+        state,
+        use=use,
+        height_m=height,
+        required_height_m=required,
+        largest_opening_mm=opening,
+    )

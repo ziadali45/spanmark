@@ -21,6 +21,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
     utilisation_state,
 )
 
@@ -61,7 +62,7 @@ register_layer = registers.component_register(
         ("surface_type", registers.choice_field(SURFACE_TYPES)),
         ("area_m2", registers.positive_field(1_000_000.0)),
         ("thickness_mm", registers.positive_field(500.0)),
-        ("design_life_years", registers.int_field(1, 60)),
+        registers.DESIGN_LIFE_FIELD,
         ("required_skid", registers.finite_field(20.0, 80.0)),
     ),
     dated_key="laid_on",
@@ -109,21 +110,21 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         row,
         "layer_id",
         "surface_type",
-        {
-            "location": row["location"],
-            "area_m2": float(row["area_m2"]),
-            "thickness_mm": float(row["thickness_mm"]),
-            "laid_on": row["laid_on"],
+        state_result(
+            state,
+            location=row["location"],
+            area_m2=float(row["area_m2"]),
+            thickness_mm=float(row["thickness_mm"]),
+            laid_on=row["laid_on"],
             **registers.life_fields(age_years, design_life),
-            "design_life_years": design_life,
-            "required_skid": required,
-            "skid_resistance": float(skid) if skid is not None else None,
-            "skid_margin": round(float(skid) - required, 1) if skid is not None else None,
-            "rut_depth_mm": rut,
-            "delamination_pct": delamination,
-            "reading_on": row["reading_on"],
-            "state": state,
-        },
+            design_life_years=design_life,
+            required_skid=required,
+            skid_resistance=float(skid) if skid is not None else None,
+            skid_margin=round(float(skid) - required, 1) if skid is not None else None,
+            rut_depth_mm=rut,
+            delamination_pct=delamination,
+            reading_on=row["reading_on"],
+        ),
     )
 
 
@@ -178,15 +179,15 @@ def skid_life_assessment(
     required = require_finite_range(required_skid, "required_skid", 20.0, 80.0)
     polishing = require_positive(polishing_per_year, "polishing_per_year", max_value=20.0)
     years = max((current - required) / polishing, 0.0)
-    return {
-        "current_skid": current,
-        "required_skid": required,
-        "years_to_required": round(years, 2),
-        "wet_braking_distance_m": wet_braking_distance_m(
+    return state_result(
+        "skid_deficient" if current < required else "acceptable",
+        current_skid=current,
+        required_skid=required,
+        years_to_required=round(years, 2),
+        wet_braking_distance_m=wet_braking_distance_m(
             speed_kmh=speed_kmh, skid_resistance=max(current, 1.0)
         ),
-        "state": "skid_deficient" if current < required else "acceptable",
-    }
+    )
 
 
 def aquaplaning_speed_kmh(*, tyre_pressure_kpa: float, water_depth_mm: float) -> float:
@@ -214,8 +215,4 @@ def aquaplaning_assessment(
         tyre_pressure_kpa=tyre_pressure_kpa, water_depth_mm=water_depth_mm
     )
     state = utilisation_state(speed / onset, over_state="aquaplaning_risk", alert=0.85)
-    return {
-        "speed_kmh": speed,
-        "aquaplaning_speed_kmh": onset,
-        "state": state,
-    }
+    return state_result(state, speed_kmh=speed, aquaplaning_speed_kmh=onset)

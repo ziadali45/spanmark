@@ -55,6 +55,23 @@ def test_contractor_overlap_detection(store: Store) -> None:
     assert bridge_calendar[0]["item"] == "work"
 
 
+def test_crew_day_route_orders_square() -> None:
+    result = scheduling.crew_day_route(
+        depot=(0.0, 0.0),
+        visits=[("C", 0.0, 4.0), ("B", 3.0, 4.0), ("A", 3.0, 0.0)],
+    )
+    assert result["order"] == ["A", "B", "C"]
+    assert result["route_km"] == 14.0
+    assert result["longest_leg_km"] == 4.0
+
+
+def test_crew_day_route_single_visit_returns_home() -> None:
+    result = scheduling.crew_day_route(depot=(0.0, 0.0), visits=[("only", 6.0, 8.0)])
+    assert result["order"] == ["only"]
+    assert result["route_km"] == 20.0
+    assert result["longest_leg_km"] == 10.0
+
+
 def test_renewal_candidates_from_severe_share(store: Store) -> None:
     bridge = make_bridge(store)
     span = make_span(store, bridge["id"])
@@ -96,3 +113,100 @@ def test_renewal_empty_when_healthy(store: Store) -> None:
         cs4=0.0,
     )
     assert renewal.renewal_candidates(store, horizon_years=5) == []
+
+
+def test_deferral_cost_growth_matches_discount() -> None:
+    # Quantity grows 10% a year, discount 10%: two years out
+    # the nominal 121000 discounts back to today's 100000.
+    result = renewal.deferral_cost(
+        severe_quantity=100.0,
+        rate_cents_per_unit=1_000,
+        quantity_growth_pct=10.0,
+        cost_escalation_pct=0.0,
+        discount_pct=10.0,
+        defer_years=2,
+    )
+    assert result["cost_now_cents"] == 100_000
+    assert result["deferred_quantity"] == 121.0
+    assert result["deferred_present_cents"] == 100_000
+    assert result["state"] == "deferral_roughly_neutral"
+
+
+def test_deferral_cost_escalation_wins() -> None:
+    # No discounting: growth and escalation only add cost.
+    result = renewal.deferral_cost(
+        severe_quantity=100.0,
+        rate_cents_per_unit=1_000,
+        quantity_growth_pct=10.0,
+        cost_escalation_pct=10.0,
+        discount_pct=0.0,
+        defer_years=1,
+    )
+    assert result["deferred_present_cents"] == 121_000
+    assert result["change_share"] == 0.21
+    assert result["state"] == "deferral_costs_more_than_it_saves"
+
+
+def test_crew_day_capacity_fits() -> None:
+    # Work 240 + travel 60 + breaks 30 = 330 of a 480 shift.
+    result = scheduling.crew_day_capacity(
+        visits=4,
+        minutes_per_visit=60.0,
+        route_km=30.0,
+        average_speed_kmh=30.0,
+        shift_minutes=480,
+        break_minutes=30,
+    )
+    assert result["total_minutes"] == 330.0
+    assert result["slack_minutes"] == 150.0
+    assert result["utilisation_share"] == 0.6875
+    assert result["state"] == "day_well_loaded"
+
+
+def test_crew_day_capacity_overruns() -> None:
+    result = scheduling.crew_day_capacity(
+        visits=8,
+        minutes_per_visit=60.0,
+        route_km=30.0,
+        average_speed_kmh=30.0,
+        shift_minutes=480,
+        break_minutes=30,
+    )
+    assert result["slack_minutes"] == -90.0
+    assert result["state"] == "day_overruns_the_shift"
+
+
+def test_critical_path_float() -> None:
+    # Scaffold (5) then bearings (10) then reopen (2) is
+    # seventeen days; painting (4) after scaffold floats
+    # six days against the bearing chain.
+    result = scheduling.critical_path(
+        tasks=[
+            ("scaffold", 5.0, ()),
+            ("bearings", 10.0, ("scaffold",)),
+            ("painting", 4.0, ("scaffold",)),
+            ("reopen", 2.0, ("bearings", "painting")),
+        ]
+    )
+    assert result["project_days"] == 17.0
+    assert result["critical_tasks"] == ["scaffold", "bearings", "reopen"]
+    painting = next(row for row in result["schedule"] if row["task"] == "painting")
+    assert painting["float_days"] == 6.0
+
+
+def test_partial_renewal_break_even() -> None:
+    # Full renewal annualises at 180000/60 = 3000 per unit;
+    # patching at 90000/15 = 6000 per severe unit, so the
+    # break-even severe share is exactly one half.
+    result = renewal.partial_renewal_economics(
+        element_quantity=100.0,
+        severe_share=0.6,
+        full_rate_cents_per_unit=180_000,
+        patch_rate_cents_per_unit=90_000,
+        patch_life_years=15.0,
+        full_life_years=60.0,
+    )
+    assert result["break_even_severe_share"] == 0.5
+    assert result["patch_annual_cents"] == 360_000
+    assert result["full_annual_cents"] == 300_000
+    assert result["state"] == "full_renewal_cheaper_per_year"

@@ -32,3 +32,14 @@ def test_unknown_kind_refused(store: Store) -> None:
         inspection_cost.estimate_inspection(store, bridge["id"], kind="principal")
     with pytest.raises(ValidationError):
         inspection_cost.programme_cost(store, kind="scour")
+
+
+def test_rate_card_age_market_above_card() -> None:
+    result = inspection_cost.rate_card_age(
+        years_since_rate_review=3.0,
+        inflation_since_review_share=0.12,
+        actual_to_estimated_ratio=1.4,
+        kinds_priced_share=1.0,
+    )
+    assert result["implied_uplift_share"] == 0.4
+    assert result["state"] == "market_prices_above_rate_card"

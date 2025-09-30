@@ -14,8 +14,10 @@ from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     require_choice,
+    require_finite_range,
     require_int_range,
     require_positive,
+    state_result,
 )
 
 STRUCTURE_TYPES = ("beam", "truss", "arch", "cable_stayed", "suspension", "slab", "culvert")
@@ -151,4 +153,52 @@ def list_elements(store: Store, bridge_id: int) -> list[dict[str, Any]]:
         ORDER BY s.number, e.kind
         """,
         (bridge_id,),
+    )
+
+
+def condition_state_balance(
+    *,
+    cs1_share: float,
+    cs2_share: float,
+    cs3_share: float,
+    cs4_share: float,
+    previous_cs4_share: float,
+) -> dict[str, Any]:
+    """The shape of an element's condition, not just its mean.
+
+    Two elements can share a weighted condition index and
+    need opposite responses: one uniformly fair, the other
+    mostly good with a severe pocket that is growing. The
+    balance reports the severe tail, the good body, and
+    the movement of the tail since the last inspection,
+    because a cs4 share that doubled matters more than a
+    cs4 share that is merely large and stable — the first
+    is a mechanism still running, the second is damage
+    already done and priced.
+    """
+    good = require_finite_range(cs1_share, "cs1_share", 0.0, 1.0)
+    fair = require_finite_range(cs2_share, "cs2_share", 0.0, 1.0)
+    poor = require_finite_range(cs3_share, "cs3_share", 0.0, 1.0)
+    severe = require_finite_range(cs4_share, "cs4_share", 0.0, 1.0)
+    previous = require_finite_range(previous_cs4_share, "previous_cs4_share", 0.0, 1.0)
+    total = good + fair + poor + severe
+    tail_growth = severe - previous
+    weighted_index = 100.0 * (good + 0.75 * fair + 0.4 * poor)
+    if abs(total - 1.0) > 0.02:
+        verdict = "condition_shares_do_not_sum"
+    elif tail_growth >= 0.05:
+        verdict = "severe_tail_growing_fast"
+    elif severe >= 0.15:
+        verdict = "severe_tail_large_but_stable"
+    elif poor + severe >= 0.3:
+        verdict = "element_mostly_poor_or_worse"
+    else:
+        verdict = "condition_balance_sound"
+    return state_result(
+        verdict,
+        shares_total=round(total, 4),
+        weighted_condition_index=round(weighted_index, 2),
+        severe_tail_share=severe,
+        severe_tail_growth=round(tail_growth, 4),
+        good_body_share=good,
     )

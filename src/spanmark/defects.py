@@ -11,8 +11,10 @@ from spanmark.validation import (
     parse_date,
     require_cents,
     require_choice,
+    require_finite_range,
     require_int_range,
     require_text,
+    state_result,
 )
 
 DEFECT_CATEGORIES = (
@@ -107,4 +109,55 @@ def list_defects(
         ORDER BY d.severity, d.discovered_on, d.id
         """,
         (bridge_id, bridge_id, status, status, max_severity, max_severity),
+    )
+
+
+def recurrence_risk(
+    *,
+    previous_occurrences: int,
+    years_since_first: float,
+    root_cause_addressed_share: float,
+    repair_cost_cents: int,
+    horizon_years: float,
+) -> dict[str, Any]:
+    """Whether a repaired defect is likely to come back.
+
+    A defect repaired three times in a decade is not three
+    defects; it is one cause wearing three invoices. The
+    recurrence rate from its own history, discounted by how
+    much of the root cause the latest repair actually
+    addressed, projects the expected returns inside the
+    horizon and prices them at the repair cost. Where the
+    cause was untouched, the projection is simply the past
+    continuing, and the honest comparison is against the
+    capital fix that stops the cycle rather than the next
+    repair that restarts it.
+    """
+    occurrences = require_int_range(previous_occurrences, "previous_occurrences", 0, 10_000)
+    span_years = require_finite_range(years_since_first, "years_since_first", 0.0, 200.0)
+    addressed = require_finite_range(
+        root_cause_addressed_share, "root_cause_addressed_share", 0.0, 1.0
+    )
+    repair_cost = require_cents(repair_cost_cents, "repair_cost_cents")
+    horizon = require_finite_range(horizon_years, "horizon_years", 0.0, 100.0)
+    historical_rate = occurrences / span_years if span_years else 0.0
+    residual_rate = historical_rate * (1.0 - addressed)
+    expected_returns = residual_rate * horizon
+    expected_cost = expected_returns * repair_cost
+    if occurrences < 2:
+        verdict = "no_recurrence_history_yet"
+    elif addressed >= 0.9:
+        verdict = "root_cause_addressed_cycle_broken"
+    elif expected_returns >= 2.0:
+        verdict = "recurrence_cycle_will_continue"
+    elif expected_returns >= 0.5:
+        verdict = "recurrence_likely_within_horizon"
+    else:
+        verdict = "recurrence_unlikely_within_horizon"
+    return state_result(
+        verdict,
+        historical_rate_per_year=round(historical_rate, 4),
+        residual_rate_per_year=round(residual_rate, 4),
+        expected_returns_in_horizon=round(expected_returns, 3),
+        expected_recurrence_cost_cents=round(expected_cost),
     )

@@ -15,6 +15,7 @@ from typing import Any
 from spanmark import bridges
 from spanmark.errors import ValidationError
 from spanmark.store import Store
+from spanmark.validation import require_finite_range, require_int_range, state_result
 
 BRIDGE_COLUMNS = bridges.BRIDGE_FIELDS
 
@@ -134,3 +135,56 @@ def work_orders_to_csv(store: Store) -> str:
             {column: ("" if row[column] is None else row[column]) for column in columns}
         )
     return buffer.getvalue()
+
+
+def import_readiness(
+    *,
+    rows_offered: int,
+    rows_valid_share: float,
+    duplicate_codes: int,
+    columns_recognised_share: float,
+    units_declared: int,
+) -> dict[str, Any]:
+    """Whether an incoming bridge list is safe to import.
+
+    Bridge lists arrive from other authorities in the
+    shape their system happened to export, and the
+    failures are never exotic: a column renamed, lengths
+    in feet under a metres header, codes duplicated
+    because two districts both numbered from one. Strict
+    import already refuses the file at the first bad row;
+    readiness is the earlier question of whether the file
+    is worth repairing at all, and which repair matters.
+    Duplicate codes outrank everything, because importing
+    them merges two bridges into one record and every
+    later inspection lands on whichever the code resolves
+    to. Undeclared units come next, since a length wrong
+    by a factor of three passes every range check a
+    short bridge would. A file mostly valid with columns
+    recognised is an afternoon of fixes; a file half
+    valid is a different authority's register wearing a
+    familiar header.
+    """
+    offered = require_int_range(rows_offered, "rows_offered", 0, 10_000_000)
+    valid = require_finite_range(rows_valid_share, "rows_valid_share", 0.0, 1.0)
+    duplicates = require_int_range(duplicate_codes, "duplicate_codes", 0, 10_000_000)
+    columns = require_finite_range(columns_recognised_share, "columns_recognised_share", 0.0, 1.0)
+    units = require_int_range(units_declared, "units_declared", 0, 1)
+    if duplicates > 0:
+        verdict = "duplicate_codes_resolve_before_import"
+    elif units == 0:
+        verdict = "units_undeclared_confirm_before_import"
+    elif columns < 0.8:
+        verdict = "columns_unrecognised_map_first"
+    elif valid >= 0.95:
+        verdict = "import_ready_after_row_repairs"
+    elif valid >= 0.7:
+        verdict = "import_repairable_with_effort"
+    else:
+        verdict = "file_not_worth_repairing"
+    return state_result(
+        verdict,
+        rows_offered=offered,
+        rows_needing_repair=round(offered * (1.0 - valid)),
+        duplicate_codes=duplicates,
+    )

@@ -29,6 +29,7 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 SYSTEM_TYPES = ("impressed_current", "galvanic", "hybrid")
@@ -112,24 +113,24 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         row,
         "system_id",
         "system_type",
-        {
-            "zone": row["zone"],
-            "anode_due_on": due,
-            "anode_remaining_days": remaining,
-            "latest_potential_mv": potential,
-            "protection_margin_mv": (
+        state_result(
+            state,
+            zone=row["zone"],
+            anode_due_on=due,
+            anode_remaining_days=remaining,
+            latest_potential_mv=potential,
+            protection_margin_mv=(
                 protection_margin_mv(potential) if potential is not None else None
             ),
-            "latest_current_a": current,
-            "current_density_ma_m2": (
+            latest_current_a=current,
+            current_density_ma_m2=(
                 round(current * 1000.0 / area, 2) if current is not None else None
             ),
-            "design_current_fraction": (
+            design_current_fraction=(
                 round(current / float(row["design_current_a"]), 3) if current is not None else None
             ),
-            "state": state,
-            "renewal_cents": RENEWAL_CENTS[str(row["system_type"])],
-        },
+            renewal_cents=RENEWAL_CENTS[str(row["system_type"])],
+        ),
     )
 
 
@@ -229,9 +230,9 @@ def anode_count_assessment(
         count = max(1, math.ceil(life / single_life))
     else:
         count = 1
-    return {
-        "current_demand_a": demand,
-        "anode_count": count,
-        "area_per_anode_m2": round(area / count, 2),
-        "state": "acceptable" if demand > 0 else "no_demand",
-    }
+    return state_result(
+        "acceptable" if demand > 0 else "no_demand",
+        current_demand_a=demand,
+        anode_count=count,
+        area_per_anode_m2=round(area / count, 2),
+    )

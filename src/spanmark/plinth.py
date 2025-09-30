@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Edge distance below this multiple of plinth height
@@ -55,7 +56,7 @@ def plinth_assessment(
         (edge < height * EDGE_DISTANCE_FACTOR, "edge_distance_insufficient"),
         (error > tolerance, "level_out_of_tolerance"),
     )
-    return {"bearing_pressure_mpa": pressure, "state": state}
+    return state_result(state, bearing_pressure_mpa=pressure)
 
 
 def anchor_bolt_assessment(
@@ -87,4 +88,4 @@ def anchor_bolt_assessment(
         (embedment < 8.0 * diameter, "embedment_insufficient"),
         (bolt_load / capacity > 0.8, "bolt_load_share_high"),
     )
-    return {"bolt_load_kn": round(bolt_load, 4), "state": state}
+    return state_result(state, bolt_load_kn=round(bolt_load, 4))

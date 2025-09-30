@@ -66,6 +66,51 @@ def test_ranked_defects_orders_by_score(store: Store) -> None:
     }
 
 
+def test_budget_selection_picks_exact_optimum(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    severe = defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=element["id"],
+        category="crack",
+        severity=1,
+        discovered_on="2026-03-01",
+        description="Crack",
+        estimated_cost_cents=9000,
+    )
+    minor_ids = []
+    for _ in range(3):
+        minor = defects.report_defect(
+            store,
+            actor=ACTOR,
+            element_id=element["id"],
+            category="coating_failure",
+            severity=4,
+            discovered_on="2026-03-01",
+            description="Paint",
+            estimated_cost_cents=1000,
+        )
+        minor_ids.append(minor["id"])
+    defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=element["id"],
+        category="corrosion",
+        severity=2,
+        discovered_on="2026-03-01",
+        description="Unpriced",
+    )
+    result = prioritisation.budget_selection(store, as_of="2026-03-15", budget_cents=10_000)
+    assert result["spend_cents"] == 10_000
+    assert result["unspent_cents"] == 0
+    assert result["total_score"] == 110
+    assert severe["id"] in result["selected_defect_ids"]
+    assert len(result["selected_defect_ids"]) == 2
+    assert result["unpriced_defects"] == 1
+    assert result["severe_left_unfunded"] == 0
+
+
 def test_quality_report_finds_gaps(store: Store) -> None:
     make_bridge(store, code="BR-001")
     second = make_bridge(store, code="BR-002")
@@ -103,3 +148,108 @@ def test_elements_never_inspected(store: Store) -> None:
     rows = quality.elements_never_inspected(store)
     assert len(rows) == 1
     assert rows[0]["kind"] == "deck"
+
+
+def test_bundle_saving_four_defects() -> None:
+    # Separate: 4 * 150000 = 600000. Bundled: 50000 + 400000.
+    result = prioritisation.bundle_saving(
+        defect_count=4,
+        mobilisation_cents=50_000,
+        repair_cents_each=100_000,
+        coordination_share=0.0,
+    )
+    assert result["separate_visits_cents"] == 600_000
+    assert result["bundled_visit_cents"] == 450_000
+    assert result["saving_share"] == 0.25
+    assert result["state"] == "bundle_the_visit"
+
+
+def test_bundle_saving_coordination_eats_it() -> None:
+    # Coordination at 50% of repairs: 50000 + 600000 > 600000.
+    result = prioritisation.bundle_saving(
+        defect_count=4,
+        mobilisation_cents=50_000,
+        repair_cents_each=100_000,
+        coordination_share=0.5,
+    )
+    assert result["saving_cents"] == -50_000
+    assert result["state"] == "coordination_eats_the_saving"
+
+
+def test_score_ageing_outlook_accrues_to_horizon() -> None:
+    # Severity 2 is 60, critical 20, restricted 15: fixed 95.
+    # Age 75 days earns 2 points; 440 days earns 14; the cap
+    # at 1200 days is 1125 days away.
+    result = prioritisation.score_ageing_outlook(
+        severity=2,
+        age_days=75,
+        critical_element=1,
+        status_points=15,
+        horizon_days=365,
+    )
+    assert result == {
+        "score_now": 97,
+        "score_at_horizon": 109,
+        "age_points_now": 2,
+        "days_until_age_cap": 1125,
+        "state": "score_still_ageing_at_horizon",
+    }
+
+
+def test_score_ageing_outlook_capped() -> None:
+    result = prioritisation.score_ageing_outlook(
+        severity=4,
+        age_days=2000,
+        critical_element=0,
+        status_points=0,
+        horizon_days=365,
+    )
+    assert result["score_now"] == 50
+    assert result["score_at_horizon"] == 50
+    assert result["days_until_age_cap"] == 0
+    assert result["state"] == "age_points_already_capped"
+
+
+def test_completeness_score_penalises_critical_gaps() -> None:
+    # 900 complete of 1000, 100 of those stale at half
+    # weight, and half the 100 incomplete are critical:
+    # score = (900 - 50 - 50) / 1000 = 0.8.
+    result = quality.completeness_score(
+        records_total=1000,
+        records_complete=900,
+        records_stale=100,
+        critical_share_of_incomplete=0.5,
+    )
+    assert result["completeness_score"] == 0.8
+    assert result["critical_incomplete_records"] == 50
+    assert result["state"] == "register_gaps_distort_planning"
+
+
+def test_score_composition_severity_dominated() -> None:
+    # Severity 100 of a 125 total is eighty percent of the
+    # ranking; the defect sits 25 points above the cutoff.
+    result = prioritisation.score_composition(
+        severity_points=100,
+        age_points=5,
+        criticality_points=20,
+        status_points=0,
+        cutoff_score=100,
+    )
+    assert result["total_score"] == 125
+    assert result["dominant_driver"] == "severity"
+    assert result["dominant_share"] == 0.8
+    assert result["margin_to_cutoff"] == 25
+    assert result["state"] == "score_dominated_by_severity"
+
+
+def test_issue_ageing_oldest_issue() -> None:
+    result = quality.issue_ageing(
+        issues_open=30,
+        issues_closed_last_period=10,
+        issues_opened_last_period=8,
+        median_issue_age_days=200.0,
+        oldest_issue_days=1_460.0,
+    )
+    assert result["net_change_last_period"] == -2
+    assert result["oldest_issue_years"] == 4.0
+    assert result["state"] == "quality_issue_over_three_years_old"

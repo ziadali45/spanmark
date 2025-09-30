@@ -12,6 +12,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_diameter_m,
     require_finite_range,
     require_positive,
     state_result,
@@ -41,7 +42,7 @@ def scruton_number(*, mass_per_metre_kg: float, log_decrement: float, diameter_m
     """
     mass = require_positive(mass_per_metre_kg, "mass_per_metre_kg", max_value=1_000.0)
     decrement = require_positive(log_decrement, "log_decrement", max_value=2.0)
-    diameter = require_positive(diameter_m, "diameter_m", max_value=5.0)
+    diameter = require_diameter_m(diameter_m)
     return round(mass * decrement / (AIR_DENSITY_KG_M3 * diameter**2), 3)
 
 
@@ -51,7 +52,7 @@ def onset_wind_speed_m_s(*, frequency_hz: float, diameter_m: float, scruton: flo
     Onset rises with frequency, diameter, and Scruton number.
     """
     frequency = require_positive(frequency_hz, "frequency_hz", max_value=50.0)
-    diameter = require_positive(diameter_m, "diameter_m", max_value=5.0)
+    diameter = require_diameter_m(diameter_m)
     number = require_positive(scruton, "scruton", max_value=10_000.0)
     return round(frequency * diameter * (10.0 + 2.0 * number), 3)
 

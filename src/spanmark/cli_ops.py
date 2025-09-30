@@ -423,6 +423,9 @@ def add_priority_commands(subparsers: Subparsers) -> None:
     _leaf(group, "backlog", "priority_backlog")
     work = _leaf(group, "work", "priority_work")
     _required(work, "--as-of")
+    budget = _leaf(group, "budget", "priority_budget")
+    _required(budget, "--as-of")
+    _required_int(budget, "--budget-cents")
 
     quality_group = _group(subparsers, "quality")
     report = _leaf(quality_group, "report", "quality_report")
@@ -432,6 +435,7 @@ def add_priority_commands(subparsers: Subparsers) -> None:
 forward("priority_defects", prioritisation.ranked_defects, "as_of", "limit")
 forward("priority_backlog", prioritisation.backlog_value)
 forward("priority_work", prioritisation.ranked_work, "as_of")
+forward("priority_budget", prioritisation.budget_selection, "as_of", "budget_cents")
 forward("quality_report", quality.quality_report, "as_of")
 
 

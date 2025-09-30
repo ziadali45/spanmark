@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    state_result,
 )
 
 # Day-of-year bounds of the usual nesting season for the
@@ -85,15 +86,13 @@ def nesting_assessment(
         (inside_buffer, "nest_outside_season"),
         ok_state="clear_to_work",
     )
-    return {
-        "season_overlap_days": overlap,
-        "earliest_clear_start_day": earliest_clear_start_day(
-            works_duration_days=works_duration_days
-        ),
-        "active_nests": nests,
-        "nest_distance_m": distance,
-        "state": state,
-    }
+    return state_result(
+        state,
+        season_overlap_days=overlap,
+        earliest_clear_start_day=earliest_clear_start_day(works_duration_days=works_duration_days),
+        active_nests=nests,
+        nest_distance_m=distance,
+    )
 
 
 # Wet deposit beyond this mass per square metre holds a
@@ -153,10 +152,10 @@ def guano_assessment(
         (acidic, "wash_overdue"),
         ok_state="roost_tolerable",
     )
-    return {
-        "deposit_kg_per_m2": deposit,
-        "wash_interval_days": wash_interval_days(birds=birds, roost_area_m2=roost_area_m2),
-        "days_since_wash": days,
-        "paint_age_years": paint_age,
-        "state": state,
-    }
+    return state_result(
+        state,
+        deposit_kg_per_m2=deposit,
+        wash_interval_days=wash_interval_days(birds=birds, roost_area_m2=roost_area_m2),
+        days_since_wash=days,
+        paint_age_years=paint_age,
+    )

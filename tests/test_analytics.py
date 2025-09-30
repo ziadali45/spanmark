@@ -54,6 +54,49 @@ def test_condition_trend_changes(store: Store) -> None:
     assert trend[1]["change"] == -2
 
 
+def test_condition_transitions_counts_exits(store: Store) -> None:
+    bridge = make_bridge(store)
+    history = (
+        ("2020-01-10", 8),
+        ("2021-01-10", 8),
+        ("2022-01-10", 6),
+        ("2023-01-10", 6),
+        ("2024-01-10", 5),
+    )
+    for day, condition in history:
+        inspection = inspections.schedule_inspection(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            kind="routine",
+            inspector="ivy",
+            scheduled_on=day,
+            due_on=day,
+        )
+        inspections.complete_inspection(
+            store,
+            actor=ACTOR,
+            inspection_id=inspection["id"],
+            completed_on=day,
+            condition=condition,
+        )
+    result = analytics.condition_transitions(store, bridge["id"])
+    assert result["completed_inspections"] == 5
+    assert result["transitions"] == 4
+    by_from = {row["from_condition"]: row for row in result["matrix"]}
+    assert by_from[8]["inspections"] == 2
+    assert by_from[8]["held_share"] == 0.5
+    assert by_from[8]["worsened_share"] == 0.5
+    assert by_from[8]["worst_drop"] == 2
+    assert by_from[8]["to"] == [
+        {"condition": 8, "count": 1},
+        {"condition": 6, "count": 1},
+    ]
+    assert by_from[6]["held_share"] == 0.5
+    assert by_from[6]["worst_drop"] == 1
+    assert 5 not in by_from
+
+
 def test_estimate_accuracy_empty(store: Store) -> None:
     result = analytics.estimate_accuracy(store)
     assert result["completed"] == 0
@@ -83,3 +126,139 @@ def test_closure_impact_uses_traffic(store: Store) -> None:
     impact = analytics.closure_impact(store, closure["id"])
     assert impact["days"] == 3
     assert impact["vehicle_days_affected"] == 15000
+
+
+def test_inspection_latency_median_and_share(store: Store) -> None:
+    bridge = make_bridge(store)
+    for due, completed in (("2024-01-10", "2024-01-10"), ("2024-06-10", "2024-07-10")):
+        inspection = inspections.schedule_inspection(
+            store,
+            actor=ACTOR,
+            bridge_id=bridge["id"],
+            kind="routine",
+            inspector="ivy",
+            scheduled_on=due,
+            due_on=due,
+        )
+        inspections.complete_inspection(
+            store,
+            actor=ACTOR,
+            inspection_id=inspection["id"],
+            completed_on=completed,
+            condition=7,
+        )
+    result = analytics.inspection_latency(store)
+    assert result["completed"] == 2
+    assert result["on_time_share"] == 0.5
+    routine = result["by_kind"][0]
+    assert routine["median_late_days"] == 15.0
+    assert routine["worst_late_days"] == 30
+
+
+def test_defect_severity_mix_shares(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    for severity in (4, 2, 2):
+        defects.report_defect(
+            store,
+            actor=ACTOR,
+            element_id=element["id"],
+            category="crack",
+            severity=severity,
+            discovered_on="2025-01-01",
+            description="Crack",
+        )
+    result = analytics.defect_severity_mix(store)
+    assert result["open_defects"] == 3
+    assert result["severe_share"] == 0.3333
+    assert result["bands"][0]["severity"] == 4
+
+
+def test_cycle_time_empty(store: Store) -> None:
+    result = analytics.work_order_cycle_time(store)
+    assert result["completed"] == 0
+    assert result["by_priority"] == []
+
+
+def test_contingency_from_estimate_history() -> None:
+    # Mean 5% plus 1.282 * 10% spread = 17.82% at 90%.
+    result = analytics.contingency_allowance(
+        base_estimate_cents=1_000_000,
+        mean_variance_pct=5.0,
+        variance_std_pct=10.0,
+        confidence_pct=90,
+        completed_orders=40,
+    )
+    assert result["allowance_pct"] == 17.82
+    assert result["allowance_cents"] == 178_200
+    assert result["budget_cents"] == 1_178_200
+    assert result["state"] == "allowance_from_estimate_history"
+
+
+def test_contingency_refuses_thin_history() -> None:
+    result = analytics.contingency_allowance(
+        base_estimate_cents=1_000_000,
+        mean_variance_pct=5.0,
+        variance_std_pct=10.0,
+        confidence_pct=90,
+        completed_orders=3,
+    )
+    assert result["state"] == "too_few_completed_orders_to_price"
+
+
+def test_defect_queue_shrinks_to_target() -> None:
+    # Net minus four a month: eighty excess defects take
+    # twenty months, and twelve months leaves seventy-two.
+    result = analytics.defect_queue_outlook(
+        open_defects=120,
+        arrivals_per_month=10.0,
+        closures_per_month=14.0,
+        target_open_defects=40,
+    )
+    assert result == {
+        "net_change_per_month": -4.0,
+        "months_to_target": 20.0,
+        "open_after_twelve_months": 72.0,
+        "closure_share_of_arrivals": 1.4,
+        "state": "queue_shrinking_toward_target",
+    }
+
+
+def test_defect_queue_grows_when_closures_lag() -> None:
+    result = analytics.defect_queue_outlook(
+        open_defects=120,
+        arrivals_per_month=15.0,
+        closures_per_month=10.0,
+        target_open_defects=40,
+    )
+    assert result["months_to_target"] is None
+    assert result["open_after_twelve_months"] == 180.0
+    assert result["state"] == "queue_growing_away_from_target"
+
+
+def test_detection_sample_size_for_five_percent_prevalence() -> None:
+    # ln(0.05) / ln(0.95) = 58.4, so 59 clean elements are
+    # needed before a clean sample means 95% confidence.
+    result = analytics.detection_sample_size(
+        defect_prevalence_share=0.05,
+        confidence_share=0.95,
+        elements_available=400,
+    )
+    assert result["required_sample"] == 59
+    assert result["inspected_share"] == 0.1475
+    assert result["achieved_confidence_share"] == 0.9515
+    assert result["state"] == "sample_sized_for_prevalence"
+
+
+def test_count_reliability_stale_against_growth() -> None:
+    # Ten years at 3% growth drifts traffic by 34.39%;
+    # a one-day manual count cannot carry that.
+    result = traffic.count_reliability(
+        count_age_years=10.0,
+        count_duration_days=1.0,
+        seasonal_factor_applied=0,
+        method_is_automatic=0,
+        annual_growth_pct=3.0,
+    )
+    assert result["traffic_drift_share"] == 0.3439
+    assert result["state"] == "count_stale_against_growth_recount"

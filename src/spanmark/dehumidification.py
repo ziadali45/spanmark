@@ -38,8 +38,8 @@ register_system = registers.component_register(
         ("protected_space", registers.choice_field(PROTECTED_SPACES)),
         ("capacity_kg_day", registers.positive_field(10_000.0)),
         ("target_rh_pct", registers.finite_field(10.0, 80.0)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 

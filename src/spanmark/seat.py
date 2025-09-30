@@ -14,7 +14,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Below this remaining bearing length, edge spalling under
 # eccentric reaction becomes its own failure mode.
@@ -79,13 +84,13 @@ def seat_assessment(
         (remaining <= 0.0, "unseating_expected"),
         (remaining < MINIMUM_REMAINING_MM, "remaining_bearing_low"),
     )
-    return {
-        "skew_loss_mm": skew,
-        "thermal_shortening_mm": contraction,
-        "seismic_displacement_mm": round(shaking, 2),
-        "remaining_bearing_mm": round(remaining, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        skew_loss_mm=skew,
+        thermal_shortening_mm=contraction,
+        seismic_displacement_mm=round(shaking, 2),
+        remaining_bearing_mm=round(remaining, 2),
+    )
 
 
 def extender_assessment(
@@ -116,4 +121,4 @@ def extender_assessment(
         (impact > anchors, "anchor_capacity_exceeded"),
         (drop > 50.0, "drop_height_excessive"),
     )
-    return {"total_seat_mm": round(total, 4), "impact_load_kn": round(impact, 4), "state": state}
+    return state_result(state, total_seat_mm=round(total, 4), impact_load_kn=round(impact, 4))

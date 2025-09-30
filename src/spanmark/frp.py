@@ -18,6 +18,8 @@ from spanmark.validation import (
     require_concrete_strength_mpa,
     require_finite_range,
     require_positive,
+    require_share,
+    state_result,
 )
 
 # Substrate pull-off strength below this, failure runs
@@ -86,12 +88,12 @@ def frp_assessment(
         (anchorage < bond_length, "anchorage_length_low"),
         (pull_off < PULL_OFF_LIMIT_MPA, "substrate_pull_off_low"),
     )
-    return {
-        "debonding_strain": debond,
-        "effective_bond_length_mm": bond_length,
-        "fibre_force_kn": round(force_kn, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        debonding_strain=debond,
+        effective_bond_length_mm=bond_length,
+        fibre_force_kn=round(force_kn, 3),
+    )
 
 
 def fire_assessment(
@@ -116,11 +118,11 @@ def fire_assessment(
     rating = require_finite_range(
         protection_rating_minutes, "protection_rating_minutes", 0.0, 600.0
     )
-    uv = require_finite_range(uv_exposure_share, "uv_exposure_share", 0.0, 1.0)
+    uv = require_share(uv_exposure_share, "uv_exposure_share")
     margin = transition - service
     state = first_failure_state(
         (margin < 20.0, "glass_transition_margin_low"),
         (rating < duration, "fire_protection_insufficient"),
         (uv > 0.5 and thickness < 5.0, "uv_protection_insufficient"),
     )
-    return {"temperature_margin_c": round(margin, 4), "state": state}
+    return state_result(state, temperature_margin_c=round(margin, 4))

@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_text,
+    state_result,
 )
 
 SCOUR_METHODS = ("diver", "sonar", "rod", "survey")
@@ -188,9 +189,9 @@ def foundation_scour_assessment(
         (margin < 1.0, "scour_critical"),
         (margin < 2.0, "margin_low"),
     )
-    return {
-        "predicted_scour_m": scour,
-        "foundation_depth_m": foundation,
-        "embedment_margin_m": round(margin, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        predicted_scour_m=scour,
+        foundation_depth_m=foundation,
+        embedment_margin_m=round(margin, 3),
+    )

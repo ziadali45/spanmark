@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_positive,
+    require_share,
+    state_result,
+)
 
 # Factor of safety below this against triggering is
 # treated as liquefiable for foundation screening.
@@ -46,8 +51,8 @@ def liquefaction_assessment(
 ) -> dict[str, Any]:
     """Screen triggering factor, saturation, and layer depth."""
     resistance = require_positive(cyclic_resistance_ratio, "cyclic_resistance_ratio", max_value=2.0)
-    fines = require_finite_range(fines_share, "fines_share", 0.0, 1.0)
-    saturation = require_finite_range(saturation_share, "saturation_share", 0.0, 1.0)
+    fines = require_share(fines_share, "fines_share")
+    saturation = require_share(saturation_share, "saturation_share")
     depth = require_positive(layer_depth_m, "layer_depth_m", max_value=100.0)
     demand = cyclic_stress_ratio(
         peak_acceleration_g=peak_acceleration_g,
@@ -61,9 +66,9 @@ def liquefaction_assessment(
         (factor < FACTOR_MIN, "factor_of_safety_low"),
         (fines > 0.35, "fines_content_high"),
     )
-    return {
-        "cyclic_stress_ratio": demand,
-        "factor_of_safety": round(factor, 4),
-        "layer_depth_m": depth,
-        "state": state,
-    }
+    return state_result(
+        state,
+        cyclic_stress_ratio=demand,
+        factor_of_safety=round(factor, 4),
+        layer_depth_m=depth,
+    )

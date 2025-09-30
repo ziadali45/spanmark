@@ -5,7 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import require_count, require_window
+from spanmark.validation import (
+    require_count,
+    require_finite_range,
+    require_int_range,
+    require_window,
+    state_result,
+)
 
 
 def actor_activity(store: Store) -> list[dict[str, Any]]:
@@ -43,3 +49,55 @@ def actions_between(store: Store, *, starts_on: str, ends_on: str) -> list[dict[
 def recent_actions(store: Store, *, limit: int = 50) -> list[dict[str, Any]]:
     rows = require_count(limit, "limit", max_count=1000)
     return store.rows("audit_log", "id DESC", limit=rows)
+
+
+def audit_coverage(
+    *,
+    mutations_in_period: int,
+    mutations_with_actor: int,
+    mutations_with_detail: int,
+    distinct_actors: int,
+    largest_actor_share: float,
+) -> dict[str, Any]:
+    """Whether the audit trail can answer for the register.
+
+    An audit log earns its keep on the bad day: the
+    posting that changed, the defect that closed itself,
+    the budget that moved. That day, the questions are
+    who, when, and what exactly — and a log where a
+    third of mutations carry no actor, or no detail
+    beyond the verb, answers none of them while looking
+    reassuringly long. Coverage therefore measures the
+    shares that carry an actor and a detail, not the row
+    count. Concentration is the quieter failure: when
+    one actor performs nearly every mutation, the trail
+    may be complete and still useless, because a shared
+    login is an anonymous login with better formatting,
+    and every entry attests to a credential rather than
+    a person. Both failures are fixable only forward —
+    history cannot be re-attested — which is why the
+    measure belongs in routine reporting rather than in
+    the incident review that discovers it.
+    """
+    total = require_int_range(mutations_in_period, "mutations_in_period", 1, 10_000_000)
+    with_actor = require_int_range(mutations_with_actor, "mutations_with_actor", 0, 10_000_000)
+    with_detail = require_int_range(mutations_with_detail, "mutations_with_detail", 0, 10_000_000)
+    actors = require_int_range(distinct_actors, "distinct_actors", 0, 100_000)
+    largest = require_finite_range(largest_actor_share, "largest_actor_share", 0.0, 1.0)
+    actor_share = with_actor / total
+    detail_share = with_detail / total
+    if actor_share < 0.95:
+        verdict = "mutations_without_actor_present"
+    elif largest >= 0.9 and actors <= 2:
+        verdict = "audit_actor_is_a_shared_login"
+    elif detail_share < 0.8:
+        verdict = "audit_detail_too_thin_to_reconstruct"
+    else:
+        verdict = "audit_trail_can_answer"
+    return state_result(
+        verdict,
+        actor_coverage_share=round(actor_share, 4),
+        detail_coverage_share=round(detail_share, 4),
+        distinct_actors=actors,
+        largest_actor_share=largest,
+    )

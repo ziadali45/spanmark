@@ -16,9 +16,12 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_design_life_years,
     require_finite_range,
     require_pile_length_m,
     require_positive,
+    require_share,
+    state_result,
 )
 
 # Drag load beyond this share of working load consumes the
@@ -38,7 +41,7 @@ def drag_load_kn(
     diameter = require_positive(diameter_m, "diameter_m", max_value=5.0)
     depth = require_positive(settling_depth_m, "settling_depth_m", max_value=100.0)
     weight = require_positive(unit_weight_kn_m3, "unit_weight_kn_m3", max_value=30.0)
-    coefficient = require_finite_range(beta, "beta", 0.0, 1.0)
+    coefficient = require_share(beta, "beta")
     perimeter = math.pi * diameter
     return round(perimeter * coefficient * weight * depth**2 / 2.0, 3)
 
@@ -54,7 +57,7 @@ def neutral_plane_m(
     """
     settling = require_positive(settling_depth_m, "settling_depth_m", max_value=100.0)
     length = require_pile_length_m(pile_length_m)
-    stiffness = require_finite_range(toe_stiffness_ratio, "toe_stiffness_ratio", 0.0, 1.0)
+    stiffness = require_share(toe_stiffness_ratio, "toe_stiffness_ratio")
     return round(min(settling * (0.5 + 0.5 * stiffness), length), 3)
 
 
@@ -84,17 +87,17 @@ def downdrag_assessment(
         (drag / working > DRAG_SHARE_LIMIT, "drag_share_high"),
         (settling_depth_m >= pile_length_m, "no_bearing_layer_reached"),
     )
-    return {
-        "drag_load_kn": drag,
-        "total_load_kn": round(total, 3),
-        "drag_share": round(drag / working, 4),
-        "neutral_plane_m": neutral_plane_m(
+    return state_result(
+        state,
+        drag_load_kn=drag,
+        total_load_kn=round(total, 3),
+        drag_share=round(drag / working, 4),
+        neutral_plane_m=neutral_plane_m(
             settling_depth_m=settling_depth_m,
             pile_length_m=pile_length_m,
             toe_stiffness_ratio=toe_stiffness_ratio,
         ),
-        "state": state,
-    }
+    )
 
 
 def slip_layer_assessment(
@@ -114,10 +117,10 @@ def slip_layer_assessment(
     to full drag.
     """
     drag = require_positive(drag_load_kn, "drag_load_kn", max_value=1_000_000.0)
-    residual = require_finite_range(residual_share, "residual_share", 0.0, 1.0)
+    residual = require_share(residual_share, "residual_share")
     thickness = require_positive(coating_thickness_mm, "coating_thickness_mm", max_value=100.0)
     temperature = require_finite_range(soil_temperature_c, "soil_temperature_c", -20.0, 60.0)
-    design = require_positive(design_life_years, "design_life_years", max_value=200.0)
+    design = require_design_life_years(design_life_years)
     coating = require_positive(coating_life_years, "coating_life_years", max_value=200.0)
     effective = drag * residual
     state = first_failure_state(
@@ -126,4 +129,4 @@ def slip_layer_assessment(
         (thickness < 1.0, "coating_too_thin"),
         (residual > 0.3, "residual_drag_high"),
     )
-    return {"effective_drag_kn": round(effective, 4), "state": state}
+    return state_result(state, effective_drag_kn=round(effective, 4))

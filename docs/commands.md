@@ -40,7 +40,8 @@ conflict, invalid state), 2 unusable input or environment.
 
 - `programme due|schedule` — bulk inspection scheduling.
 - `forecast element|bridge|severe`.
-- `priority defects|backlog|work`.
+- `priority defects|backlog|work|budget` — budget picks the exact
+  highest-scoring defect set a stated spend can clear.
 - `quality report` — all register gaps in one answer.
 - `planning burn|calendar|digest`.
 - `schedule contractor|overlaps|bridge`.
@@ -51,7 +52,7 @@ conflict, invalid state), 2 unusable input or environment.
 - `compare bridges <id> <id> --as-of <date>`.
 - `portfolio owners|routes|ages|materials|oldest|longest`.
 - `performance contractors|inspectors|bridge-cost`.
-- `analytics recurrence|estimates|condition-trend|ageing|closure-impact`.
+- `analytics recurrence|estimates|condition-trend|condition-transitions|ageing|closure-impact|latency|severity|cycle-time`.
 - `report summary|condition|health|audit`.
 - `calc <name>` — screening calculations over stated inputs, not
   stored rows, grouped by structure, foundations, hydraulics,
