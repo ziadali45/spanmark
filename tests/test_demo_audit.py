@@ -38,3 +38,27 @@ def test_actions_between_validates_range(store: Store) -> None:
     rows = audit_report.actions_between(store, starts_on="2020-01-01", ends_on="2100-01-01")
     assert rows[0]["entity"] == "bridge"
     assert rows[0]["actions"] == 1
+
+
+def test_audit_coverage_shared_login() -> None:
+    result = audit_report.audit_coverage(
+        mutations_in_period=1000,
+        mutations_with_actor=1000,
+        mutations_with_detail=900,
+        distinct_actors=1,
+        largest_actor_share=1.0,
+    )
+    assert result["actor_coverage_share"] == 1.0
+    assert result["state"] == "audit_actor_is_a_shared_login"
+
+
+def test_demo_fidelity_pristine_demo_teaches_nothing() -> None:
+    result = demo.demo_fidelity(
+        bridges_seeded=3,
+        registers_seeded_share=0.4,
+        states_exercised_share=0.1,
+        years_of_history=1.0,
+        defects_open_share=0.0,
+    )
+    assert result["fidelity_score"] == 0.195
+    assert result["state"] == "demo_cannot_produce_a_red_verdict"

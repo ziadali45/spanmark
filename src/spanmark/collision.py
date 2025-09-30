@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Screening impact energy per containment class, kilojoules,
@@ -110,11 +111,11 @@ def collision_assessment(
         first_deficient_state="containment_deficient",
         second_deficient_state="pier_deficient",
     )
-    return {
-        "impact_energy_kj": energy,
-        "required_containment": required,
-        "installed_containment": installed_containment,
-        "pier_impact_force_kn": force,
-        "pier_capacity_kn": capacity,
-        "state": state,
-    }
+    return state_result(
+        state,
+        impact_energy_kj=energy,
+        required_containment=required,
+        installed_containment=installed_containment,
+        pier_impact_force_kn=force,
+        pier_capacity_kn=capacity,
+    )

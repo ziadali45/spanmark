@@ -22,6 +22,7 @@ from spanmark.validation import (
     percent_change,
     require_finite_range,
     require_positive,
+    state_result,
 )
 from spanmark.wind import scruton_number as _scruton_number
 
@@ -114,13 +115,13 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
         ok_state=state,
     )
     result.update(
-        {
-            "state": state,
-            "latest_tension_kn": measured,
-            "deviation_pct": deviation,
-            "broken_wires": broken,
-            "measured_on": latest["measured_on"],
-        }
+        state_result(
+            state,
+            latest_tension_kn=measured,
+            deviation_pct=deviation,
+            broken_wires=broken,
+            measured_on=latest["measured_on"],
+        )
     )
     return result
 
@@ -219,14 +220,15 @@ def fan_summary(store: Store, bridge_id: int) -> dict[str, Any]:
     for plane in planes.values():
         plane["design_tension_kn"] = round(float(plane["design_tension_kn"]), 2)
         plane["measured_tension_kn"] = round(float(plane["measured_tension_kn"]), 2)
-    return {
-        "bridge_id": bridge_id,
-        "cables_in_service": len(assessed_rows),
-        "unmeasured_cables": unmeasured,
-        "states": states,
-        "planes": [planes[name] for name in sorted(planes)],
-        "worst_deviation": worst,
-    }
+    return state_result(
+        "cables_unmeasured_present" if unmeasured else "all_cables_measured",
+        bridge_id=bridge_id,
+        cables_in_service=len(assessed_rows),
+        unmeasured_cables=unmeasured,
+        states=states,
+        planes=[planes[name] for name in sorted(planes)],
+        worst_deviation=worst,
+    )
 
 
 def fundamental_frequency_hz(
@@ -304,8 +306,4 @@ def vibration_assessment(
         (scruton < CABLE_SCRUTON_ALERT and has_damper, "damper_required_and_fitted"),
         (scruton < CABLE_SCRUTON_ALERT, "vibration_susceptible"),
     )
-    return {
-        "scruton_number": scruton,
-        "has_damper": has_damper,
-        "state": state,
-    }
+    return state_result(state, scruton_number=scruton, has_damper=has_damper)

@@ -11,7 +11,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import GRAVITY_M_S2, require_finite_range, require_positive
+from spanmark.validation import (
+    GRAVITY_M_S2,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 
 def block_energy_kj(*, block_mass_kg: float, fall_height_m: float) -> float:
@@ -52,8 +57,8 @@ def fence_assessment(
         state = "fence_margin_low"
     else:
         state = "acceptable"
-    return {
-        "block_energy_kj": energy,
-        "impact_velocity_m_s": impact_velocity_m_s(fall_height_m=fall_height_m),
-        "state": state,
-    }
+    return state_result(
+        state,
+        block_energy_kj=energy,
+        impact_velocity_m_s=impact_velocity_m_s(fall_height_m=fall_height_m),
+    )

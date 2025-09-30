@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive
+from spanmark.validation import require_finite_range, require_positive, state_result
 
 # Datum temperature below which hydration effectively stops,
 # for the nurse-saul maturity function.
@@ -74,10 +74,10 @@ def striking_assessment(
     required = require_positive(required_strength_mpa, "required_strength_mpa", max_value=150.0)
     equivalent = equivalent_age_days(temperature_c=temperature_c, days=days_cured)
     achieved = characteristic * strength_ratio(equivalent_age_days_value=max(equivalent, 0.01))
-    return {
-        "equivalent_age_days": equivalent,
-        "achieved_strength_mpa": round(achieved, 2),
-        "required_strength_mpa": required,
-        "margin_mpa": round(achieved - required, 2),
-        "state": "ready" if achieved >= required else "not_ready",
-    }
+    return state_result(
+        "ready" if achieved >= required else "not_ready",
+        equivalent_age_days=equivalent,
+        achieved_strength_mpa=round(achieved, 2),
+        required_strength_mpa=required,
+        margin_mpa=round(achieved - required, 2),
+    )

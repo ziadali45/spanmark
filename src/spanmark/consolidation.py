@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_design_life_years,
     require_finite_range,
     require_positive,
     state_result,
@@ -73,7 +74,7 @@ def consolidation_assessment(
     years = years_to_ninety_percent(
         drainage_path_m=drainage_path_m, coefficient_m2_year=coefficient_m2_year
     )
-    life = require_positive(design_life_years, "design_life_years", max_value=200.0)
+    life = require_design_life_years(design_life_years)
     state = first_failure_state(
         (settlement > SETTLEMENT_ALERT_MM and years < life, "settlement_during_life"),
         (settlement > SETTLEMENT_ALERT_MM, "settlement_large_slow"),

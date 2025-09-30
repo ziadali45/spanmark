@@ -11,7 +11,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 
 def active_earth_pressure_coefficient(*, friction_angle_deg: float) -> float:
@@ -83,9 +88,9 @@ def wall_stability_assessment(
         (sliding_factor < 1.5, "sliding_risk"),
         (overturning_factor < 2.0, "overturning_risk"),
     )
-    return {
-        "earth_thrust_kn_per_m": thrust,
-        "sliding_factor": round(sliding_factor, 3),
-        "overturning_factor": round(overturning_factor, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        earth_thrust_kn_per_m=thrust,
+        sliding_factor=round(sliding_factor, 3),
+        overturning_factor=round(overturning_factor, 3),
+    )

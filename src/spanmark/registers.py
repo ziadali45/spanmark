@@ -30,6 +30,7 @@ from spanmark.validation import (
     require_int_range,
     require_positive,
     require_text,
+    state_result,
 )
 
 # A component leaves service exactly once: it is replaced by a new
@@ -205,12 +206,30 @@ def finite_field(low: float, high: float) -> Callable[[Any, str], Any]:
     return lambda value, field: require_finite_range(value, field, low, high)
 
 
+def percent_field() -> Callable[[Any, str], Any]:
+    """A percentage reading, bounded once for every register.
+
+    Corrosion, blockage, damage, and uptime percentages share
+    one bound; stating it per register invites a reading of
+    140 percent to slip into whichever register forgot.
+    """
+    return finite_field(0.0, 100.0)
+
+
 def cents_field() -> Callable[[Any, str], Any]:
     return lambda value, field: require_cents(value, field)
 
 
 def date_field() -> Callable[[Any, str], Any]:
     return lambda value, field: parse_date(value, field).isoformat()
+
+
+# Field specs every renewal-planned register states identically.
+# Naming them once keeps the design-life bound and the renewal
+# cost rule from drifting between registers that share a
+# programme view.
+DESIGN_LIFE_FIELD: FieldSpec = ("design_life_years", int_field(1, 60))
+RENEWAL_COST_FIELD: FieldSpec = ("renewal_cost_cents", cents_field())
 
 
 def _signed(
@@ -447,7 +466,12 @@ def attention_summary(
     knows what was swept; the urgent items arrive already ranked
     worst-first by the register that knows its own severity.
     """
-    return {checked_key: len(assessed), "needing_attention": len(urgent), "items": urgent}
+    return state_result(
+        "attention_needed" if urgent else "register_healthy",
+        **{checked_key: len(assessed)},
+        needing_attention=len(urgent),
+        items=urgent,
+    )
 
 
 def assessed_attention(
@@ -595,8 +619,8 @@ def assessed_fields(
     fields: dict[str, Any] = {"location": row["location"]}
     fields.update(measured)
     fields.update(life_fields(age_years, design_life_years))
-    fields.update({"reading_on": row["reading_on"], "state": state})
-    return fields
+    fields["reading_on"] = row["reading_on"]
+    return state_result(state, **fields)
 
 
 def identity_result(
@@ -665,6 +689,39 @@ def fleet_verdicts(
 
 def verdict_codes(rows: list[dict[str, Any]], verdict: str) -> list[str]:
     return [str(row["bridge_code"]) for row in rows if row["verdict"] == verdict]
+
+
+def fleet_verdict_summary(
+    as_of: str,
+    rows: list[dict[str, Any]],
+    *,
+    counted_verdict: str,
+    listed_verdicts: tuple[str, ...],
+    without_key: str,
+    without: list[str],
+    alarm_verdict: str,
+    alarm_state: str,
+    calm_state: str,
+) -> dict[str, Any]:
+    """Fleet readiness answer shape shared by verdict registers.
+
+    Every fleet view counts its good verdict, lists the
+    bridges in each bad one by code, and names the bridges
+    the check did not apply to; only the vocabulary and
+    which verdict alarms differ, so those arrive as data
+    and the assembly is made once here.
+    """
+    fields: dict[str, Any] = {
+        "as_of": as_of,
+        "bridges_checked": len(rows),
+        counted_verdict: len(verdict_codes(rows, counted_verdict)),
+    }
+    for verdict in listed_verdicts:
+        fields[verdict] = verdict_codes(rows, verdict)
+    fields[without_key] = without
+    fields["bridges"] = rows
+    alarm = bool(fields.get(alarm_verdict))
+    return state_result(alarm_state if alarm else calm_state, **fields)
 
 
 def dated_views(

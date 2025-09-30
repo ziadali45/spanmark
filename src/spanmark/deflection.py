@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_modulus_gpa,
     require_positive,
     require_span_m,
+    state_result,
 )
 
 
@@ -58,11 +59,11 @@ def deflection_assessment(
         (deflection > limit_mm, "deflection_exceeded"),
         (deflection > 0.8 * limit_mm, "deflection_marginal"),
     )
-    return {
-        "deflection_mm": deflection,
-        "limit_mm": limit_mm,
-        "state": state,
-    }
+    return state_result(
+        state,
+        deflection_mm=deflection,
+        limit_mm=limit_mm,
+    )
 
 
 def required_camber_mm(

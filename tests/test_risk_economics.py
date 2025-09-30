@@ -52,4 +52,183 @@ def test_bridge_risk_components(store: Store) -> None:
     assert result["risk_score"] == 23.0
     assert result["band"] == "low"
     bands = risk.risk_bands(store, as_of="2026-01-01")
-    assert bands == {"as_of": "2026-01-01", "bridges": 1, "high": 0, "medium": 0, "low": 1}
+    assert bands == {
+        "as_of": "2026-01-01",
+        "bridges": 1,
+        "high": 0,
+        "medium": 0,
+        "low": 1,
+        "state": "no_high_band_bridges",
+    }
+
+
+def test_exposure_concentration_spread() -> None:
+    # Weighted: 100 + 150 + 90 = 340; high share 100/340;
+    # Herfindahl .01 + .09 + .36 = .46.
+    result = risk.exposure_concentration(
+        high_area_m2=100.0, medium_area_m2=300.0, low_area_m2=600.0
+    )
+    assert result["weighted_exposure_m2"] == 340.0
+    assert result["high_exposure_share"] == 0.2941
+    assert result["area_herfindahl"] == 0.46
+    assert result["state"] == "exposure_spread_across_bands"
+
+
+def test_exposure_concentration_high_band() -> None:
+    # Weighted: 900 + 25 + 7.5 = 932.5; high share 900/932.5.
+    result = risk.exposure_concentration(high_area_m2=900.0, medium_area_m2=50.0, low_area_m2=50.0)
+    assert result["weighted_exposure_m2"] == 932.5
+    assert result["high_exposure_share"] == 0.9651
+    assert result["state"] == "exposure_concentrated_in_high_band"
+
+
+def test_maintenance_adequacy_surplus_clears_backlog() -> None:
+    # Steady upkeep is 0.8% of 100M = 800000; the 200000
+    # surplus clears a 600000 backlog in three years.
+    result = economics.maintenance_adequacy(
+        replacement_cents=100_000_000,
+        annual_budget_cents=1_000_000,
+        backlog_cents=600_000,
+    )
+    assert result["required_annual_cents"] == 800_000
+    assert result["adequacy_share"] == 1.25
+    assert result["years_to_clear_backlog"] == 3.0
+    assert result["state"] == "surplus_retires_backlog"
+
+
+def test_maintenance_adequacy_below_upkeep() -> None:
+    result = economics.maintenance_adequacy(
+        replacement_cents=100_000_000,
+        annual_budget_cents=700_000,
+        backlog_cents=600_000,
+    )
+    assert result["surplus_cents"] == -100_000
+    assert result["years_to_clear_backlog"] is None
+    assert result["state"] == "budget_below_steady_state_upkeep"
+
+
+def test_band_crossing_rating_step_forces_it() -> None:
+    # Drift alone: 60 + 2*year reaches 80 in year ten. The
+    # rating step of 20 lands in year three: 60 + 6 + 20 = 86.
+    result = risk.band_crossing_outlook(
+        current_score=60.0,
+        annual_drift_points=2.0,
+        rating_expiry_year=3,
+        rating_points=20.0,
+        horizon_years=10,
+    )
+    assert result == {
+        "score_at_horizon": 100.0,
+        "years_until_high_band": 3,
+        "drift_only_crossing_year": 10,
+        "state": "rating_step_forces_crossing",
+    }
+
+
+def test_band_crossing_stays_below_without_step() -> None:
+    result = risk.band_crossing_outlook(
+        current_score=40.0,
+        annual_drift_points=1.0,
+        rating_expiry_year=-1,
+        rating_points=20.0,
+        horizon_years=10,
+    )
+    assert result["score_at_horizon"] == 50.0
+    assert result["years_until_high_band"] is None
+    assert result["state"] == "stays_below_high_band"
+
+
+def test_sinking_fund_flat_prices_and_no_return() -> None:
+    # Ten million over ten years with no inflation and no
+    # return is a million a year; half that deposit covers
+    # exactly half the bill.
+    result = economics.renewal_sinking_fund(
+        renewal_cost_cents=10_000_000,
+        years_until_renewal=10,
+        discount_pct=0.0,
+        construction_inflation_pct=0.0,
+        current_annual_deposit_cents=500_000,
+    )
+    assert result["required_annual_deposit_cents"] == 1_000_000
+    assert result["accumulated_at_current_cents"] == 5_000_000
+    assert result["coverage_share"] == 0.5
+    assert result["state"] == "fund_well_short_of_renewal"
+
+
+def test_sinking_fund_discount_shrinks_deposit() -> None:
+    # Two years at ten percent: deposit is
+    # 10000000 * 0.1 / (1.21 - 1) = 4761905 cents.
+    result = economics.renewal_sinking_fund(
+        renewal_cost_cents=10_000_000,
+        years_until_renewal=2,
+        discount_pct=10.0,
+        construction_inflation_pct=0.0,
+        current_annual_deposit_cents=4_761_905,
+    )
+    assert result["required_annual_deposit_cents"] == 4_761_905
+    assert result["coverage_share"] == 1.0
+    assert result["state"] == "fund_on_track_for_renewal"
+
+
+def test_depreciation_gap_condition_behind_books() -> None:
+    # Thirty years into a hundred-year life the books carry
+    # 70M of the 100M replacement; inspectors find 40M, so
+    # the bridge reads as sixty years old, not thirty.
+    result = economics.depreciation_gap(
+        replacement_cents=100_000_000,
+        depreciated_cents=40_000_000,
+        age_years=30.0,
+        design_life_years=100.0,
+    )
+    assert result["straight_line_cents"] == 70_000_000
+    assert result["gap_cents"] == -30_000_000
+    assert result["implied_age_years"] == 60.0
+    assert result["state"] == "condition_well_behind_the_books"
+
+
+def test_tail_risk_share_concentrated() -> None:
+    # Worst ten of a hundred bridges carry 600 of 1000
+    # total score: sixty percent in the tail, mean 60
+    # against a stock mean of 10.
+    result = risk.tail_risk_share(
+        worst_decile_score_sum=600.0,
+        total_score_sum=1000.0,
+        worst_bridge_score=90.0,
+        bridges_in_worst_decile=10,
+        bridges_total=100,
+    )
+    assert result["tail_share_of_score"] == 0.6
+    assert result["worst_decile_mean_score"] == 60.0
+    assert result["tail_to_stock_mean_ratio"] == 6.0
+    assert result["state"] == "risk_concentrated_in_worst_decile"
+
+
+def test_score_stability_band_held_by_paperwork() -> None:
+    # Score 85 is high band, but 35 paperwork points hold
+    # it there; filing alone drops it to 50, medium.
+    result = risk.score_stability(
+        risk_score=85.0,
+        health_points=30.0,
+        traffic_points=10.0,
+        overdue_points=15.0,
+        rating_points=20.0,
+        age_points=10.0,
+    )
+    assert result["stable_points"] == 50.0
+    assert result["score_after_paperwork"] == 50.0
+    assert result["state"] == "band_held_by_paperwork_points"
+
+
+def test_unit_rate_sensitivity_band_wider_than_budget() -> None:
+    # 10,000 m2 at 500,000 cents is 5e9 cents; ten percent
+    # uncertainty is a 5e8 band against a 4e8 budget.
+    result = economics.unit_rate_sensitivity(
+        deck_area_m2=10_000.0,
+        unit_rate_cents=500_000,
+        rate_uncertainty_share=0.1,
+        default_rate_share_of_network=0.05,
+        annual_budget_cents=400_000_000,
+    )
+    assert result["uncertainty_band_cents"] == 500_000_000
+    assert result["band_share_of_budget"] == 1.25
+    assert result["state"] == "rate_uncertainty_wider_than_annual_budget"

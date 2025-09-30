@@ -16,6 +16,7 @@ from spanmark.validation import (
     first_failure_state,
     require_deck_area_m2,
     require_finite_range,
+    state_result,
 )
 
 # Hollow share beyond which patching chases its own tail:
@@ -65,10 +66,10 @@ def delamination_assessment(
         (years > 5.0, "resurvey_due"),
         ok_state="monitor",
     )
-    return {
-        "hollow_share": share,
-        "repair_area_m2": repair_area_m2(hollow_area_m2=hollow_area_m2),
-        "spall_count": int(spalls),
-        "years_since_survey": years,
-        "state": state,
-    }
+    return state_result(
+        state,
+        hollow_share=share,
+        repair_area_m2=repair_area_m2(hollow_area_m2=hollow_area_m2),
+        spall_count=int(spalls),
+        years_since_survey=years,
+    )

@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_deck_area_m2,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -42,7 +43,7 @@ def ash_load_kpa(*, depth_mm: float, wet_share: float) -> float:
     rain has soaked, because ash rarely wets evenly.
     """
     depth = require_finite_range(depth_mm, "depth_mm", 0.0, 1_000.0)
-    share = require_finite_range(wet_share, "wet_share", 0.0, 1.0)
+    share = require_share(wet_share, "wet_share")
     density = DRY_DENSITY_KG_M3 + share * (WET_DENSITY_KG_M3 - DRY_DENSITY_KG_M3)
     return round(depth / 1_000.0 * density * GRAVITY_M_S2 / 1_000.0, 4)
 

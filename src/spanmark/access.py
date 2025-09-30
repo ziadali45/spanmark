@@ -17,6 +17,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
     weight_moment_knm,
 )
 from spanmark.wind import dynamic_pressure_pa as wind_dynamic_pressure_pa
@@ -40,8 +41,8 @@ register_unit = registers.component_register(
         ("unit_type", registers.choice_field(UNIT_TYPES)),
         ("rated_load_kg", registers.positive_field(50_000.0)),
         ("reach_m", registers.positive_field(200.0)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 
@@ -51,7 +52,7 @@ record_proof = registers.reading_recorder(
     (
         ("load_test_kg", registers.finite_field(0.0, 100_000.0)),
         ("deflection_mm", registers.finite_field(0.0, 1_000.0)),
-        ("corrosion_pct", registers.finite_field(0.0, 100.0)),
+        ("corrosion_pct", registers.percent_field()),
     ),
     lambda uid, values: f"access unit {uid} proof-tested at {values['load_test_kg']:g} kg",
 )
@@ -163,9 +164,9 @@ def platform_wind_assessment(
         (speed >= WIND_STOP_M_S, "stop_work_wind"),
         (margin < OVERTURNING_MARGIN, "overturning_margin_low"),
     )
-    return {
-        "wind_speed_m_s": speed,
-        "wind_force_n": round(wind_force_n, 2),
-        "overturning_margin": round(margin, 3) if margin != float("inf") else None,
-        "state": state,
-    }
+    return state_result(
+        state,
+        wind_speed_m_s=speed,
+        wind_force_n=round(wind_force_n, 2),
+        overturning_margin=round(margin, 3) if margin != float("inf") else None,
+    )

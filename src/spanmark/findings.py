@@ -13,7 +13,14 @@ from typing import Any
 
 from spanmark.errors import ConflictError, StateError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import optional_text, require_count, require_int_range, require_text
+from spanmark.validation import (
+    optional_text,
+    require_count,
+    require_finite_range,
+    require_int_range,
+    require_text,
+    state_result,
+)
 
 
 def record_finding(
@@ -103,4 +110,53 @@ def worst_elements(store: Store, *, limit: int = 20) -> list[dict[str, Any]]:
         LIMIT ?
         """,
         (rows,),
+    )
+
+
+def inspector_agreement(
+    *,
+    paired_elements: int,
+    exact_agreements: int,
+    within_one_agreements: int,
+    mean_signed_difference: float,
+    severe_disagreements: int,
+) -> dict[str, Any]:
+    """Whether two inspectors see the same bridge.
+
+    Condition scores drive money, so the score has to
+    mean the same thing in different hands. Paired
+    re-inspection measures that: exact agreement states
+    precision, within-one agreement states whether the
+    scale is being used the same way at all, and the
+    mean signed difference is the dangerous one — a
+    consistent bias, one inspector a grade harsher than
+    the other, quietly moves every bridge they touch up
+    or down the priority list while each individual
+    score looks defensible. Severe disagreements, where
+    one inspector records sound and the other severe on
+    the same element, are not calibration noise but a
+    sign that somebody is not reaching the element, and
+    they outrank every average in this report.
+    """
+    paired = require_int_range(paired_elements, "paired_elements", 1, 1_000_000)
+    exact = require_int_range(exact_agreements, "exact_agreements", 0, 1_000_000)
+    within = require_int_range(within_one_agreements, "within_one_agreements", 0, 1_000_000)
+    bias = require_finite_range(mean_signed_difference, "mean_signed_difference", -9.0, 9.0)
+    severe = require_int_range(severe_disagreements, "severe_disagreements", 0, 1_000_000)
+    exact_share = exact / paired
+    within_share = within / paired
+    if severe > 0:
+        verdict = "severe_disagreements_investigate_access"
+    elif abs(bias) >= 0.5:
+        verdict = "inspector_bias_calibrate"
+    elif within_share < 0.8:
+        verdict = "condition_scale_used_inconsistently"
+    else:
+        verdict = "inspectors_agree_on_condition"
+    return state_result(
+        verdict,
+        exact_agreement_share=round(exact_share, 4),
+        within_one_share=round(within_share, 4),
+        mean_signed_difference=bias,
+        severe_disagreements=severe,
     )

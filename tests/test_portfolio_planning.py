@@ -88,3 +88,108 @@ def test_due_digest_empty_network(store: Store) -> None:
     assert digest["overdue_inspections"] == []
     with pytest.raises(ValidationError):
         planning.due_digest(store, as_of="2026-03-01", horizon_days=9999)
+
+
+def test_replacement_wave_groups_cohorts_by_decade(store: Store) -> None:
+    make_bridge(store)  # 1985, 120 m x 11 m, 2 lanes: ends 2085
+    _second_bridge(store)  # 1930, 40 m x 7 m, 1 lane: ends 2030
+    bridges.create_bridge(
+        store,
+        actor=ACTOR,
+        code="BR-003",
+        name="Mid Century",
+        route="R9",
+        crossing="Mill Stream",
+        year_built=1955,
+        length_m=60.0,
+        width_m=9.0,
+        lanes=2,
+        owner="County",
+    )
+    wave = portfolio.replacement_wave(store, as_of="2026-01-01", horizon_years=30)
+    assert wave["already_past_planning_life"]["bridges"] == 0
+    assert wave["beyond_horizon"] == 1
+    assert wave["wave"] == [
+        {"decade": 2030, "bridges": 1, "deck_area_m2": 280.0, "lane_km": 0.04},
+        {"decade": 2050, "bridges": 1, "deck_area_m2": 540.0, "lane_km": 0.12},
+    ]
+    assert wave["peak_decade"] == 2050
+    with pytest.raises(ValidationError):
+        portfolio.replacement_wave(store, as_of="2026-01-01", horizon_years=0)
+
+
+def test_deck_area_by_status(store: Store) -> None:
+    make_bridge(store)
+    rows = portfolio.deck_area_by_status(store)
+    assert len(rows) == 1
+    assert rows[0]["bridges"] == 1
+    assert rows[0]["deck_area_m2"] == 1320.0
+    assert rows[0]["lane_km"] == 0.24
+
+
+def test_spend_projection_on_pace() -> None:
+    # Half the money at half the year projects to the full
+    # allocation; 500000 uncommitted over six months.
+    result = planning.spend_projection(
+        allocated_cents=1_200_000,
+        spent_cents=600_000,
+        committed_cents=100_000,
+        elapsed_pct=50.0,
+    )
+    assert result["projected_year_end_cents"] == 1_200_000
+    assert result["uncommitted_cents"] == 500_000
+    assert result["monthly_allowance_cents"] == 83_333
+    assert result["state"] == "spending_on_pace_for_allocation"
+
+
+def test_spend_projection_overspend() -> None:
+    result = planning.spend_projection(
+        allocated_cents=1_200_000,
+        spent_cents=900_000,
+        committed_cents=0,
+        elapsed_pct=50.0,
+    )
+    assert result["projected_year_end_cents"] == 1_800_000
+    assert result["state"] == "overspend_projected_at_current_pace"
+
+
+def test_programme_smoothness_spike_over_budget() -> None:
+    # A 500M peak in a 1000M ten-year programme is five
+    # times the mean year and 200M over the annual budget.
+    result = planning.programme_smoothness(
+        peak_year_cents=500_000_000,
+        total_programme_cents=1_000_000_000,
+        programme_years=10,
+        annual_budget_cents=300_000_000,
+    )
+    assert result["mean_year_cents"] == 100_000_000
+    assert result["spike_ratio"] == 5.0
+    assert result["excess_over_budget_cents"] == 200_000_000
+    assert result["state"] == "peak_year_exceeds_annual_budget"
+
+
+def test_age_profile_old_tail() -> None:
+    # Mean 55 against median 40: a fifteen-year skew, with
+    # a third of the stock over sixty.
+    result = portfolio.age_profile(
+        mean_age_years=55.0,
+        median_age_years=40.0,
+        share_over_sixty_years=0.33,
+        share_under_twenty_years=0.1,
+        planning_life_years=100.0,
+    )
+    assert result["skew_years"] == 15.0
+    assert result["mean_life_spent_share"] == 0.55
+    assert result["state"] == "old_tail_pulls_the_average"
+
+
+def test_calendar_collision_detour_closed() -> None:
+    result = planning.calendar_collision(
+        closures_planned=14,
+        overlapping_pairs=3,
+        same_route_overlaps=0,
+        detour_route_closures=1,
+        window_days=28,
+    )
+    assert result["closures_per_week"] == 3.5
+    assert result["state"] == "detour_route_itself_closed_reschedule"

@@ -24,8 +24,8 @@ register_generator = registers.component_register(
         ("fuel_type", registers.choice_field(FUEL_TYPES)),
         ("rated_kw", registers.positive_field(100_000.0)),
         ("tank_litres", registers.positive_field(1_000_000.0)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 

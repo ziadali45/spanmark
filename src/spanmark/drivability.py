@@ -16,6 +16,8 @@ from spanmark.validation import (
     require_finite_range,
     require_pile_length_m,
     require_positive,
+    require_share,
+    state_result,
 )
 
 # Blow count beyond this per metre is practical refusal:
@@ -33,7 +35,7 @@ def blow_count_per_m(
     record will show if the soil model is honest.
     """
     energy = require_positive(hammer_energy_kj, "hammer_energy_kj", max_value=10_000.0)
-    eff = require_finite_range(efficiency, "efficiency", 0.0, 1.0)
+    eff = require_share(efficiency, "efficiency")
     resistance = require_positive(soil_resistance_kn, "soil_resistance_kn", max_value=100_000.0)
     set_per_blow_m = energy * eff / resistance
     return round(1.0 / set_per_blow_m, 4) if set_per_blow_m else 9999.0
@@ -64,4 +66,4 @@ def drivability_assessment(
         (blows > REFUSAL_BLOWS_PER_M, "practical_refusal"),
         (driven < length, "pile_not_at_depth"),
     )
-    return {"blow_count_per_m": blows, "state": state}
+    return state_result(state, blow_count_per_m=blows)

@@ -12,7 +12,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive, utilisation_state
+from spanmark.validation import (
+    require_finite_range,
+    require_positive,
+    state_result,
+    utilisation_state,
+)
 
 
 def chord_force_kn(
@@ -72,12 +77,12 @@ def member_assessment(
         low_margin_state="fracture_critical_alert" if fracture_critical else "margin_low",
         alert=alert,
     )
-    return {
-        "member_force_kn": force,
-        "utilisation": round(utilisation, 4),
-        "fracture_critical": fracture_critical,
-        "state": state,
-    }
+    return state_result(
+        state,
+        member_force_kn=force,
+        utilisation=round(utilisation, 4),
+        fracture_critical=fracture_critical,
+    )
 
 
 def euler_buckling_kn(

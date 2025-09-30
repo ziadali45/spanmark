@@ -17,6 +17,8 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    require_share,
+    state_result,
 )
 
 # Sustained stress beyond this share of compressive
@@ -67,11 +69,11 @@ def geofoam_assessment(
         (cover < 0.6, "cover_depth_insufficient"),
         (stress / resistance > CREEP_SHARE_LIMIT, "creep_stress_high"),
     )
-    return {
-        "stress_share": round(stress / resistance, 4),
-        "uplift_kn_per_m": uplift,
-        "state": state,
-    }
+    return state_result(
+        state,
+        stress_share=round(stress / resistance, 4),
+        uplift_kn_per_m=uplift,
+    )
 
 
 def sliding_assessment(
@@ -93,7 +95,7 @@ def sliding_assessment(
     horizontal = require_finite_range(horizontal_load_kn, "horizontal_load_kn", 0.0, 1_000_000.0)
     vertical = require_positive(vertical_load_kn, "vertical_load_kn", max_value=1_000_000.0)
     friction = require_finite_range(interface_friction, "interface_friction", 0.0, 2.0)
-    membrane = require_finite_range(membrane_present, "membrane_present", 0.0, 1.0)
+    membrane = require_share(membrane_present, "membrane_present")
     slope = require_finite_range(slope_deg, "slope_deg", 0.0, 45.0)
     key = require_finite_range(key_depth_mm, "key_depth_mm", 0.0, 2_000.0)
     effective = friction * (0.5 if membrane >= 1.0 else 1.0)
@@ -104,4 +106,4 @@ def sliding_assessment(
         (slope > 5.0 and key < 100.0, "slope_unkeyed"),
         (factor < 1.5, "sliding_factor_low"),
     )
-    return {"sliding_factor": round(factor, 4), "state": state}
+    return state_result(state, sliding_factor=round(factor, 4))

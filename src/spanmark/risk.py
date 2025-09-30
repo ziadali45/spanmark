@@ -16,9 +16,15 @@ from datetime import date
 from typing import Any
 
 from spanmark import reports
-from spanmark.errors import NotFoundError
+from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_count
+from spanmark.validation import (
+    parse_date,
+    require_count,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Overdue inspections, the rating in force, and the latest traffic
 # count are correlated subqueries over indexed bridge_id columns; the
@@ -57,18 +63,19 @@ def _score(row: dict[str, Any], health_index: float, day: date) -> dict[str, Any
         2,
     )
     band = "high" if score >= 80 else "medium" if score >= 45 else "low"
-    return {
-        "bridge_id": int(row["bridge_id"]),
-        "bridge_code": row["bridge_code"],
-        "risk_score": score,
-        "band": band,
-        "health_points": health_points,
-        "traffic_points": round(traffic_points, 2),
-        "overdue_points": overdue_points,
-        "rating_points": rating_points,
-        "age_points": age_points,
-        "age_years": age,
-    }
+    return state_result(
+        f"risk_band_{band}",
+        bridge_id=int(row["bridge_id"]),
+        bridge_code=row["bridge_code"],
+        risk_score=score,
+        band=band,
+        health_points=health_points,
+        traffic_points=round(traffic_points, 2),
+        overdue_points=overdue_points,
+        rating_points=rating_points,
+        age_points=age_points,
+        age_years=age,
+    )
 
 
 def risk_rows(store: Store, *, as_of: str, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
@@ -105,4 +112,223 @@ def risk_bands(store: Store, *, as_of: str) -> dict[str, Any]:
     bands = {"high": 0, "medium": 0, "low": 0}
     for row in ranked:
         bands[str(row["band"])] += 1
-    return {"as_of": as_of, "bridges": len(ranked), **bands}
+    return state_result(
+        "high_band_bridges_present" if bands["high"] else "no_high_band_bridges",
+        as_of=as_of,
+        bridges=len(ranked),
+        **bands,
+    )
+
+
+# Exposure weight per risk band: a square metre of high-band
+# deck carries the full consequence, medium half, low a
+# watching brief. Stated once so concentration arithmetic
+# cannot quietly reweight a band.
+BAND_EXPOSURE_WEIGHTS = {"high": 1.0, "medium": 0.5, "low": 0.15}
+
+
+def exposure_concentration(
+    *, high_area_m2: float, medium_area_m2: float, low_area_m2: float
+) -> dict[str, Any]:
+    """How much of the network's risk exposure sits in the high band.
+
+    Band counts flatter a network of small bridges; deck area
+    says where the carriageway actually is. Weighting area by
+    band and asking what share the high band carries tells a
+    planner whether the risk is a short list of big crossings
+    or spread thin across the whole stock, and the Herfindahl
+    index of the area shares names single-band dominance.
+    """
+    areas = {
+        "high": require_finite_range(high_area_m2, "high_area_m2", 0.0, 1e9),
+        "medium": require_finite_range(medium_area_m2, "medium_area_m2", 0.0, 1e9),
+        "low": require_finite_range(low_area_m2, "low_area_m2", 0.0, 1e9),
+    }
+    total_area = sum(areas.values())
+    if total_area <= 0.0:
+        raise ValidationError("at least one band must carry deck area")
+    weighted = {band: areas[band] * BAND_EXPOSURE_WEIGHTS[band] for band in areas}
+    total_weighted = sum(weighted.values())
+    high_share = weighted["high"] / total_weighted if total_weighted else 0.0
+    herfindahl = sum((area / total_area) ** 2 for area in areas.values())
+    if high_share >= 0.5:
+        verdict = "exposure_concentrated_in_high_band"
+    elif herfindahl >= 0.5:
+        verdict = "single_band_dominates_area"
+    else:
+        verdict = "exposure_spread_across_bands"
+    return state_result(
+        verdict,
+        total_area_m2=round(total_area, 1),
+        weighted_exposure_m2=round(total_weighted, 1),
+        high_exposure_share=round(high_share, 4),
+        area_herfindahl=round(herfindahl, 4),
+    )
+
+
+# Band thresholds from _score, named so outlook arithmetic
+# crosses the same lines the ranking itself draws.
+HIGH_BAND_SCORE = 80.0
+MEDIUM_BAND_SCORE = 45.0
+
+
+def band_crossing_outlook(
+    *,
+    current_score: float,
+    annual_drift_points: float,
+    rating_expiry_year: int,
+    rating_points: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Year a drifting risk score crosses into the high band.
+
+    Health points creep as condition slides, but rating
+    expiry lands as a step: a bridge can sit comfortably in
+    medium for years and jump a band the winter its rating
+    lapses. Scanning drift plus the stated step year names
+    the crossing, and whether drift alone or the step did it.
+    A negative expiry year means no rating lapses in view.
+    """
+    score = require_finite_range(current_score, "current_score", 0.0, 200.0)
+    drift = require_finite_range(annual_drift_points, "annual_drift_points", -20.0, 20.0)
+    expiry = require_count(rating_expiry_year, "rating_expiry_year", max_count=100, min_count=-1)
+    step = require_finite_range(rating_points, "rating_points", 0.0, 50.0)
+    horizon = require_count(horizon_years, "horizon_years", max_count=100, min_count=0)
+    crossing_year: int | None = 0 if score >= HIGH_BAND_SCORE else None
+    drift_only_year: int | None = crossing_year
+    for year in range(1, horizon + 1):
+        drifted = score + drift * year
+        stepped = drifted + (step if 0 <= expiry <= year else 0.0)
+        if drift_only_year is None and drifted >= HIGH_BAND_SCORE:
+            drift_only_year = year
+        if crossing_year is None and stepped >= HIGH_BAND_SCORE:
+            crossing_year = year
+    final_score = score + drift * horizon + (step if 0 <= expiry <= horizon else 0.0)
+    if crossing_year == 0:
+        verdict = "already_high_band"
+    elif crossing_year is not None and crossing_year != drift_only_year:
+        verdict = "rating_step_forces_crossing"
+    elif crossing_year is not None:
+        verdict = "drift_crosses_within_horizon"
+    else:
+        verdict = "stays_below_high_band"
+    return state_result(
+        verdict,
+        score_at_horizon=round(final_score, 2),
+        years_until_high_band=crossing_year,
+        drift_only_crossing_year=drift_only_year,
+    )
+
+
+def tail_risk_share(
+    *,
+    worst_decile_score_sum: float,
+    total_score_sum: float,
+    worst_bridge_score: float,
+    bridges_in_worst_decile: int,
+    bridges_total: int,
+) -> dict[str, Any]:
+    """How much of the network's risk the worst tenth carries.
+
+    A mean risk score describes a network that does not
+    exist: nobody drives over the average bridge, and
+    failures come from the tail, not the middle. Summing
+    the worst decile against the whole stock states whether
+    the risk is a short list that a targeted programme can
+    retire or a broad condition that only a network-wide
+    budget touches. The single worst bridge is reported
+    beside the decile because a tail dominated by one
+    structure is a different problem from a tail of ten
+    merely bad ones — the first wants a project, the second
+    wants a programme, and confusing them wastes the
+    mobilisation either way. Where the decile carries most
+    of the score, the honest headline is the list itself,
+    not the network average that dilutes it into comfort.
+    """
+    decile_sum = require_finite_range(worst_decile_score_sum, "worst_decile_score_sum", 0.0, 1e9)
+    total_sum = require_positive(total_score_sum, "total_score_sum", max_value=1e9)
+    worst = require_finite_range(worst_bridge_score, "worst_bridge_score", 0.0, 200.0)
+    decile_count = require_count(
+        bridges_in_worst_decile, "bridges_in_worst_decile", max_count=100_000
+    )
+    stock = require_count(bridges_total, "bridges_total", max_count=100_000)
+    tail_share = decile_sum / total_sum
+    worst_share_of_tail = worst / decile_sum if decile_sum else 0.0
+    decile_mean = decile_sum / decile_count if decile_count else 0.0
+    stock_mean = total_sum / stock if stock else 0.0
+    if tail_share >= 0.5:
+        verdict = "risk_concentrated_in_worst_decile"
+    elif worst_share_of_tail >= 0.5:
+        verdict = "single_bridge_dominates_the_tail"
+    elif tail_share >= 0.3:
+        verdict = "tail_carries_material_share"
+    else:
+        verdict = "risk_spread_across_stock"
+    return state_result(
+        verdict,
+        tail_share_of_score=round(tail_share, 4),
+        worst_share_of_tail=round(worst_share_of_tail, 4),
+        worst_decile_mean_score=round(decile_mean, 2),
+        stock_mean_score=round(stock_mean, 2),
+        tail_to_stock_mean_ratio=round(decile_mean / stock_mean, 3) if stock_mean else None,
+    )
+
+
+def score_stability(
+    *,
+    risk_score: float,
+    health_points: float,
+    traffic_points: float,
+    overdue_points: float,
+    rating_points: float,
+    age_points: float,
+) -> dict[str, Any]:
+    """How much of a risk score would survive its own inputs.
+
+    A ranking score blends measured condition with
+    administrative signals, and the blend hides which
+    kind of attention a bridge needs. Health and age
+    points move slowly and only with work or time;
+    overdue and rating points vanish the week somebody
+    files the paperwork, without a single bolt being
+    touched. A bridge high in the ranking on paperwork
+    points is an administrative emergency, not a
+    structural one, and sending engineers before clerks
+    wastes both. The stable share — health, traffic,
+    and age over the total — states how much of the
+    score is still there after every form is filed,
+    and the distance to the next band states whether
+    that filing alone would move the bridge out of the
+    band the capital plan is arguing about.
+    """
+    score = require_finite_range(risk_score, "risk_score", 0.0, 200.0)
+    health = require_finite_range(health_points, "health_points", 0.0, 100.0)
+    traffic = require_finite_range(traffic_points, "traffic_points", 0.0, 30.0)
+    overdue = require_finite_range(overdue_points, "overdue_points", 0.0, 15.0)
+    rating = require_finite_range(rating_points, "rating_points", 0.0, 20.0)
+    age = require_finite_range(age_points, "age_points", 0.0, 15.0)
+    stable = health + traffic + age
+    paperwork = overdue + rating
+    stable_share = stable / score if score else 0.0
+    if score >= 80.0:
+        band_floor, next_band = 80.0, "high"
+    elif score >= 45.0:
+        band_floor, next_band = 45.0, "medium"
+    else:
+        band_floor, next_band = 0.0, "low"
+    if paperwork and score - paperwork < band_floor:
+        verdict = "band_held_by_paperwork_points"
+    elif stable_share >= 0.8:
+        verdict = "score_mostly_structural"
+    elif paperwork >= stable:
+        verdict = "score_mostly_administrative"
+    else:
+        verdict = "score_mixed_stable_and_paperwork"
+    return state_result(
+        verdict,
+        band=next_band,
+        stable_points=round(stable, 2),
+        paperwork_points=round(paperwork, 2),
+        stable_share=round(stable_share, 4),
+        score_after_paperwork=round(score - paperwork, 2),
+    )

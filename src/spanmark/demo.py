@@ -22,6 +22,7 @@ from spanmark import (
 )
 from spanmark.errors import ValidationError
 from spanmark.store import Store
+from spanmark.validation import require_finite_range, require_int_range, state_result
 
 
 def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
@@ -150,3 +151,50 @@ def seed_demo(store: Store, *, actor: str) -> dict[str, Any]:
         created["components"] = [*deck_codes, *structural_codes, *monitoring_codes]
     created["seeded"] = True
     return created
+
+
+def demo_fidelity(
+    *,
+    bridges_seeded: int,
+    registers_seeded_share: float,
+    states_exercised_share: float,
+    years_of_history: float,
+    defects_open_share: float,
+) -> dict[str, Any]:
+    """Whether the demo network teaches the real system.
+
+    A demonstration database that contains three pristine
+    bridges teaches the menus and nothing else: every
+    report comes back empty, every verdict reads
+    acceptable, and the first real database — with its
+    overdue inspections, its severe defects, its expired
+    rating — looks like a malfunction rather than the
+    normal condition the system was built for. Fidelity
+    therefore measures coverage of the state space, not
+    row counts: registers seeded, verdict states a user
+    can actually reach by clicking, years of history for
+    the trend views to draw, and a defect backlog with
+    the shape of real neglect. A demo that cannot produce
+    a red verdict cannot demonstrate the product, however
+    clean its data.
+    """
+    seeded = require_int_range(bridges_seeded, "bridges_seeded", 0, 100_000)
+    registers = require_finite_range(registers_seeded_share, "registers_seeded_share", 0.0, 1.0)
+    states = require_finite_range(states_exercised_share, "states_exercised_share", 0.0, 1.0)
+    history = require_finite_range(years_of_history, "years_of_history", 0.0, 100.0)
+    backlog = require_finite_range(defects_open_share, "defects_open_share", 0.0, 1.0)
+    score = 0.3 * registers + 0.35 * states + 0.2 * min(history / 5.0, 1.0) + 0.15 * backlog
+    if states < 0.3:
+        verdict = "demo_cannot_produce_a_red_verdict"
+    elif score >= 0.8:
+        verdict = "demo_teaches_the_real_system"
+    elif score >= 0.55:
+        verdict = "demo_usable_but_thin"
+    else:
+        verdict = "demo_is_a_menu_tour_only"
+    return state_result(
+        verdict,
+        fidelity_score=round(score, 4),
+        bridges_seeded=seeded,
+        states_exercised_share=states,
+    )

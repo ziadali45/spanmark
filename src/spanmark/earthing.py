@@ -17,6 +17,8 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
+    state_result,
 )
 
 # Touch voltage ceiling for publicly accessible steelwork
@@ -56,7 +58,7 @@ def earthing_assessment(
     fault = require_positive(fault_current_a, "fault_current_a", max_value=100_000.0)
     stray = require_finite_range(stray_current_a, "stray_current_a", 0.0, 10_000.0)
     area = require_positive(steel_area_m2, "steel_area_m2", max_value=100_000.0)
-    isolation = require_finite_range(isolation_share, "isolation_share", 0.0, 1.0)
+    isolation = require_share(isolation_share, "isolation_share")
     resistance = earth_resistance_ohm(
         soil_resistivity_ohm_m=soil_resistivity_ohm_m,
         rod_length_m=rod_length_m,
@@ -69,12 +71,12 @@ def earthing_assessment(
         (resistance > 10.0, "earth_resistance_high"),
         (density > 0.01, "stray_current_density_high"),
     )
-    return {
-        "earth_resistance_ohm": resistance,
-        "touch_voltage_v": round(touch, 4),
-        "stray_density_a_m2": round(density, 6),
-        "state": state,
-    }
+    return state_result(
+        state,
+        earth_resistance_ohm=resistance,
+        touch_voltage_v=round(touch, 4),
+        stray_density_a_m2=round(density, 6),
+    )
 
 
 def down_conductor_assessment(
@@ -105,4 +107,4 @@ def down_conductor_assessment(
         (separation < required, "separation_distance_insufficient"),
         (bend < 200.0, "bend_radius_too_tight"),
     )
-    return {"current_per_conductor_ka": round(per_conductor, 4), "state": state}
+    return state_result(state, current_per_conductor_ka=round(per_conductor, 4))

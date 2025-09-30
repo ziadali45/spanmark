@@ -13,7 +13,7 @@ from typing import Any
 from spanmark import economics, reports, risk
 from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_count
+from spanmark.validation import require_count, state_result
 
 
 def compare_bridges(store: Store, bridge_ids: list[int], *, as_of: str) -> dict[str, Any]:
@@ -53,10 +53,11 @@ def compare_bridges(store: Store, bridge_ids: list[int], *, as_of: str) -> dict[
         }
         for bridge_id in bridge_ids
     ]
-    return {
-        "as_of": as_of,
-        "bridges": rows,
-        "worst_health_code": min(rows, key=lambda row: float(row["health_index"]))["code"],
-        "highest_risk_code": max(rows, key=lambda row: float(row["risk_score"]))["code"],
-        "total_replacement_cents": sum(int(row["replacement_cents"]) for row in rows),
-    }
+    return state_result(
+        "bridges_compared",
+        as_of=as_of,
+        bridges=rows,
+        worst_health_code=min(rows, key=lambda row: float(row["health_index"]))["code"],
+        highest_risk_code=max(rows, key=lambda row: float(row["risk_score"]))["code"],
+        total_replacement_cents=sum(int(row["replacement_cents"]) for row in rows),
+    )

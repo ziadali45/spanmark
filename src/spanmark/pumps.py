@@ -27,8 +27,8 @@ register_pump = registers.component_register(
         ("rated_flow_l_s", registers.positive_field(100_000.0)),
         ("rated_head_m", registers.positive_field(500.0)),
         ("motor_kw", registers.positive_field(10_000.0)),
-        ("design_life_years", registers.int_field(1, 60)),
-        ("renewal_cost_cents", registers.cents_field()),
+        registers.DESIGN_LIFE_FIELD,
+        registers.RENEWAL_COST_FIELD,
     ),
 )
 
@@ -142,6 +142,7 @@ def station_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
         "bridge_id": bridge_id,
         "as_of": as_of,
         "verdict": verdict,
+        "state": verdict,
         "pumps_checked": len(assessed),
         "sound": [row["code"] for row in sound],
         "failed": [row["code"] for row in failed],
@@ -154,13 +155,14 @@ def fleet_station_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     rows, without_pumps = registers.fleet_verdicts(
         store, as_of, station_readiness, skip_verdict="no_pumps"
     )
-    return {
-        "as_of": as_of,
-        "bridges_checked": len(rows),
-        "ready": len(registers.verdict_codes(rows, "ready")),
-        "degraded": registers.verdict_codes(rows, "degraded"),
-        "not_ready": registers.verdict_codes(rows, "not_ready"),
-        "unproven": registers.verdict_codes(rows, "unproven"),
-        "without_pumps": without_pumps,
-        "bridges": rows,
-    }
+    return registers.fleet_verdict_summary(
+        as_of,
+        rows,
+        counted_verdict="ready",
+        listed_verdicts=("degraded", "not_ready", "unproven"),
+        without_key="without_pumps",
+        without=without_pumps,
+        alarm_verdict="not_ready",
+        alarm_state="pump_stations_not_ready",
+        calm_state="pump_stations_ready_or_unproven",
+    )

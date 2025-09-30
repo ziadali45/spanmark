@@ -11,8 +11,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_count, require_positive
+from spanmark.validation import (
+    require_cents,
+    require_count,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Annual share moving one state worse, by kind. Bearings and joints
 # wear fastest; foundations slowest.
@@ -33,6 +40,30 @@ ANNUAL_RATES: dict[str, float] = {
 DEFAULT_RATE = 0.02
 
 
+def _step(state: list[float], rate: float) -> list[float]:
+    """One year of Markov drift: each state sheds a share worse-ward.
+
+    The moves are taken from the opening quantities, so a
+    quantity cannot travel two states in a single year.
+    """
+    moves = [state[index] * rate for index in range(3)]
+    return [
+        state[0] - moves[0],
+        state[1] + moves[0] - moves[1],
+        state[2] + moves[1] - moves[2],
+        state[3] + moves[2],
+    ]
+
+
+def _row_state(element: dict[str, Any]) -> tuple[float, float, float, float]:
+    return (
+        float(element["cs1"]),
+        float(element["cs2"]),
+        float(element["cs3"]),
+        float(element["cs4"]),
+    )
+
+
 def project_states(
     kind: str, cs1: float, cs2: float, cs3: float, cs4: float, years: int
 ) -> dict[str, float]:
@@ -40,39 +71,22 @@ def project_states(
     rate = ANNUAL_RATES.get(kind, DEFAULT_RATE)
     state = [cs1, cs2, cs3, cs4]
     for _ in range(horizon):
-        moves = [state[index] * rate for index in range(3)]
-        state = [
-            state[0] - moves[0],
-            state[1] + moves[0] - moves[1],
-            state[2] + moves[1] - moves[2],
-            state[3] + moves[2],
-        ]
-    return {
-        "cs1": round(state[0], 4),
-        "cs2": round(state[1], 4),
-        "cs3": round(state[2], 4),
-        "cs4": round(state[3], 4),
-    }
+        state = _step(state, rate)
+    return {key: round(state[index], 4) for index, key in enumerate(("cs1", "cs2", "cs3", "cs4"))}
 
 
 def element_forecast(store: Store, element_id: int, *, years: int) -> dict[str, Any]:
     element = store.require_row("elements", element_id)
-    projected = project_states(
-        str(element["kind"]),
-        float(element["cs1"]),
-        float(element["cs2"]),
-        float(element["cs3"]),
-        float(element["cs4"]),
-        years,
-    )
+    projected = project_states(str(element["kind"]), *_row_state(element), years)
     quantity = float(element["quantity"])
-    return {
-        "element_id": element_id,
-        "kind": element["kind"],
-        "years": years,
+    return state_result(
+        "element_forecast_projected",
+        element_id=element_id,
+        kind=element["kind"],
+        years=years,
         **projected,
-        "cs4_pct": round(100.0 * projected["cs4"] / quantity, 2),
-    }
+        cs4_pct=round(100.0 * projected["cs4"] / quantity, 2),
+    )
 
 
 def bridge_forecast(store: Store, bridge_id: int, *, years: int) -> dict[str, Any]:
@@ -85,25 +99,19 @@ def bridge_forecast(store: Store, bridge_id: int, *, years: int) -> dict[str, An
     totals = {"cs1": 0.0, "cs2": 0.0, "cs3": 0.0, "cs4": 0.0}
     quantity = 0.0
     for element in elements:
-        projected = project_states(
-            str(element["kind"]),
-            float(element["cs1"]),
-            float(element["cs2"]),
-            float(element["cs3"]),
-            float(element["cs4"]),
-            years,
-        )
+        projected = project_states(str(element["kind"]), *_row_state(element), years)
         quantity += float(element["quantity"])
         for key in totals:
             totals[key] += projected[key]
-    return {
-        "bridge_id": bridge_id,
-        "bridge_code": bridge["code"],
-        "years": years,
-        "elements": len(elements),
+    return state_result(
+        "bridge_forecast_projected",
+        bridge_id=bridge_id,
+        bridge_code=bridge["code"],
+        years=years,
+        elements=len(elements),
         **{key: round(value, 4) for key, value in totals.items()},
-        "cs4_pct": round(100.0 * totals["cs4"] / quantity, 2) if quantity else 0.0,
-    }
+        cs4_pct=round(100.0 * totals["cs4"] / quantity, 2) if quantity else 0.0,
+    )
 
 
 def years_until_severe(
@@ -113,20 +121,227 @@ def years_until_severe(
     threshold = require_positive(threshold_pct, "threshold_pct", max_value=100.0)
     element = store.require_row("elements", element_id)
     quantity = float(element["quantity"])
+    rate = ANNUAL_RATES.get(str(element["kind"]), DEFAULT_RATE)
+    state = list(_row_state(element))
     for years in range(0, 101):
-        projected = project_states(
-            str(element["kind"]),
-            float(element["cs1"]),
-            float(element["cs2"]),
-            float(element["cs3"]),
-            float(element["cs4"]),
-            years,
-        )
-        if 100.0 * projected["cs4"] / quantity >= threshold:
-            return {
-                "element_id": element_id,
-                "threshold_pct": threshold,
-                "years": years,
-                "cs4_pct": round(100.0 * projected["cs4"] / quantity, 2),
-            }
-    return {"element_id": element_id, "threshold_pct": threshold, "years": None}
+        severe_pct = 100.0 * round(state[3], 4) / quantity
+        if severe_pct >= threshold:
+            return state_result(
+                "severe_threshold_reached",
+                element_id=element_id,
+                threshold_pct=threshold,
+                years=years,
+                cs4_pct=round(severe_pct, 2),
+            )
+        state = _step(state, rate)
+    return state_result(
+        "severe_threshold_beyond_horizon",
+        element_id=element_id,
+        threshold_pct=threshold,
+        years=None,
+    )
+
+
+def intervention_window(
+    *,
+    cs3: float,
+    cs4: float,
+    quantity: float,
+    annual_rate: float,
+    repair_cost_cents: int,
+    escalation_per_severe_share: float,
+    discount_pct: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Cheapest year to intervene before severe quantity prices it up.
+
+    Waiting discounts the repair bill but lets cs3 quantity
+    fall into cs4, and every severe share point escalates the
+    scope. Scanning each candidate year against the drift
+    finds where the two forces cross; intervening after the
+    crossing pays escalation faster than discounting saves.
+    """
+    poor = require_finite_range(cs3, "cs3", 0.0, 1_000_000.0)
+    severe = require_finite_range(cs4, "cs4", 0.0, 1_000_000.0)
+    total = require_positive(quantity, "quantity", max_value=1_000_000.0)
+    if poor + severe > total:
+        raise ValidationError("cs3 plus cs4 must not exceed quantity")
+    rate = require_finite_range(annual_rate, "annual_rate", 0.0, 0.5)
+    base_cost = require_cents(repair_cost_cents, "repair_cost_cents", allow_zero=False)
+    escalation = require_finite_range(
+        escalation_per_severe_share, "escalation_per_severe_share", 0.0, 10.0
+    )
+    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 25.0) / 100.0
+    horizon = require_count(horizon_years, "horizon_years", max_count=50, min_count=0)
+    best_year = 0
+    best_cost = float("inf")
+    cost_now = 0.0
+    severe_at_best = severe
+    for year in range(horizon + 1):
+        scope = base_cost * (1.0 + escalation * severe / total)
+        present = scope / (1.0 + discount) ** year
+        if year == 0:
+            cost_now = present
+        if present < best_cost:
+            best_year, best_cost, severe_at_best = year, present, severe
+        severe += rate * poor
+        poor *= 1.0 - rate
+    saving_share = (cost_now - best_cost) / cost_now if cost_now else 0.0
+    if best_year == 0:
+        verdict = "intervene_now_escalation_outruns_discount"
+    elif best_year == horizon:
+        verdict = "defer_beyond_horizon_still_cheaper"
+    else:
+        verdict = "window_opens_at_best_year"
+    return state_result(
+        verdict,
+        best_year=best_year,
+        best_cost_cents=round(best_cost),
+        cost_now_cents=round(cost_now),
+        saving_share=round(saving_share, 4),
+        severe_pct_at_best=round(100.0 * severe_at_best / total, 2),
+    )
+
+
+# Condition-state weights for a single index: cs2 quantity is
+# serviceable but aged, cs3 is poor, cs4 earns nothing. The
+# weights are stated once so every outlook prices the same
+# drift in the same points.
+_INDEX_WEIGHTS = (100.0, 75.0, 40.0, 0.0)
+
+
+def _condition_index(state: list[float], total: float) -> float:
+    weighted = sum(
+        weight * quantity for weight, quantity in zip(_INDEX_WEIGHTS, state, strict=True)
+    )
+    return weighted / total
+
+
+def condition_index_outlook(
+    *,
+    cs1: float,
+    cs2: float,
+    cs3: float,
+    cs4: float,
+    annual_rate: float,
+    floor_index: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Weighted condition index now, at horizon, and its floor year.
+
+    A cs4 share alone hides how much quantity is queueing in
+    cs3 behind it; the weighted index falls as soon as good
+    quantity ages, so the year it crosses a stated floor is
+    an earlier warning than the severe threshold. Scanning
+    the same Markov drift year by year names that crossing
+    without pretending the drift is a fitted curve.
+    """
+    quantities = [
+        require_finite_range(value, name, 0.0, 1_000_000.0)
+        for value, name in ((cs1, "cs1"), (cs2, "cs2"), (cs3, "cs3"), (cs4, "cs4"))
+    ]
+    total = sum(quantities)
+    if total <= 0:
+        raise ValidationError("condition quantities must total more than zero")
+    rate = require_finite_range(annual_rate, "annual_rate", 0.0, 0.5)
+    floor = require_finite_range(floor_index, "floor_index", 0.0, 100.0)
+    horizon = require_count(horizon_years, "horizon_years", max_count=100, min_count=0)
+    index_now = _condition_index(quantities, total)
+    state = quantities
+    crossing_year: int | None = 0 if index_now < floor else None
+    for year in range(1, horizon + 1):
+        state = _step(state, rate)
+        if crossing_year is None and _condition_index(state, total) < floor:
+            crossing_year = year
+    index_at_horizon = _condition_index(state, total)
+    decay_per_year = (index_now - index_at_horizon) / horizon if horizon else 0.0
+    if crossing_year == 0:
+        verdict = "already_below_floor"
+    elif crossing_year is not None:
+        verdict = "crosses_floor_within_horizon"
+    else:
+        verdict = "holds_above_floor"
+    return state_result(
+        verdict,
+        index_now=round(index_now, 2),
+        index_at_horizon=round(index_at_horizon, 2),
+        decay_points_per_year=round(decay_per_year, 3),
+        years_until_floor=crossing_year,
+    )
+
+
+def treatment_effect(
+    *,
+    cs1: float,
+    cs2: float,
+    cs3: float,
+    cs4: float,
+    annual_rate: float,
+    treatment_year: int,
+    treated_share: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Condition at the horizon with and without one treatment.
+
+    A preservation treatment does not stop deterioration; it
+    resets the treated share of cs2 and cs3 quantity back to
+    cs1 in the year it is applied, and the Markov drift then
+    resumes from the improved state. Comparing the horizon
+    index against the untreated path prices the treatment in
+    condition points bought, and dividing by the treated
+    share states the return per unit of work, which is how
+    a programme manager chooses between treating more
+    elements lightly and fewer elements thoroughly. Timing
+    matters in the arithmetic itself: treating early resets
+    quantity that would have drifted anyway, treating late
+    leaves less horizon for the benefit to compound, and
+    the same treatment at different years is genuinely a
+    different purchase. The severe share is reported beside
+    the index because a treatment that lifts the index by
+    polishing cs2 while cs4 keeps growing has improved the
+    average and ignored the liability.
+    """
+    opening = [
+        require_finite_range(value, name, 0.0, 1_000_000.0)
+        for value, name in ((cs1, "cs1"), (cs2, "cs2"), (cs3, "cs3"), (cs4, "cs4"))
+    ]
+    total_quantity = sum(opening)
+    if total_quantity <= 0:
+        raise ValidationError("condition quantities must total more than zero")
+    drift_rate = require_finite_range(annual_rate, "annual_rate", 0.0, 0.5)
+    treat_at = require_count(treatment_year, "treatment_year", max_count=100, min_count=0)
+    share_treated = require_finite_range(treated_share, "treated_share", 0.0, 1.0)
+    horizon = require_count(horizon_years, "horizon_years", max_count=100, min_count=0)
+    untreated = opening
+    for _year in range(horizon):
+        untreated = _step(untreated, drift_rate)
+    treated = opening
+    for year in range(1, horizon + 1):
+        treated = _step(treated, drift_rate)
+        if year == treat_at:
+            reset = share_treated * (treated[1] + treated[2])
+            treated = [
+                treated[0] + reset,
+                treated[1] * (1.0 - share_treated),
+                treated[2] * (1.0 - share_treated),
+                treated[3],
+            ]
+    index_untreated = _condition_index(untreated, total_quantity)
+    index_treated = _condition_index(treated, total_quantity)
+    points_bought = index_treated - index_untreated
+    if treat_at > horizon:
+        verdict = "treatment_after_horizon_no_effect"
+    elif points_bought <= 0.0:
+        verdict = "treatment_buys_no_condition"
+    elif points_bought >= 5.0:
+        verdict = "treatment_buys_substantial_condition"
+    else:
+        verdict = "treatment_buys_modest_condition"
+    return state_result(
+        verdict,
+        index_without_treatment=round(index_untreated, 2),
+        index_with_treatment=round(index_treated, 2),
+        condition_points_bought=round(points_bought, 2),
+        severe_share_without=round(untreated[3] / total_quantity, 4),
+        severe_share_with=round(treated[3] / total_quantity, 4),
+    )

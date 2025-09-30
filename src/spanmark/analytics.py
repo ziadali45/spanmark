@@ -2,10 +2,44 @@
 
 from __future__ import annotations
 
+import math
+from itertools import pairwise
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import percent_change
+from spanmark.validation import (
+    median,
+    percent_change,
+    require_cents,
+    require_count,
+    require_finite_range,
+    state_result,
+)
+
+
+def _share(part: int, total: int) -> float | None:
+    """Rounded share, or None when there is nothing to share out.
+
+    Every analytics view divides by a count that can be zero
+    on an empty register; stating the empty answer once keeps
+    one view from reporting 0.0 where another reports None
+    for the same absence.
+    """
+    return round(part / total, 4) if total else None
+
+
+def _grouped(rows: list[dict[str, Any]], key: str) -> dict[str, list[dict[str, Any]]]:
+    """Rows bucketed by a text column, first-seen order kept.
+
+    Latency by kind and cycle time by priority bucket the
+    same way; one grouping keeps the bucket order and the
+    missing-key behaviour identical across views.
+    """
+    buckets: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        buckets.setdefault(str(row[key]), []).append(row)
+    return buckets
 
 
 def defect_recurrence(store: Store) -> list[dict[str, Any]]:
@@ -43,25 +77,181 @@ def estimate_accuracy(store: Store) -> dict[str, Any]:
     result: dict[str, Any] = dict(row) if row is not None else {}
     estimated = int(result.get("estimated_cents") or 0)
     actual = int(result.get("actual_cents") or 0)
-    result["variance_pct"] = round(percent_change(actual, estimated), 2) if estimated else None
+    result["variance_pct"] = _variance_pct(actual, estimated)
     return result
 
 
-def condition_trend(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    """Completed inspection conditions for a bridge over time."""
+def _variance_pct(actual: int, estimated: int) -> float | None:
+    """Signed estimate variance, None when nothing was estimated."""
+    return round(percent_change(actual, estimated), 2) if estimated else None
+
+
+# One-sided normal quantiles for the confidence levels a
+# contingency bid is actually argued at; stating them keeps
+# the allowance arithmetic checkable by hand.
+CONTINGENCY_Z = {80: 0.842, 90: 1.282, 95: 1.645}
+
+
+def contingency_allowance(
+    *,
+    base_estimate_cents: int,
+    mean_variance_pct: float,
+    variance_std_pct: float,
+    confidence_pct: int,
+    completed_orders: int,
+) -> dict[str, Any]:
+    """Contingency priced from the network's own estimate history.
+
+    A flat ten percent ignores whether this owner's estimates
+    run hot or cold. The allowance is the historical mean
+    overrun plus a confidence-scaled spread, floored at zero
+    for owners who habitually over-estimate, and it refuses
+    to price from fewer than eight completed orders where
+    the spread is anecdote rather than evidence.
+    """
+    base = require_cents(base_estimate_cents, "base_estimate_cents", allow_zero=False)
+    mean = require_finite_range(mean_variance_pct, "mean_variance_pct", -90.0, 200.0)
+    spread = require_finite_range(variance_std_pct, "variance_std_pct", 0.0, 200.0)
+    confidence = require_count(confidence_pct, "confidence_pct", max_count=100)
+    if confidence not in CONTINGENCY_Z:
+        raise ValidationError("confidence_pct must be one of: 80, 90, 95")
+    completed = require_count(
+        completed_orders, "completed_orders", max_count=1_000_000, min_count=0
+    )
+    raw_pct = mean + CONTINGENCY_Z[confidence] * spread
+    allowance_pct = max(raw_pct, 0.0)
+    if completed < 8:
+        verdict = "too_few_completed_orders_to_price"
+    elif raw_pct <= 0.0:
+        verdict = "estimates_run_cold_no_allowance"
+    elif allowance_pct >= 25.0:
+        verdict = "allowance_signals_estimate_problem"
+    else:
+        verdict = "allowance_from_estimate_history"
+    return state_result(
+        verdict,
+        base_estimate_cents=base,
+        allowance_pct=round(allowance_pct, 2),
+        allowance_cents=round(base * allowance_pct / 100.0),
+        budget_cents=base + round(base * allowance_pct / 100.0),
+        confidence_pct=confidence,
+    )
+
+
+def defect_queue_outlook(
+    *,
+    open_defects: int,
+    arrivals_per_month: float,
+    closures_per_month: float,
+    target_open_defects: int,
+) -> dict[str, Any]:
+    """Months for the open-defect queue to reach a target size.
+
+    A backlog count says where the queue stands; arrivals
+    against closures say whether it is a queue at all or a
+    growing liability. When closures outrun arrivals the
+    months to target is plain division, and when they do
+    not, the honest answer is the monthly growth the
+    current crew size is signing up for.
+    """
+    open_count = require_count(open_defects, "open_defects", max_count=1_000_000, min_count=0)
+    arrivals = require_finite_range(arrivals_per_month, "arrivals_per_month", 0.0, 100_000.0)
+    closures = require_finite_range(closures_per_month, "closures_per_month", 0.0, 100_000.0)
+    target = require_count(
+        target_open_defects, "target_open_defects", max_count=1_000_000, min_count=0
+    )
+    net_per_month = arrivals - closures
+    if open_count <= target:
+        months: float | None = 0.0
+        verdict = "already_at_or_below_target"
+    elif net_per_month < 0.0:
+        months = round((open_count - target) / -net_per_month, 2)
+        verdict = "queue_shrinking_toward_target"
+    elif net_per_month == 0.0:
+        months = None
+        verdict = "queue_treading_water"
+    else:
+        months = None
+        verdict = "queue_growing_away_from_target"
+    return state_result(
+        verdict,
+        net_change_per_month=round(net_per_month, 2),
+        months_to_target=months,
+        open_after_twelve_months=round(max(open_count + net_per_month * 12.0, 0.0), 1),
+        closure_share_of_arrivals=round(closures / arrivals, 4) if arrivals else None,
+    )
+
+
+def _completed_conditions(store: Store, bridge_id: int) -> list[dict[str, Any]]:
+    """Completed inspections for one bridge, oldest first.
+
+    Trend and transition views read the same history; stating
+    the completed-only filter once keeps a scheduled-but-not-
+    done inspection from leaking into one view and not the
+    other.
+    """
     store.require_row("bridges", bridge_id)
-    rows = store.fetch_all(
+    return store.fetch_all(
         "SELECT completed_on, kind, condition FROM inspections "
         "WHERE bridge_id = ? AND status = 'completed' "
         "ORDER BY completed_on, id",
         (bridge_id,),
     )
+
+
+def condition_trend(store: Store, bridge_id: int) -> list[dict[str, Any]]:
+    """Completed inspection conditions for a bridge over time."""
+    rows = _completed_conditions(store, bridge_id)
     previous: int | None = None
     for row in rows:
         condition = int(row["condition"])
         row["change"] = None if previous is None else condition - previous
         previous = condition
     return rows
+
+
+def condition_transitions(store: Store, bridge_id: int) -> dict[str, Any]:
+    """How often each condition grade moved to each other grade.
+
+    A trend line shows where one bridge went; the transition
+    counts show the habit behind it — whether a grade 7 here
+    usually holds, slips one step, or falls off a cliff at
+    the next inspection. Rows are the starting grade, and
+    each row carries its own denominator so a rare grade
+    with two exits is never read like a common one.
+    """
+    rows = _completed_conditions(store, bridge_id)
+    grades = [int(row["condition"]) for row in rows]
+    exits: dict[int, dict[int, int]] = {}
+    for before, after in pairwise(grades):
+        exits.setdefault(before, {})
+        exits[before][after] = exits[before].get(after, 0) + 1
+    matrix = []
+    for before in sorted(exits, reverse=True):
+        destinations = exits[before]
+        total = sum(destinations.values())
+        matrix.append(
+            {
+                "from_condition": before,
+                "inspections": total,
+                "held_share": _share(destinations.get(before, 0), total),
+                "worsened_share": _share(
+                    sum(count for grade, count in destinations.items() if grade < before), total
+                ),
+                "worst_drop": before - min(destinations),
+                "to": [
+                    {"condition": grade, "count": destinations[grade]}
+                    for grade in sorted(destinations, reverse=True)
+                ],
+            }
+        )
+    return state_result(
+        "transitions_observed" if len(grades) > 1 else "single_inspection_no_transition",
+        bridge_id=bridge_id,
+        completed_inspections=len(grades),
+        transitions=max(0, len(grades) - 1),
+        matrix=matrix,
+    )
 
 
 def defect_ageing(store: Store, *, as_of: str) -> list[dict[str, Any]]:
@@ -102,11 +292,189 @@ def closure_impact(store: Store, closure_id: int) -> dict[str, Any]:
     )
     days = int(row["days"]) if row is not None else 0
     vehicles = row["vehicles_per_day"] if row is not None else None
-    return {
-        "closure_id": closure_id,
-        "bridge_id": closure["bridge_id"],
-        "kind": closure["kind"],
-        "days": days,
-        "vehicles_per_day": vehicles,
-        "vehicle_days_affected": days * int(vehicles) if vehicles is not None else None,
-    }
+    return state_result(
+        "closure_impact_weighted" if vehicles is not None else "closure_without_traffic_count",
+        closure_id=closure_id,
+        bridge_id=closure["bridge_id"],
+        kind=closure["kind"],
+        days=days,
+        vehicles_per_day=vehicles,
+        vehicle_days_affected=days * int(vehicles) if vehicles is not None else None,
+    )
+
+
+def inspection_latency(store: Store) -> dict[str, Any]:
+    """How late completed inspections ran against their due dates.
+
+    A programme that completes every inspection a month late is
+    a different programme from the one on paper. Latency is
+    measured from due date, not scheduled date, because the
+    due date is the promise the network plan made.
+    """
+    rows = store.fetch_all(
+        """
+        SELECT kind,
+               CAST(julianday(completed_on) - julianday(due_on) AS INTEGER)
+                   AS late_days
+        FROM inspections
+        WHERE status = 'completed' AND completed_on IS NOT NULL
+        ORDER BY kind, late_days
+        """
+    )
+    kinds = []
+    for kind, kind_rows in sorted(_grouped(rows, "kind").items()):
+        values = sorted(int(row["late_days"]) for row in kind_rows)
+        kinds.append(
+            {
+                "kind": kind,
+                "completed": len(values),
+                "on_time": sum(1 for value in values if value <= 0),
+                "median_late_days": round(median(values), 1),
+                "worst_late_days": values[-1],
+                "mean_late_days": round(sum(values) / len(values), 1),
+            }
+        )
+    on_time = sum(1 for row in rows if int(row["late_days"]) <= 0)
+    on_time_share = _share(on_time, len(rows))
+    return state_result(
+        "inspections_mostly_on_time"
+        if on_time_share is not None and on_time_share >= 0.8
+        else "inspection_latency_material",
+        completed=len(rows),
+        on_time_share=on_time_share,
+        by_kind=kinds,
+    )
+
+
+def defect_severity_mix(store: Store) -> dict[str, Any]:
+    """Open defects by severity, with the money attached.
+
+    Severity counts alone mislead: a hundred cosmetic defects
+    matter less than three structural ones. The mix carries
+    estimated cost beside each band so the tail is visible in
+    both units.
+    """
+    rows = store.fetch_all(
+        """
+        SELECT severity,
+               COUNT(*) AS defects,
+               COALESCE(SUM(estimated_cost_cents), 0) AS estimated_cents,
+               MIN(discovered_on) AS oldest_on
+        FROM defects
+        WHERE status IN ('open', 'monitor', 'repair_planned')
+        GROUP BY severity
+        ORDER BY severity DESC
+        """
+    )
+    total_defects = sum(int(row["defects"]) for row in rows)
+    total_cents = sum(int(row["estimated_cents"]) for row in rows)
+    bands = [
+        {
+            "severity": int(row["severity"]),
+            "defects": int(row["defects"]),
+            "share": _share(int(row["defects"]), total_defects) or 0.0,
+            "estimated_cents": int(row["estimated_cents"]),
+            "oldest_on": row["oldest_on"],
+        }
+        for row in rows
+    ]
+    severe = sum(int(row["defects"]) for row in rows if int(row["severity"]) >= 4)
+    return state_result(
+        "open_defects_present" if total_defects else "no_open_defects",
+        open_defects=total_defects,
+        estimated_cents=total_cents,
+        severe_share=_share(severe, total_defects),
+        bands=bands,
+    )
+
+
+def work_order_cycle_time(store: Store) -> dict[str, Any]:
+    """Planned span against actual span for completed work.
+
+    Estimates price the work; cycle time prices the disruption.
+    A contractor whose jobs overrun their planned window by
+    half again is closing lanes longer than the public was
+    told, whatever the invoice says.
+    """
+    rows = store.fetch_all(
+        """
+        SELECT priority,
+               CAST(julianday(planned_end) - julianday(planned_start) + 1
+                    AS INTEGER) AS planned_days,
+               CAST(julianday(completed_on) - julianday(planned_start) + 1
+                    AS INTEGER) AS actual_days
+        FROM work_orders
+        WHERE status = 'completed'
+          AND planned_start IS NOT NULL
+          AND planned_end IS NOT NULL
+          AND completed_on IS NOT NULL
+        ORDER BY priority, planned_days
+        """
+    )
+    priorities = []
+    for priority, priority_rows in sorted(_grouped(rows, "priority").items()):
+        pairs = [(int(row["planned_days"]), int(row["actual_days"])) for row in priority_rows]
+        planned = sum(pair[0] for pair in pairs)
+        actual = sum(pair[1] for pair in pairs)
+        priorities.append(
+            {
+                "priority": priority,
+                "completed": len(pairs),
+                "planned_days": planned,
+                "actual_days": actual,
+                "overrun_share": _share(actual - planned, planned),
+                "finished_early": sum(1 for pair in pairs if pair[1] < pair[0]),
+            }
+        )
+    return state_result(
+        "cycle_time_measured" if rows else "no_completed_work_to_measure",
+        completed=len(rows),
+        by_priority=priorities,
+    )
+
+
+def detection_sample_size(
+    *,
+    defect_prevalence_share: float,
+    confidence_share: float,
+    elements_available: int,
+) -> dict[str, Any]:
+    """Elements to inspect to be confident of finding a defect.
+
+    Inspecting a sample and finding nothing proves little
+    unless the sample was sized for the prevalence worth
+    catching. If five percent of elements carry the defect,
+    each clean element multiplies the chance of having
+    missed them all by 0.95; the sample that drives that
+    product under five percent is the smallest inspection
+    whose clean result means anything. When the required
+    sample exceeds the elements that exist, the honest
+    answer is a census, and the achieved confidence of
+    inspecting everything is reported instead of a sample
+    size nobody can take.
+    """
+    prevalence = require_finite_range(
+        defect_prevalence_share, "defect_prevalence_share", 0.0001, 1.0
+    )
+    confidence = require_finite_range(confidence_share, "confidence_share", 0.5, 0.999)
+    available = require_count(elements_available, "elements_available", max_count=10_000_000)
+    if prevalence >= 1.0:
+        required = 1
+    else:
+        required = math.ceil(math.log(1.0 - confidence) / math.log(1.0 - prevalence))
+    inspected = min(required, available)
+    achieved = 1.0 - (1.0 - prevalence) ** inspected
+    if required > available:
+        verdict = "census_required_sample_exceeds_population"
+    elif required >= available * 0.8:
+        verdict = "sample_nearly_a_census"
+    else:
+        verdict = "sample_sized_for_prevalence"
+    return state_result(
+        verdict,
+        required_sample=required,
+        elements_available=available,
+        inspected_share=round(inspected / available, 4),
+        achieved_confidence_share=round(achieved, 4),
+        miss_probability_share=round(1.0 - achieved, 4),
+    )

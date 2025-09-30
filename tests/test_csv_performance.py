@@ -108,3 +108,69 @@ def test_bridge_cost_history(store: Store) -> None:
     assert history["completed"] == 1
     assert history["by_year"] == [{"year": 2026, "completed": 1, "spent_cents": 110_000}]
     assert "WO-1" in csv_transfer.work_orders_to_csv(store)
+
+
+def test_contractor_scorecard_shrinks_small_samples() -> None:
+    # Raw: 40 + 31.5 + 13.5 = 85; twenty orders shrink the
+    # 35 points above neutral by 20/25, landing at 78.
+    result = performance.contractor_scorecard(
+        completed_orders=20,
+        variance_pct=5.0,
+        on_time_pct=80.0,
+        cancelled_share=0.1,
+    )
+    assert result["raw_score"] == 85.0
+    assert result["score"] == 78.0
+    assert result["state"] == "strong_contractor"
+    thin = performance.contractor_scorecard(
+        completed_orders=3,
+        variance_pct=0.0,
+        on_time_pct=100.0,
+        cancelled_share=0.0,
+    )
+    assert thin["raw_score"] == 100.0
+    assert thin["score"] == 68.75
+    assert thin["state"] == "insufficient_history_to_rank"
+
+
+def test_capacity_headroom_shortfall_in_crews() -> None:
+    # Ten crews over 100 days, ten percent reserved: usable
+    # 900, committed 800, headroom 100 against a 300-day
+    # programme, so two more crews are needed.
+    result = performance.capacity_headroom(
+        crews_available=10,
+        crew_days_committed=800.0,
+        crew_days_in_period=100.0,
+        emergency_reserve_share=0.1,
+        programme_crew_days=300.0,
+    )
+    assert result["headroom_crew_days"] == 100.0
+    assert result["shortfall_crew_days"] == 200.0
+    assert result["additional_crews_needed"] == 2.0
+    assert result["state"] == "programme_exceeds_crew_capacity"
+
+
+def test_import_readiness_duplicates_outrank_validity() -> None:
+    result = csv_transfer.import_readiness(
+        rows_offered=500,
+        rows_valid_share=0.99,
+        duplicate_codes=3,
+        columns_recognised_share=1.0,
+        units_declared=1,
+    )
+    assert result["rows_needing_repair"] == 5
+    assert result["state"] == "duplicate_codes_resolve_before_import"
+
+
+def test_variance_credibility_real_bias() -> None:
+    # Mean +12% over 100 orders with 20% spread: standard
+    # error 2%, so the bias is six errors from zero.
+    result = performance.variance_credibility(
+        completed_orders=100,
+        mean_variance_pct=12.0,
+        variance_spread_pct=20.0,
+        largest_order_share=0.1,
+        dated_share=0.9,
+    )
+    assert result["standard_error_pct"] == 2.0
+    assert result["state"] == "variance_bias_is_real_adjust_estimates"

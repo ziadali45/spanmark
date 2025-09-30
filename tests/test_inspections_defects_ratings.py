@@ -176,3 +176,36 @@ def test_current_and_expiring_rating(store: Store) -> None:
     expiring = ratings.expiring_ratings(store, as_of="2026-02-01", within_days=60)
     assert len(expiring) == 1
     assert expiring[0]["days_left"] == 28
+
+
+def test_interval_extension_risk_quadratic() -> None:
+    # Doubling the interval from two to four years
+    # quadruples exposure from 2 to 8 defect-years.
+    result = inspections.interval_extension_risk(
+        current_interval_months=24,
+        proposed_interval_months=48,
+        defect_arrival_per_year=1.0,
+        detection_share=1.0,
+        consequence_cents=1_000_000,
+    )
+    assert result["exposure_now_defect_years"] == 2.0
+    assert result["exposure_proposed_defect_years"] == 8.0
+    assert result["added_exposure_defect_years"] == 6.0
+    assert result["visits_saved_per_decade"] == 2.5
+    assert result["state"] == "extension_adds_material_exposure"
+
+
+def test_recurrence_risk_untouched_cause() -> None:
+    # Four occurrences in ten years, cause untouched: the
+    # next decade expects four more at 5M cents each.
+    result = defects.recurrence_risk(
+        previous_occurrences=4,
+        years_since_first=10.0,
+        root_cause_addressed_share=0.0,
+        repair_cost_cents=5_000_000,
+        horizon_years=10.0,
+    )
+    assert result["historical_rate_per_year"] == 0.4
+    assert result["expected_returns_in_horizon"] == 4.0
+    assert result["expected_recurrence_cost_cents"] == 20_000_000
+    assert result["state"] == "recurrence_cycle_will_continue"

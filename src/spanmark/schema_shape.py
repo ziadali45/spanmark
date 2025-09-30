@@ -17,6 +17,13 @@ from spanmark.errors import ValidationError
 
 _IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
 
+# Columns nearly every component register carries, stated once
+# so a type or nullability change cannot drift between tables.
+LOCATION_COLUMN = "location TEXT NOT NULL"
+INSTALLED_ON_COLUMN = "installed_on TEXT NOT NULL"
+DESIGN_LIFE_COLUMN = "design_life_years INTEGER NOT NULL"
+RENEWAL_COST_COLUMN = "renewal_cost_cents INTEGER NOT NULL"
+
 
 def _identifier(name: str) -> str:
     """One schema identifier, refused unless plainly a name.

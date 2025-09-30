@@ -17,6 +17,37 @@ def test_least_squares_exact_line() -> None:
     assert rmse == 0.0
 
 
+def test_robust_trend_exact_slope() -> None:
+    result = trends.robust_trend(
+        [
+            ("2021-01-01", 0.0),
+            ("2021-04-11", 1.0),
+            ("2021-07-20", 2.0),
+            ("2021-10-28", 3.0),
+        ]
+    )
+    assert result["span_days"] == 300
+    assert result["theil_sen_slope_per_year"] == 3.6525
+    assert result["least_squares_slope_per_year"] == 3.6525
+    assert result["fitted_latest"] == 3.0
+    assert result["rising_pair_share"] == 1.0
+    assert result["outlier_suspected"] is False
+
+
+def test_robust_trend_flags_outlier_drag() -> None:
+    result = trends.robust_trend(
+        [
+            ("2021-01-01", 0.0),
+            ("2021-04-11", 1.0),
+            ("2021-07-20", 2.0),
+            ("2021-10-28", 30.0),
+        ]
+    )
+    assert result["theil_sen_slope_per_year"] == 20.0888
+    assert result["least_squares_slope_per_year"] > result["theil_sen_slope_per_year"]
+    assert result["outlier_suspected"] is True
+
+
 def _coating(store: Store, bridge_id: int) -> int:
     row = coatings.register_coating(
         store,
@@ -288,3 +319,54 @@ def test_fleet_crossings_queries_do_not_grow_with_fleet(store: Store) -> None:
     # Two queries per register at most, however many components it
     # holds: five access units cost the same as one.
     assert len(selects) <= 2 * len(trends.REGISTERS)
+
+
+def test_level_shift_step_detected() -> None:
+    # Shift of 3 on a baseline spread of 2, sixteen readings:
+    # standard error 0.5, so the step is six of them.
+    result = trends.level_shift(
+        baseline_mean=10.0,
+        baseline_std=2.0,
+        recent_mean=13.0,
+        recent_readings=16,
+    )
+    assert result["shift_in_baseline_std"] == 1.5
+    assert result["z_score"] == 6.0
+    assert result["state"] == "level_shifted_up"
+    consistent = trends.level_shift(
+        baseline_mean=10.0,
+        baseline_std=2.0,
+        recent_mean=10.4,
+        recent_readings=16,
+    )
+    assert consistent["state"] == "level_consistent_with_baseline"
+
+
+def test_forecast_interval_band_reaches_threshold() -> None:
+    # Projection 10 + 1*5 = 15; half width 1.96 * 2 * sqrt(2)
+    # = 5.5437, so the band reaches past a threshold of 20
+    # even though the line itself stops at 15.
+    result = trends.forecast_interval(
+        fitted_latest=10.0,
+        slope_per_year=1.0,
+        rmse=2.0,
+        horizon_years=5.0,
+        series_span_years=5.0,
+        threshold=20.0,
+    )
+    assert result["projected_value"] == 15.0
+    assert result["half_width"] == 5.5437
+    assert result["interval_high"] == 20.5437
+    assert result["state"] == "band_reaches_threshold"
+
+
+def test_trend_coverage_minority_fitted() -> None:
+    result = trends.trend_coverage(
+        components_total=1000,
+        components_with_trend=400,
+        median_readings_per_component=6.0,
+        median_series_years=4.0,
+        registers_covered_share=0.9,
+    )
+    assert result["fitted_share"] == 0.4
+    assert result["state"] == "minority_of_fleet_fitted"

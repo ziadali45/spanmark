@@ -13,8 +13,10 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_deck_width_m,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -28,7 +30,7 @@ TURBULENCE_ALERT = 0.2
 
 def gust_factor(*, turbulence_intensity: float) -> float:
     """Peak-to-mean wind factor from turbulence intensity."""
-    intensity = require_finite_range(turbulence_intensity, "turbulence_intensity", 0.0, 1.0)
+    intensity = require_share(turbulence_intensity, "turbulence_intensity")
     return round(1.0 + 3.5 * intensity, 4)
 
 
@@ -42,10 +44,10 @@ def buffeting_assessment(
 ) -> dict[str, Any]:
     """Judge gust response of one deck or sign structure."""
     wind = require_positive(mean_wind_m_s, "mean_wind_m_s", max_value=120.0)
-    intensity = require_finite_range(turbulence_intensity, "turbulence_intensity", 0.0, 1.0)
+    intensity = require_share(turbulence_intensity, "turbulence_intensity")
     natural = require_positive(natural_hz, "natural_hz", max_value=50.0)
     damping = require_finite_range(log_decrement, "log_decrement", 0.001, 2.0)
-    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    width = require_deck_width_m(deck_width_m)
     factor = gust_factor(turbulence_intensity=intensity)
     peak_wind = round(wind * factor, 3)
     response = round(0.02 * wind**2 * intensity / (math.sqrt(damping) * width) * natural**0.5, 4)

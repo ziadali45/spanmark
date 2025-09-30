@@ -12,7 +12,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import parse_date
+from spanmark.validation import (
+    parse_date,
+    require_count,
+    require_finite_range,
+    require_share,
+    state_result,
+)
 
 
 def bridges_without_spans(store: Store) -> list[dict[str, Any]]:
@@ -168,9 +174,112 @@ def quality_report(store: Store, *, as_of: str) -> dict[str, Any]:
         "components_without_readings": components_without_readings(store),
         "stale_component_readings": stale_component_readings(store, as_of=as_of),
     }
-    return {
-        "as_of": as_of,
-        "issue_count": sum(len(rows) for rows in checks.values()),
-        "checks": {name: len(rows) for name, rows in checks.items()},
-        "details": checks,
-    }
+    issue_count = sum(len(rows) for rows in checks.values())
+    return state_result(
+        "register_clean" if issue_count == 0 else "register_has_quality_issues",
+        as_of=as_of,
+        issue_count=issue_count,
+        checks={name: len(rows) for name, rows in checks.items()},
+        details=checks,
+    )
+
+
+def completeness_score(
+    *,
+    records_total: int,
+    records_complete: int,
+    records_stale: int,
+    critical_share_of_incomplete: float,
+) -> dict[str, Any]:
+    """One number for how much of the register can be trusted.
+
+    Completeness alone flatters a register whose missing
+    records are exactly the critical bridges, and freshness
+    alone flatters one that is complete but ancient. The
+    score starts from the complete share, discounts stale
+    records at half weight because an old measurement still
+    bounds the truth, and then applies the criticality
+    penalty: incomplete records on critical structures
+    cost double, because planning blind there is where the
+    register's silence does damage.
+    """
+    total = require_count(records_total, "records_total", max_count=10_000_000)
+    complete = require_count(
+        records_complete, "records_complete", max_count=10_000_000, min_count=0
+    )
+    stale = require_count(records_stale, "records_stale", max_count=10_000_000, min_count=0)
+    critical_share = require_share(critical_share_of_incomplete, "critical_share_of_incomplete")
+    incomplete = total - complete
+    usable = complete - 0.5 * stale
+    penalty = incomplete * critical_share
+    score = max(0.0, (usable - penalty) / total)
+    if score >= 0.95:
+        verdict = "register_trustworthy"
+    elif score >= 0.85:
+        verdict = "register_usable_with_gaps"
+    elif score >= 0.7:
+        verdict = "register_gaps_distort_planning"
+    else:
+        verdict = "register_not_fit_for_planning"
+    return state_result(
+        verdict,
+        completeness_score=round(score, 4),
+        complete_share=round(complete / total, 4),
+        stale_share=round(stale / total, 4),
+        incomplete_records=incomplete,
+        critical_incomplete_records=round(incomplete * critical_share),
+    )
+
+
+def issue_ageing(
+    *,
+    issues_open: int,
+    issues_closed_last_period: int,
+    issues_opened_last_period: int,
+    median_issue_age_days: float,
+    oldest_issue_days: float,
+) -> dict[str, Any]:
+    """Whether data-quality debt is being paid or refinanced.
+
+    A quality report that lists the same count every
+    quarter can mean two opposite things: a stable
+    residue being worked at the rate new issues arrive,
+    or a frozen list nobody touches while new issues
+    replace closed ones by coincidence. The flow decides:
+    closures against openings states whether the stock
+    is shrinking, and the median age states whether the
+    stock is the same issues ageing in place. An oldest
+    issue measured in years is its own verdict — some
+    record has been wrong since before the current
+    programme was planned from it, and every decision
+    that read it inherited the error.
+    """
+    open_count = require_count(issues_open, "issues_open", max_count=10_000_000, min_count=0)
+    closed = require_count(
+        issues_closed_last_period, "issues_closed_last_period", max_count=10_000_000, min_count=0
+    )
+    opened = require_count(
+        issues_opened_last_period, "issues_opened_last_period", max_count=10_000_000, min_count=0
+    )
+    median_age = require_finite_range(
+        median_issue_age_days, "median_issue_age_days", 0.0, 100_000.0
+    )
+    oldest = require_finite_range(oldest_issue_days, "oldest_issue_days", 0.0, 100_000.0)
+    net = opened - closed
+    if oldest >= 1_095.0:
+        verdict = "quality_issue_over_three_years_old"
+    elif net > 0 and median_age > 365.0:
+        verdict = "quality_debt_growing_and_ageing"
+    elif net > 0:
+        verdict = "quality_issues_arriving_faster_than_closed"
+    elif open_count == 0:
+        verdict = "no_open_quality_issues"
+    else:
+        verdict = "quality_debt_shrinking"
+    return state_result(
+        verdict,
+        issues_open=open_count,
+        net_change_last_period=net,
+        median_age_years=round(median_age / 365.0, 2),
+        oldest_issue_years=round(oldest / 365.0, 2),
+    )

@@ -21,6 +21,7 @@ from spanmark.validation import (
     parse_date,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 SUPPORT_TYPES = ("pier", "abutment", "pile_cap", "spread_footing", "retaining_wall")
@@ -130,17 +131,17 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         row,
         "point_id",
         "support_type",
-        {
-            "support": row["support"],
-            "baseline_elevation_m": baseline,
-            "allowable_settlement_mm": allowable,
-            "latest_elevation_m": float(elevation) if elevation is not None else None,
-            "settlement_mm": round(settlement_mm, 1) if settlement_mm is not None else None,
-            "rate_mm_per_year": round(rate_mm_year, 2) if rate_mm_year is not None else None,
-            "angular_distortion": round(distortion, 5) if distortion is not None else None,
-            "tilt_mm_per_m": tilt,
-            "state": state,
-        },
+        state_result(
+            state,
+            support=row["support"],
+            baseline_elevation_m=baseline,
+            allowable_settlement_mm=allowable,
+            latest_elevation_m=float(elevation) if elevation is not None else None,
+            settlement_mm=round(settlement_mm, 1) if settlement_mm is not None else None,
+            rate_mm_per_year=round(rate_mm_year, 2) if rate_mm_year is not None else None,
+            angular_distortion=round(distortion, 5) if distortion is not None else None,
+            tilt_mm_per_m=tilt,
+        ),
     )
 
 
@@ -153,11 +154,13 @@ def point_assessment(store: Store, point_id: int) -> dict[str, Any]:
 
 def settlement_attention(store: Store) -> dict[str, Any]:
     """Points moving beyond their limits, largest settlement first."""
-    rows = store.fetch_all(_LATEST_LEVELLING_SQL, (None, None))
-    assessed = [_assess(row) for row in rows]
-    urgent = [row for row in assessed if row["state"] not in ("stable", "no_reading")]
-    urgent.sort(key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])))
-    return registers.attention_summary("points_checked", assessed, urgent)
+    return registers.assessed_attention(
+        store.fetch_all(_LATEST_LEVELLING_SQL, (None, None)),
+        assess=_assess,
+        checked_key="points_checked",
+        healthy_states=("stable", "no_reading"),
+        sort_key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])),
+    )
 
 
 def angular_distortion(
@@ -183,9 +186,9 @@ def angular_distortion(
         (one_in_n < DISTORTION_STRUCTURAL, "structural_distress"),
         (one_in_n < DISTORTION_SERVICEABILITY, "serviceability_damage"),
     )
-    return {
-        "differential_mm": differential,
-        "span_to_adjacent_m": span,
-        "one_in_n": round(one_in_n, 1),
-        "state": state,
-    }
+    return state_result(
+        state,
+        differential_mm=differential,
+        span_to_adjacent_m=span,
+        one_in_n=round(one_in_n, 1),
+    )

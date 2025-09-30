@@ -16,9 +16,11 @@ from spanmark.validation import (
     require_below,
     require_choice,
     require_count,
+    require_finite_range,
     require_positive,
     require_text,
     require_window,
+    state_result,
 )
 
 RATING_METHODS = ("lrfd", "lfr", "asr", "engineering_judgement")
@@ -102,4 +104,53 @@ def expiring_ratings(store: Store, *, as_of: str, within_days: int = 90) -> list
         ORDER BY r.expires_on, r.id
         """,
         (day, day, day, window, day),
+    )
+
+
+def posting_consistency(
+    *,
+    inventory_tonnes: float,
+    operating_tonnes: float,
+    posted_tonnes: float,
+    heaviest_regular_tonnes: float,
+    detour_km: float,
+) -> dict[str, Any]:
+    """Whether the sign, the rating, and the traffic agree.
+
+    Three numbers describe one bridge to three audiences:
+    the inventory rating to the engineer, the operating
+    rating to the permit office, and the posted limit to
+    the driver who will never read either. When the sign
+    allows more than the operating rating, the posting is
+    an engineering error with legal force. When it allows
+    far less than the inventory rating, the network pays
+    a detour for capacity it already owns. And when the
+    heaviest regular vehicle exceeds the posting, the
+    choice is enforcement, a permit regime, or a sign
+    everyone has learned to ignore — the last being the
+    worst outcome, because it teaches drivers that every
+    posting is negotiable.
+    """
+    inventory = require_finite_range(inventory_tonnes, "inventory_tonnes", 0.0, 1_000.0)
+    operating = require_finite_range(operating_tonnes, "operating_tonnes", 0.0, 1_000.0)
+    posted = require_finite_range(posted_tonnes, "posted_tonnes", 0.0, 1_000.0)
+    heaviest = require_finite_range(
+        heaviest_regular_tonnes, "heaviest_regular_tonnes", 0.0, 1_000.0
+    )
+    detour = require_finite_range(detour_km, "detour_km", 0.0, 2_000.0)
+    if posted > operating:
+        verdict = "posted_above_operating_rating_correct_sign"
+    elif inventory > operating:
+        verdict = "inventory_above_operating_rating_recheck"
+    elif heaviest > posted:
+        verdict = "regular_traffic_exceeds_posting"
+    elif posted < 0.7 * inventory:
+        verdict = "posting_wastes_rated_capacity"
+    else:
+        verdict = "posting_consistent_with_ratings"
+    return state_result(
+        verdict,
+        posting_headroom_tonnes=round(posted - heaviest, 2),
+        unused_inventory_tonnes=round(inventory - posted, 2),
+        detour_km_if_enforced=detour,
     )

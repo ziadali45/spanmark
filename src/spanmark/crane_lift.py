@@ -12,7 +12,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    require_share,
+    state_result,
+)
 
 # Load-chart utilisation beyond this leaves no room for
 # wind, dynamics, or a load weight estimated by eye.
@@ -68,12 +74,12 @@ def crane_lift_assessment(
         (utilisation > CHART_UTILISATION_LIMIT, "chart_utilisation_high"),
         (pressure > deck, "deck_pressure_exceeded"),
     )
-    return {
-        "worst_outrigger_kn": reaction,
-        "mat_pressure_kpa": round(pressure, 3),
-        "chart_utilisation": round(utilisation, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        worst_outrigger_kn=reaction,
+        mat_pressure_kpa=round(pressure, 3),
+        chart_utilisation=round(utilisation, 4),
+    )
 
 
 def tandem_lift_assessment(
@@ -92,7 +98,7 @@ def tandem_lift_assessment(
     its worst credible share, not its nominal one.
     """
     load = require_positive(load_kn, "load_kn", max_value=1_000_000.0)
-    offset = require_finite_range(centre_offset_share, "centre_offset_share", 0.0, 1.0)
+    offset = require_share(centre_offset_share, "centre_offset_share")
     capacity_a = require_positive(crane_a_capacity_kn, "crane_a_capacity_kn", max_value=1_000_000.0)
     capacity_b = require_positive(crane_b_capacity_kn, "crane_b_capacity_kn", max_value=1_000_000.0)
     error = require_finite_range(
@@ -105,8 +111,4 @@ def tandem_lift_assessment(
         (share_b > capacity_b, "crane_b_capacity_exceeded"),
         (max(share_a / capacity_a, share_b / capacity_b) > 0.85, "tandem_utilisation_high"),
     )
-    return {
-        "crane_a_load_kn": round(share_a, 4),
-        "crane_b_load_kn": round(share_b, 4),
-        "state": state,
-    }
+    return state_result(state, crane_a_load_kn=round(share_a, 4), crane_b_load_kn=round(share_b, 4))

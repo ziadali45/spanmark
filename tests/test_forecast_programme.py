@@ -49,6 +49,58 @@ def test_years_until_severe(store: Store) -> None:
     assert before["cs4_pct"] < 10.0
 
 
+def test_intervention_window_escalation_forces_now() -> None:
+    # No discounting: scope only grows, so year zero wins at
+    # 100000 * (1 + 2 * 5/100) = 110000 cents.
+    result = forecast.intervention_window(
+        cs3=20.0,
+        cs4=5.0,
+        quantity=100.0,
+        annual_rate=0.05,
+        repair_cost_cents=100_000,
+        escalation_per_severe_share=2.0,
+        discount_pct=0.0,
+        horizon_years=10,
+    )
+    assert result["best_year"] == 0
+    assert result["best_cost_cents"] == 110_000
+    assert result["saving_share"] == 0.0
+    assert result["state"] == "intervene_now_escalation_outruns_discount"
+
+
+def test_intervention_window_discount_defers() -> None:
+    # No escalation at 10% discount: year five costs
+    # 100000 / 1.1**5 = 62092 cents, severe reaches 9.52%.
+    result = forecast.intervention_window(
+        cs3=20.0,
+        cs4=5.0,
+        quantity=100.0,
+        annual_rate=0.05,
+        repair_cost_cents=100_000,
+        escalation_per_severe_share=0.0,
+        discount_pct=10.0,
+        horizon_years=5,
+    )
+    assert result["best_year"] == 5
+    assert result["best_cost_cents"] == 62_092
+    assert result["severe_pct_at_best"] == 9.52
+    assert result["state"] == "defer_beyond_horizon_still_cheaper"
+
+
+def test_intervention_window_rejects_overfull_states() -> None:
+    with pytest.raises(ValidationError):
+        forecast.intervention_window(
+            cs3=80.0,
+            cs4=30.0,
+            quantity=100.0,
+            annual_rate=0.05,
+            repair_cost_cents=100_000,
+            escalation_per_severe_share=1.0,
+            discount_pct=3.0,
+            horizon_years=5,
+        )
+
+
 def test_due_bridges_never_inspected_first(store: Store) -> None:
     first = make_bridge(store, code="BR-001")
     make_bridge(store, code="BR-002")
@@ -98,3 +150,87 @@ def test_schedule_programme_creates_for_due_only(store: Store) -> None:
     )
     assert again["scheduled"] == 0
     assert len(inspections.list_inspections(store)) == 2
+
+
+def test_condition_index_outlook_crosses_floor() -> None:
+    # Index now: (70*100 + 20*75 + 8*40) / 100 = 88.2. One deck
+    # year at 3% gives 67.9/21.5/8.36/2.24, index 87.369, so a
+    # floor of 88 is crossed in year one, decay 0.831 points.
+    result = forecast.condition_index_outlook(
+        cs1=70.0,
+        cs2=20.0,
+        cs3=8.0,
+        cs4=2.0,
+        annual_rate=0.03,
+        floor_index=88.0,
+        horizon_years=1,
+    )
+    assert result == {
+        "index_now": 88.2,
+        "index_at_horizon": 87.37,
+        "decay_points_per_year": 0.831,
+        "years_until_floor": 1,
+        "state": "crosses_floor_within_horizon",
+    }
+
+
+def test_condition_index_outlook_holds_and_rejects_empty() -> None:
+    result = forecast.condition_index_outlook(
+        cs1=100.0,
+        cs2=0.0,
+        cs3=0.0,
+        cs4=0.0,
+        annual_rate=0.0,
+        floor_index=50.0,
+        horizon_years=10,
+    )
+    assert result["index_at_horizon"] == 100.0
+    assert result["years_until_floor"] is None
+    assert result["state"] == "holds_above_floor"
+    with pytest.raises(ValidationError):
+        forecast.condition_index_outlook(
+            cs1=0.0,
+            cs2=0.0,
+            cs3=0.0,
+            cs4=0.0,
+            annual_rate=0.03,
+            floor_index=50.0,
+            horizon_years=10,
+        )
+
+
+def test_treatment_effect_resets_mid_states() -> None:
+    # No drift, full treatment in year one: cs2 and cs3
+    # reset to cs1, lifting the index from 80.5 to 100.
+    result = forecast.treatment_effect(
+        cs1=50.0,
+        cs2=30.0,
+        cs3=20.0,
+        cs4=0.0,
+        annual_rate=0.0,
+        treatment_year=1,
+        treated_share=1.0,
+        horizon_years=10,
+    )
+    assert result["index_without_treatment"] == 80.5
+    assert result["index_with_treatment"] == 100.0
+    assert result["condition_points_bought"] == 19.5
+    assert result["state"] == "treatment_buys_substantial_condition"
+
+
+def test_inspector_capacity_counts_report_days() -> None:
+    # Two inspectors, ten weeks, two field inspections a
+    # week each carrying 1.5 report days: capacity is 25
+    # inspections against 40 due.
+    result = programme.inspector_capacity(
+        bridges_due=40,
+        inspectors_available=2,
+        inspections_per_inspector_week=2.0,
+        weeks_available=10.0,
+        report_days_per_inspection=1.5,
+        working_days_per_week=5.0,
+    )
+    assert result["capacity_inspections"] == 25.0
+    assert result["shortfall_inspections"] == 15.0
+    assert result["inspector_weeks_needed"] == 32.0
+    assert result["state"] == "due_list_exceeds_inspector_capacity"

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from spanmark import defects, inspections, reports
+from spanmark import defects, inspections, reports, transfer
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge, make_element, make_span
@@ -103,3 +103,42 @@ def test_audit_trail_records_mutations(store: Store) -> None:
     assert rows[0]["entity_id"] == bridge["id"]
     with pytest.raises(ValidationError):
         reports.audit_trail(store, limit=0)
+
+
+def test_health_decomposition_defect_dominated() -> None:
+    # Deductions 5 + 24 + 4 = 33, health 67, and defects
+    # carry 24/33 of the drag.
+    result = reports.health_decomposition(
+        deterioration_cost=5.0,
+        defect_cost=24.0,
+        condition_cost=4.0,
+    )
+    assert result["health_index"] == 67.0
+    assert result["dominant_signal"] == "defects"
+    assert result["dominant_share"] == 0.7273
+    assert result["state"] == "health_dragged_by_defects"
+
+
+def test_backup_posture_untested_restore() -> None:
+    # Two days at 100 mutations a day exposes 200 mutations,
+    # but the untested restore is named first.
+    result = transfer.backup_posture(
+        hours_since_backup=48.0,
+        backups_retained=30,
+        restore_tested_days_ago=400.0,
+        offsite_copies=2,
+        mutations_per_day=100.0,
+    )
+    assert result["mutations_exposed"] == 200.0
+    assert result["state"] == "restore_never_recently_tested"
+
+
+def test_report_freshness_uninspected_quarter() -> None:
+    result = reports.report_freshness(
+        oldest_signal_days=2_190.0,
+        median_signal_days=400.0,
+        bridges_without_recent_inspection_share=0.3,
+        defects_unpriced_share=0.1,
+    )
+    assert result["oldest_signal_years"] == 6.0
+    assert result["state"] == "quarter_of_network_uninspected_recently"

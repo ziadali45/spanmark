@@ -13,7 +13,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Gap share above this, flanking through openings caps
 # insertion loss regardless of panel performance.
@@ -98,13 +103,13 @@ def noise_assessment(
         (gaps > GAP_SHARE_LIMIT, "gap_leakage_high"),
         (achieved < required, "insertion_loss_low"),
     )
-    return {
-        "path_difference_m": difference,
-        "diffraction_loss_db": diffraction,
-        "panel_transmission_loss_db": transmission,
-        "achieved_loss_db": round(achieved, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        path_difference_m=difference,
+        diffraction_loss_db=diffraction,
+        panel_transmission_loss_db=transmission,
+        achieved_loss_db=round(achieved, 3),
+    )
 
 
 def barrier_wind_assessment(
@@ -134,4 +139,4 @@ def barrier_wind_assessment(
         (wind + vehicle > panel, "panel_pressure_exceeded"),
         (moment / post > 0.85, "post_share_high"),
     )
-    return {"post_moment_knm": round(moment, 4), "state": state}
+    return state_result(state, post_moment_knm=round(moment, 4))

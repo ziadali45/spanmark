@@ -148,3 +148,32 @@ def test_finding_lifecycle_and_uniqueness(store: Store) -> None:
     worst = findings.worst_elements(store)
     assert worst[0]["condition"] == 5
     assert worst[0]["bridge_code"] == "BR-001"
+
+
+def test_permit_burden_weekly_crossings_are_a_route() -> None:
+    # Sixty crossings a year averaging 6 t over the posting
+    # on a 45 t operating rating: 360 excess tonne-crossings.
+    result = permits.permit_burden(
+        permits_per_year=60,
+        mean_excess_tonnes=6.0,
+        operating_tonnes=45.0,
+        escort_required_share=0.5,
+        fee_income_cents=600_000,
+        inspection_cost_per_permit_cents=5_000,
+    )
+    assert result["excess_tonne_crossings"] == 360.0
+    assert result["escorted_crossings"] == 30.0
+    assert result["state"] == "permit_route_not_exception_rerate"
+
+
+def test_inspector_agreement_bias_without_severe() -> None:
+    result = findings.inspector_agreement(
+        paired_elements=200,
+        exact_agreements=120,
+        within_one_agreements=190,
+        mean_signed_difference=0.7,
+        severe_disagreements=0,
+    )
+    assert result["exact_agreement_share"] == 0.6
+    assert result["within_one_share"] == 0.95
+    assert result["state"] == "inspector_bias_calibrate"

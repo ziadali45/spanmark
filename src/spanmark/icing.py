@@ -19,6 +19,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -42,7 +43,7 @@ def accreted_thickness_mm(
     """
     rate = require_finite_range(precipitation_mm_h, "precipitation_mm_h", 0.0, 100.0)
     hours = require_finite_range(duration_h, "duration_h", 0.0, 240.0)
-    efficiency = require_finite_range(collection_efficiency, "collection_efficiency", 0.0, 1.0)
+    efficiency = require_share(collection_efficiency, "collection_efficiency")
     return round(rate * hours * efficiency, 2)
 
 

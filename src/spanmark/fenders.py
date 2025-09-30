@@ -20,6 +20,8 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_positive,
+    require_share,
+    state_result,
 )
 
 FENDER_TYPES = ("cone", "cell", "arch", "cylindrical", "pneumatic", "foam_filled")
@@ -81,9 +83,9 @@ def berthing_energy_kj(
     """
     tonnes = require_positive(vessel_tonnes, "vessel_tonnes", max_value=1_000_000.0)
     velocity = require_finite_range(approach_velocity_m_s, "approach_velocity_m_s", 0.0, 5.0)
-    eccentricity = require_finite_range(eccentricity_factor, "eccentricity_factor", 0.0, 1.0)
+    eccentricity = require_share(eccentricity_factor, "eccentricity_factor")
     added_mass = require_finite_range(added_mass_factor, "added_mass_factor", 1.0, 2.5)
-    softness = require_finite_range(softness_factor, "softness_factor", 0.0, 1.0)
+    softness = require_share(softness_factor, "softness_factor")
     return round(0.5 * tonnes * velocity**2 * eccentricity * added_mass * softness, 2)
 
 
@@ -122,21 +124,21 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         row,
         "fender_id",
         "fender_type",
-        {
-            "location": row["location"],
-            "rated_energy_kj": float(row["rated_energy_kj"]),
-            "rated_reaction_kn": float(row["rated_reaction_kn"]),
-            "rated_deflection_mm": rated_deflection,
-            "design_vessel_tonnes": float(row["design_vessel_tonnes"]),
-            "deflection_mm": float(deflection) if deflection is not None else None,
-            "utilisation": round(utilisation, 3) if utilisation is not None else None,
-            "estimated_reaction_kn": round(reaction, 1) if reaction is not None else None,
-            "absorbed_energy_kj": round(absorbed, 1) if absorbed is not None else None,
-            "permanent_set_mm": permanent_set,
-            "panel_damage_pct": panel_damage,
-            "reading_on": row["reading_on"],
-            "state": state,
-        },
+        state_result(
+            state,
+            location=row["location"],
+            rated_energy_kj=float(row["rated_energy_kj"]),
+            rated_reaction_kn=float(row["rated_reaction_kn"]),
+            rated_deflection_mm=rated_deflection,
+            design_vessel_tonnes=float(row["design_vessel_tonnes"]),
+            deflection_mm=float(deflection) if deflection is not None else None,
+            utilisation=round(utilisation, 3) if utilisation is not None else None,
+            estimated_reaction_kn=round(reaction, 1) if reaction is not None else None,
+            absorbed_energy_kj=round(absorbed, 1) if absorbed is not None else None,
+            permanent_set_mm=permanent_set,
+            panel_damage_pct=panel_damage,
+            reading_on=row["reading_on"],
+        ),
     )
 
 
@@ -187,11 +189,12 @@ def design_berthing_energy_kj(
         softness_factor=softness_factor,
     )
     factor = ABNORMAL_FACTOR[vessel_class]
-    return {
-        "normal_energy_kj": normal,
-        "abnormal_factor": factor,
-        "design_energy_kj": round(normal * factor, 2),
-    }
+    return state_result(
+        "design_energy_for_fender_selection",
+        normal_energy_kj=normal,
+        abnormal_factor=factor,
+        design_energy_kj=round(normal * factor, 2),
+    )
 
 
 def fenders_required(*, design_energy_kj: float, rated_energy_kj: float) -> int:

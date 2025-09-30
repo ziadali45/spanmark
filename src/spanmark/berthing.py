@@ -16,6 +16,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -40,7 +41,7 @@ def berthing_energy_kj(
     displacement = require_positive(displacement_t, "displacement_t", max_value=1_000_000.0)
     velocity = require_positive(approach_velocity_m_s, "approach_velocity_m_s", max_value=5.0)
     added = require_finite_range(added_mass_factor, "added_mass_factor", 1.0, 3.0)
-    eccentricity = require_finite_range(eccentricity_factor, "eccentricity_factor", 0.0, 1.0)
+    eccentricity = require_share(eccentricity_factor, "eccentricity_factor")
     return round(0.5 * displacement * velocity**2 * added * eccentricity, 3)
 
 

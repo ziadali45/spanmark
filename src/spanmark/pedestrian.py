@@ -18,8 +18,10 @@ from spanmark.validation import (
     first_failure_state,
     require_count,
     require_deck_length_m,
+    require_deck_width_m,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Vertical pacing band where walking crowds can synchronise with
@@ -134,15 +136,15 @@ def pedestrian_assessment(
         (in_walking_band and acceleration > COMFORT_LIMIT_M_S2, "comfort_exceeded"),
         (in_walking_band or in_lateral_band, "resonance_possible_damped"),
     )
-    return {
-        "vertical_frequency_hz": vertical,
-        "lateral_frequency_hz": lateral,
-        "in_walking_band": in_walking_band,
-        "in_lateral_band": in_lateral_band,
-        "modal_mass_kg": mass,
-        "resonant_acceleration_m_s2": acceleration,
-        "state": state,
-    }
+    return state_result(
+        state,
+        vertical_frequency_hz=vertical,
+        lateral_frequency_hz=lateral,
+        in_walking_band=in_walking_band,
+        in_lateral_band=in_lateral_band,
+        modal_mass_kg=mass,
+        resonant_acceleration_m_s2=acceleration,
+    )
 
 
 # Comfort classes by crowd density, people per square metre;
@@ -168,7 +170,7 @@ def crowd_density_assessment(
     a crowd hazard at event discharge.
     """
     length = require_deck_length_m(deck_length_m)
-    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    width = require_deck_width_m(deck_width_m)
     people = require_count(people_count, "people_count", max_count=1_000_000, min_count=0)
     density = people / (length * width)
     state = "crush_risk"
@@ -176,9 +178,9 @@ def crowd_density_assessment(
         if density <= limit:
             state = label
             break
-    return {
-        "deck_area_m2": round(length * width, 2),
-        "people_count": people,
-        "density_per_m2": round(density, 3),
-        "state": state,
-    }
+    return state_result(
+        state,
+        deck_area_m2=round(length * width, 2),
+        people_count=people,
+        density_per_m2=round(density, 3),
+    )

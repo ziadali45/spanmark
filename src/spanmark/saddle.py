@@ -17,6 +17,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Slip margin below this factor invites cable movement
@@ -63,11 +64,7 @@ def saddle_assessment(
         (factor < 1.0, "cable_slip_expected"),
         (factor < SLIP_FACTOR_MIN, "slip_factor_low"),
     )
-    return {
-        "friction_capacity_kn": capacity,
-        "slip_factor": round(factor, 4),
-        "state": state,
-    }
+    return state_result(state, friction_capacity_kn=capacity, slip_factor=round(factor, 4))
 
 
 def deviator_assessment(
@@ -97,8 +94,6 @@ def deviator_assessment(
         (radius_ratio < 20.0, "bend_radius_too_tight"),
         (radial / capacity > 0.85, "deviator_share_high"),
     )
-    return {
-        "radial_force_kn": round(radial, 4),
-        "radius_ratio": round(radius_ratio, 4),
-        "state": state,
-    }
+    return state_result(
+        state, radial_force_kn=round(radial, 4), radius_ratio=round(radius_ratio, 4)
+    )

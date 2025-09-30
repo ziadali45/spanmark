@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -123,7 +124,7 @@ def fire_assessment(
     """
     require_choice(fire_kind, "fire_kind", FIRE_CURVES)
     gas = FIRE_CURVES[fire_kind](minutes)
-    ratio = require_finite_range(load_ratio, "load_ratio", 0.0, 1.0)
+    ratio = require_share(load_ratio, "load_ratio")
     steel = member_temperature_c(
         gas_temperature_c=gas, minutes=minutes, section_factor_per_m=section_factor_per_m
     )

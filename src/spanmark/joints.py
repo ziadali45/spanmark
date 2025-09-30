@@ -22,6 +22,7 @@ from spanmark.validation import (
     require_below,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 JOINT_TYPES = ("strip_seal", "modular", "finger", "sliding_plate", "asphaltic_plug", "open")
@@ -108,16 +109,16 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         ok_state="moving",
     )
     result.update(
-        {
-            "state": state,
-            "measured_on": row["measured_on"],
-            "gap_mm": float(row["gap_mm"]),
-            "temperature_c": float(row["temperature_c"]),
-            "reference_gap_mm": reference,
-            "closure_margin_mm": reference,
-            "opening_margin_mm": round(capacity - reference, 2),
-            "reading_age_days": age_days,
-        }
+        state_result(
+            state,
+            measured_on=row["measured_on"],
+            gap_mm=float(row["gap_mm"]),
+            temperature_c=float(row["temperature_c"]),
+            reference_gap_mm=reference,
+            closure_margin_mm=reference,
+            opening_margin_mm=round(capacity - reference, 2),
+            reading_age_days=age_days,
+        )
     )
     return result
 
@@ -183,15 +184,15 @@ def preset_assessment(
     swing_mm = _growth_mm(length, high - low)
     reference_gap = (capacity - swing_mm) / 2.0 + _growth_mm(length, high - REFERENCE_TEMPERATURE_C)
     preset = gap_at_temperature_mm(reference_gap, installation_temperature_c, length)
-    return {
-        "thermal_swing_mm": round(swing_mm, 2),
-        "movement_capacity_mm": capacity,
-        "reference_gap_mm": round(reference_gap, 2),
-        "preset_gap_mm": preset,
-        "gap_at_max_temperature_mm": gap_at_temperature_mm(reference_gap, high, length),
-        "gap_at_min_temperature_mm": gap_at_temperature_mm(reference_gap, low, length),
-        "state": "capacity_exceeded" if swing_mm > capacity else "acceptable",
-    }
+    return state_result(
+        "capacity_exceeded" if swing_mm > capacity else "acceptable",
+        thermal_swing_mm=round(swing_mm, 2),
+        movement_capacity_mm=capacity,
+        reference_gap_mm=round(reference_gap, 2),
+        preset_gap_mm=preset,
+        gap_at_max_temperature_mm=gap_at_temperature_mm(reference_gap, high, length),
+        gap_at_min_temperature_mm=gap_at_temperature_mm(reference_gap, low, length),
+    )
 
 
 # Compression seal working range as a share of its nominal
@@ -233,8 +234,8 @@ def seal_assessment(
         (compression_widest < SEAL_MIN_COMPRESSION, "seal_loses_contact"),
         (compression_narrowest > SEAL_MAX_COMPRESSION, "seal_overcompressed"),
     )
-    return {
-        "compression_at_widest_pct": round(compression_widest * 100.0, 2),
-        "compression_at_narrowest_pct": round(compression_narrowest * 100.0, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        compression_at_widest_pct=round(compression_widest * 100.0, 2),
+        compression_at_narrowest_pct=round(compression_narrowest * 100.0, 2),
+    )

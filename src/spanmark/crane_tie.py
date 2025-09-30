@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_positive,
+    require_share,
+    state_result,
+)
 
 # Tie force beyond this share of anchor capacity leaves
 # no room for gust dynamics on the jib.
@@ -30,7 +35,7 @@ def tie_force_kn(
     """
     moment = require_positive(overturning_moment_knm, "overturning_moment_knm")
     spacing = require_positive(tie_spacing_m, "tie_spacing_m", max_value=100.0)
-    share = require_finite_range(wind_share, "wind_share", 0.0, 1.0)
+    share = require_share(wind_share, "wind_share")
     return round(moment / spacing * (1.0 + share), 4)
 
 
@@ -57,4 +62,4 @@ def crane_tie_assessment(
         (free > limit, "free_height_exceeded"),
         (force / capacity > TIE_SHARE_LIMIT, "tie_force_share_high"),
     )
-    return {"tie_force_kn": force, "state": state}
+    return state_result(state, tie_force_kn=force)

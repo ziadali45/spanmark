@@ -75,3 +75,28 @@ def test_parse_cents_rejects_seeded_garbage() -> None:
         text = "".join(rng.choice(string.ascii_lowercase) for _ in range(6))
         with pytest.raises(ValidationError):
             parse_cents(text, "amount")
+
+
+def test_database_growth_disk_horizon() -> None:
+    result = health.database_growth(
+        database_mb=800.0,
+        growth_mb_per_year=200.0,
+        disk_free_mb=300.0,
+        audit_share_of_database=0.4,
+        bridges=100,
+    )
+    assert result["years_of_disk_left"] == 1.5
+    assert result["mb_per_bridge"] == 8.0
+    assert result["state"] == "disk_exhausted_within_two_years"
+
+
+def test_digest_burden_repeating_items() -> None:
+    result = notifications.digest_burden(
+        attention_items=40,
+        items_actioned_share=0.2,
+        repeat_items_share=0.8,
+        digest_interval_days=7.0,
+        recipients=12,
+    )
+    assert result["repeat_share"] == 0.8
+    assert result["state"] == "digest_repeating_unactioned_items"

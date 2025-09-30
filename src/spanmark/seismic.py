@@ -15,7 +15,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import first_failure_state
+from spanmark.validation import first_failure_state, state_result
 
 DEVICE_TYPES = (
     "viscous_damper",
@@ -81,19 +81,19 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         row,
         "device_id",
         "device_type",
-        {
-            "location": row["location"],
-            "design_displacement_mm": design,
-            "force_capacity_kn": capacity,
-            "gap_mm": float(row["gap_mm"]),
-            "latest_displacement_mm": displacement,
-            "latest_force_kn": force,
-            "utilisation": round(utilisation, 3) if utilisation is not None else None,
-            "remaining_travel_mm": (
+        state_result(
+            state,
+            location=row["location"],
+            design_displacement_mm=design,
+            force_capacity_kn=capacity,
+            gap_mm=float(row["gap_mm"]),
+            latest_displacement_mm=displacement,
+            latest_force_kn=force,
+            utilisation=round(utilisation, 3) if utilisation is not None else None,
+            remaining_travel_mm=(
                 round(design - abs(displacement), 1) if displacement is not None else None
             ),
-            "state": state,
-        },
+        ),
     )
 
 
@@ -106,8 +106,10 @@ def device_assessment(store: Store, device_id: int) -> dict[str, Any]:
 
 def seismic_attention(store: Store) -> dict[str, Any]:
     """Devices at or beyond most of their design capacity, worst first."""
-    rows = store.fetch_all(_LATEST_MOVEMENT_SQL, (None, None))
-    assessed = [_assess(row) for row in rows]
-    urgent = [row for row in assessed if row["state"] in ("over_capacity", "high_utilisation")]
-    urgent.sort(key=lambda row: (-float(row["utilisation"]), int(row["device_id"])))
-    return registers.attention_summary("devices_checked", assessed, urgent)
+    return registers.assessed_attention(
+        store.fetch_all(_LATEST_MOVEMENT_SQL, (None, None)),
+        assess=_assess,
+        checked_key="devices_checked",
+        healthy_states=("within_gap", "engaged", "no_reading"),
+        sort_key=lambda row: (-float(row["utilisation"]), int(row["device_id"])),
+    )

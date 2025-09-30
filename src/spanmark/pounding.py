@@ -13,7 +13,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Gap beyond this share of requirement wastes joint
 # travel the bearings and seals must then accommodate.
@@ -60,11 +65,7 @@ def pounding_assessment(
         (seat < max(displacement_a_mm, displacement_b_mm), "seat_width_insufficient"),
         (provided / required > GAP_SHARE_LIMIT if required else False, "gap_excessive"),
     )
-    return {
-        "required_gap_mm": required,
-        "available_gap_mm": round(available, 4),
-        "state": state,
-    }
+    return state_result(state, required_gap_mm=required, available_gap_mm=round(available, 4))
 
 
 def bumper_assessment(
@@ -99,9 +100,9 @@ def bumper_assessment(
         (peak_force > capacity, "bumper_capacity_exceeded"),
         (peak_force / capacity > 0.85, "bumper_share_high"),
     )
-    return {
-        "impact_energy_kj": round(energy_kj, 4),
-        "compression_mm": round(compression, 4),
-        "peak_force_kn": round(peak_force, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        impact_energy_kj=round(energy_kj, 4),
+        compression_mm=round(compression, 4),
+        peak_force_kn=round(peak_force, 4),
+    )

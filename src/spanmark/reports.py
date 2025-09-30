@@ -15,7 +15,7 @@ from typing import Any
 
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_count
+from spanmark.validation import parse_date, require_count, require_finite_range, state_result
 
 
 def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -59,6 +59,9 @@ def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
                 {key: (value if value is not None else 0) for key, value in part.items()}
             )
     summary["as_of"] = day
+    summary["state"] = (
+        "closed_bridges_present" if summary.get("closed_count") else "no_closed_bridges"
+    )
     return summary
 
 
@@ -148,18 +151,19 @@ def _health_from_signals(row: dict[str, Any]) -> dict[str, Any]:
     condition = int(row["condition"]) if row["condition"] is not None else None
     condition_cost = (7 - condition) * 4 if condition is not None and condition < 7 else 0
     health = max(0.0, round(100.0 - deterioration - defect_cost - condition_cost, 2))
-    return {
-        "bridge_id": int(row["bridge_id"]),
-        "bridge_code": row["bridge_code"],
-        "status": row["status"],
-        "health_index": health,
-        "deterioration_cost": deterioration,
-        "defect_cost": defect_cost,
-        "condition_cost": condition_cost,
-        "latest_condition": condition,
-        "severity_1_open": sev1,
-        "severity_2_open": sev2,
-    }
+    return state_result(
+        "health_poor" if health < 50.0 else "health_fair" if health < 75.0 else "health_sound",
+        bridge_id=int(row["bridge_id"]),
+        bridge_code=row["bridge_code"],
+        status=row["status"],
+        health_index=health,
+        deterioration_cost=deterioration,
+        defect_cost=defect_cost,
+        condition_cost=condition_cost,
+        latest_condition=condition,
+        severity_1_open=sev1,
+        severity_2_open=sev2,
+    )
 
 
 def health_rows(store: Store, bridge_ids: list[int] | None = None) -> list[dict[str, Any]]:
@@ -183,4 +187,111 @@ def audit_trail(
     return store.fetch_all(
         "SELECT * FROM audit_log WHERE (? IS NULL OR entity = ?) ORDER BY id DESC LIMIT ?",
         (entity, entity, limit),
+    )
+
+
+def health_decomposition(
+    *,
+    deterioration_cost: float,
+    defect_cost: float,
+    condition_cost: float,
+) -> dict[str, Any]:
+    """Which signal is dragging a bridge's health index down.
+
+    The index blends element deterioration, open severe
+    defects, and the latest inspection condition into one
+    number, and one number cannot say what to do next.
+    Decomposing the deduction into shares separates the
+    bridge that is wearing out evenly from the bridge with
+    two severe defects and sound elements: the first wants
+    a renewal programme, the second wants two repairs, and
+    treating either as the other wastes the budget the
+    index was meant to direct. Where no signal deducts
+    anything, the decomposition says the index is at its
+    ceiling and further spending buys no measured health.
+    """
+    deterioration = require_finite_range(deterioration_cost, "deterioration_cost", 0.0, 100.0)
+    defects = require_finite_range(defect_cost, "defect_cost", 0.0, 100.0)
+    condition = require_finite_range(condition_cost, "condition_cost", 0.0, 100.0)
+    parts = {
+        "deterioration": deterioration,
+        "defects": defects,
+        "condition": condition,
+    }
+    total_deduction = sum(parts.values())
+    health_index = max(0.0, 100.0 - total_deduction)
+    dominant = max(parts, key=lambda name: parts[name])
+    dominant_share = parts[dominant] / total_deduction if total_deduction else 0.0
+    if total_deduction == 0.0:
+        verdict = "health_at_ceiling_no_deductions"
+    elif dominant_share >= 0.6:
+        verdict = f"health_dragged_by_{dominant}"
+    elif health_index < 50.0:
+        verdict = "health_low_from_mixed_signals"
+    else:
+        verdict = "health_deductions_mixed"
+    return state_result(
+        verdict,
+        health_index=round(health_index, 2),
+        total_deduction=round(total_deduction, 2),
+        dominant_signal=dominant,
+        dominant_share=round(dominant_share, 4),
+        shares={
+            name: round(points / total_deduction, 4) if total_deduction else 0.0
+            for name, points in parts.items()
+        },
+    )
+
+
+def report_freshness(
+    *,
+    oldest_signal_days: float,
+    median_signal_days: float,
+    bridges_without_recent_inspection_share: float,
+    defects_unpriced_share: float,
+) -> dict[str, Any]:
+    """How old the evidence under a network report is.
+
+    A network summary is a photograph whose parts were
+    taken in different years: condition from the last
+    inspection of each bridge, defects from whenever
+    they were found, traffic from the last count. The
+    headline numbers carry no date, so a report built
+    on five-year-old inspections reads with the same
+    confidence as one built last month. Freshness
+    states the oldest and median signal ages beside
+    the shares that are missing outright — bridges
+    with no recent inspection at all, defects with no
+    price — because a mean computed over the bridges
+    that happen to have data is a statement about the
+    measured subset, silently presented as the network.
+    Where the median signal is older than the inspection
+    cycle, the report is history, and decisions taken
+    from it should be priced as such.
+    """
+    oldest = require_finite_range(oldest_signal_days, "oldest_signal_days", 0.0, 100_000.0)
+    median = require_finite_range(median_signal_days, "median_signal_days", 0.0, 100_000.0)
+    uninspected = require_finite_range(
+        bridges_without_recent_inspection_share,
+        "bridges_without_recent_inspection_share",
+        0.0,
+        1.0,
+    )
+    unpriced = require_finite_range(defects_unpriced_share, "defects_unpriced_share", 0.0, 1.0)
+    if uninspected >= 0.25:
+        verdict = "quarter_of_network_uninspected_recently"
+    elif median > 730.0:
+        verdict = "report_evidence_older_than_cycle"
+    elif unpriced >= 0.3:
+        verdict = "backlog_money_mostly_unpriced"
+    elif oldest > 1_825.0:
+        verdict = "oldest_signals_over_five_years"
+    else:
+        verdict = "report_evidence_fresh"
+    return state_result(
+        verdict,
+        oldest_signal_years=round(oldest / 365.0, 2),
+        median_signal_years=round(median / 365.0, 2),
+        uninspected_share=uninspected,
+        unpriced_share=unpriced,
     )

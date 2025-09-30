@@ -16,6 +16,7 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Crack width limits by exposure, millimetres.
@@ -70,9 +71,4 @@ def crack_assessment(
         (width > limit, "crack_width_exceeded"),
         (width > 0.8 * limit, "crack_width_marginal"),
     )
-    return {
-        "exposure": exposure,
-        "crack_width_mm": width,
-        "limit_mm": limit,
-        "state": state,
-    }
+    return state_result(state, exposure=exposure, crack_width_mm=width, limit_mm=limit)

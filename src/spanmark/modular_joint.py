@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Gland strain beyond this at full opening tears the
@@ -79,13 +80,13 @@ def modular_joint_assessment(
         (strain > GLAND_STRAIN_LIMIT, "gland_strain_high"),
         (beam_load > capacity, "centre_beam_overloaded"),
     )
-    return {
-        "movement_per_gap_mm": per_gap,
-        "maximum_gap_opening_mm": round(opening, 4),
-        "gland_strain": strain,
-        "centre_beam_moment_knm": round(beam_load, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        movement_per_gap_mm=per_gap,
+        maximum_gap_opening_mm=round(opening, 4),
+        gland_strain=strain,
+        centre_beam_moment_knm=round(beam_load, 4),
+    )
 
 
 def plough_assessment(
@@ -119,8 +120,8 @@ def plough_assessment(
         (trip_force > capacity, "trip_force_exceeds_capacity"),
         (kinetic > capacity * deflection / 1_000.0, "impact_energy_excessive"),
     )
-    return {
-        "trip_force_kn": round(trip_force, 4),
-        "blade_kinetic_energy_kj": round(kinetic, 4),
-        "state": state,
-    }
+    return state_result(
+        state,
+        trip_force_kn=round(trip_force, 4),
+        blade_kinetic_energy_kj=round(kinetic, 4),
+    )

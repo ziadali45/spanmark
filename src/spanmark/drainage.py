@@ -19,8 +19,11 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
     require_count,
+    require_deck_width_m,
     require_finite_range,
     require_positive,
+    require_share,
+    state_result,
     utilisation_state,
 )
 
@@ -46,7 +49,7 @@ register_drainage = registers.component_register(
 record_blockage = registers.reading_recorder(
     _SPEC,
     "drainage_id",
-    (("blockage_pct", registers.finite_field(0.0, 100.0)),),
+    (("blockage_pct", registers.percent_field()),),
     lambda did, values: f"drainage {did} blockage {values['blockage_pct']}%",
 )
 
@@ -75,18 +78,18 @@ def _assess(asset: dict[str, Any], blockage_pct: float | None) -> dict[str, Any]
         (effective < design * 1.25, "marginal"),
         ok_state="adequate",
     )
-    return {
-        "drainage_id": asset["id"],
-        "bridge_id": asset["bridge_id"],
-        "code": asset["code"],
-        "kind": asset["kind"],
-        "state": state,
-        "design_flow_l_s": design,
-        "capacity_l_s": asset["capacity_l_s"],
-        "blockage_pct": blockage_pct,
-        "effective_capacity_l_s": effective,
-        "headroom_l_s": round(effective - design, 3),
-    }
+    return state_result(
+        state,
+        drainage_id=asset["id"],
+        bridge_id=asset["bridge_id"],
+        code=asset["code"],
+        kind=asset["kind"],
+        design_flow_l_s=design,
+        capacity_l_s=asset["capacity_l_s"],
+        blockage_pct=blockage_pct,
+        effective_capacity_l_s=effective,
+        headroom_l_s=round(effective - design, 3),
+    )
 
 
 def drainage_assessment(store: Store, drainage_id: int) -> dict[str, Any]:
@@ -115,11 +118,12 @@ def drainage_attention(store: Store) -> dict[str, Any]:
         assessed.append(_assess(row, float(latest) if latest is not None else None))
     attention = [row for row in assessed if row["state"] in ("blocked", "undersized")]
     attention.sort(key=lambda row: (float(row["headroom_l_s"]), int(row["drainage_id"])))
-    return {
-        "assets_checked": len(assessed),
-        "needing_attention": len(attention),
-        "items": attention,
-    }
+    return state_result(
+        "drainage_attention_needed" if attention else "drainage_passes_design_storm",
+        assets_checked=len(assessed),
+        needing_attention=len(attention),
+        items=attention,
+    )
 
 
 # Grate inlet discharge coefficient and the ponding depth a
@@ -186,7 +190,7 @@ def runoff_flow_l_s(
     """
     rainfall = require_finite_range(rainfall_mm_per_hour, "rainfall_mm_per_hour", 0.0, 500.0)
     area = require_positive(catchment_area_m2, "catchment_area_m2", max_value=1_000_000.0)
-    coefficient = require_finite_range(runoff_coefficient, "runoff_coefficient", 0.0, 1.0)
+    coefficient = require_share(runoff_coefficient, "runoff_coefficient")
     return round(coefficient * rainfall * area / 3600.0, 2)
 
 
@@ -205,7 +209,7 @@ def scupper_spacing_assessment(
     clears scuppers by location, not by arithmetic.
     """
     length = require_positive(deck_length_m, "deck_length_m", max_value=5_000.0)
-    width = require_positive(deck_width_m, "deck_width_m", max_value=100.0)
+    width = require_deck_width_m(deck_width_m)
     capacity_each = require_positive(
         scupper_capacity_l_s, "scupper_capacity_l_s", max_value=1_000.0
     )
@@ -215,9 +219,9 @@ def scupper_spacing_assessment(
     )
     total_capacity = capacity_each * scuppers
     state = utilisation_state(runoff / total_capacity, over_state="scuppers_undersized")
-    return {
-        "runoff_l_s": runoff,
-        "total_capacity_l_s": round(total_capacity, 2),
-        "spacing_m": round(length / scuppers, 2),
-        "state": state,
-    }
+    return state_result(
+        state,
+        runoff_l_s=runoff,
+        total_capacity_l_s=round(total_capacity, 2),
+        spacing_m=round(length / scuppers, 2),
+    )

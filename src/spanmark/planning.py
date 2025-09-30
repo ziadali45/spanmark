@@ -13,10 +13,24 @@ from spanmark.store import Store
 from spanmark.validation import (
     life_due_on,
     parse_date,
+    require_cents,
     require_count,
+    require_finite_range,
     require_horizon_years,
     require_window,
+    state_result,
 )
+
+
+def _burn_fields(utilisation_pct: float, elapsed_pct: float) -> dict[str, Any]:
+    """Burn ratio against the elapsed share of the fiscal year."""
+    burn_ratio = round(utilisation_pct / elapsed_pct, 3) if elapsed_pct else None
+    return state_result(
+        "budget_burning_over_pace" if burn_ratio and burn_ratio > 1.0 else "budget_on_pace",
+        elapsed_pct=elapsed_pct,
+        burn_ratio=burn_ratio,
+        over_pace=bool(burn_ratio and burn_ratio > 1.0),
+    )
 
 
 def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str, Any]]:
@@ -32,12 +46,50 @@ def budget_burn(store: Store, *, fiscal_year: int, as_of: str) -> list[dict[str,
     elapsed_pct = round(100.0 * day.timetuple().tm_yday / days_in_year, 2)
     rows = budgets.budget_utilisation(store, fiscal_year=fiscal_year)
     for row in rows:
-        row["elapsed_pct"] = elapsed_pct
-        row["burn_ratio"] = (
-            round(float(row["utilisation_pct"]) / elapsed_pct, 3) if elapsed_pct else None
-        )
-        row["over_pace"] = bool(row["burn_ratio"] and float(row["burn_ratio"]) > 1.0)
+        row.update(_burn_fields(float(row["utilisation_pct"]), elapsed_pct))
     return rows
+
+
+def spend_projection(
+    *,
+    allocated_cents: int,
+    spent_cents: int,
+    committed_cents: int,
+    elapsed_pct: float,
+) -> dict[str, Any]:
+    """Year-end spend if the current burn pace simply continues.
+
+    Burn ratio compares spend with the calendar; projection
+    turns that pace into money. Committed-but-unspent orders
+    are already spoken for, so the monthly allowance left
+    is what remains after them, spread over the months the
+    elapsed share says are still to run.
+    """
+    allocated = require_cents(allocated_cents, "allocated_cents", allow_zero=False)
+    spent = require_cents(spent_cents, "spent_cents")
+    committed = require_cents(committed_cents, "committed_cents")
+    elapsed = require_finite_range(elapsed_pct, "elapsed_pct", 0.0, 100.0)
+    utilisation_pct = 100.0 * spent / allocated
+    projected = round(spent * 100.0 / elapsed) if elapsed else spent
+    uncommitted = allocated - spent - committed
+    months_remaining = 12.0 * (1.0 - elapsed / 100.0)
+    monthly = round(uncommitted / months_remaining) if months_remaining else 0
+    if projected > allocated * 1.05:
+        verdict = "overspend_projected_at_current_pace"
+    elif uncommitted < 0:
+        verdict = "commitments_already_exceed_allocation"
+    elif projected < allocated * 0.8:
+        verdict = "underspend_projected_at_current_pace"
+    else:
+        verdict = "spending_on_pace_for_allocation"
+    return state_result(
+        verdict,
+        utilisation_pct=round(utilisation_pct, 2),
+        projected_year_end_cents=projected,
+        uncommitted_cents=uncommitted,
+        months_remaining=round(months_remaining, 2),
+        monthly_allowance_cents=monthly,
+    )
 
 
 def closure_calendar(store: Store, *, starts_on: str, ends_on: str) -> list[dict[str, Any]]:
@@ -101,15 +153,17 @@ def due_digest(store: Store, *, as_of: str, horizon_days: int = 90) -> dict[str,
         """,
         (day.isoformat(), horizon),
     )
-    return {
-        "as_of": day.isoformat(),
-        "horizon_days": horizon_days,
-        "overdue_inspections": overdue,
-        "upcoming_inspections": upcoming,
-        "expiring_ratings": expiring,
-        "expiring_insurance": insurance,
-        "attention_count": len(overdue) + len(expiring) + len(insurance),
-    }
+    attention = len(overdue) + len(expiring) + len(insurance)
+    return state_result(
+        "items_need_attention" if attention else "nothing_due_needs_attention",
+        as_of=day.isoformat(),
+        horizon_days=horizon_days,
+        overdue_inspections=overdue,
+        upcoming_inspections=upcoming,
+        expiring_ratings=expiring,
+        expiring_insurance=insurance,
+        attention_count=attention,
+    )
 
 
 def costed_by_year(
@@ -142,14 +196,15 @@ def programme_summary(
     systems) but the horizon, money, and item list mean the same
     thing in every programme, so they are assembled once here.
     """
-    return {
-        "as_of": as_of,
-        "horizon_years": horizon_years,
-        due_key: len(due),
-        "total_cents": total_cents,
-        "by_year_cents": by_year_cents,
-        "items": due,
-    }
+    return state_result(
+        "renewals_due_in_horizon" if due else "nothing_due_in_horizon",
+        as_of=as_of,
+        horizon_years=horizon_years,
+        **{due_key: len(due)},
+        total_cents=total_cents,
+        by_year_cents=by_year_cents,
+        items=due,
+    )
 
 
 def due_programme(
@@ -259,4 +314,104 @@ def renewal_programme_for(
         cost_cents=lambda row: int(row[cost_field]),
         id_key=id_key,
         summary_key=summary_key,
+    )
+
+
+def programme_smoothness(
+    *,
+    peak_year_cents: int,
+    total_programme_cents: int,
+    programme_years: int,
+    annual_budget_cents: int,
+) -> dict[str, Any]:
+    """Whether renewal demand arrives evenly or in a spike.
+
+    Components installed together fall due together, so a
+    bridge stock built in one decade presents its renewal
+    bill in one decade too. The peak year against the mean
+    year states the spike, and the peak against the annual
+    budget states whether smoothing is a preference or a
+    necessity: work pulled forward into quiet years costs
+    a little remaining life, while work pushed out of a
+    spike year costs condition. Where the peak exceeds the
+    budget, some of that year's renewals are already late
+    by arithmetic, whatever the programme document says,
+    and the amount that must move is the figure planning
+    should argue about.
+    """
+    peak = require_cents(peak_year_cents, "peak_year_cents")
+    total = require_cents(total_programme_cents, "total_programme_cents")
+    years = require_count(programme_years, "programme_years", max_count=100)
+    budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
+    mean_year = total / years if years else 0.0
+    spike_ratio = peak / mean_year if mean_year else 0.0
+    excess_over_budget = max(0, peak - budget)
+    if peak > budget:
+        verdict = "peak_year_exceeds_annual_budget"
+    elif spike_ratio >= 2.0:
+        verdict = "renewal_spike_needs_smoothing"
+    elif spike_ratio >= 1.5:
+        verdict = "renewal_demand_uneven"
+    else:
+        verdict = "renewal_demand_smooth"
+    return state_result(
+        verdict,
+        mean_year_cents=round(mean_year),
+        peak_year_cents=peak,
+        spike_ratio=round(spike_ratio, 3),
+        peak_share_of_programme=round(peak / total, 4) if total else 0.0,
+        excess_over_budget_cents=excess_over_budget,
+    )
+
+
+def calendar_collision(
+    *,
+    closures_planned: int,
+    overlapping_pairs: int,
+    same_route_overlaps: int,
+    detour_route_closures: int,
+    window_days: int,
+) -> dict[str, Any]:
+    """Whether planned closures collide on the network.
+
+    Each closure is planned against its own bridge, and
+    each is reasonable alone. The network failure is
+    combinatorial: two crossings closed the same week,
+    or a bridge closed while its signed detour crosses
+    another closed bridge, turns two maintenance windows
+    into a severed route. Overlap pairs count the raw
+    collisions, same-route overlaps weight the ones
+    traffic cannot route around by staying on its road,
+    and detour closures are the unforgivable class,
+    because the detour was the promise made to drivers
+    when the first closure was approved. Density over
+    the window separates a busy season, which staffing
+    can absorb, from a pile-up, which only rescheduling
+    can fix.
+    """
+    planned = require_count(closures_planned, "closures_planned", max_count=100_000, min_count=0)
+    overlaps = require_count(overlapping_pairs, "overlapping_pairs", max_count=100_000, min_count=0)
+    same_route = require_count(
+        same_route_overlaps, "same_route_overlaps", max_count=100_000, min_count=0
+    )
+    detour = require_count(
+        detour_route_closures, "detour_route_closures", max_count=100_000, min_count=0
+    )
+    window = require_count(window_days, "window_days", max_count=3_650)
+    density = planned / window if window else 0.0
+    if detour > 0:
+        verdict = "detour_route_itself_closed_reschedule"
+    elif same_route > 0:
+        verdict = "same_route_closures_overlap"
+    elif overlaps >= 5:
+        verdict = "closure_calendar_piled_up"
+    elif overlaps > 0:
+        verdict = "closures_overlap_manageable"
+    else:
+        verdict = "closure_calendar_clear"
+    return state_result(
+        verdict,
+        closures_planned=planned,
+        overlapping_pairs=overlaps,
+        closures_per_week=round(density * 7.0, 2),
     )
