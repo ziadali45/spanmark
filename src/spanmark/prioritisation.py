@@ -38,14 +38,16 @@ def defect_score(
     age_points = min(AGE_POINTS_CAP, age_days // DAYS_PER_AGE_POINT)
     criticality_points = 20 if element_kind in CRITICAL_KINDS else 0
     status_points = STATUS_POINTS.get(bridge_status, 0)
-    return {
-        "score": severity_points + age_points + criticality_points + status_points,
-        "severity_points": severity_points,
-        "age_points": age_points,
-        "age_days": age_days,
-        "criticality_points": criticality_points,
-        "status_points": status_points,
-    }
+    score = severity_points + age_points + criticality_points + status_points
+    return state_result(
+        "defect_urgent" if score >= 100 else "defect_ranked",
+        score=score,
+        severity_points=severity_points,
+        age_points=age_points,
+        age_days=age_days,
+        criticality_points=criticality_points,
+        status_points=status_points,
+    )
 
 
 def ranked_defects(store: Store, *, as_of: str, limit: int = 50) -> list[dict[str, Any]]:
@@ -320,4 +322,58 @@ def score_composition(
             name: round(points / total_score, 4) if total_score else 0.0
             for name, points in parts.items()
         },
+    )
+
+
+def cutoff_sensitivity(
+    *,
+    defects_above_cutoff: int,
+    defects_within_ten_points: int,
+    budget_cents: int,
+    cost_above_cutoff_cents: int,
+    cost_within_band_cents: int,
+) -> dict[str, Any]:
+    """How much the funded set depends on where the line sits.
+
+    A cutoff converts a ranking into a programme, and
+    the defects just below it are usually
+    indistinguishable from the ones just above. Where
+    the band within ten points holds as many defects
+    as the funded set, the cutoff is doing real
+    rationing and small scoring changes — an inspector
+    a grade harsher, a month of ageing — move work in
+    and out of the year. Where the band is nearly
+    empty, the ranking has a natural break and the
+    cutoff is merely naming it. The cost of the band
+    against the budget states what buying the argument
+    away would take: sometimes the honest answer to a
+    cutoff dispute is that including the whole band
+    costs less than the meeting about it.
+    """
+    above = require_count(
+        defects_above_cutoff, "defects_above_cutoff", max_count=1_000_000, min_count=0
+    )
+    band = require_count(
+        defects_within_ten_points, "defects_within_ten_points", max_count=1_000_000, min_count=0
+    )
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    above_cost = require_cents(cost_above_cutoff_cents, "cost_above_cutoff_cents")
+    band_cost = require_cents(cost_within_band_cents, "cost_within_band_cents")
+    band_ratio = band / above if above else 0.0
+    if above == 0:
+        verdict = "nothing_above_cutoff"
+    elif band_cost <= budget - above_cost and band > 0:
+        verdict = "whole_band_affordable_include_it"
+    elif band_ratio >= 1.0:
+        verdict = "cutoff_rations_among_equals"
+    elif band_ratio >= 0.5:
+        verdict = "cutoff_band_material"
+    else:
+        verdict = "ranking_has_natural_break"
+    return state_result(
+        verdict,
+        defects_above_cutoff=above,
+        defects_in_band=band,
+        band_to_funded_ratio=round(band_ratio, 4),
+        band_cost_share_of_budget=round(band_cost / budget, 4),
     )

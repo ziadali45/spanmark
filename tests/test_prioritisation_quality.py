@@ -253,3 +253,15 @@ def test_issue_ageing_oldest_issue() -> None:
     assert result["net_change_last_period"] == -2
     assert result["oldest_issue_years"] == 4.0
     assert result["state"] == "quality_issue_over_three_years_old"
+
+
+def test_cutoff_sensitivity_band_affordable() -> None:
+    result = prioritisation.cutoff_sensitivity(
+        defects_above_cutoff=20,
+        defects_within_ten_points=15,
+        budget_cents=100_000_000,
+        cost_above_cutoff_cents=80_000_000,
+        cost_within_band_cents=15_000_000,
+    )
+    assert result["band_to_funded_ratio"] == 0.75
+    assert result["state"] == "whole_band_affordable_include_it"
