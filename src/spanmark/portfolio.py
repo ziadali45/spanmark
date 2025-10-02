@@ -244,3 +244,54 @@ def age_profile(
         share_under_twenty_years=young_share,
         mean_life_spent_share=round(life_spent_share, 4),
     )
+
+
+def owner_concentration(
+    *,
+    largest_owner_share: float,
+    owners_total: int,
+    bridges_without_owner_share: float,
+    largest_owner_mean_health: float,
+    network_mean_health: float,
+) -> dict[str, Any]:
+    """Whether ownership concentration is a risk or a relief.
+
+    A network mostly owned by one authority can plan
+    coherently and fund from one budget; the same
+    concentration means one budget crisis defers the
+    whole stock at once. The health gap decides which
+    story is true: a dominant owner whose bridges are
+    healthier than the network is carrying the average,
+    while one whose bridges lag is the average's problem
+    with a single address. Bridges with no owner recorded
+    outrank both, because an unowned bridge is not
+    concentrated or dispersed — it is nobody's renewal
+    problem until it is everybody's emergency.
+    """
+    largest = require_finite_range(largest_owner_share, "largest_owner_share", 0.0, 1.0)
+    owners = require_finite_range(float(owners_total), "owners_total", 0.0, 1_000_000.0)
+    unowned = require_finite_range(
+        bridges_without_owner_share, "bridges_without_owner_share", 0.0, 1.0
+    )
+    owner_health = require_finite_range(
+        largest_owner_mean_health, "largest_owner_mean_health", 0.0, 100.0
+    )
+    network_health = require_finite_range(network_mean_health, "network_mean_health", 0.0, 100.0)
+    health_gap = owner_health - network_health
+    if unowned >= 0.05:
+        verdict = "bridges_without_recorded_owner"
+    elif largest >= 0.6 and health_gap < -5.0:
+        verdict = "dominant_owner_lags_network"
+    elif largest >= 0.6:
+        verdict = "dominant_owner_carries_network"
+    elif owners >= 50:
+        verdict = "ownership_fragmented_coordination_cost"
+    else:
+        verdict = "ownership_spread_manageable"
+    return state_result(
+        verdict,
+        largest_owner_share=largest,
+        owners_total=int(owners),
+        health_gap_points=round(health_gap, 2),
+        unowned_share=unowned,
+    )
