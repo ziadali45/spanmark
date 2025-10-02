@@ -15,6 +15,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_slab_thickness_mm,
+    state_result,
 )
 
 # Panel spacing beyond this multiple of slab thickness invites
@@ -82,11 +83,11 @@ def sawcut_assessment(
         verdict = "spacing_too_wide_for_thickness"
     else:
         verdict = "cut_plan_sound"
-    return {
-        "max_spacing_m": widest,
-        "required_depth_mm": needed,
-        "sealant_litres": sealant_litres(
+    return state_result(
+        verdict,
+        max_spacing_m=widest,
+        required_depth_mm=needed,
+        sealant_litres=sealant_litres(
             joint_length_m=joint_length_m, reservoir_width_mm=10.0, depth_mm=depth / 2.0
         ),
-        "state": verdict,
-    }
+    )
