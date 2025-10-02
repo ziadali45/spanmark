@@ -193,3 +193,15 @@ def test_calendar_collision_detour_closed() -> None:
     )
     assert result["closures_per_week"] == 3.5
     assert result["state"] == "detour_route_itself_closed_reschedule"
+
+
+def test_owner_concentration_dominant_owner_lags() -> None:
+    result = portfolio.owner_concentration(
+        largest_owner_share=0.7,
+        owners_total=8,
+        bridges_without_owner_share=0.01,
+        largest_owner_mean_health=60.0,
+        network_mean_health=72.0,
+    )
+    assert result["health_gap_points"] == -12.0
+    assert result["state"] == "dominant_owner_lags_network"
