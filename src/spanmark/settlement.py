@@ -180,7 +180,7 @@ def angular_distortion(
     )
     span = require_positive(span_to_adjacent_m, "span_to_adjacent_m", max_value=2_000.0)
     if differential == 0:
-        return {"differential_mm": 0.0, "one_in_n": None, "state": "level"}
+        return state_result("level", differential_mm=0.0, one_in_n=None)
     one_in_n = span * 1000.0 / abs(differential)
     state = first_failure_state(
         (one_in_n < DISTORTION_STRUCTURAL, "structural_distress"),
