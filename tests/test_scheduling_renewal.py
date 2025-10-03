@@ -210,3 +210,17 @@ def test_partial_renewal_break_even() -> None:
     assert result["patch_annual_cents"] == 360_000
     assert result["full_annual_cents"] == 300_000
     assert result["state"] == "full_renewal_cheaper_per_year"
+
+
+def test_schedule_slack_weather_overruns() -> None:
+    result = scheduling.schedule_slack(
+        project_days=28.0,
+        window_days=30.0,
+        critical_share=0.4,
+        weather_lost_days_expected=4.0,
+        float_days_total=60.0,
+        tasks=20,
+    )
+    assert result["margin_days"] == 2.0
+    assert result["float_per_task_days"] == 3.0
+    assert result["state"] == "weather_alone_overruns_window"

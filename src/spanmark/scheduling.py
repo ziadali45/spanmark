@@ -306,3 +306,56 @@ def critical_path(
         critical_share=round(len(critical) / len(rows), 4),
         schedule=rows,
     )
+
+
+def schedule_slack(
+    *,
+    project_days: float,
+    window_days: float,
+    critical_share: float,
+    weather_lost_days_expected: float,
+    float_days_total: float,
+    tasks: int,
+) -> dict[str, Any]:
+    """Whether a programme fits its window with weather included.
+
+    A critical path that exactly fills the closure
+    window is a plan to overrun, because the window
+    contains weather, breakdowns, and the delivery that
+    arrives a day late, none of which appear as tasks.
+    Slack therefore compares the window margin against
+    expected weather loss first — the one delay class
+    that can be estimated from records — and then asks
+    how much of the programme is critical, because a
+    schedule where most tasks have no float converts
+    every local delay into a project delay, while one
+    with float distributed through it absorbs trouble
+    where it happens. Total float per task states that
+    absorption in days a planner can argue with.
+    """
+    project = require_finite_range(project_days, "project_days", 0.0, 10_000.0)
+    window = require_finite_range(window_days, "window_days", 0.0, 10_000.0)
+    critical = require_finite_range(critical_share, "critical_share", 0.0, 1.0)
+    weather = require_finite_range(
+        weather_lost_days_expected, "weather_lost_days_expected", 0.0, 1_000.0
+    )
+    float_total = require_finite_range(float_days_total, "float_days_total", 0.0, 100_000.0)
+    count = require_finite_range(float(tasks), "tasks", 1.0, 1_000_000.0)
+    margin = window - project
+    if margin < 0:
+        verdict = "programme_exceeds_window"
+    elif margin < weather:
+        verdict = "weather_alone_overruns_window"
+    elif critical >= 0.7:
+        verdict = "most_tasks_critical_no_absorption"
+    elif margin >= weather * 2.0:
+        verdict = "schedule_slack_healthy"
+    else:
+        verdict = "schedule_slack_thin"
+    return state_result(
+        verdict,
+        margin_days=round(margin, 2),
+        weather_lost_days_expected=weather,
+        float_per_task_days=round(float_total / count, 2),
+        critical_share=critical,
+    )
