@@ -370,3 +370,15 @@ def test_trend_coverage_minority_fitted() -> None:
     )
     assert result["fitted_share"] == 0.4
     assert result["state"] == "minority_of_fleet_fitted"
+
+
+def test_trend_agreement_splitting_cohorts() -> None:
+    result = trends.trend_agreement(
+        components_fitted=100,
+        components_worsening=40,
+        components_improving=35,
+        median_slope_per_year=-0.1,
+        slope_spread_per_year=2.0,
+    )
+    assert result["worsening_share"] == 0.4
+    assert result["state"] == "fleet_splitting_into_cohorts"

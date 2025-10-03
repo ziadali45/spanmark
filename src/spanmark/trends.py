@@ -606,3 +606,55 @@ def trend_coverage(
         median_series_years=years,
         registers_covered_share=registers,
     )
+
+
+def trend_agreement(
+    *,
+    components_fitted: int,
+    components_worsening: int,
+    components_improving: int,
+    median_slope_per_year: float,
+    slope_spread_per_year: float,
+) -> dict[str, Any]:
+    """Whether fitted trends tell one fleet story or many.
+
+    A median slope near zero can mean a stable fleet
+    or half the fleet collapsing while the other half
+    recovers, and the two demand opposite programmes.
+    The worsening and improving shares separate them,
+    and the spread of slopes says whether the median
+    represents anyone: a wide spread around a benign
+    median is a fleet splitting into cohorts, usually
+    by age or exposure, and the cohort split is the
+    finding. Agreement in the worsening direction is
+    the one case where a fleet-wide treatment programme
+    is honestly justified by trends alone.
+    """
+    fitted = require_finite_range(float(components_fitted), "components_fitted", 1.0, 1_000_000.0)
+    worsening = require_finite_range(
+        float(components_worsening), "components_worsening", 0.0, 1_000_000.0
+    )
+    improving = require_finite_range(
+        float(components_improving), "components_improving", 0.0, 1_000_000.0
+    )
+    median = require_finite_range(median_slope_per_year, "median_slope_per_year", -1_000.0, 1_000.0)
+    spread = require_finite_range(slope_spread_per_year, "slope_spread_per_year", 0.0, 1_000.0)
+    worsening_share = worsening / fitted
+    improving_share = improving / fitted
+    if worsening_share >= 0.7:
+        verdict = "fleet_worsening_together"
+    elif worsening_share >= 0.3 and improving_share >= 0.3:
+        verdict = "fleet_splitting_into_cohorts"
+    elif spread >= abs(median) * 4.0 and spread > 0:
+        verdict = "median_represents_nobody"
+    elif improving_share >= 0.6:
+        verdict = "fleet_improving_together"
+    else:
+        verdict = "fleet_mostly_stable"
+    return state_result(
+        verdict,
+        worsening_share=round(worsening_share, 4),
+        improving_share=round(improving_share, 4),
+        median_slope_per_year=median,
+        slope_spread_per_year=spread,
+    )
