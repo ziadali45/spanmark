@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_deck_area_m2,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Density of settled snow and of wind-packed drift, kg/m3.
@@ -79,11 +80,11 @@ def winter_assessment(
     load = snow_load_kn_per_m2(depth_m=snow_depth_m)
     spread = salt_spread_g_per_m2(ice_thickness_mm=ice_thickness_mm, temperature_c=temperature_c)
     salt_needed_kg = spread * area / 1000.0
-    return {
-        "snow_load_kn_per_m2": load,
-        "total_snow_load_kn": round(load * area, 2),
-        "salt_spread_g_per_m2": spread,
-        "salt_needed_kg": round(salt_needed_kg, 2),
-        "salt_stock_kg": stock,
-        "state": "salt_shortage" if salt_needed_kg > stock else "stocked",
-    }
+    return state_result(
+        "salt_shortage" if salt_needed_kg > stock else "stocked",
+        snow_load_kn_per_m2=load,
+        total_snow_load_kn=round(load * area, 2),
+        salt_spread_g_per_m2=spread,
+        salt_needed_kg=round(salt_needed_kg, 2),
+        salt_stock_kg=stock,
+    )

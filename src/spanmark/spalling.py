@@ -12,7 +12,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_deck_area_m2, require_finite_range, require_positive
+from spanmark.validation import (
+    require_deck_area_m2,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Mortar density for polymer-modified patch material, kg/m3.
 PATCH_DENSITY_KG_M3 = 2100.0
@@ -90,10 +95,10 @@ def spalling_assessment(
         verdict = "patch_before_cover_is_gone"
     else:
         verdict = "routine_patch"
-    return {
-        "deck_share": deck_share,
-        "cover_consumed_share": consumed,
-        "repair_volume_m3": volume,
-        "patch_mass_kg": patch_mass_kg(volume_m3=volume),
-        "state": verdict,
-    }
+    return state_result(
+        verdict,
+        deck_share=deck_share,
+        cover_consumed_share=consumed,
+        repair_volume_m3=volume,
+        patch_mass_kg=patch_mass_kg(volume_m3=volume),
+    )
