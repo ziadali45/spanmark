@@ -14,6 +14,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_positive,
     state_result,
 )
 
@@ -477,4 +478,50 @@ def detection_sample_size(
         inspected_share=round(inspected / available, 4),
         achieved_confidence_share=round(achieved, 4),
         miss_probability_share=round(1.0 - achieved, 4),
+    )
+
+
+def latency_profile(
+    *,
+    median_days: float,
+    p90_days: float,
+    target_days: float,
+    share_over_target: float,
+    oldest_open_days: float,
+) -> dict[str, Any]:
+    """Judge a queue by its tail, not its median.
+
+    Median latency flatters every queue: half the work
+    is always faster than it, however bad the rest gets.
+    The ninetieth percentile and the oldest open item
+    are where neglect lives, because the items that wait
+    longest are usually the ones nobody wants — the
+    awkward defect, the disputed invoice, the bridge
+    with no owner. A queue whose median meets target
+    while its tail runs multiples past it is not meeting
+    target; it is meeting the easy half of target.
+    """
+    median = require_finite_range(median_days, "median_days", 0.0, 10_000.0)
+    p90 = require_finite_range(p90_days, "p90_days", 0.0, 10_000.0)
+    target = require_positive(target_days, "target_days", max_value=10_000.0)
+    over = require_finite_range(share_over_target, "share_over_target", 0.0, 1.0)
+    oldest = require_finite_range(oldest_open_days, "oldest_open_days", 0.0, 100_000.0)
+    tail_ratio = p90 / median if median > 0 else 0.0
+    if oldest >= target * 10.0:
+        verdict = "oldest_item_abandoned"
+    elif median <= target and p90 >= target * 3.0:
+        verdict = "median_flatters_a_long_tail"
+    elif over >= 0.5:
+        verdict = "majority_over_target"
+    elif p90 <= target:
+        verdict = "latency_within_target"
+    else:
+        verdict = "latency_tail_over_target"
+    return state_result(
+        verdict,
+        median_days=median,
+        p90_days=p90,
+        tail_to_median_ratio=round(tail_ratio, 4),
+        share_over_target=over,
+        oldest_open_days=oldest,
     )

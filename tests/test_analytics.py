@@ -262,3 +262,15 @@ def test_count_reliability_stale_against_growth() -> None:
     )
     assert result["traffic_drift_share"] == 0.3439
     assert result["state"] == "count_stale_against_growth_recount"
+
+
+def test_latency_profile_median_flatters_tail() -> None:
+    result = analytics.latency_profile(
+        median_days=20.0,
+        p90_days=200.0,
+        target_days=30.0,
+        share_over_target=0.3,
+        oldest_open_days=250.0,
+    )
+    assert result["tail_to_median_ratio"] == 10.0
+    assert result["state"] == "median_flatters_a_long_tail"
