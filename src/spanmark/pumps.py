@@ -14,7 +14,7 @@ from typing import Any
 from spanmark import registers
 from spanmark.pump_station import STARTS_LIMIT_PER_HOUR
 from spanmark.store import Store
-from spanmark.validation import first_failure_state
+from spanmark.validation import first_failure_state, state_result
 
 PUMP_TYPES = ("submersible", "centrifugal", "axial", "screw")
 _SPEC = registers.RegisterSpec("drainage_pumps", "pump_readings", "drainage pump")
@@ -138,16 +138,16 @@ def station_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
         verdict = "unproven"
     else:
         verdict = "not_ready"
-    return {
-        "bridge_id": bridge_id,
-        "as_of": as_of,
-        "verdict": verdict,
-        "state": verdict,
-        "pumps_checked": len(assessed),
-        "sound": [row["code"] for row in sound],
-        "failed": [row["code"] for row in failed],
-        "unproven": [row["code"] for row in unproven],
-    }
+    return state_result(
+        verdict,
+        bridge_id=bridge_id,
+        as_of=as_of,
+        verdict=verdict,
+        pumps_checked=len(assessed),
+        sound=[row["code"] for row in sound],
+        failed=[row["code"] for row in failed],
+        unproven=[row["code"] for row in unproven],
+    )
 
 
 def fleet_station_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
