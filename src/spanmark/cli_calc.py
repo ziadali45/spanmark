@@ -548,6 +548,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("owner-concentration", portfolio.owner_concentration),
     ("schedule-slack", scheduling.schedule_slack),
     ("trend-agreement", trends.trend_agreement),
+    ("latency-profile", analytics.latency_profile),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
