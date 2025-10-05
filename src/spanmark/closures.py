@@ -161,3 +161,59 @@ def closure_burden(
         vehicle_days_displaced=round(equivalent_days * vehicles),
         unrestricted_days=round(max(period - equivalent_days, 0.0), 2),
     )
+
+
+def diversion_capacity(
+    *,
+    diverted_vehicles_per_day: float,
+    diversion_capacity_vehicles_per_day: float,
+    diversion_extra_km: float,
+    diversion_extra_minutes: float,
+    emergency_route_uses_diversion: int,
+) -> dict[str, Any]:
+    """Whether the diversion can carry what the closure sends it.
+
+    A closure plan that diverts traffic onto a road
+    already near capacity exports the queue rather than
+    removing it, and the receiving road's residents
+    inherit a problem they were never consulted about.
+    Utilisation of the diversion decides first; extra
+    distance and time state the cost each diverted trip
+    pays, which multiplied by volume is the closure's
+    real price. An emergency route sharing the diversion
+    outranks the arithmetic, because a saturated
+    diversion delays ambulances, not just commuters.
+    """
+    diverted = require_finite_range(
+        diverted_vehicles_per_day, "diverted_vehicles_per_day", 0.0, 1_000_000.0
+    )
+    capacity = require_finite_range(
+        diversion_capacity_vehicles_per_day,
+        "diversion_capacity_vehicles_per_day",
+        1.0,
+        1_000_000.0,
+    )
+    extra_km = require_finite_range(diversion_extra_km, "diversion_extra_km", 0.0, 1_000.0)
+    extra_minutes = require_finite_range(
+        diversion_extra_minutes, "diversion_extra_minutes", 0.0, 10_000.0
+    )
+    emergency = require_finite_range(
+        float(emergency_route_uses_diversion), "emergency_route_uses_diversion", 0.0, 1.0
+    )
+    utilisation = diverted / capacity
+    if emergency >= 1.0 and utilisation >= 0.85:
+        verdict = "emergency_route_on_saturated_diversion"
+    elif utilisation >= 1.0:
+        verdict = "diversion_over_capacity"
+    elif utilisation >= 0.85:
+        verdict = "diversion_near_capacity_fragile"
+    elif extra_minutes >= 30.0:
+        verdict = "diversion_capacity_fine_cost_high"
+    else:
+        verdict = "diversion_absorbs_closure"
+    return state_result(
+        verdict,
+        diversion_utilisation=round(utilisation, 4),
+        extra_vehicle_km_per_day=round(diverted * extra_km, 2),
+        extra_vehicle_hours_per_day=round(diverted * extra_minutes / 60.0, 2),
+    )

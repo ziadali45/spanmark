@@ -127,3 +127,16 @@ def test_budget_burn_spending_ahead_of_work() -> None:
     assert result["committed_share"] == 0.8
     assert result["pipeline_cents"] == 20_000_000
     assert result["state"] == "spending_ahead_of_work_done"
+
+
+def test_diversion_capacity_over_capacity() -> None:
+    result = closures.diversion_capacity(
+        diverted_vehicles_per_day=12_000.0,
+        diversion_capacity_vehicles_per_day=10_000.0,
+        diversion_extra_km=8.0,
+        diversion_extra_minutes=15.0,
+        emergency_route_uses_diversion=0,
+    )
+    assert result["diversion_utilisation"] == 1.2
+    assert result["extra_vehicle_km_per_day"] == 96_000.0
+    assert result["state"] == "diversion_over_capacity"
