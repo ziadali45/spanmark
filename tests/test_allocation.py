@@ -92,3 +92,16 @@ def test_allocation_regret_greedy_leaves_value() -> None:
     assert result["regret_value"] == 200
     assert result["regret_share"] == 0.2
     assert result["state"] == "greedy_leaves_material_value"
+
+
+def test_candidate_pool_health_uncosted() -> None:
+    result = allocation.candidate_pool_health(
+        candidates=50,
+        candidates_costed=30,
+        candidates_with_defect_link=45,
+        stale_estimate_share=0.1,
+        budget_cents=100_000_000,
+        pool_cost_cents=200_000_000,
+    )
+    assert result["costed_share"] == 0.6
+    assert result["state"] == "pool_uncosted_optimisation_premature"
