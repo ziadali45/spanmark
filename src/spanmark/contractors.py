@@ -118,3 +118,53 @@ def workload_concentration(
         committed_cents=committed,
         insurance_months_remaining=insurance,
     )
+
+
+def contractor_capacity(
+    *,
+    crews_available: int,
+    crews_committed: int,
+    concurrent_sites: int,
+    supervisor_span_sites: float,
+    overdue_orders: int,
+    open_orders: int,
+) -> dict[str, Any]:
+    """Whether a contractor can take more work honestly.
+
+    Winning work beyond crew capacity converts directly
+    into overdue orders and thin supervision, and the
+    register sees it first as slippage spread across
+    every site rather than failure at one. Crew
+    commitment states the hard limit; sites per
+    supervisor states the soft one that actually governs
+    quality; the overdue share is the evidence of which
+    limit has already been crossed. A contractor with
+    crews free but every supervisor stretched is not
+    spare capacity — it is dilution waiting for a
+    signature.
+    """
+    available = require_finite_range(float(crews_available), "crews_available", 1.0, 100_000.0)
+    committed = require_finite_range(float(crews_committed), "crews_committed", 0.0, 100_000.0)
+    sites = require_finite_range(float(concurrent_sites), "concurrent_sites", 0.0, 100_000.0)
+    span = require_finite_range(supervisor_span_sites, "supervisor_span_sites", 0.0, 1_000.0)
+    overdue = require_finite_range(float(overdue_orders), "overdue_orders", 0.0, 1_000_000.0)
+    open_count = require_finite_range(float(open_orders), "open_orders", 0.0, 1_000_000.0)
+    crew_utilisation = committed / available
+    overdue_share = overdue / open_count if open_count else 0.0
+    if crew_utilisation > 1.0:
+        verdict = "crews_overcommitted_beyond_roster"
+    elif overdue_share >= 0.3:
+        verdict = "overdue_share_shows_capacity_crossed"
+    elif span >= 6.0:
+        verdict = "supervision_stretched_thin"
+    elif crew_utilisation >= 0.9:
+        verdict = "crews_full_no_room_for_urgent_work"
+    else:
+        verdict = "contractor_has_honest_capacity"
+    return state_result(
+        verdict,
+        crew_utilisation=round(crew_utilisation, 4),
+        overdue_share=round(overdue_share, 4),
+        concurrent_sites=int(sites),
+        supervisor_span_sites=span,
+    )
