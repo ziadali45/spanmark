@@ -135,3 +135,51 @@ def virement_assessment(
         transfer_cents=transfer,
         recipient_coverage_share=round(coverage, 4) if coverage is not None else None,
     )
+
+
+def budget_burn_profile(
+    *,
+    allocated_cents: int,
+    committed_cents: int,
+    spent_cents: int,
+    year_elapsed_share: float,
+    work_completed_share: float,
+) -> dict[str, Any]:
+    """Whether a budget is burning at the speed of the work.
+
+    Commitment ahead of the calendar is normal in a
+    programme that lets contracts early; spending ahead
+    of work completed is not, because it means paying
+    for progress that has not happened or discovering
+    that the work costs more than its estimate. The
+    three shares separate those stories: committed
+    against elapsed time states procurement pace, spent
+    against completed states cost honesty, and the gap
+    between committed and spent is the pipeline of work
+    already promised but not yet paid for — the number
+    that decides whether a late-year freeze bites.
+    """
+    allocated = require_cents(allocated_cents, "allocated_cents", allow_zero=False)
+    committed = require_cents(committed_cents, "committed_cents")
+    spent = require_cents(spent_cents, "spent_cents")
+    elapsed = require_finite_range(year_elapsed_share, "year_elapsed_share", 0.0, 1.0)
+    completed = require_finite_range(work_completed_share, "work_completed_share", 0.0, 1.0)
+    committed_share = committed / allocated
+    spent_share = spent / allocated
+    if spent > committed:
+        verdict = "spending_beyond_commitment"
+    elif spent_share > completed + 0.15:
+        verdict = "spending_ahead_of_work_done"
+    elif committed_share < elapsed - 0.3:
+        verdict = "commitment_lagging_the_year"
+    elif committed_share >= 0.95 and elapsed < 0.5:
+        verdict = "budget_committed_early_no_flexibility"
+    else:
+        verdict = "budget_burn_aligned"
+    return state_result(
+        verdict,
+        committed_share=round(committed_share, 4),
+        spent_share=round(spent_share, 4),
+        pipeline_cents=committed - spent,
+        year_elapsed_share=elapsed,
+    )
