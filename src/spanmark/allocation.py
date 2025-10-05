@@ -269,3 +269,54 @@ def allocation_regret(
         spend_difference_cents=optimal_spent - greedy_spent,
         candidates=int(count),
     )
+
+
+def candidate_pool_health(
+    *,
+    candidates: int,
+    candidates_costed: int,
+    candidates_with_defect_link: int,
+    stale_estimate_share: float,
+    budget_cents: int,
+    pool_cost_cents: int,
+) -> dict[str, Any]:
+    """Whether the candidate pool deserves an exact programme.
+
+    Optimising over a pool of uncosted, unlinked, or
+    stale-estimated work orders produces an exact
+    answer to the wrong question, and its precision
+    lends the pool a credibility it has not earned.
+    Costing coverage comes first, because an uncosted
+    candidate is invisible to the budget; defect linkage
+    next, because value without a defect behind it is
+    assertion; estimate age after that. Only a pool
+    that passes those checks, and exceeds the budget
+    enough for choice to matter, earns the exact
+    programme over a ranked list.
+    """
+    total = require_finite_range(float(candidates), "candidates", 1.0, 1_000_000.0)
+    costed = require_finite_range(float(candidates_costed), "candidates_costed", 0.0, 1_000_000.0)
+    linked = require_finite_range(
+        float(candidates_with_defect_link), "candidates_with_defect_link", 0.0, 1_000_000.0
+    )
+    stale = require_finite_range(stale_estimate_share, "stale_estimate_share", 0.0, 1.0)
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    pool = require_cents(pool_cost_cents, "pool_cost_cents")
+    costed_share = costed / total
+    linked_share = linked / total
+    if costed_share < 0.9:
+        verdict = "pool_uncosted_optimisation_premature"
+    elif linked_share < 0.7:
+        verdict = "pool_value_unlinked_to_defects"
+    elif stale >= 0.4:
+        verdict = "pool_estimates_stale_reprice_first"
+    elif pool <= budget:
+        verdict = "pool_fits_budget_no_choice_needed"
+    else:
+        verdict = "pool_ready_for_exact_programme"
+    return state_result(
+        verdict,
+        costed_share=round(costed_share, 4),
+        defect_linked_share=round(linked_share, 4),
+        pool_to_budget_ratio=round(pool / budget, 4),
+    )
