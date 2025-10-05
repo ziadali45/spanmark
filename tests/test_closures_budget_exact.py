@@ -114,3 +114,16 @@ def test_closure_burden_equivalent_days() -> None:
     assert result["burden_share_of_period"] == 0.1918
     assert result["vehicle_days_displaced"] == 700_000
     assert result["state"] == "closure_burden_material"
+
+
+def test_budget_burn_spending_ahead_of_work() -> None:
+    result = budgets.budget_burn_profile(
+        allocated_cents=100_000_000,
+        committed_cents=80_000_000,
+        spent_cents=60_000_000,
+        year_elapsed_share=0.5,
+        work_completed_share=0.3,
+    )
+    assert result["committed_share"] == 0.8
+    assert result["pipeline_cents"] == 20_000_000
+    assert result["state"] == "spending_ahead_of_work_done"

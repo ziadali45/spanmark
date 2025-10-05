@@ -550,6 +550,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("trend-agreement", trends.trend_agreement),
     ("latency-profile", analytics.latency_profile),
     ("candidate-pool-health", allocation.candidate_pool_health),
+    ("budget-burn-profile", budgets.budget_burn_profile),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
