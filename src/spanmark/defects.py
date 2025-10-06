@@ -161,3 +161,58 @@ def recurrence_risk(
         expected_returns_in_horizon=round(expected_returns, 3),
         expected_recurrence_cost_cents=round(expected_cost),
     )
+
+
+def defect_ageing_profile(
+    *,
+    open_defects: int,
+    defects_over_year_old: int,
+    defects_over_five_years_old: int,
+    severe_open_defects: int,
+    median_age_days: float,
+) -> dict[str, Any]:
+    """Whether the open-defect backlog is work or archaeology.
+
+    A backlog whose median age is measured in years is
+    not a queue awaiting crews; it is a record of
+    decisions not taken, and its oldest entries have
+    usually been overtaken by the deterioration they
+    described. Severe defects ageing alongside trivial
+    ones state the sharpest failure, because severity
+    exists precisely to jump the queue. The shares over
+    one and five years separate a busy season's backlog
+    from a structural one: the first clears when crews
+    arrive, the second clears only when someone admits
+    the work will never be done as scoped and re-scopes
+    or closes it honestly.
+    """
+    total = require_finite_range(float(open_defects), "open_defects", 1.0, 1_000_000.0)
+    over_year = require_finite_range(
+        float(defects_over_year_old), "defects_over_year_old", 0.0, 1_000_000.0
+    )
+    over_five = require_finite_range(
+        float(defects_over_five_years_old), "defects_over_five_years_old", 0.0, 1_000_000.0
+    )
+    severe = require_finite_range(
+        float(severe_open_defects), "severe_open_defects", 0.0, 1_000_000.0
+    )
+    median = require_finite_range(median_age_days, "median_age_days", 0.0, 100_000.0)
+    over_year_share = over_year / total
+    over_five_share = over_five / total
+    if severe > 0 and median >= 365.0:
+        verdict = "severe_defects_ageing_with_the_rest"
+    elif over_five_share >= 0.2:
+        verdict = "backlog_is_archaeology_rescope_or_close"
+    elif over_year_share >= 0.5:
+        verdict = "majority_of_backlog_over_a_year"
+    elif median <= 90.0:
+        verdict = "backlog_turning_over"
+    else:
+        verdict = "backlog_ageing_watch"
+    return state_result(
+        verdict,
+        over_year_share=round(over_year_share, 4),
+        over_five_years_share=round(over_five_share, 4),
+        severe_open_defects=int(severe),
+        median_age_days=median,
+    )
