@@ -209,3 +209,15 @@ def test_recurrence_risk_untouched_cause() -> None:
     assert result["expected_returns_in_horizon"] == 4.0
     assert result["expected_recurrence_cost_cents"] == 20_000_000
     assert result["state"] == "recurrence_cycle_will_continue"
+
+
+def test_defect_ageing_profile_archaeology() -> None:
+    result = defects.defect_ageing_profile(
+        open_defects=100,
+        defects_over_year_old=60,
+        defects_over_five_years_old=25,
+        severe_open_defects=0,
+        median_age_days=500.0,
+    )
+    assert result["over_five_years_share"] == 0.25
+    assert result["state"] == "backlog_is_archaeology_rescope_or_close"
