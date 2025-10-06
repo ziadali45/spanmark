@@ -336,3 +336,58 @@ def unit_rate_sensitivity(
         band_share_of_budget=round(band / budget, 4),
         default_rate_share=default_share,
     )
+
+
+def deferral_cost(
+    *,
+    repair_now_cents: int,
+    deterioration_rate_pct_per_year: float,
+    deferral_years: float,
+    discount_rate_pct: float,
+    interim_inspection_cents_per_year: int,
+) -> dict[str, Any]:
+    """Price a deferral honestly against repairing now.
+
+    Deferral is usually presented as saving the repair
+    cost for a few years, but the defect keeps growing
+    at its deterioration rate, interim inspections must
+    watch it, and the eventual repair is bigger than
+    the one postponed. Discounting credits the deferral
+    fairly for money kept longer; what remains after
+    that credit is the true price of waiting. Where the
+    deferred cost in present terms exceeds repairing
+    now, the deferral is borrowing from the structure
+    at a rate no treasury would accept, and the
+    register should say so in numbers.
+    """
+    now = require_cents(repair_now_cents, "repair_now_cents", allow_zero=False)
+    growth = require_finite_range(
+        deterioration_rate_pct_per_year, "deterioration_rate_pct_per_year", 0.0, 100.0
+    )
+    years = require_finite_range(deferral_years, "deferral_years", 0.0, 100.0)
+    discount = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0)
+    interim = require_cents(interim_inspection_cents_per_year, "interim_inspection_cents_per_year")
+    future_repair = now * (1.0 + growth / 100.0) ** years
+    present_future = future_repair / (1.0 + discount / 100.0) ** years
+    present_interim = sum(
+        interim / (1.0 + discount / 100.0) ** year for year in range(1, int(years) + 1)
+    )
+    deferred_present = present_future + present_interim
+    premium_share = deferred_present / now - 1.0
+    if years == 0:
+        verdict = "no_deferral_priced"
+    elif premium_share >= 0.25:
+        verdict = "deferral_costs_a_quarter_more"
+    elif premium_share > 0:
+        verdict = "deferral_costs_more_than_repair"
+    elif premium_share >= -0.05:
+        verdict = "deferral_roughly_neutral"
+    else:
+        verdict = "deferral_genuinely_cheaper"
+    return state_result(
+        verdict,
+        repair_now_cents=now,
+        future_repair_cents=round(future_repair),
+        deferred_present_cents=round(deferred_present),
+        deferral_premium_share=round(premium_share, 4),
+    )
