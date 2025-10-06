@@ -232,3 +232,18 @@ def test_unit_rate_sensitivity_band_wider_than_budget() -> None:
     assert result["uncertainty_band_cents"] == 500_000_000
     assert result["band_share_of_budget"] == 1.25
     assert result["state"] == "rate_uncertainty_wider_than_annual_budget"
+
+
+def test_deferral_cost_growth_outruns_discount() -> None:
+    # Ten percent growth against no discount for five years:
+    # 100M * 1.1^5 = 161.051M, a 61 percent premium.
+    result = economics.deferral_cost(
+        repair_now_cents=100_000_000,
+        deterioration_rate_pct_per_year=10.0,
+        deferral_years=5.0,
+        discount_rate_pct=0.0,
+        interim_inspection_cents_per_year=0,
+    )
+    assert result["future_repair_cents"] == 161_051_000
+    assert result["deferral_premium_share"] == 0.6105
+    assert result["state"] == "deferral_costs_a_quarter_more"
