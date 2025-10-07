@@ -233,3 +233,16 @@ def test_inspection_yield_repeat_findings() -> None:
     )
     assert result["severe_finding_share"] == 0.05
     assert result["state"] == "inspections_documenting_not_triggering"
+
+
+def test_rating_currency_never_rated() -> None:
+    result = ratings.rating_currency(
+        bridges_total=200,
+        bridges_with_current_rating=150,
+        bridges_rating_over_ten_years=30,
+        bridges_never_rated=20,
+        posted_bridges=10,
+    )
+    assert result["current_rating_share"] == 0.75
+    assert result["never_rated_share"] == 0.1
+    assert result["state"] == "tenth_of_network_never_rated"

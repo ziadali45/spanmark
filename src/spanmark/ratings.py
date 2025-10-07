@@ -154,3 +154,57 @@ def posting_consistency(
         unused_inventory_tonnes=round(inventory - posted, 2),
         detour_km_if_enforced=detour,
     )
+
+
+def rating_currency(
+    *,
+    bridges_total: int,
+    bridges_with_current_rating: int,
+    bridges_rating_over_ten_years: int,
+    bridges_never_rated: int,
+    posted_bridges: int,
+) -> dict[str, Any]:
+    """Whether load ratings describe the network as it stands.
+
+    A rating is a statement about a bridge on a day;
+    deterioration, overlays, and changed traffic all
+    erode it afterwards. A network where a material
+    share of ratings predate the last decade of
+    deterioration is navigating by old charts, and
+    bridges never rated are worse — their capacity is
+    assumed by every routing decision that crosses
+    them. Posted bridges with stale ratings cut both
+    ways: the posting may be needlessly restricting
+    freight or, worse, the bridge may have weakened
+    past even its posted limit since anyone checked.
+    """
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    current = require_finite_range(
+        float(bridges_with_current_rating), "bridges_with_current_rating", 0.0, 1_000_000.0
+    )
+    stale = require_finite_range(
+        float(bridges_rating_over_ten_years), "bridges_rating_over_ten_years", 0.0, 1_000_000.0
+    )
+    never = require_finite_range(
+        float(bridges_never_rated), "bridges_never_rated", 0.0, 1_000_000.0
+    )
+    posted = require_finite_range(float(posted_bridges), "posted_bridges", 0.0, 1_000_000.0)
+    current_share = current / total
+    never_share = never / total
+    if never_share >= 0.1:
+        verdict = "tenth_of_network_never_rated"
+    elif stale / total >= 0.3:
+        verdict = "ratings_predate_a_decade_of_decay"
+    elif posted > 0 and current_share < 0.8:
+        verdict = "posted_bridges_on_stale_ratings"
+    elif current_share >= 0.95:
+        verdict = "ratings_current_across_network"
+    else:
+        verdict = "rating_currency_partial"
+    return state_result(
+        verdict,
+        current_rating_share=round(current_share, 4),
+        never_rated_share=round(never_share, 4),
+        stale_rating_share=round(stale / total, 4),
+        posted_bridges=int(posted),
+    )
