@@ -234,3 +234,16 @@ def test_inspector_capacity_counts_report_days() -> None:
     assert result["shortfall_inspections"] == 15.0
     assert result["inspector_weeks_needed"] == 32.0
     assert result["state"] == "due_list_exceeds_inspector_capacity"
+
+
+def test_forecast_skill_systematically_optimistic() -> None:
+    result = forecast.forecast_skill(
+        forecasts_made=40,
+        forecasts_within_tolerance=18,
+        mean_error_points=4.5,
+        mean_absolute_error_points=5.0,
+        horizon_years=10.0,
+    )
+    assert result["within_tolerance_share"] == 0.45
+    assert result["bias_ratio"] == 0.9
+    assert result["state"] == "forecasts_systematically_optimistic"
