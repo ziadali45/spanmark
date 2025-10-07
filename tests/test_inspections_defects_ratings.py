@@ -221,3 +221,15 @@ def test_defect_ageing_profile_archaeology() -> None:
     )
     assert result["over_five_years_share"] == 0.25
     assert result["state"] == "backlog_is_archaeology_rescope_or_close"
+
+
+def test_inspection_yield_repeat_findings() -> None:
+    result = inspections.inspection_yield(
+        inspections_completed=200,
+        inspections_with_new_severe_defect=10,
+        inspections_with_no_findings=80,
+        repeat_defect_share=0.45,
+        median_days_to_report=30.0,
+    )
+    assert result["severe_finding_share"] == 0.05
+    assert result["state"] == "inspections_documenting_not_triggering"
