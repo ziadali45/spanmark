@@ -363,13 +363,13 @@ def _trend_result(
     span_days = (points[-1][0] - points[0][0]).days if len(points) > 1 else 0
     if len(points) < MIN_READINGS or span_days < MIN_SPAN_DAYS:
         result.update(
-            {
-                "state": "insufficient_data",
-                "slope_per_year": None,
-                "rmse": None,
-                "r_squared": None,
-                "crossing_on": None,
-            }
+            state_result(
+                "insufficient_data",
+                slope_per_year=None,
+                rmse=None,
+                r_squared=None,
+                crossing_on=None,
+            )
         )
         return result
     origin = points[0][0]

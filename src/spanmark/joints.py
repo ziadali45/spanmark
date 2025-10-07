@@ -95,7 +95,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     result = registers.assessed_identity(row, "joint_id", "joint_type")
     result["movement_capacity_mm"] = capacity
     if row["measured_on"] is None:
-        result.update({"state": "no_reading", "reference_gap_mm": None})
+        result.update(state_result("no_reading", reference_gap_mm=None))
         return result
     reference = reference_gap_mm(
         float(row["gap_mm"]), float(row["temperature_c"]), float(row["length_m"])
