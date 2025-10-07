@@ -345,3 +345,58 @@ def treatment_effect(
         severe_share_without=round(untreated[3] / total_quantity, 4),
         severe_share_with=round(treated[3] / total_quantity, 4),
     )
+
+
+def forecast_skill(
+    *,
+    forecasts_made: int,
+    forecasts_within_tolerance: int,
+    mean_error_points: float,
+    mean_absolute_error_points: float,
+    horizon_years: float,
+) -> dict[str, Any]:
+    """Whether past forecasts earned trust at this horizon.
+
+    A forecast model that has never been scored against
+    outcomes is an opinion with arithmetic attached.
+    Scoring separates bias from noise: mean error near
+    zero with large absolute error is an honest model
+    in a variable world, while mean error near the
+    absolute error is a model that is wrong the same
+    way every time — usually optimistic, because
+    deterioration models are calibrated on bridges that
+    received treatment the forecast assumed away. The
+    within-tolerance share states the practical
+    question a planner asks: how often was the number
+    close enough to budget against.
+    """
+    made = require_finite_range(float(forecasts_made), "forecasts_made", 1.0, 1_000_000.0)
+    within = require_finite_range(
+        float(forecasts_within_tolerance), "forecasts_within_tolerance", 0.0, 1_000_000.0
+    )
+    bias = require_finite_range(mean_error_points, "mean_error_points", -100.0, 100.0)
+    absolute = require_finite_range(
+        mean_absolute_error_points, "mean_absolute_error_points", 0.0, 100.0
+    )
+    horizon = require_finite_range(horizon_years, "horizon_years", 0.0, 100.0)
+    within_share = within / made
+    bias_ratio = abs(bias) / absolute if absolute else 0.0
+    if made < 10:
+        verdict = "too_few_forecasts_scored_to_judge"
+    elif bias_ratio >= 0.8 and bias > 0:
+        verdict = "forecasts_systematically_optimistic"
+    elif bias_ratio >= 0.8:
+        verdict = "forecasts_systematically_pessimistic"
+    elif within_share >= 0.8:
+        verdict = "forecast_skill_budgetable"
+    elif within_share < 0.5:
+        verdict = "forecasts_rarely_within_tolerance"
+    else:
+        verdict = "forecast_skill_partial"
+    return state_result(
+        verdict,
+        within_tolerance_share=round(within_share, 4),
+        bias_ratio=round(bias_ratio, 4),
+        mean_error_points=bias,
+        horizon_years=horizon,
+    )

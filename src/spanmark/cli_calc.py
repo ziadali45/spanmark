@@ -555,6 +555,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("contractor-capacity", contractors.contractor_capacity),
     ("defect-ageing-profile", defects.defect_ageing_profile),
     ("deferral-cost", economics.deferral_cost),
+    ("forecast-skill", forecast.forecast_skill),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
