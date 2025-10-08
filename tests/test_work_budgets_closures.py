@@ -255,3 +255,15 @@ def test_transition_table_health_unknown_target() -> None:
     assert result["unknown_targets"] == ["archived"]
     assert result["terminal_states"] == ["done"]
     assert result["state"] == "transition_targets_not_states"
+
+
+def test_estimate_accuracy_systematically_low() -> None:
+    result = work_orders.estimate_accuracy(
+        orders_completed=60,
+        mean_estimate_error_share=0.18,
+        mean_absolute_error_share=0.2,
+        share_within_ten_percent=0.4,
+        largest_overrun_share=0.6,
+    )
+    assert result["bias_ratio"] == 0.9
+    assert result["state"] == "estimates_systematically_low_apply_factor"

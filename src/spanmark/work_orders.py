@@ -263,3 +263,53 @@ def estimate_maturity(
         contingency_gap_share=round(contingency_gap, 4),
         approval_ceiling_cents=round(estimate * (1.0 + contingency)),
     )
+
+
+def estimate_accuracy(
+    *,
+    orders_completed: int,
+    mean_estimate_error_share: float,
+    mean_absolute_error_share: float,
+    share_within_ten_percent: float,
+    largest_overrun_share: float,
+) -> dict[str, Any]:
+    """Whether estimates predict outturn or merely open bidding.
+
+    Estimate accuracy separates bias from scatter the
+    same way forecast skill does, because the remedies
+    differ: biased estimates need a correction factor
+    applied at approval, scattered estimates need wider
+    contingency and better scoping. The largest overrun
+    states the tail that contingency must survive, and
+    a programme whose typical order lands within ten
+    percent while one order doubles is not accurate —
+    it is usually accurate, which budgets experience as
+    the same thing until the double lands.
+    """
+    completed = require_finite_range(float(orders_completed), "orders_completed", 1.0, 1_000_000.0)
+    bias = require_finite_range(mean_estimate_error_share, "mean_estimate_error_share", -10.0, 10.0)
+    absolute = require_finite_range(
+        mean_absolute_error_share, "mean_absolute_error_share", 0.0, 10.0
+    )
+    within = require_finite_range(share_within_ten_percent, "share_within_ten_percent", 0.0, 1.0)
+    largest = require_finite_range(largest_overrun_share, "largest_overrun_share", -10.0, 100.0)
+    bias_ratio = abs(bias) / absolute if absolute else 0.0
+    if completed < 20:
+        verdict = "too_few_completed_orders_to_judge"
+    elif bias_ratio >= 0.8 and bias > 0:
+        verdict = "estimates_systematically_low_apply_factor"
+    elif largest >= 1.0 and within >= 0.8:
+        verdict = "usually_accurate_with_a_doubling_tail"
+    elif within >= 0.8:
+        verdict = "estimates_predict_outturn"
+    elif within < 0.5:
+        verdict = "estimates_do_not_predict_outturn"
+    else:
+        verdict = "estimate_accuracy_partial"
+    return state_result(
+        verdict,
+        bias_ratio=round(bias_ratio, 4),
+        mean_estimate_error_share=bias,
+        share_within_ten_percent=within,
+        largest_overrun_share=largest,
+    )
