@@ -28,7 +28,7 @@ from spanmark.cli import (
 )
 from spanmark.errors import EnvironmentError_
 from spanmark.store import Store
-from spanmark.validation import parse_cents
+from spanmark.validation import parse_cents, state_result
 
 
 def add_report_commands(subparsers: Subparsers) -> None:
@@ -64,13 +64,13 @@ forward("data_export", transfer.export_json)
 def _data_import(store: Store, args: argparse.Namespace) -> Any:
     document = transfer.load_json_file(args.path)
     count = transfer.import_bridges(store, actor=args.actor, document=document)
-    return {"imported_bridges": count}
+    return state_result("bridges_imported", imported_bridges=count)
 
 
 @command("data_backup")
 def _data_backup(store: Store, args: argparse.Namespace) -> Any:
     target = transfer.backup_database(store, args.destination)
-    return {"backup": str(target)}
+    return state_result("backup_written", backup=str(target))
 
 
 @command("data_import_structure")
@@ -108,7 +108,7 @@ def _csv_import(store: Store, args: argparse.Namespace) -> Any:
     except OSError as exc:
         raise EnvironmentError_(f"cannot read {args.path}: {exc}") from exc
     count = csv_transfer.import_bridges_csv(store, actor=args.actor, text=text)
-    return {"imported_bridges": count}
+    return state_result("bridges_imported", imported_bridges=count)
 
 
 forward("performance_contractors", performance.contractor_performance)
