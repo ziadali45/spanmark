@@ -244,18 +244,15 @@ def verify_backup(path: str | Path) -> dict[str, Any]:
         raise EnvironmentError_(f"backup verification failed: {exc}") from exc
     finally:
         conn.close()
-    return {
-        "path": str(target),
-        "integrity": integrity[0] if integrity else "unknown",
-        "missing_tables": missing,
-        "counts": counts,
-        "ok": bool(integrity and integrity[0] == "ok" and not missing),
-        "state": (
-            "backup_verified"
-            if integrity and integrity[0] == "ok" and not missing
-            else "backup_unusable"
-        ),
-    }
+    verified = bool(integrity and integrity[0] == "ok" and not missing)
+    return state_result(
+        "backup_verified" if verified else "backup_unusable",
+        path=str(target),
+        integrity=integrity[0] if integrity else "unknown",
+        missing_tables=missing,
+        counts=counts,
+        ok=verified,
+    )
 
 
 def backup_posture(
