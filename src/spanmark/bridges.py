@@ -175,3 +175,57 @@ def record_completeness(
             key=lambda part: part[1],
         )[0],
     )
+
+
+def status_dwell(
+    *,
+    bridges_restricted: int,
+    bridges_closed: int,
+    median_restricted_days: float,
+    median_closed_days: float,
+    restrictions_without_review_date: int,
+) -> dict[str, Any]:
+    """How long bridges live under restriction or closure.
+
+    A restriction is meant to be a bridge's temporary
+    state while repair is arranged; when the median
+    restricted bridge has been restricted for years,
+    restriction has become the management strategy and
+    the repair programme is fictional. Closed bridges
+    dwell differently: a long-closed bridge with no
+    replacement decision is blight with a fence around
+    it. Restrictions without a review date outrank the
+    medians, because a restriction nobody is scheduled
+    to reconsider will outlive everyone who imposed it.
+    """
+    restricted = require_finite_range(
+        float(bridges_restricted), "bridges_restricted", 0.0, 1_000_000.0
+    )
+    closed = require_finite_range(float(bridges_closed), "bridges_closed", 0.0, 1_000_000.0)
+    restricted_days = require_finite_range(
+        median_restricted_days, "median_restricted_days", 0.0, 100_000.0
+    )
+    closed_days = require_finite_range(median_closed_days, "median_closed_days", 0.0, 100_000.0)
+    unreviewed = require_finite_range(
+        float(restrictions_without_review_date),
+        "restrictions_without_review_date",
+        0.0,
+        1_000_000.0,
+    )
+    if restricted > 0 and unreviewed / restricted >= 0.5:
+        verdict = "restrictions_without_review_dates"
+    elif restricted_days >= 1_095.0:
+        verdict = "restriction_has_become_the_strategy"
+    elif closed_days >= 1_825.0 and closed > 0:
+        verdict = "closed_bridges_awaiting_a_decision"
+    elif restricted_days <= 180.0:
+        verdict = "restrictions_turning_over"
+    else:
+        verdict = "status_dwell_watch"
+    return state_result(
+        verdict,
+        bridges_restricted=int(restricted),
+        bridges_closed=int(closed),
+        median_restricted_days=restricted_days,
+        median_closed_days=closed_days,
+    )

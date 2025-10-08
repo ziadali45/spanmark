@@ -178,3 +178,15 @@ def test_condition_state_balance_growing_tail() -> None:
     assert result["weighted_condition_index"] == 80.75
     assert result["severe_tail_growth"] == 0.07
     assert result["state"] == "severe_tail_growing_fast"
+
+
+def test_status_dwell_restriction_as_strategy() -> None:
+    result = bridges.status_dwell(
+        bridges_restricted=20,
+        bridges_closed=2,
+        median_restricted_days=1_500.0,
+        median_closed_days=400.0,
+        restrictions_without_review_date=2,
+    )
+    assert result["bridges_restricted"] == 20
+    assert result["state"] == "restriction_has_become_the_strategy"
