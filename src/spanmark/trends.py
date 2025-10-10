@@ -389,7 +389,7 @@ def _trend_result(
     )
     moving_toward = (slope > 0 and latest_fit < threshold) or (slope < 0 and latest_fit > threshold)
     if already_past:
-        result.update({"state": "threshold_reached", "crossing_on": result["latest_on"]})
+        result.update(state_result("threshold_reached", crossing_on=result["latest_on"]))
     elif moving_toward:
         days_to_cross = (threshold - intercept) / slope
         crossing = origin + timedelta(days=math.ceil(days_to_cross))
@@ -398,15 +398,15 @@ def _trend_result(
         # fit from reading as a precise date.
         window_days = math.ceil(rmse / abs(slope)) if slope else 0
         result.update(
-            {
-                "state": "approaching",
-                "crossing_on": crossing.isoformat(),
-                "crossing_earliest_on": (crossing - timedelta(days=window_days)).isoformat(),
-                "crossing_latest_on": (crossing + timedelta(days=window_days)).isoformat(),
-            }
+            state_result(
+                "approaching",
+                crossing_on=crossing.isoformat(),
+                crossing_earliest_on=(crossing - timedelta(days=window_days)).isoformat(),
+                crossing_latest_on=(crossing + timedelta(days=window_days)).isoformat(),
+            )
         )
     else:
-        result.update({"state": "stable_or_improving", "crossing_on": None})
+        result.update(state_result("stable_or_improving", crossing_on=None))
     return result
 
 

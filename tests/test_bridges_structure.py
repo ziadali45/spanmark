@@ -190,3 +190,17 @@ def test_status_dwell_restriction_as_strategy() -> None:
     )
     assert result["bridges_restricted"] == 20
     assert result["state"] == "restriction_has_become_the_strategy"
+
+
+def test_element_coverage_blind_spots() -> None:
+    result = structure.element_coverage(
+        bridges_total=100,
+        bridges_with_elements=60,
+        elements_total=900,
+        elements_never_inspected_share=0.1,
+        spans_without_elements=30,
+        spans_total=120,
+    )
+    assert result["bridge_coverage_share"] == 0.6
+    assert result["elements_per_bridge"] == 9.0
+    assert result["state"] == "third_of_bridges_have_no_elements"
