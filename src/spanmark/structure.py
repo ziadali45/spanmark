@@ -202,3 +202,60 @@ def condition_state_balance(
         severe_tail_growth=round(tail_growth, 4),
         good_body_share=good,
     )
+
+
+def element_coverage(
+    *,
+    bridges_total: int,
+    bridges_with_elements: int,
+    elements_total: int,
+    elements_never_inspected_share: float,
+    spans_without_elements: int,
+    spans_total: int,
+) -> dict[str, Any]:
+    """Whether the element register covers the structures.
+
+    Condition reporting divides by the elements on
+    record, so a bridge with no elements contributes
+    nothing and looks like nothing — neither healthy
+    nor failed, simply absent from every average.
+    Coverage therefore states the denominator's honesty
+    before any index built on it: bridges and spans
+    with no elements are blind spots, and elements
+    never inspected are inventory, not evidence. A
+    network index computed over half the stock is a
+    statement about the recorded half, and presenting
+    it as the network's condition is the quietest form
+    of misreporting available.
+    """
+    bridges = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    with_elements = require_finite_range(
+        float(bridges_with_elements), "bridges_with_elements", 0.0, 1_000_000.0
+    )
+    elements = require_finite_range(float(elements_total), "elements_total", 0.0, 10_000_000.0)
+    never = require_finite_range(
+        elements_never_inspected_share, "elements_never_inspected_share", 0.0, 1.0
+    )
+    bare_spans = require_finite_range(
+        float(spans_without_elements), "spans_without_elements", 0.0, 1_000_000.0
+    )
+    spans = require_finite_range(float(spans_total), "spans_total", 1.0, 1_000_000.0)
+    bridge_coverage = with_elements / bridges
+    bare_share = bare_spans / spans
+    if bridge_coverage < 0.7:
+        verdict = "third_of_bridges_have_no_elements"
+    elif never >= 0.3:
+        verdict = "elements_recorded_but_never_inspected"
+    elif bare_share >= 0.2:
+        verdict = "spans_without_elements_blind_spots"
+    elif bridge_coverage >= 0.95 and never < 0.1:
+        verdict = "element_coverage_sound"
+    else:
+        verdict = "element_coverage_partial"
+    return state_result(
+        verdict,
+        bridge_coverage_share=round(bridge_coverage, 4),
+        elements_per_bridge=round(elements / bridges, 2),
+        bare_span_share=round(bare_share, 4),
+        never_inspected_share=never,
+    )
