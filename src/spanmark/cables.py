@@ -90,13 +90,13 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
     }
     if latest is None:
         result.update(
-            {
-                "state": "no_reading",
-                "latest_tension_kn": None,
-                "deviation_pct": None,
-                "broken_wires": None,
-                "measured_on": None,
-            }
+            state_result(
+                "no_reading",
+                latest_tension_kn=None,
+                deviation_pct=None,
+                broken_wires=None,
+                measured_on=None,
+            )
         )
         return result
     measured = float(latest["tension_kn"])
