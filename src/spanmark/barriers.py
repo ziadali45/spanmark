@@ -192,16 +192,16 @@ def barrier_attention(store: Store) -> dict[str, Any]:
         )
         if unrepaired > 0 or under:
             items.append(
-                {
-                    "barrier_id": row["id"],
-                    "bridge_id": bridge_id,
-                    "code": row["code"],
-                    "state": "damaged" if unrepaired > 0 else "under_contained",
-                    "containment": row["containment"],
-                    "required_containment": required,
-                    "unrepaired_m": unrepaired,
-                    "open_impacts": int(row["open_impacts"]),
-                }
+                state_result(
+                    "damaged" if unrepaired > 0 else "under_contained",
+                    barrier_id=row["id"],
+                    bridge_id=bridge_id,
+                    code=row["code"],
+                    containment=row["containment"],
+                    required_containment=required,
+                    unrepaired_m=unrepaired,
+                    open_impacts=int(row["open_impacts"]),
+                )
             )
     return registers.attention_summary("barriers_checked", rows, items)
 
