@@ -214,7 +214,7 @@ def import_structure(store: Store, *, actor: str, document: dict[str, Any]) -> d
                     elements_created += 1
             except SpanError as exc:
                 raise type(exc)(f"spans[{span_index}]: {exc}") from None
-    return {"spans": spans_created, "elements": elements_created}
+    return state_result("structure_imported", spans=spans_created, elements=elements_created)
 
 
 def verify_backup(path: str | Path) -> dict[str, Any]:
