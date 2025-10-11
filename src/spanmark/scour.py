@@ -61,7 +61,7 @@ def pier_trend(store: Store, bridge_id: int, pier_ref: str) -> dict[str, Any]:
         (bridge_id, pier_ref),
     )
     if not rows:
-        return {"bridge_id": bridge_id, "pier_ref": pier_ref, "readings": 0}
+        return state_result("no_scour_readings", bridge_id=bridge_id, pier_ref=pier_ref, readings=0)
     latest = rows[-1]
     result: dict[str, Any] = {
         "bridge_id": bridge_id,
