@@ -239,3 +239,54 @@ def count_reliability(
         traffic_drift_share=round(drift_share, 4),
         count_age_years=age,
     )
+
+
+def heavy_vehicle_burden(
+    *,
+    trucks_per_day: float,
+    vehicles_per_day: float,
+    mean_truck_axles: float,
+    overloaded_share: float,
+    design_esals_per_day: float,
+    actual_esals_per_day: float,
+) -> dict[str, Any]:
+    """Whether heavy traffic is consuming the bridge as designed.
+
+    Damage grows with the fourth power of axle load,
+    so a small overloaded share does most of the harm
+    and truck counts alone understate it. Comparing
+    actual equivalent axles against the design figure
+    states the consumption rate directly: a bridge
+    carrying twice its design ESALs is spending its
+    fatigue life at double speed whatever its condition
+    score says today. The overloaded share then says
+    whether enforcement or strengthening is the honest
+    remedy — a design exceedance caused by illegal
+    loads is an enforcement failure wearing an
+    engineering costume.
+    """
+    trucks = require_finite_range(trucks_per_day, "trucks_per_day", 0.0, 1_000_000.0)
+    vehicles = require_finite_range(vehicles_per_day, "vehicles_per_day", 1.0, 10_000_000.0)
+    axles = require_finite_range(mean_truck_axles, "mean_truck_axles", 0.0, 20.0)
+    overloaded = require_finite_range(overloaded_share, "overloaded_share", 0.0, 1.0)
+    design = require_finite_range(design_esals_per_day, "design_esals_per_day", 1.0, 10_000_000.0)
+    actual = require_finite_range(actual_esals_per_day, "actual_esals_per_day", 0.0, 10_000_000.0)
+    consumption = actual / design
+    truck_share = trucks / vehicles
+    if consumption >= 2.0 and overloaded >= 0.1:
+        verdict = "overloading_consuming_fatigue_life_enforce"
+    elif consumption >= 2.0:
+        verdict = "design_traffic_doubled_strengthen_or_reassess"
+    elif consumption >= 1.25:
+        verdict = "heavy_traffic_above_design"
+    elif overloaded >= 0.2:
+        verdict = "overload_share_high_despite_design_headroom"
+    else:
+        verdict = "heavy_traffic_within_design"
+    return state_result(
+        verdict,
+        truck_share=round(truck_share, 4),
+        mean_truck_axles=axles,
+        design_consumption_ratio=round(consumption, 4),
+        overloaded_share=overloaded,
+    )

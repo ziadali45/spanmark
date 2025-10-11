@@ -274,3 +274,17 @@ def test_latency_profile_median_flatters_tail() -> None:
     )
     assert result["tail_to_median_ratio"] == 10.0
     assert result["state"] == "median_flatters_a_long_tail"
+
+
+def test_heavy_vehicle_burden_overloading() -> None:
+    result = traffic.heavy_vehicle_burden(
+        trucks_per_day=2_000.0,
+        vehicles_per_day=10_000.0,
+        mean_truck_axles=4.5,
+        overloaded_share=0.15,
+        design_esals_per_day=1_000.0,
+        actual_esals_per_day=2_500.0,
+    )
+    assert result["truck_share"] == 0.2
+    assert result["design_consumption_ratio"] == 2.5
+    assert result["state"] == "overloading_consuming_fatigue_life_enforce"

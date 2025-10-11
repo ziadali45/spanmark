@@ -124,14 +124,15 @@ def allocate_budget(
 
 def _selected_item(item: dict[str, Any]) -> dict[str, Any]:
     """The public shape of one selected candidate."""
-    return {
-        "work_order_id": item["id"],
-        "code": item["code"],
-        "bridge_id": item["bridge_id"],
-        "priority": item["priority"],
-        "estimated_cents": item["estimated_cents"],
-        "value": item["value"],
-    }
+    return state_result(
+        "selected_for_programme",
+        work_order_id=item["id"],
+        code=item["code"],
+        bridge_id=item["bridge_id"],
+        priority=item["priority"],
+        estimated_cents=item["estimated_cents"],
+        value=item["value"],
+    )
 
 
 def allocation_efficiency(
