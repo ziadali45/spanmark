@@ -62,3 +62,15 @@ def test_demo_fidelity_pristine_demo_teaches_nothing() -> None:
     )
     assert result["fidelity_score"] == 0.195
     assert result["state"] == "demo_cannot_produce_a_red_verdict"
+
+
+def test_audit_retention_too_short() -> None:
+    result = audit_report.audit_retention(
+        audit_rows=50_000,
+        oldest_audit_years=3.0,
+        retention_years_required=10.0,
+        mutations_last_year=20_000,
+        storage_mb=40.0,
+    )
+    assert result["implied_years_kept"] == 2.5
+    assert result["state"] == "audit_retention_shorter_than_required"

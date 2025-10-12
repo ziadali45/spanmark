@@ -101,3 +101,51 @@ def audit_coverage(
         distinct_actors=actors,
         largest_actor_share=largest,
     )
+
+
+def audit_retention(
+    *,
+    audit_rows: int,
+    oldest_audit_years: float,
+    retention_years_required: float,
+    mutations_last_year: int,
+    storage_mb: float,
+) -> dict[str, Any]:
+    """Whether the audit trail is kept long enough to matter.
+
+    Audit rows are the register's memory of who changed
+    what, and their value peaks years later when a
+    posting or a failure is questioned. Retention
+    shorter than the inspection cycle means the trail
+    cannot answer the first question an inquiry asks.
+    Growth rate states the other side honestly: rows
+    per year and megabytes say what keeping the memory
+    costs, which is usually trivial beside the cost of
+    not having it — a comparison worth making in
+    numbers before anyone proposes pruning for tidiness.
+    """
+    rows = require_finite_range(float(audit_rows), "audit_rows", 0.0, 100_000_000.0)
+    oldest = require_finite_range(oldest_audit_years, "oldest_audit_years", 0.0, 200.0)
+    required = require_finite_range(
+        retention_years_required, "retention_years_required", 0.0, 200.0
+    )
+    mutations = require_finite_range(
+        float(mutations_last_year), "mutations_last_year", 0.0, 100_000_000.0
+    )
+    storage = require_finite_range(storage_mb, "storage_mb", 0.0, 1_000_000.0)
+    years_kept = rows / mutations if mutations else oldest
+    if oldest < required:
+        verdict = "audit_retention_shorter_than_required"
+    elif mutations and years_kept < required:
+        verdict = "audit_growth_will_breach_retention"
+    elif storage >= 10_000.0:
+        verdict = "audit_storage_material_archive_cold_years"
+    else:
+        verdict = "audit_retention_sound"
+    return state_result(
+        verdict,
+        oldest_audit_years=oldest,
+        retention_years_required=required,
+        implied_years_kept=round(years_kept, 2),
+        storage_mb=storage,
+    )
