@@ -597,10 +597,8 @@ def life_fields(age_years: float, design_life_years: int) -> dict[str, Any]:
     installation day; the rounding and the subtraction are the
     same judgement in each, so they are made once here.
     """
-    return {
-        "age_years": round(age_years, 2),
-        "remaining_life_years": round(design_life_years - age_years, 2),
-    }
+    remaining = round(design_life_years - age_years, 2)
+    return {"age_years": round(age_years, 2), "remaining_life_years": remaining}
 
 
 def assessed_fields(
@@ -629,9 +627,7 @@ def identity_result(
     row: dict[str, Any], id_key: str, type_key: str, measured: dict[str, Any]
 ) -> dict[str, Any]:
     """Identity block plus the register's own measured fields."""
-    assessed = assessed_identity(row, id_key, type_key)
-    assessed.update(measured)
-    return assessed
+    return {**assessed_identity(row, id_key, type_key), **measured}
 
 
 def assessed_result(
@@ -649,8 +645,12 @@ def assessed_result(
     state those values earn; assembling identity and frame
     around them is one judgement, made here once.
     """
-    measured_fields = assessed_fields(row, age_years, design_life_years, state, measured)
-    return identity_result(row, id_key, type_key, measured_fields)
+    return identity_result(
+        row,
+        id_key,
+        type_key,
+        assessed_fields(row, age_years, design_life_years, state, measured),
+    )
 
 
 def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
