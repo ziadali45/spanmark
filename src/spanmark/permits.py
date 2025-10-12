@@ -171,3 +171,60 @@ def permit_burden(
         escorted_crossings=round(permits * escort, 2),
         fee_coverage_share=round(fee_coverage, 4) if fee_coverage is not None else None,
     )
+
+
+def permit_compliance(
+    *,
+    permits_issued: int,
+    permits_with_route_deviation: int,
+    permits_crossed_expired: int,
+    permits_without_escort_required: int,
+    median_processing_days: float,
+) -> dict[str, Any]:
+    """Whether permitted crossings obey the permit.
+
+    A permit controls a crossing by route, timing, and
+    escort; a deviation on any of them means the heavy
+    vehicle crossed bridges nobody assessed for it.
+    Expired crossings are the clearest breach, because
+    the assessment behind the permit had a stated end.
+    Processing time matters in the opposite direction:
+    a permit office that takes months teaches hauliers
+    to cross first and apply never, so slow compliance
+    machinery manufactures the non-compliance it exists
+    to prevent.
+    """
+    issued = require_finite_range(float(permits_issued), "permits_issued", 1.0, 1_000_000.0)
+    deviated = require_finite_range(
+        float(permits_with_route_deviation), "permits_with_route_deviation", 0.0, 1_000_000.0
+    )
+    expired = require_finite_range(
+        float(permits_crossed_expired), "permits_crossed_expired", 0.0, 1_000_000.0
+    )
+    unescorted = require_finite_range(
+        float(permits_without_escort_required),
+        "permits_without_escort_required",
+        0.0,
+        1_000_000.0,
+    )
+    processing = require_finite_range(
+        median_processing_days, "median_processing_days", 0.0, 10_000.0
+    )
+    deviation_share = deviated / issued
+    if expired > 0:
+        verdict = "crossings_made_on_expired_permits"
+    elif deviation_share >= 0.1:
+        verdict = "route_deviation_common_unassessed_crossings"
+    elif unescorted > 0:
+        verdict = "escorted_crossings_made_alone"
+    elif processing >= 60.0:
+        verdict = "permit_office_slow_teaches_evasion"
+    else:
+        verdict = "permit_compliance_sound"
+    return state_result(
+        verdict,
+        route_deviation_share=round(deviation_share, 4),
+        expired_crossings=int(expired),
+        unescorted_crossings=int(unescorted),
+        median_processing_days=processing,
+    )
