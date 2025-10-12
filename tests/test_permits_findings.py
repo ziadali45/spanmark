@@ -177,3 +177,15 @@ def test_inspector_agreement_bias_without_severe() -> None:
     assert result["exact_agreement_share"] == 0.6
     assert result["within_one_share"] == 0.95
     assert result["state"] == "inspector_bias_calibrate"
+
+
+def test_permit_compliance_expired_crossings() -> None:
+    result = permits.permit_compliance(
+        permits_issued=100,
+        permits_with_route_deviation=3,
+        permits_crossed_expired=2,
+        permits_without_escort_required=0,
+        median_processing_days=14.0,
+    )
+    assert result["route_deviation_share"] == 0.03
+    assert result["state"] == "crossings_made_on_expired_permits"

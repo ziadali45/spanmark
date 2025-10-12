@@ -616,11 +616,13 @@ def assessed_fields(
     same thing in each register; the measured values between
     them are the register's own judgement and arrive as a dict.
     """
-    fields: dict[str, Any] = {"location": row["location"]}
-    fields.update(measured)
-    fields.update(life_fields(age_years, design_life_years))
-    fields["reading_on"] = row["reading_on"]
-    return state_result(state, **fields)
+    return state_result(
+        state,
+        location=row["location"],
+        **measured,
+        **life_fields(age_years, design_life_years),
+        reading_on=row["reading_on"],
+    )
 
 
 def identity_result(
