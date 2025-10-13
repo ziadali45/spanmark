@@ -74,3 +74,15 @@ def test_audit_retention_too_short() -> None:
     )
     assert result["implied_years_kept"] == 2.5
     assert result["state"] == "audit_retention_shorter_than_required"
+
+
+def test_seed_safety_mixed_with_real_data() -> None:
+    result = demo.seed_safety(
+        existing_bridges=50,
+        existing_mutations=1_000,
+        demo_actor_share=0.5,
+        days_since_seed=10.0,
+        demo_rows_deleted_share=0.0,
+    )
+    assert result["existing_bridges"] == 50
+    assert result["state"] == "demo_mixed_with_real_data_restore_only"
