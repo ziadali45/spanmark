@@ -52,10 +52,8 @@ def _candidates(store: Store, bridge_id: int | None) -> list[dict[str, Any]]:
 
 def _candidate_fields(priority: str, severity: int, estimated_cents: int) -> dict[str, int]:
     """Priority value and rounded-up budget units for one candidate."""
-    return {
-        "value": PRIORITY_WEIGHT[priority] + severity * 25,
-        "units": max(1, -(-estimated_cents // UNIT_CENTS)),
-    }
+    value = PRIORITY_WEIGHT[priority] + severity * 25
+    return {"value": value, "units": max(1, -(-estimated_cents // UNIT_CENTS))}
 
 
 def _knapsack(candidates: list[dict[str, Any]], capacity: int) -> tuple[list[int], int]:

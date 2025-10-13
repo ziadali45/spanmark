@@ -198,3 +198,52 @@ def demo_fidelity(
         bridges_seeded=seeded,
         states_exercised_share=states,
     )
+
+
+def seed_safety(
+    *,
+    existing_bridges: int,
+    existing_mutations: int,
+    demo_actor_share: float,
+    days_since_seed: float,
+    demo_rows_deleted_share: float,
+) -> dict[str, Any]:
+    """Whether demo data can be told apart from the real register.
+
+    Seeded data that mixes with real records poisons
+    every average it touches, and the poison is worst
+    when the demo was realistic — the same fidelity
+    that teaches the system also disguises its rows.
+    The actor share states whether demo rows carry a
+    distinguishable author; deletion share states
+    whether cleanup actually happened; age states how
+    long the contamination has had to spread into
+    reports. A demo seeded into a register with real
+    mutations and no distinguishing actor cannot be
+    cleaned by deletion, only by restore, and the
+    verdict should say so before someone tries.
+    """
+    bridges = require_finite_range(float(existing_bridges), "existing_bridges", 0.0, 1_000_000.0)
+    mutations = require_finite_range(
+        float(existing_mutations), "existing_mutations", 0.0, 100_000_000.0
+    )
+    actor_share = require_finite_range(demo_actor_share, "demo_actor_share", 0.0, 1.0)
+    age = require_finite_range(days_since_seed, "days_since_seed", 0.0, 100_000.0)
+    deleted = require_finite_range(demo_rows_deleted_share, "demo_rows_deleted_share", 0.0, 1.0)
+    if mutations > 0 and actor_share < 0.9:
+        verdict = "demo_mixed_with_real_data_restore_only"
+    elif bridges > 0 and deleted < 1.0 and age >= 30.0:
+        verdict = "demo_rows_lingering_in_reports"
+    elif deleted >= 1.0:
+        verdict = "demo_fully_removed"
+    elif actor_share >= 0.99:
+        verdict = "demo_rows_distinguishable_and_removable"
+    else:
+        verdict = "seed_safety_watch"
+    return state_result(
+        verdict,
+        existing_bridges=int(bridges),
+        demo_actor_share=actor_share,
+        days_since_seed=age,
+        demo_rows_deleted_share=deleted,
+    )
