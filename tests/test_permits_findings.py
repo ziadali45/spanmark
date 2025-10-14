@@ -189,3 +189,15 @@ def test_permit_compliance_expired_crossings() -> None:
     )
     assert result["route_deviation_share"] == 0.03
     assert result["state"] == "crossings_made_on_expired_permits"
+
+
+def test_finding_closure_rate_accumulating() -> None:
+    result = findings.finding_closure_rate(
+        findings_raised=200,
+        findings_closed=80,
+        findings_amended=10,
+        median_days_open=120.0,
+        severe_findings_open=0,
+    )
+    assert result["closure_share"] == 0.4
+    assert result["state"] == "findings_accumulating_faster_than_closure"

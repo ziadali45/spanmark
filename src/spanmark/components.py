@@ -302,7 +302,7 @@ def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
         verdict=verdict,
         machinery_verdict=opening["verdict"],
         marks_checked=len(marks),
-        dark_marks=[{"code": row["code"], "state": row["state"]} for row in dark],
+        dark_marks=registers.code_state_rows(dark),
         unread_marks=unread,
     )
 
