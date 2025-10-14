@@ -693,6 +693,16 @@ def verdict_codes(rows: list[dict[str, Any]], verdict: str) -> list[str]:
     return [str(row["bridge_code"]) for row in rows if row["verdict"] == verdict]
 
 
+def code_state_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Code and state of each assessed row, for readiness lists.
+
+    Readiness views name the units behind a verdict by
+    code and state alone; building that pair once keeps
+    every register's warning list the same shape.
+    """
+    return [{"code": row["code"], "state": row["state"]} for row in rows]
+
+
 def fleet_verdict_summary(
     as_of: str,
     rows: list[dict[str, Any]],

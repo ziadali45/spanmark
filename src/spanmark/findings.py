@@ -160,3 +160,51 @@ def inspector_agreement(
         mean_signed_difference=bias,
         severe_disagreements=severe,
     )
+
+
+def finding_closure_rate(
+    *,
+    findings_raised: int,
+    findings_closed: int,
+    findings_amended: int,
+    median_days_open: float,
+    severe_findings_open: int,
+) -> dict[str, Any]:
+    """Whether findings close or accumulate as literature.
+
+    A finding that never closes teaches inspectors that
+    raising findings changes nothing, and the next
+    inspection gets quieter for reasons unrelated to
+    condition. Closure rate against raised states the
+    throughput; amendment share states how often the
+    original record needed correction, which is either
+    healthy review or sloppy first recording; severe
+    findings still open outrank both, because a severe
+    finding's age is exposure measured in days.
+    """
+    raised = require_finite_range(float(findings_raised), "findings_raised", 1.0, 1_000_000.0)
+    closed = require_finite_range(float(findings_closed), "findings_closed", 0.0, 1_000_000.0)
+    amended = require_finite_range(float(findings_amended), "findings_amended", 0.0, 1_000_000.0)
+    median = require_finite_range(median_days_open, "median_days_open", 0.0, 100_000.0)
+    severe = require_finite_range(
+        float(severe_findings_open), "severe_findings_open", 0.0, 1_000_000.0
+    )
+    closure_share = closed / raised
+    amendment_share = amended / raised
+    if severe > 0 and median >= 180.0:
+        verdict = "severe_findings_ageing_open"
+    elif closure_share < 0.5:
+        verdict = "findings_accumulating_faster_than_closure"
+    elif amendment_share >= 0.3:
+        verdict = "first_recording_needs_correction_often"
+    elif closure_share >= 0.9 and median <= 90.0:
+        verdict = "findings_close_promptly"
+    else:
+        verdict = "finding_closure_partial"
+    return state_result(
+        verdict,
+        closure_share=round(closure_share, 4),
+        amendment_share=round(amendment_share, 4),
+        median_days_open=median,
+        severe_findings_open=int(severe),
+    )

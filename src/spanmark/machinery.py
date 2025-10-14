@@ -140,7 +140,7 @@ unit_assessment, machinery_attention, renewal_programme = registers.dated_views(
 
 
 def _named(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [{"code": row["code"], "state": row["state"]} for row in rows]
+    return registers.code_state_rows(rows)
 
 
 def opening_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
