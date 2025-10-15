@@ -176,10 +176,13 @@ def costed_by_year(
     grouped by the year the money falls in.
     """
     by_year: dict[str, int] = {}
+    total = 0
     for item in items:
+        cents = int(item[cents_key])
+        total += cents
         year = str(item[due_key])[:4]
-        by_year[year] = by_year.get(year, 0) + int(item[cents_key])
-    return sum(int(item[cents_key]) for item in items), dict(sorted(by_year.items()))
+        by_year[year] = by_year.get(year, 0) + cents
+    return total, dict(sorted(by_year.items()))
 
 
 def programme_summary(
@@ -414,4 +417,52 @@ def calendar_collision(
         closures_planned=planned,
         overlapping_pairs=overlaps,
         closures_per_week=round(density * 7.0, 2),
+    )
+
+
+def programme_credibility(
+    *,
+    programme_years: int,
+    years_funded_share: float,
+    projects_with_design_share: float,
+    projects_slipped_last_year_share: float,
+    contingency_share: float,
+) -> dict[str, Any]:
+    """Whether a multi-year programme is a plan or a wish.
+
+    A programme whose later years are unfunded is a
+    first year with appendices, and contractors price
+    that uncertainty into every bid. Design maturity
+    states whether the projects in the programme are
+    buildable or merely named; last year's slippage
+    states the programme's demonstrated relationship
+    with its own dates. Contingency below the slippage
+    rate is the arithmetic signature of a programme
+    that will be re-announced rather than delivered.
+    """
+    years = require_finite_range(float(programme_years), "programme_years", 1.0, 100.0)
+    funded = require_finite_range(years_funded_share, "years_funded_share", 0.0, 1.0)
+    designed = require_finite_range(
+        projects_with_design_share, "projects_with_design_share", 0.0, 1.0
+    )
+    slipped = require_finite_range(
+        projects_slipped_last_year_share, "projects_slipped_last_year_share", 0.0, 1.0
+    )
+    contingency = require_finite_range(contingency_share, "contingency_share", 0.0, 1.0)
+    if funded < 0.5 and years >= 3:
+        verdict = "later_years_unfunded_wish_not_plan"
+    elif designed < 0.4:
+        verdict = "projects_named_not_designed"
+    elif slipped >= 0.4 and contingency < slipped / 2.0:
+        verdict = "contingency_below_demonstrated_slippage"
+    elif funded >= 0.9 and designed >= 0.8:
+        verdict = "programme_credible"
+    else:
+        verdict = "programme_partially_credible"
+    return state_result(
+        verdict,
+        programme_years=int(years),
+        years_funded_share=funded,
+        projects_with_design_share=designed,
+        slipped_share=slipped,
     )
