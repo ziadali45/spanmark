@@ -20,14 +20,20 @@ from spanmark.validation import require_finite_range, require_int_range, state_r
 BRIDGE_COLUMNS = bridges.BRIDGE_FIELDS
 
 
-def bridges_to_csv(store: Store) -> str:
-    rows = bridges.list_bridges(store)
+def _to_csv(rows: list[dict[str, Any]], columns: list[str]) -> str:
+    """Rows as CSV with stable column order, for diffing exports."""
     buffer = io.StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=list(BRIDGE_COLUMNS), lineterminator="\n")
+    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
     writer.writeheader()
     for row in rows:
-        writer.writerow({column: row[column] for column in BRIDGE_COLUMNS})
+        writer.writerow(
+            {column: ("" if row[column] is None else row[column]) for column in columns}
+        )
     return buffer.getvalue()
+
+
+def bridges_to_csv(store: Store) -> str:
+    return _to_csv(bridges.list_bridges(store), list(BRIDGE_COLUMNS))
 
 
 def defects_to_csv(store: Store) -> str:
@@ -53,12 +59,7 @@ def defects_to_csv(store: Store) -> str:
         "discovered_on",
         "estimated_cost_cents",
     ]
-    buffer = io.StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
-    writer.writeheader()
-    for row in rows:
-        writer.writerow(row)
-    return buffer.getvalue()
+    return _to_csv(rows, columns)
 
 
 def _parse_number(value: str, field: str, line: int) -> float:
@@ -127,14 +128,7 @@ def work_orders_to_csv(store: Store) -> str:
         "planned_start",
         "completed_on",
     ]
-    buffer = io.StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
-    writer.writeheader()
-    for row in rows:
-        writer.writerow(
-            {column: ("" if row[column] is None else row[column]) for column in columns}
-        )
-    return buffer.getvalue()
+    return _to_csv(rows, columns)
 
 
 def import_readiness(

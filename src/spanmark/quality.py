@@ -283,3 +283,53 @@ def issue_ageing(
         median_age_years=round(median_age / 365.0, 2),
         oldest_issue_years=round(oldest / 365.0, 2),
     )
+
+
+def duplicate_record_risk(
+    *,
+    bridges_total: int,
+    bridges_sharing_name_route: int,
+    bridges_within_100m: int,
+    codes_reused_after_retirement: int,
+    merged_records_last_year: int,
+) -> dict[str, Any]:
+    """Whether the register counts some bridges twice.
+
+    Duplicate records split a bridge's history between
+    two identities, so neither shows the full defect
+    record and both look healthier than the structure
+    is. Same name on the same route and near-identical
+    coordinates are the usual fingerprints; reused
+    codes after retirement corrupt history joins
+    instead. Merges last year state whether anyone is
+    cleaning up, because duplicates found but never
+    merged are a known error carried in every total.
+    """
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    sharing = require_finite_range(
+        float(bridges_sharing_name_route), "bridges_sharing_name_route", 0.0, 1_000_000.0
+    )
+    near = require_finite_range(float(bridges_within_100m), "bridges_within_100m", 0.0, 1_000_000.0)
+    reused = require_finite_range(
+        float(codes_reused_after_retirement), "codes_reused_after_retirement", 0.0, 1_000_000.0
+    )
+    merged = require_finite_range(
+        float(merged_records_last_year), "merged_records_last_year", 0.0, 1_000_000.0
+    )
+    suspect_share = max(sharing, near) / total
+    if reused > 0:
+        verdict = "codes_reused_history_joins_corrupt"
+    elif suspect_share >= 0.05:
+        verdict = "duplicate_bridges_likely_split_histories"
+    elif suspect_share > 0 and merged == 0:
+        verdict = "suspected_duplicates_never_merged"
+    elif merged > 0:
+        verdict = "duplicates_being_merged"
+    else:
+        verdict = "no_duplicate_signals"
+    return state_result(
+        verdict,
+        suspect_duplicate_share=round(suspect_share, 4),
+        codes_reused=int(reused),
+        merged_records_last_year=int(merged),
+    )
