@@ -247,3 +247,16 @@ def test_deferral_cost_growth_outruns_discount() -> None:
     assert result["future_repair_cents"] == 161_051_000
     assert result["deferral_premium_share"] == 0.6105
     assert result["state"] == "deferral_costs_a_quarter_more"
+
+
+def test_risk_register_age_high_risk_no_plans() -> None:
+    result = risk.risk_register_age(
+        bridges_scored=180,
+        bridges_total=200,
+        median_score_age_days=90.0,
+        scores_before_last_inspection_share=0.1,
+        high_risk_bridges=20,
+        high_risk_with_plan_share=0.3,
+    )
+    assert result["scored_coverage_share"] == 0.9
+    assert result["state"] == "high_risk_bridges_without_plans"

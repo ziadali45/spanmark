@@ -58,10 +58,8 @@ def _score(row: dict[str, Any], health_index: float, day: date) -> dict[str, Any
     rating_points = 20.0 if expires is None or parse_date(str(expires), "expires_on") < day else 0.0
     age = day.year - int(row["year_built"])
     age_points = min(15.0, max(0, age - 50) * 0.5)
-    score = round(
-        health_points + traffic_points + overdue_points + rating_points + age_points,
-        2,
-    )
+    parts = (health_points, traffic_points, overdue_points, rating_points, age_points)
+    score = round(sum(parts), 2)
     band = "high" if score >= 80 else "medium" if score >= 45 else "low"
     return state_result(
         f"risk_band_{band}",
@@ -109,9 +107,7 @@ def risk_ranking(store: Store, *, as_of: str, limit: int = 50) -> list[dict[str,
 
 def risk_bands(store: Store, *, as_of: str) -> dict[str, Any]:
     ranked = risk_rows(store, as_of=as_of, bridge_ids=None)
-    bands = {"high": 0, "medium": 0, "low": 0}
-    for row in ranked:
-        bands[str(row["band"])] += 1
+    bands = {band: sum(row["band"] == band for row in ranked) for band in ("high", "medium", "low")}
     return state_result(
         "high_band_bridges_present" if bands["high"] else "no_high_band_bridges",
         as_of=as_of,
@@ -331,4 +327,53 @@ def score_stability(
         paperwork_points=round(paperwork, 2),
         stable_share=round(stable_share, 4),
         score_after_paperwork=round(score - paperwork, 2),
+    )
+
+
+def risk_register_age(
+    *,
+    bridges_scored: int,
+    bridges_total: int,
+    median_score_age_days: float,
+    scores_before_last_inspection_share: float,
+    high_risk_bridges: int,
+    high_risk_with_plan_share: float,
+) -> dict[str, Any]:
+    """Whether risk scores are current enough to rank by.
+
+    A risk score computed before the last inspection
+    ranks bridges by what they were, and a programme
+    built on stale scores spends on yesterday's dangers
+    while today's queue unranked. Coverage states how
+    much of the network the ranking even sees; plan
+    coverage for high-risk bridges states whether the
+    ranking changed anything, because a risk register
+    whose top entries have no plan is a list of worries,
+    not a management tool.
+    """
+    scored = require_finite_range(float(bridges_scored), "bridges_scored", 0.0, 1_000_000.0)
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    median = require_finite_range(median_score_age_days, "median_score_age_days", 0.0, 100_000.0)
+    stale = require_finite_range(
+        scores_before_last_inspection_share, "scores_before_last_inspection_share", 0.0, 1.0
+    )
+    high = require_finite_range(float(high_risk_bridges), "high_risk_bridges", 0.0, 1_000_000.0)
+    planned = require_finite_range(high_risk_with_plan_share, "high_risk_with_plan_share", 0.0, 1.0)
+    coverage = scored / total
+    if high > 0 and planned < 0.5:
+        verdict = "high_risk_bridges_without_plans"
+    elif stale >= 0.4:
+        verdict = "scores_predate_last_inspection"
+    elif coverage < 0.8:
+        verdict = "fifth_of_network_unscored"
+    elif median > 365.0:
+        verdict = "median_score_over_a_year_old"
+    else:
+        verdict = "risk_register_current"
+    return state_result(
+        verdict,
+        scored_coverage_share=round(coverage, 4),
+        median_score_age_days=median,
+        stale_score_share=stale,
+        high_risk_with_plan_share=planned,
     )
