@@ -130,3 +130,15 @@ def test_commitment_profile_free_budget() -> None:
     assert result["committed_years_of_budget"] == 1.0
     assert result["backlog_coverage_share"] == 2.0
     assert result["state"] == "commitments_leave_real_choice"
+
+
+def test_funding_stability_flat_cash() -> None:
+    result = outlook.funding_stability(
+        annual_budget_cents=100_000_000,
+        budget_variation_share=0.05,
+        years_of_flat_budget=4,
+        inflation_pct_per_year=4.0,
+        backlog_growth_share_per_year=0.03,
+    )
+    assert result["real_change_share_per_year"] == -0.04
+    assert result["state"] == "flat_cash_falling_real_growing_backlog"

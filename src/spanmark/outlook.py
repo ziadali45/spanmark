@@ -49,10 +49,9 @@ def budget_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
     committed_cents = _row_int(committed, "committed_cents")
     backlog_cents = _row_int(backlog, "backlog_cents")
     remaining = allocated - committed_cents
+    covered = remaining >= backlog_cents
     return state_result(
-        "backlog_covered_by_remaining_budget"
-        if remaining >= backlog_cents
-        else "backlog_exceeds_remaining_budget",
+        "backlog_covered_by_remaining_budget" if covered else "backlog_exceeds_remaining_budget",
         fiscal_year=fiscal_year,
         allocated_cents=allocated,
         committed_cents=committed_cents,
@@ -60,7 +59,7 @@ def budget_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
         remaining_cents=remaining,
         backlog_cents=backlog_cents,
         open_defects=_row_int(backlog, "open_defects"),
-        backlog_covered=remaining >= backlog_cents,
+        backlog_covered=covered,
         budgets=budgets,
     )
 
@@ -284,4 +283,51 @@ def commitment_profile(
         year_after_committed_share=round(year_after / budget, 4),
         free_next_year_cents=free_next_year,
         backlog_coverage_share=round(backlog_coverage, 4) if backlog_coverage else None,
+    )
+
+
+def funding_stability(
+    *,
+    annual_budget_cents: int,
+    budget_variation_share: float,
+    years_of_flat_budget: int,
+    inflation_pct_per_year: float,
+    backlog_growth_share_per_year: float,
+) -> dict[str, Any]:
+    """Whether funding is stable in the terms that matter.
+
+    A flat cash budget under inflation is a falling
+    real budget, and a falling real budget against a
+    growing backlog is a network being managed into
+    decline by arithmetic nobody voted for. Variation
+    states the planning problem separately: a budget
+    that swings by a third year to year cannot let
+    multi-year contracts honestly, whatever its average.
+    Real-terms change per year combines the two so the
+    verdict names the direction, not just the noise.
+    """
+    budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
+    variation = require_finite_range(budget_variation_share, "budget_variation_share", 0.0, 10.0)
+    flat = require_finite_range(float(years_of_flat_budget), "years_of_flat_budget", 0.0, 100.0)
+    inflation = require_finite_range(inflation_pct_per_year, "inflation_pct_per_year", -10.0, 100.0)
+    backlog_growth = require_finite_range(
+        backlog_growth_share_per_year, "backlog_growth_share_per_year", -1.0, 10.0
+    )
+    real_change = -inflation / 100.0 if flat > 0 else 0.0
+    if variation >= 0.33:
+        verdict = "budget_swings_prevent_multi_year_contracts"
+    elif flat >= 3 and inflation >= 3.0 and backlog_growth > 0:
+        verdict = "flat_cash_falling_real_growing_backlog"
+    elif real_change <= -0.05:
+        verdict = "real_budget_falling_fast"
+    elif backlog_growth >= 0.1:
+        verdict = "backlog_outgrowing_funding"
+    else:
+        verdict = "funding_stable_in_real_terms"
+    return state_result(
+        verdict,
+        annual_budget_cents=budget,
+        real_change_share_per_year=round(real_change, 4),
+        budget_variation_share=variation,
+        backlog_growth_share_per_year=backlog_growth,
     )
