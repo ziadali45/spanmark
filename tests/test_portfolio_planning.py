@@ -205,3 +205,15 @@ def test_owner_concentration_dominant_owner_lags() -> None:
     )
     assert result["health_gap_points"] == -12.0
     assert result["state"] == "dominant_owner_lags_network"
+
+
+def test_programme_credibility_unfunded_years() -> None:
+    result = planning.programme_credibility(
+        programme_years=5,
+        years_funded_share=0.4,
+        projects_with_design_share=0.7,
+        projects_slipped_last_year_share=0.2,
+        contingency_share=0.1,
+    )
+    assert result["programme_years"] == 5
+    assert result["state"] == "later_years_unfunded_wish_not_plan"
