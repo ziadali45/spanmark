@@ -55,14 +55,9 @@ def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
     summary: dict[str, Any] = {}
     for part in (bridges, defects, overdue, work):
         if part is not None:
-            summary.update(
-                {key: (value if value is not None else 0) for key, value in part.items()}
-            )
-    summary["as_of"] = day
-    summary["state"] = (
-        "closed_bridges_present" if summary.get("closed_count") else "no_closed_bridges"
-    )
-    return summary
+            summary.update({key: value or 0 for key, value in part.items()})
+    verdict = "closed_bridges_present" if summary.get("closed_count") else "no_closed_bridges"
+    return state_result(verdict, as_of=day, **summary)
 
 
 def condition_by_element_kind(store: Store) -> list[dict[str, Any]]:
@@ -151,8 +146,9 @@ def _health_from_signals(row: dict[str, Any]) -> dict[str, Any]:
     condition = int(row["condition"]) if row["condition"] is not None else None
     condition_cost = (7 - condition) * 4 if condition is not None and condition < 7 else 0
     health = max(0.0, round(100.0 - deterioration - defect_cost - condition_cost, 2))
+    band = "health_poor" if health < 50.0 else "health_fair" if health < 75.0 else "health_sound"
     return state_result(
-        "health_poor" if health < 50.0 else "health_fair" if health < 75.0 else "health_sound",
+        band,
         bridge_id=int(row["bridge_id"]),
         bridge_code=row["bridge_code"],
         status=row["status"],
@@ -294,4 +290,58 @@ def report_freshness(
         median_signal_years=round(median / 365.0, 2),
         uninspected_share=uninspected,
         unpriced_share=unpriced,
+    )
+
+
+def summary_honesty(
+    *,
+    bridges_in_summary: int,
+    bridges_in_register: int,
+    excluded_retired_share: float,
+    excluded_no_data_share: float,
+    headline_index: float,
+    index_with_excluded_estimated: float,
+) -> dict[str, Any]:
+    """Whether a headline summary covers what it claims.
+
+    A network index computed over the bridges with data
+    quietly drops the bridges without, and those are
+    rarely the healthy ones — missing data correlates
+    with neglect. Excluding retired bridges is honest
+    when stated; excluding no-data bridges without
+    stating it converts absence of evidence into
+    evidence of health. The gap between the headline
+    index and the index with excluded bridges estimated
+    states the size of that conversion in points a
+    reader can judge.
+    """
+    included = require_finite_range(
+        float(bridges_in_summary), "bridges_in_summary", 0.0, 1_000_000.0
+    )
+    register = require_finite_range(
+        float(bridges_in_register), "bridges_in_register", 1.0, 1_000_000.0
+    )
+    retired = require_finite_range(excluded_retired_share, "excluded_retired_share", 0.0, 1.0)
+    no_data = require_finite_range(excluded_no_data_share, "excluded_no_data_share", 0.0, 1.0)
+    headline = require_finite_range(headline_index, "headline_index", 0.0, 100.0)
+    adjusted = require_finite_range(
+        index_with_excluded_estimated, "index_with_excluded_estimated", 0.0, 100.0
+    )
+    coverage = included / register
+    gap = headline - adjusted
+    if no_data >= 0.2:
+        verdict = "fifth_of_network_missing_from_headline"
+    elif gap >= 5.0:
+        verdict = "exclusions_flatter_headline_by_five_points"
+    elif coverage < 0.8:
+        verdict = "summary_covers_minority_of_register"
+    elif retired > 0 and no_data == 0:
+        verdict = "exclusions_stated_and_honest"
+    else:
+        verdict = "summary_coverage_sound"
+    return state_result(
+        verdict,
+        coverage_share=round(coverage, 4),
+        headline_gap_points=round(gap, 2),
+        excluded_no_data_share=no_data,
     )

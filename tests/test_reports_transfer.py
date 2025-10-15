@@ -142,3 +142,17 @@ def test_report_freshness_uninspected_quarter() -> None:
     )
     assert result["oldest_signal_years"] == 6.0
     assert result["state"] == "quarter_of_network_uninspected_recently"
+
+
+def test_summary_honesty_missing_fifth() -> None:
+    result = reports.summary_honesty(
+        bridges_in_summary=160,
+        bridges_in_register=200,
+        excluded_retired_share=0.05,
+        excluded_no_data_share=0.25,
+        headline_index=80.0,
+        index_with_excluded_estimated=72.0,
+    )
+    assert result["coverage_share"] == 0.8
+    assert result["headline_gap_points"] == 8.0
+    assert result["state"] == "fifth_of_network_missing_from_headline"
