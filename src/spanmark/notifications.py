@@ -15,11 +15,11 @@ from spanmark.validation import require_finite_range, require_int_range, state_r
 
 
 def _section(title: str, rows: list[dict[str, Any]], fields: tuple[str, ...]) -> list[str]:
-    lines = [f"{title} ({len(rows)})"]
+    heading = f"{title} ({len(rows)})"
     if not rows:
-        return [*lines, "  none"]
-    lines.extend("  " + "  ".join(f"{field}={row.get(field)}" for field in fields) for row in rows)
-    return lines
+        return [heading, "  none"]
+    body = ["  " + "  ".join(f"{field}={row.get(field)}" for field in fields) for row in rows]
+    return [heading, *body]
 
 
 def digest_text(store: Store, *, as_of: str, horizon_days: int = 90) -> str:
@@ -31,26 +31,26 @@ def digest_text(store: Store, *, as_of: str, horizon_days: int = 90) -> str:
         f"Data quality issues: {report['issue_count']}",
         "",
     ]
-    lines += _section(
-        "Overdue inspections",
-        digest["overdue_inspections"],
-        ("bridge_code", "kind", "due_on", "days_overdue"),
+    sections = (
+        (
+            "Overdue inspections",
+            "overdue_inspections",
+            ("bridge_code", "kind", "due_on", "days_overdue"),
+        ),
+        (
+            "Upcoming inspections",
+            "upcoming_inspections",
+            ("bridge_code", "kind", "due_on", "inspector"),
+        ),
+        ("Expiring load ratings", "expiring_ratings", ("bridge_code", "expires_on", "days_left")),
+        (
+            "Expiring contractor insurance",
+            "expiring_insurance",
+            ("code", "name", "insurance_expiry"),
+        ),
     )
-    lines += _section(
-        "Upcoming inspections",
-        digest["upcoming_inspections"],
-        ("bridge_code", "kind", "due_on", "inspector"),
-    )
-    lines += _section(
-        "Expiring load ratings",
-        digest["expiring_ratings"],
-        ("bridge_code", "expires_on", "days_left"),
-    )
-    lines += _section(
-        "Expiring contractor insurance",
-        digest["expiring_insurance"],
-        ("code", "name", "insurance_expiry"),
-    )
+    for title, key, fields in sections:
+        lines += _section(title, digest[key], fields)
     return "\n".join(lines)
 
 
@@ -100,4 +100,55 @@ def digest_burden(
         actioned_share=actioned,
         repeat_share=repeat,
         recipients=audience,
+    )
+
+
+def alert_escalation(
+    *,
+    alerts_sent: int,
+    alerts_acknowledged: int,
+    median_ack_hours: float,
+    alerts_escalated: int,
+    critical_alerts_unacked: int,
+) -> dict[str, Any]:
+    """Whether urgent alerts reach a human who acts.
+
+    An alert system measures itself by sends; the
+    network experiences it by acknowledgements. A
+    critical alert unacknowledged is a warning that
+    existed only in a log, and escalation share states
+    how often the first human did not answer. Median
+    acknowledgement time separates a watched system
+    from a mailbox: alerts acknowledged next business
+    day are reports wearing urgent clothing, and
+    sending more of them trains recipients to ignore
+    the channel the real emergency will need.
+    """
+    sent = require_finite_range(float(alerts_sent), "alerts_sent", 1.0, 1_000_000.0)
+    acked = require_finite_range(
+        float(alerts_acknowledged), "alerts_acknowledged", 0.0, 1_000_000.0
+    )
+    median = require_finite_range(median_ack_hours, "median_ack_hours", 0.0, 100_000.0)
+    escalated = require_finite_range(float(alerts_escalated), "alerts_escalated", 0.0, 1_000_000.0)
+    critical = require_finite_range(
+        float(critical_alerts_unacked), "critical_alerts_unacked", 0.0, 1_000_000.0
+    )
+    ack_share = acked / sent
+    escalation_share = escalated / sent
+    if critical > 0:
+        verdict = "critical_alerts_unacknowledged"
+    elif ack_share < 0.5:
+        verdict = "majority_of_alerts_unanswered"
+    elif median >= 24.0:
+        verdict = "alerts_acknowledged_next_day_reports_not_alerts"
+    elif escalation_share >= 0.3:
+        verdict = "first_human_often_does_not_answer"
+    else:
+        verdict = "alerts_reach_a_human"
+    return state_result(
+        verdict,
+        acknowledgement_share=round(ack_share, 4),
+        escalation_share=round(escalation_share, 4),
+        median_ack_hours=median,
+        critical_alerts_unacked=int(critical),
     )
