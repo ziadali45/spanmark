@@ -112,3 +112,15 @@ def test_migration_posture_schema_behind() -> None:
     )
     assert result["migrations_pending"] == 3
     assert result["state"] == "schema_behind_code_migrations_pending"
+
+
+def test_alert_escalation_critical_unacked() -> None:
+    result = notifications.alert_escalation(
+        alerts_sent=50,
+        alerts_acknowledged=45,
+        median_ack_hours=2.0,
+        alerts_escalated=5,
+        critical_alerts_unacked=1,
+    )
+    assert result["acknowledgement_share"] == 0.9
+    assert result["state"] == "critical_alerts_unacknowledged"
