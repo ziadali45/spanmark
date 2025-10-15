@@ -265,3 +265,15 @@ def test_cutoff_sensitivity_band_affordable() -> None:
     )
     assert result["band_to_funded_ratio"] == 0.75
     assert result["state"] == "whole_band_affordable_include_it"
+
+
+def test_duplicate_record_risk_split_histories() -> None:
+    result = quality.duplicate_record_risk(
+        bridges_total=200,
+        bridges_sharing_name_route=12,
+        bridges_within_100m=8,
+        codes_reused_after_retirement=0,
+        merged_records_last_year=0,
+    )
+    assert result["suspect_duplicate_share"] == 0.06
+    assert result["state"] == "duplicate_bridges_likely_split_histories"
