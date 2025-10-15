@@ -139,10 +139,6 @@ unit_assessment, machinery_attention, renewal_programme = registers.dated_views(
 )
 
 
-def _named(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return registers.code_state_rows(rows)
-
-
 def opening_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
     """Whether this bridge's machinery may open the span.
 
@@ -170,9 +166,9 @@ def opening_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
         as_of=as_of,
         verdict=verdict,
         units_checked=len(assessed),
-        blockers=_named(blockers),
+        blockers=registers.code_state_rows(blockers),
         unknown=[row["code"] for row in unknown],
-        warnings=_named(warnings),
+        warnings=registers.code_state_rows(warnings),
     )
 
 

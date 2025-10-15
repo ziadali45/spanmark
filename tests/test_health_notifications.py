@@ -100,3 +100,15 @@ def test_digest_burden_repeating_items() -> None:
     )
     assert result["repeat_share"] == 0.8
     assert result["state"] == "digest_repeating_unactioned_items"
+
+
+def test_migration_posture_schema_behind() -> None:
+    result = health.migration_posture(
+        migrations_applied=40,
+        migrations_expected=43,
+        days_since_last_migration=10.0,
+        backup_before_migration_share=1.0,
+        downgrade_tested_share=0.8,
+    )
+    assert result["migrations_pending"] == 3
+    assert result["state"] == "schema_behind_code_migrations_pending"

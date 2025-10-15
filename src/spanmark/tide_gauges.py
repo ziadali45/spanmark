@@ -147,7 +147,7 @@ def flood_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, An
         gauges_checked=len(assessed),
         alerting=[row["code"] for row in alerting],
         dark=[row["code"] for row in dark],
-        warnings=[{"code": row["code"], "state": row["state"]} for row in rising],
+        warnings=registers.code_state_rows(rising),
         least_level_margin_m=min(margins) if margins else None,
     )
 

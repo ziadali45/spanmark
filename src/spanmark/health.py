@@ -96,3 +96,54 @@ def database_growth(
         mb_per_bridge=round(size / count, 3) if count else None,
         audit_share=audit_share,
     )
+
+
+def migration_posture(
+    *,
+    migrations_applied: int,
+    migrations_expected: int,
+    days_since_last_migration: float,
+    backup_before_migration_share: float,
+    downgrade_tested_share: float,
+) -> dict[str, Any]:
+    """Whether schema change is controlled or improvised.
+
+    A register whose applied migrations lag the code is
+    running against a schema its queries do not expect,
+    and the failures arrive as missing columns in
+    production rather than errors in testing. Backup
+    before migration states whether a bad migration is
+    recoverable or a data-loss event; downgrade testing
+    states whether rollback is a plan or a hope. Long
+    quiet periods cut both ways: stability, or a schema
+    nobody dares touch because the last change hurt.
+    """
+    applied = require_finite_range(float(migrations_applied), "migrations_applied", 0.0, 100_000.0)
+    expected = require_finite_range(
+        float(migrations_expected), "migrations_expected", 0.0, 100_000.0
+    )
+    quiet = require_finite_range(
+        days_since_last_migration, "days_since_last_migration", 0.0, 100_000.0
+    )
+    backup = require_finite_range(
+        backup_before_migration_share, "backup_before_migration_share", 0.0, 1.0
+    )
+    downgrade = require_finite_range(downgrade_tested_share, "downgrade_tested_share", 0.0, 1.0)
+    lag = int(expected - applied)
+    if lag > 0:
+        verdict = "schema_behind_code_migrations_pending"
+    elif backup < 0.9:
+        verdict = "migrations_run_without_backup"
+    elif downgrade < 0.5:
+        verdict = "rollback_untested_hope_not_plan"
+    elif quiet >= 730.0:
+        verdict = "schema_untouched_two_years"
+    else:
+        verdict = "migration_posture_controlled"
+    return state_result(
+        verdict,
+        migrations_applied=int(applied),
+        migrations_pending=lag,
+        backup_before_migration_share=backup,
+        downgrade_tested_share=downgrade,
+    )
