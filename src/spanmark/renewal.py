@@ -79,17 +79,18 @@ def renewal_candidates(
         rate = RENEWAL_RATES_CENTS.get(str(element["kind"]), DEFAULT_RENEWAL_CENTS)
         severe_quantity = float(projected["cs3"]) + float(projected["cs4"])
         candidates.append(
-            {
-                "element_id": element["id"],
-                "bridge_code": element["bridge_code"],
-                "span_number": element["span_number"],
-                "kind": element["kind"],
-                "unit": element["unit"],
-                "current_cs4_pct": current_pct,
-                "forecast_cs4_pct": forecast_cs4_pct,
-                "horizon_years": horizon_years,
-                "estimated_cents": round(severe_quantity * rate),
-            }
+            state_result(
+                "renewal_candidate",
+                element_id=element["id"],
+                bridge_code=element["bridge_code"],
+                span_number=element["span_number"],
+                kind=element["kind"],
+                unit=element["unit"],
+                current_cs4_pct=current_pct,
+                forecast_cs4_pct=forecast_cs4_pct,
+                horizon_years=horizon_years,
+                estimated_cents=round(severe_quantity * rate),
+            )
         )
     candidates.sort(key=lambda row: (-float(row["forecast_cs4_pct"]), str(row["bridge_code"])))
     return candidates
@@ -217,4 +218,52 @@ def partial_renewal_economics(
         full_annual_cents=round(full_annual),
         break_even_severe_share=round(break_even_share, 4),
         patch_visits_per_full_life=round(visits_per_full_life, 2),
+    )
+
+
+def renewal_bunching(
+    *,
+    renewals_due_next_five_years_cents: int,
+    renewals_due_years_six_to_ten_cents: int,
+    annual_budget_cents: int,
+    largest_single_renewal_cents: int,
+    bridges_due_same_year_max: int,
+) -> dict[str, Any]:
+    """Whether renewals arrive as a wave the budget cannot ride.
+
+    Renewal need bunches because construction bunched:
+    bridges built in one decade expire in one decade.
+    Five-year need against five years of budget states
+    whether the wave is fundable at all; the largest
+    single renewal states whether one structure can
+    consume a year alone; same-year count states the
+    delivery problem behind the money, because crews
+    and closures bunch with the bill. Smoothing a wave
+    means renewing some bridges early, which looks
+    wasteful bridge by bridge and is the only honest
+    response network by network.
+    """
+    near = require_cents(renewals_due_next_five_years_cents, "renewals_due_next_five_years_cents")
+    far = require_cents(renewals_due_years_six_to_ten_cents, "renewals_due_years_six_to_ten_cents")
+    budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
+    largest = require_cents(largest_single_renewal_cents, "largest_single_renewal_cents")
+    same_year = require_finite_range(
+        float(bridges_due_same_year_max), "bridges_due_same_year_max", 0.0, 1_000_000.0
+    )
+    near_years = near / budget
+    if near > budget * 5:
+        verdict = "five_year_wave_exceeds_five_budgets"
+    elif largest > budget:
+        verdict = "single_renewal_exceeds_annual_budget"
+    elif near_years >= 3.0:
+        verdict = "renewal_wave_material_smooth_early"
+    elif far > near * 2 and near > 0:
+        verdict = "wave_building_beyond_horizon"
+    else:
+        verdict = "renewals_arrive_evenly"
+    return state_result(
+        verdict,
+        near_wave_years_of_budget=round(near_years, 2),
+        largest_renewal_share_of_budget=round(largest / budget, 4),
+        bridges_due_same_year_max=int(same_year),
     )
