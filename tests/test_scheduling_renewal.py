@@ -224,3 +224,15 @@ def test_schedule_slack_weather_overruns() -> None:
     assert result["margin_days"] == 2.0
     assert result["float_per_task_days"] == 3.0
     assert result["state"] == "weather_alone_overruns_window"
+
+
+def test_renewal_bunching_wave_exceeds_budgets() -> None:
+    result = renewal.renewal_bunching(
+        renewals_due_next_five_years_cents=600_000_000,
+        renewals_due_years_six_to_ten_cents=200_000_000,
+        annual_budget_cents=100_000_000,
+        largest_single_renewal_cents=50_000_000,
+        bridges_due_same_year_max=12,
+    )
+    assert result["near_wave_years_of_budget"] == 6.0
+    assert result["state"] == "five_year_wave_exceeds_five_budgets"
