@@ -48,8 +48,7 @@ def due_bridges(store: Store, *, kind: str, as_of: str) -> list[dict[str, Any]]:
     day = parse_date(as_of, "as_of").isoformat()
     rows = store.fetch_all(_DUE_SQL, (kind, kind, day))
     for row in rows:
-        row["kind"] = kind
-        row["never_inspected"] = row["last_completed_on"] is None
+        row.update(kind=kind, never_inspected=row["last_completed_on"] is None)
     return rows
 
 
@@ -147,4 +146,61 @@ def inspector_capacity(
         inspector_weeks_needed=round(due / capacity_each_week, 2),
         inspector_weeks_available=round(inspectors * weeks, 2),
         utilisation_share=round(utilisation, 4),
+    )
+
+
+def inspector_succession(
+    *,
+    inspectors_total: int,
+    inspectors_over_sixty: int,
+    inspectors_under_five_years_experience: int,
+    bridges_per_inspector: float,
+    training_pipeline_per_year: int,
+) -> dict[str, Any]:
+    """Whether inspection capacity survives its own retirements.
+
+    Inspection judgement is tacit: the experienced
+    inspector hears the hollow note the checklist
+    cannot name. A workforce concentrated over sixty
+    with a thin training pipeline loses that judgement
+    in a cliff, not a slope, and bridges per inspector
+    states how much network each remaining pair of eyes
+    must cover. Junior share cuts the other way — a
+    workforce mostly under five years has energy
+    without calibration, and its condition scores drift
+    until paired inspections anchor them.
+    """
+    total = require_finite_range(float(inspectors_total), "inspectors_total", 1.0, 100_000.0)
+    older = require_finite_range(
+        float(inspectors_over_sixty), "inspectors_over_sixty", 0.0, 100_000.0
+    )
+    junior = require_finite_range(
+        float(inspectors_under_five_years_experience),
+        "inspectors_under_five_years_experience",
+        0.0,
+        100_000.0,
+    )
+    load = require_finite_range(bridges_per_inspector, "bridges_per_inspector", 0.0, 100_000.0)
+    pipeline = require_finite_range(
+        float(training_pipeline_per_year), "training_pipeline_per_year", 0.0, 100_000.0
+    )
+    older_share = older / total
+    junior_share = junior / total
+    replacement_years = older / pipeline if pipeline else None
+    if older_share >= 0.4 and (replacement_years is None or replacement_years > 5.0):
+        verdict = "retirement_cliff_without_pipeline"
+    elif junior_share >= 0.6:
+        verdict = "workforce_junior_calibration_risk"
+    elif load >= 100.0:
+        verdict = "bridges_per_inspector_unwatchable"
+    elif older_share >= 0.3:
+        verdict = "succession_planning_due"
+    else:
+        verdict = "inspector_succession_sound"
+    return state_result(
+        verdict,
+        over_sixty_share=round(older_share, 4),
+        junior_share=round(junior_share, 4),
+        replacement_years=round(replacement_years, 2) if replacement_years else None,
+        bridges_per_inspector=load,
     )
