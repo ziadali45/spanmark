@@ -247,3 +247,16 @@ def test_forecast_skill_systematically_optimistic() -> None:
     assert result["within_tolerance_share"] == 0.45
     assert result["bias_ratio"] == 0.9
     assert result["state"] == "forecasts_systematically_optimistic"
+
+
+def test_inspector_succession_retirement_cliff() -> None:
+    result = programme.inspector_succession(
+        inspectors_total=20,
+        inspectors_over_sixty=10,
+        inspectors_under_five_years_experience=4,
+        bridges_per_inspector=40.0,
+        training_pipeline_per_year=1,
+    )
+    assert result["over_sixty_share"] == 0.5
+    assert result["replacement_years"] == 10.0
+    assert result["state"] == "retirement_cliff_without_pipeline"

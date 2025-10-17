@@ -69,9 +69,9 @@ def budget_utilisation(store: Store, *, fiscal_year: int | None = None) -> list[
     rows = store.fetch_all(_UTILISATION_SQL, (fiscal_year, fiscal_year, None, None))
     for row in rows:
         allocated = int(row["allocated_cents"])
-        used = int(row["committed_cents"]) + int(row["spent_cents"])
-        row["remaining_cents"] = _remaining(row)
-        row["utilisation_pct"] = round(100.0 * used / allocated, 2) if allocated else 0.0
+        used = allocated - _remaining(row)
+        pct = round(100.0 * used / allocated, 2) if allocated else 0.0
+        row.update(remaining_cents=_remaining(row), utilisation_pct=pct)
     return rows
 
 
