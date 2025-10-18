@@ -11,6 +11,7 @@ from spanmark.resilience import (
     detour_cost,
     recovery_curve,
     severance_risk,
+    single_point_failure,
 )
 
 
@@ -108,3 +109,15 @@ def test_recovery_curve_trapezoid() -> None:
     assert result["vehicle_days_displaced"] == 250_000
     assert result["mean_capacity_share"] == 0.5833
     assert result["state"] == "long_tail_to_full_reopening"
+
+
+def test_single_point_failure_community_severed() -> None:
+    result = single_point_failure(
+        crossings_total=50,
+        crossings_without_alternative=5,
+        largest_detour_km=40.0,
+        population_severed_max=25_000,
+        freight_share_without_alternative=0.2,
+    )
+    assert result["exposed_crossing_share"] == 0.1
+    assert result["state"] == "community_severed_by_one_failure"
