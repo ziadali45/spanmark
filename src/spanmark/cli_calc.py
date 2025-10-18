@@ -577,6 +577,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("renewal-bunching", renewal.renewal_bunching),
     ("post-event-readiness", response.post_event_readiness),
     ("single-point-failure", resilience.single_point_failure),
+    ("design-storm-currency", climate.design_storm_currency),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

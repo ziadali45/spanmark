@@ -6,6 +6,7 @@ import pytest
 
 from spanmark.climate import (
     adaptation_benefit,
+    design_storm_currency,
     flood_frequency_shift,
     freeze_thaw_exposure,
     gumbel_return_level,
@@ -141,3 +142,16 @@ def test_sea_level_freeboard_exhausted() -> None:
     )
     assert result["remaining_freeboard_m"] < 0.0
     assert result["state"] == "freeboard_exhausted_within_horizon"
+
+
+def test_design_storm_currency_repeated_exceedances() -> None:
+    result = design_storm_currency(
+        design_return_period_years=100.0,
+        years_since_hydrology_updated=15.0,
+        observed_exceedances_last_decade=3,
+        rainfall_intensity_change_pct=10.0,
+        bridges_in_floodplain_share=0.4,
+    )
+    assert result["expected_exceedances_per_decade"] == 0.1
+    assert result["exceedance_ratio"] == 30.0
+    assert result["state"] == "design_storm_arriving_repeatedly_hydrology_stale"

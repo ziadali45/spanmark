@@ -52,11 +52,8 @@ def intervention_carbon(
     haulage = require_finite_range(haulage_t_km, "haulage_t_km", 0.0, 10_000_000.0)
     days = require_count(plant_days, "plant_days", max_count=3_650, min_count=0)
     life = require_positive(life_years, "life_years", max_value=200.0)
-    materials = (
-        concrete * MATERIAL_FACTORS_KG["concrete_m3"]
-        + steel * MATERIAL_FACTORS_KG["steel_t"]
-        + asphalt * MATERIAL_FACTORS_KG["asphalt_t"]
-    )
+    quantities = {"concrete_m3": concrete, "steel_t": steel, "asphalt_t": asphalt}
+    materials = sum(qty * MATERIAL_FACTORS_KG[name] for name, qty in quantities.items())
     transport = haulage * HAULAGE_KG_PER_T_KM
     plant = days * PLANT_KG_PER_DAY
     total = materials + transport + plant
