@@ -575,6 +575,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("funding-stability", outlook.funding_stability),
     ("inspector-succession", programme.inspector_succession),
     ("renewal-bunching", renewal.renewal_bunching),
+    ("post-event-readiness", response.post_event_readiness),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

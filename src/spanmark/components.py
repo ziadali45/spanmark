@@ -132,10 +132,15 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
             by_bridge[bridge_id][register] += 1
             by_bridge[bridge_id]["total"] += 1
     bridges = sorted(by_bridge.values(), key=lambda e: (-int(e["total"]), int(e["bridge_id"])))
-    answer: dict[str, Any] = {"as_of": as_of}
-    answer.update({count_key: len(rows) for _name, rows, count_key in grouped})
-    answer.update({"bridges_affected": len(bridges), "bridges": bridges})
-    return answer
+    counts = {count_key: len(rows) for _name, rows, count_key in grouped}
+    verdict = "components_need_attention" if bridges else "no_components_need_attention"
+    return state_result(
+        verdict,
+        as_of=as_of,
+        **counts,
+        bridges_affected=len(bridges),
+        bridges=bridges,
+    )
 
 
 # How heavily one urgent component state weighs in a bridge's
@@ -197,13 +202,12 @@ def bridge_component_risk(store: Store, *, as_of: str) -> dict[str, Any]:
                 },
             )
             weight = _STATE_WEIGHTS.get(str(row["state"]), _DEFAULT_STATE_WEIGHT)
-            entry["risk_score"] = int(entry["risk_score"]) + weight
-            entry["urgent_components"] = int(entry["urgent_components"]) + 1
+            entry["risk_score"] += weight
+            entry["urgent_components"] += 1
             if register not in entry["registers_affected"]:
                 entry["registers_affected"].append(register)
-            if weight > int(entry["heaviest_weight"]):
-                entry["heaviest_weight"] = weight
-                entry["heaviest_state"] = row["state"]
+            if weight > entry["heaviest_weight"]:
+                entry.update(heaviest_weight=weight, heaviest_state=row["state"])
     ranked = sorted(
         bridges.values(),
         key=lambda entry: (-int(entry["risk_score"]), int(entry["bridge_id"])),
