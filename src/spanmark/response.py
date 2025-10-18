@@ -243,3 +243,58 @@ def retrofit_benefit(
         expected_avoided_loss_cents=round(avoided),
         benefit_cost_ratio=round(ratio, 4),
     )
+
+
+def post_event_readiness(
+    *,
+    bridges_in_hazard_zone: int,
+    bridges_with_post_event_plan: int,
+    inspection_teams_available: int,
+    bridges_per_team_per_day: float,
+    priority_routes_bridges: int,
+) -> dict[str, Any]:
+    """Whether the network can be assessed after an earthquake.
+
+    The hours after an event decide whether damaged
+    bridges carry rescue traffic or collapse under it,
+    and the binding constraint is inspection throughput:
+    bridges divided by teams and rate states the days
+    until the network is known. Priority-route bridges
+    come first, so their clearance time is the number
+    emergency planning actually needs. Plans without
+    teams are paper; teams without plans inspect in
+    the order they happen to arrive.
+    """
+    zone = require_finite_range(
+        float(bridges_in_hazard_zone), "bridges_in_hazard_zone", 1.0, 1_000_000.0
+    )
+    planned = require_finite_range(
+        float(bridges_with_post_event_plan), "bridges_with_post_event_plan", 0.0, 1_000_000.0
+    )
+    teams = require_finite_range(
+        float(inspection_teams_available), "inspection_teams_available", 0.0, 100_000.0
+    )
+    rate = require_finite_range(bridges_per_team_per_day, "bridges_per_team_per_day", 0.0, 1_000.0)
+    priority = require_finite_range(
+        float(priority_routes_bridges), "priority_routes_bridges", 0.0, 1_000_000.0
+    )
+    daily = teams * rate
+    days_all = zone / daily if daily else None
+    days_priority = priority / daily if daily else None
+    plan_share = planned / zone
+    if daily == 0:
+        verdict = "no_inspection_teams_for_event"
+    elif days_priority is not None and days_priority > 3.0:
+        verdict = "priority_routes_uncleared_after_three_days"
+    elif plan_share < 0.5:
+        verdict = "most_hazard_bridges_without_plan"
+    elif days_all is not None and days_all > 30.0:
+        verdict = "full_network_assessment_over_a_month"
+    else:
+        verdict = "post_event_readiness_sound"
+    return state_result(
+        verdict,
+        plan_coverage_share=round(plan_share, 4),
+        days_to_clear_priority=round(days_priority, 2) if days_priority is not None else None,
+        days_to_assess_all=round(days_all, 2) if days_all is not None else None,
+    )
