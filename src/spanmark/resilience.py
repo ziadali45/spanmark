@@ -141,13 +141,14 @@ def allocate_diverted_traffic(
         remaining -= taken
         weighted_minutes += taken * minutes
         allocation.append(
-            {
-                "name": name,
-                "extra_minutes": minutes,
-                "spare_vehicles_per_day": spare,
-                "allocated_vehicles_per_day": round(taken, 1),
-                "utilisation_share": round(taken / spare, 4) if spare else None,
-            }
+            state_result(
+                "alternative_saturated" if spare and taken >= spare else "alternative_has_room",
+                name=name,
+                extra_minutes=minutes,
+                spare_vehicles_per_day=spare,
+                allocated_vehicles_per_day=round(taken, 1),
+                utilisation_share=round(taken / spare, 4) if spare else None,
+            )
         )
     served = diverted - remaining
     state = first_failure_state(
@@ -259,4 +260,54 @@ def recovery_curve(
         equivalent_full_closure_days=round(equivalent_full_closure, 2),
         vehicle_days_displaced=round(lost_capacity_days * vehicles),
         mean_capacity_share=round(1.0 - lost_capacity_days / full_day, 4),
+    )
+
+
+def single_point_failure(
+    *,
+    crossings_total: int,
+    crossings_without_alternative: int,
+    largest_detour_km: float,
+    population_severed_max: int,
+    freight_share_without_alternative: float,
+) -> dict[str, Any]:
+    """Where one bridge failure severs a community or freight route.
+
+    Redundancy is the difference between an incident
+    and a severance. Crossings without an alternative
+    state the exposure count; population severed states
+    its human size; freight share states whether supply
+    chains share the fate. Detour length decides
+    whether the alternative is real: a hundred-kilometre
+    detour is an alternative on a map and a severance
+    for daily life, so it is judged beside the counts,
+    not after them.
+    """
+    total = require_finite_range(float(crossings_total), "crossings_total", 1.0, 1_000_000.0)
+    exposed = require_finite_range(
+        float(crossings_without_alternative), "crossings_without_alternative", 0.0, 1_000_000.0
+    )
+    detour = require_finite_range(largest_detour_km, "largest_detour_km", 0.0, 10_000.0)
+    population = require_finite_range(
+        float(population_severed_max), "population_severed_max", 0.0, 100_000_000.0
+    )
+    freight = require_finite_range(
+        freight_share_without_alternative, "freight_share_without_alternative", 0.0, 1.0
+    )
+    exposed_share = exposed / total
+    if population >= 10_000 and exposed > 0:
+        verdict = "community_severed_by_one_failure"
+    elif freight >= 0.5:
+        verdict = "freight_route_single_point_failure"
+    elif detour >= 100.0 and exposed > 0:
+        verdict = "alternative_exists_only_on_map"
+    elif exposed_share >= 0.2:
+        verdict = "fifth_of_crossings_without_alternative"
+    else:
+        verdict = "network_has_alternatives"
+    return state_result(
+        verdict,
+        exposed_crossing_share=round(exposed_share, 4),
+        largest_detour_km=detour,
+        population_severed_max=int(population),
     )
