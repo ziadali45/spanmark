@@ -295,3 +295,59 @@ def sea_level_freeboard(
             round(years_to_exhaust, 1) if years_to_exhaust is not None else None
         ),
     )
+
+
+def design_storm_currency(
+    *,
+    design_return_period_years: float,
+    years_since_hydrology_updated: float,
+    observed_exceedances_last_decade: int,
+    rainfall_intensity_change_pct: float,
+    bridges_in_floodplain_share: float,
+) -> dict[str, Any]:
+    """Whether design storms still describe the weather.
+
+    A hundred-year storm that has arrived three times
+    in a decade is not unlucky; the hydrology is out
+    of date. Observed exceedances against the design
+    return period state that directly, and years since
+    the hydrology was updated state how long the
+    register has been designing for a climate that
+    left. Floodplain share sizes the exposure: stale
+    hydrology on a network mostly out of the floodplain
+    is a paper problem, on a floodplain network it is
+    scour and overtopping waiting for a date.
+    """
+    period = require_finite_range(
+        design_return_period_years, "design_return_period_years", 1.0, 100_000.0
+    )
+    stale = require_finite_range(
+        years_since_hydrology_updated, "years_since_hydrology_updated", 0.0, 200.0
+    )
+    exceedances = require_finite_range(
+        float(observed_exceedances_last_decade), "observed_exceedances_last_decade", 0.0, 1_000.0
+    )
+    intensity = require_finite_range(
+        rainfall_intensity_change_pct, "rainfall_intensity_change_pct", -100.0, 1_000.0
+    )
+    floodplain = require_finite_range(
+        bridges_in_floodplain_share, "bridges_in_floodplain_share", 0.0, 1.0
+    )
+    expected = 10.0 / period
+    ratio = exceedances / expected if expected else 0.0
+    if exceedances >= 3 and ratio >= 3.0:
+        verdict = "design_storm_arriving_repeatedly_hydrology_stale"
+    elif stale >= 20.0 and floodplain >= 0.3:
+        verdict = "hydrology_two_decades_old_on_floodplain_network"
+    elif intensity >= 15.0:
+        verdict = "rainfall_intensity_outgrown_design"
+    elif stale >= 10.0:
+        verdict = "hydrology_update_due"
+    else:
+        verdict = "design_storm_current"
+    return state_result(
+        verdict,
+        expected_exceedances_per_decade=round(expected, 4),
+        exceedance_ratio=round(ratio, 2),
+        years_since_hydrology_updated=stale,
+    )
