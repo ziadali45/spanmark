@@ -10,6 +10,7 @@ from spanmark.whole_life import (
     carbon_priced_life,
     cost_sensitivity,
     option_comparison,
+    option_value_waiting,
     residual_value_credit,
     whole_life_cost,
 )
@@ -148,3 +149,16 @@ def test_residual_value_credit_undiscounted() -> None:
     assert result["residual_credit_cents"] == 50_000_000
     assert result["net_cost_after_credit_cents"] == 50_000_000
     assert result["state"] == "ranking_dominated_by_horizon_choice"
+
+
+def test_option_value_waiting_worth_decay() -> None:
+    result = option_value_waiting(
+        decision_cost_cents=100_000_000,
+        uncertainty_share=0.4,
+        years_until_information=1.0,
+        deterioration_cost_per_year_cents=5_000_000,
+        discount_pct=0.0,
+    )
+    assert result["information_value_cents"] == 40_000_000
+    assert result["net_waiting_value_cents"] == 35_000_000
+    assert result["state"] == "wait_for_information_worth_decay"
