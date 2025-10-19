@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_cents,
     require_count,
     require_finite_range,
     require_positive,
@@ -28,8 +29,7 @@ def _cents_count(value: int, field: str) -> int:
 
 
 def _present_value(amount_cents: float, year: float, rate: float) -> float:
-    discounted: float = amount_cents / (1.0 + rate) ** year
-    return discounted
+    return amount_cents / (1.0 + rate) ** year
 
 
 def _equivalent_annual_cents(net_present: float, horizon: int, rate: float) -> float:
@@ -354,4 +354,48 @@ def residual_value_credit(
         residual_credit_cents=round(credit),
         net_cost_after_credit_cents=round(cost - credit),
         credit_share_of_cost=round(credit_share, 4),
+    )
+
+
+def option_value_waiting(
+    *,
+    decision_cost_cents: int,
+    uncertainty_share: float,
+    years_until_information: float,
+    deterioration_cost_per_year_cents: int,
+    discount_pct: float,
+) -> dict[str, Any]:
+    """Whether waiting for better information is worth its decay.
+
+    Some decisions improve with a season of monitoring:
+    a crack gauge year, a traffic count, a trial repair.
+    Waiting buys information at the price of another
+    year of deterioration, and the trade is honest only
+    when both sides are priced. Uncertainty share states
+    how much of the decision cost is genuinely in doubt
+    — information cannot save money that was never at
+    risk — and discounting keeps the comparison in
+    present terms.
+    """
+    cost = require_cents(decision_cost_cents, "decision_cost_cents", allow_zero=False)
+    uncertainty = require_finite_range(uncertainty_share, "uncertainty_share", 0.0, 1.0)
+    years = require_finite_range(years_until_information, "years_until_information", 0.0, 50.0)
+    decay = require_cents(deterioration_cost_per_year_cents, "deterioration_cost_per_year_cents")
+    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 25.0) / 100.0
+    information_value = cost * uncertainty / (1.0 + discount) ** years
+    waiting_cost = decay * years
+    net = information_value - waiting_cost
+    if uncertainty < 0.05:
+        verdict = "little_uncertainty_waiting_buys_nothing"
+    elif net > 0 and years <= 2.0:
+        verdict = "wait_for_information_worth_decay"
+    elif net > 0:
+        verdict = "information_valuable_but_slow"
+    else:
+        verdict = "decide_now_decay_exceeds_information"
+    return state_result(
+        verdict,
+        information_value_cents=round(information_value),
+        waiting_cost_cents=round(waiting_cost),
+        net_waiting_value_cents=round(net),
     )
