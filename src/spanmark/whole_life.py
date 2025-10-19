@@ -29,7 +29,8 @@ def _cents_count(value: int, field: str) -> int:
 
 
 def _present_value(amount_cents: float, year: float, rate: float) -> float:
-    return amount_cents / (1.0 + rate) ** year
+    discounted: float = amount_cents / (1.0 + rate) ** year
+    return discounted
 
 
 def _equivalent_annual_cents(net_present: float, horizon: int, rate: float) -> float:
