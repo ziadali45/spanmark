@@ -174,3 +174,15 @@ def test_variance_credibility_real_bias() -> None:
     )
     assert result["standard_error_pct"] == 2.0
     assert result["state"] == "variance_bias_is_real_adjust_estimates"
+
+
+def test_league_table_honesty_measures_luck() -> None:
+    result = performance.league_table_honesty(
+        contractors_ranked=20,
+        contractors_with_few_orders=5,
+        score_spread_points=30.0,
+        rank_changes_last_year_share=0.8,
+        orders_per_contractor_median=12.0,
+    )
+    assert result["few_order_share"] == 0.25
+    assert result["state"] == "league_table_measures_luck"
