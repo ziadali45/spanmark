@@ -177,6 +177,7 @@ from spanmark import (
     seat,
     sediment,
     seepage,
+    sensors,
     shear,
     shrinkage,
     shuttle,
@@ -581,6 +582,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("option-value-waiting", whole_life.option_value_waiting),
     ("league-table-honesty", performance.league_table_honesty),
     ("access-cost-share", inspection_cost.access_cost_share),
+    ("sensor-fleet-health", sensors.sensor_fleet_health),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

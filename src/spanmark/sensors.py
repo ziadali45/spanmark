@@ -245,3 +245,51 @@ def kalman_drift_estimate(
         largest_innovation=round(largest_innovation, 4),
         next_reading_forecast=round(level + drift, 4),
     )
+
+
+def sensor_fleet_health(
+    *,
+    sensors_total: int,
+    sensors_reporting: int,
+    sensors_drifting: int,
+    median_battery_days_left: float,
+    calibration_overdue_share: float,
+) -> dict[str, Any]:
+    """Whether the sensor fleet can be believed as a fleet.
+
+    Individual sensors fail silently; the fleet view
+    states how much of the instrumented network is
+    actually reporting, how much is drifting beyond
+    trust, and whether battery and calibration cliffs
+    are approaching together. A fleet mostly reporting
+    but mostly uncalibrated produces confident numbers
+    of unknown accuracy, which is worse than gaps —
+    gaps at least announce themselves.
+    """
+    total = require_finite_range(float(sensors_total), "sensors_total", 1.0, 1_000_000.0)
+    reporting = require_finite_range(
+        float(sensors_reporting), "sensors_reporting", 0.0, 1_000_000.0
+    )
+    drifting = require_finite_range(float(sensors_drifting), "sensors_drifting", 0.0, 1_000_000.0)
+    battery = require_finite_range(
+        median_battery_days_left, "median_battery_days_left", 0.0, 100_000.0
+    )
+    overdue = require_finite_range(calibration_overdue_share, "calibration_overdue_share", 0.0, 1.0)
+    reporting_share = reporting / total
+    drifting_share = drifting / total
+    if reporting_share < 0.7:
+        verdict = "third_of_fleet_dark"
+    elif overdue >= 0.5:
+        verdict = "fleet_reporting_but_uncalibrated"
+    elif drifting_share >= 0.2:
+        verdict = "fifth_of_fleet_drifting"
+    elif battery < 90.0:
+        verdict = "battery_cliff_within_quarter"
+    else:
+        verdict = "sensor_fleet_healthy"
+    return state_result(
+        verdict,
+        reporting_share=round(reporting_share, 4),
+        drifting_share=round(drifting_share, 4),
+        median_battery_days_left=battery,
+    )
