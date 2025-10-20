@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark.inspections import INSPECTION_KINDS
 from spanmark.store import Store
-from spanmark.validation import require_choice, require_finite_range, state_result
+from spanmark.validation import require_cents, require_choice, require_finite_range, state_result
 
 # Base cost in cents plus cents per metre of bridge length.
 BASE_CENTS: dict[str, int] = {
@@ -111,4 +111,50 @@ def rate_card_age(
         years_since_review=years,
         implied_uplift_share=round(max(ratio - 1.0, inflation), 4),
         actual_to_estimated_ratio=ratio,
+    )
+
+
+def access_cost_share(
+    *,
+    inspection_cost_cents: int,
+    access_cost_cents: int,
+    traffic_management_cents: int,
+    findings_value_cents: int,
+    repeat_access_share: float,
+) -> dict[str, Any]:
+    """How much of an inspection budget buys access, not inspection.
+
+    On many bridges the inspector is the cheap part:
+    rope access, underbridge units, lane closures, and
+    traffic management dominate the bill. When access
+    and traffic costs exceed the inspection itself,
+    bundling work into one access visit — inspection,
+    minor repair, sensor swap — saves more than any
+    rate negotiation. Repeat access share states how
+    often the same access is bought again within a
+    year, which is the bundling opportunity measured
+    rather than asserted.
+    """
+    inspection = require_cents(inspection_cost_cents, "inspection_cost_cents", allow_zero=False)
+    access = require_cents(access_cost_cents, "access_cost_cents")
+    traffic = require_cents(traffic_management_cents, "traffic_management_cents")
+    findings = require_cents(findings_value_cents, "findings_value_cents")
+    repeat = require_finite_range(repeat_access_share, "repeat_access_share", 0.0, 1.0)
+    total = inspection + access + traffic
+    access_share = (access + traffic) / total
+    if repeat >= 0.4 and access_share >= 0.5:
+        verdict = "repeat_access_bundling_opportunity"
+    elif access_share >= 0.7:
+        verdict = "budget_buys_access_not_inspection"
+    elif findings > 0 and total > findings * 3:
+        verdict = "inspection_cost_dwarfs_findings_value"
+    elif access_share >= 0.5:
+        verdict = "access_dominates_inspection_cost"
+    else:
+        verdict = "inspection_cost_balanced"
+    return state_result(
+        verdict,
+        access_and_traffic_share=round(access_share, 4),
+        total_cost_cents=total,
+        repeat_access_share=repeat,
     )

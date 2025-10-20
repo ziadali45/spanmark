@@ -580,6 +580,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("design-storm-currency", climate.design_storm_currency),
     ("option-value-waiting", whole_life.option_value_waiting),
     ("league-table-honesty", performance.league_table_honesty),
+    ("access-cost-share", inspection_cost.access_cost_share),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

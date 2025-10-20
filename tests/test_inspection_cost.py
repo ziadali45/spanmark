@@ -43,3 +43,15 @@ def test_rate_card_age_market_above_card() -> None:
     )
     assert result["implied_uplift_share"] == 0.4
     assert result["state"] == "market_prices_above_rate_card"
+
+
+def test_access_cost_share_bundling() -> None:
+    result = inspection_cost.access_cost_share(
+        inspection_cost_cents=20_000_000,
+        access_cost_cents=40_000_000,
+        traffic_management_cents=20_000_000,
+        findings_value_cents=50_000_000,
+        repeat_access_share=0.5,
+    )
+    assert result["access_and_traffic_share"] == 0.75
+    assert result["state"] == "repeat_access_bundling_opportunity"
