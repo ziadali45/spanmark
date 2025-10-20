@@ -108,12 +108,14 @@ def bridge_cost_history(store: Store, bridge_id: int) -> dict[str, Any]:
         """,
         (bridge_id,),
     )
-    result: dict[str, Any] = {"bridge_id": bridge_id, "bridge_code": bridge["code"]}
-    if totals is not None:
-        result.update({key: (value if value is not None else 0) for key, value in totals.items()})
-    result["by_year"] = by_year
-    result["state"] = "cost_history_recorded" if by_year else "no_completed_work_recorded"
-    return result
+    totals = totals or {}
+    return state_result(
+        "cost_history_recorded" if by_year else "no_completed_work_recorded",
+        bridge_id=bridge_id,
+        bridge_code=bridge["code"],
+        **{key: value or 0 for key, value in totals.items()},
+        by_year=by_year,
+    )
 
 
 def contractor_scorecard(
@@ -267,4 +269,53 @@ def variance_credibility(
         mean_variance_pct=mean,
         standard_error_pct=round(standard_error, 3) if standard_error is not None else None,
         largest_order_share=largest,
+    )
+
+
+def league_table_honesty(
+    *,
+    contractors_ranked: int,
+    contractors_with_few_orders: int,
+    score_spread_points: float,
+    rank_changes_last_year_share: float,
+    orders_per_contractor_median: float,
+) -> dict[str, Any]:
+    """Whether a contractor league table ranks signal or noise.
+
+    Ranking contractors on a handful of orders each
+    produces a table that reshuffles yearly while
+    looking precise, and procurement decisions follow
+    the shuffle. Few-order share states how much of the
+    table rests on thin evidence; score spread states
+    whether the ranking separates anyone; rank churn
+    is the empirical verdict — a table whose order
+    mostly changes each year was measuring luck.
+    """
+    ranked = require_finite_range(float(contractors_ranked), "contractors_ranked", 1.0, 100_000.0)
+    few = require_finite_range(
+        float(contractors_with_few_orders), "contractors_with_few_orders", 0.0, 100_000.0
+    )
+    spread = require_finite_range(score_spread_points, "score_spread_points", 0.0, 1_000.0)
+    churn = require_finite_range(
+        rank_changes_last_year_share, "rank_changes_last_year_share", 0.0, 1.0
+    )
+    median = require_finite_range(
+        orders_per_contractor_median, "orders_per_contractor_median", 0.0, 1_000_000.0
+    )
+    few_share = few / ranked
+    if churn >= 0.7:
+        verdict = "league_table_measures_luck"
+    elif few_share >= 0.5:
+        verdict = "half_the_table_rests_on_few_orders"
+    elif spread < 5.0:
+        verdict = "scores_do_not_separate_contractors"
+    elif median >= 20.0:
+        verdict = "league_table_ranks_signal"
+    else:
+        verdict = "league_table_thin_but_usable"
+    return state_result(
+        verdict,
+        few_order_share=round(few_share, 4),
+        score_spread_points=spread,
+        rank_churn_share=churn,
     )
