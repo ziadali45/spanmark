@@ -231,20 +231,20 @@ def condition_transitions(store: Store, bridge_id: int) -> dict[str, Any]:
     for before in sorted(exits, reverse=True):
         destinations = exits[before]
         total = sum(destinations.values())
+        worsened = sum(count for grade, count in destinations.items() if grade < before)
         matrix.append(
-            {
-                "from_condition": before,
-                "inspections": total,
-                "held_share": _share(destinations.get(before, 0), total),
-                "worsened_share": _share(
-                    sum(count for grade, count in destinations.items() if grade < before), total
-                ),
-                "worst_drop": before - min(destinations),
-                "to": [
+            state_result(
+                "grade_holds" if destinations.get(before, 0) == total else "grade_moves",
+                from_condition=before,
+                inspections=total,
+                held_share=_share(destinations.get(before, 0), total),
+                worsened_share=_share(worsened, total),
+                worst_drop=before - min(destinations),
+                to=[
                     {"condition": grade, "count": destinations[grade]}
                     for grade in sorted(destinations, reverse=True)
                 ],
-            }
+            )
         )
     return state_result(
         "transitions_observed" if len(grades) > 1 else "single_inspection_no_transition",
