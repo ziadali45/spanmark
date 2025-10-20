@@ -326,14 +326,15 @@ def inspection_latency(store: Store) -> dict[str, Any]:
     for kind, kind_rows in sorted(_grouped(rows, "kind").items()):
         values = sorted(int(row["late_days"]) for row in kind_rows)
         kinds.append(
-            {
-                "kind": kind,
-                "completed": len(values),
-                "on_time": sum(1 for value in values if value <= 0),
-                "median_late_days": round(median(values), 1),
-                "worst_late_days": values[-1],
-                "mean_late_days": round(sum(values) / len(values), 1),
-            }
+            state_result(
+                "kind_mostly_on_time" if median(values) <= 0 else "kind_runs_late",
+                kind=kind,
+                completed=len(values),
+                on_time=sum(1 for value in values if value <= 0),
+                median_late_days=round(median(values), 1),
+                worst_late_days=values[-1],
+                mean_late_days=round(sum(values) / len(values), 1),
+            )
         )
     on_time = sum(1 for row in rows if int(row["late_days"]) <= 0)
     on_time_share = _share(on_time, len(rows))
