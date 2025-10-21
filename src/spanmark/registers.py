@@ -504,14 +504,17 @@ def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[s
     shape in each register, so they are built once here and each
     module adds only its own measured state.
     """
-    return {
-        id_key: int(row["id"]),
-        "bridge_id": int(row["bridge_id"]),
-        "bridge_code": row["bridge_code"],
-        "code": row["code"],
-        type_key: row[type_key],
-        "condition": int(row["condition"]),
-    }
+    return state_result(
+        "component_poor_condition" if int(row["condition"]) <= 2 else "component_identified",
+        **{
+            id_key: int(row["id"]),
+            "bridge_id": int(row["bridge_id"]),
+            "bridge_code": row["bridge_code"],
+            "code": row["code"],
+            type_key: row[type_key],
+            "condition": int(row["condition"]),
+        },
+    )
 
 
 def attention_on(

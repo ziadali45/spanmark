@@ -124,3 +124,15 @@ def test_alert_escalation_critical_unacked() -> None:
     )
     assert result["acknowledgement_share"] == 0.9
     assert result["state"] == "critical_alerts_unacknowledged"
+
+
+def test_backup_cadence_never_restored() -> None:
+    result = health.backup_cadence(
+        backups_taken=30,
+        backups_verified_by_restore=0,
+        hours_since_last_backup=12.0,
+        recovery_point_objective_hours=24.0,
+        backup_locations=2,
+    )
+    assert result["verified_share"] == 0.0
+    assert result["state"] == "backups_never_restored_hope_only"

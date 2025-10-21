@@ -147,3 +147,52 @@ def migration_posture(
         backup_before_migration_share=backup,
         downgrade_tested_share=downgrade,
     )
+
+
+def backup_cadence(
+    *,
+    backups_taken: int,
+    backups_verified_by_restore: int,
+    hours_since_last_backup: float,
+    recovery_point_objective_hours: float,
+    backup_locations: int,
+) -> dict[str, Any]:
+    """Whether backups exist in the sense that matters.
+
+    A backup never restored is a hope with a filename.
+    Cadence states the recovery point actually achieved
+    against the objective promised; verified share
+    states how many backups proved they can come back;
+    location count states whether one fire, flood, or
+    compromised account takes the register and its
+    copies together. The three fail independently and
+    each has ended a register somewhere.
+    """
+    taken = require_finite_range(float(backups_taken), "backups_taken", 0.0, 1_000_000.0)
+    verified = require_finite_range(
+        float(backups_verified_by_restore), "backups_verified_by_restore", 0.0, 1_000_000.0
+    )
+    age = require_finite_range(hours_since_last_backup, "hours_since_last_backup", 0.0, 1_000_000.0)
+    objective = require_finite_range(
+        recovery_point_objective_hours, "recovery_point_objective_hours", 0.1, 100_000.0
+    )
+    locations = require_finite_range(float(backup_locations), "backup_locations", 0.0, 10_000.0)
+    verified_share = verified / taken if taken else 0.0
+    if taken == 0:
+        verdict = "no_backups_at_all"
+    elif age > objective * 2.0:
+        verdict = "recovery_point_double_objective"
+    elif verified == 0:
+        verdict = "backups_never_restored_hope_only"
+    elif locations < 2:
+        verdict = "backups_share_fate_with_register"
+    elif verified_share < 0.5:
+        verdict = "most_backups_unverified"
+    else:
+        verdict = "backup_cadence_sound"
+    return state_result(
+        verdict,
+        verified_share=round(verified_share, 4),
+        hours_since_last_backup=age,
+        recovery_point_objective_hours=objective,
+    )
