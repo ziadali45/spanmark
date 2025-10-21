@@ -281,3 +281,18 @@ def test_transition_usage_rejected_moves() -> None:
     )
     assert result["rejected_attempt_share"] == 0.15
     assert result["state"] == "users_need_moves_table_forbids"
+
+
+def test_error_profile_environment() -> None:
+    from spanmark import observability
+
+    result = observability.error_profile(
+        commands_run=1_000,
+        validation_errors=20,
+        not_found_errors=5,
+        conflict_errors=2,
+        state_errors=3,
+        environment_errors=15,
+    )
+    assert result["dominant_error"] == "validation"
+    assert result["state"] == "environment_errors_operations_failure"

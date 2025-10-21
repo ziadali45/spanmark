@@ -598,7 +598,11 @@ def life_fields(age_years: float, design_life_years: int) -> dict[str, Any]:
     same judgement in each, so they are made once here.
     """
     remaining = round(design_life_years - age_years, 2)
-    return {"age_years": round(age_years, 2), "remaining_life_years": remaining}
+    return state_result(
+        "design_life_exceeded" if remaining < 0 else "within_design_life",
+        age_years=round(age_years, 2),
+        remaining_life_years=remaining,
+    )
 
 
 def assessed_fields(

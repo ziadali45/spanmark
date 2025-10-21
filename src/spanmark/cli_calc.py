@@ -133,6 +133,7 @@ from spanmark import (
     ndt,
     noise,
     notifications,
+    observability,
     outlook,
     overlay,
     overturning,
@@ -588,6 +589,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("ndt-coverage", ndt.ndt_coverage),
     ("tour-day-feasibility", routing.tour_day_feasibility),
     ("transition-usage", transitions.transition_usage),
+    ("error-profile", observability.error_profile),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
