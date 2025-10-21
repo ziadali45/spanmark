@@ -117,9 +117,12 @@ def _wave_add(bucket: dict[str, Any], row: dict[str, Any]) -> None:
 
 
 def _wave_rounded(bucket: dict[str, Any]) -> dict[str, Any]:
-    area = round(bucket["deck_area_m2"], 1)
-    lane = round(bucket["lane_km"], 3)
-    return {"bridges": bucket["bridges"], "deck_area_m2": area, "lane_km": lane}
+    return state_result(
+        "wave_bucket_populated" if bucket["bridges"] else "wave_bucket_empty",
+        bridges=bucket["bridges"],
+        deck_area_m2=round(bucket["deck_area_m2"], 1),
+        lane_km=round(bucket["lane_km"], 3),
+    )
 
 
 def replacement_wave(store: Store, *, as_of: str, horizon_years: int = 30) -> dict[str, Any]:

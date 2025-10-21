@@ -110,8 +110,20 @@ def test_replacement_wave_groups_cohorts_by_decade(store: Store) -> None:
     assert wave["already_past_planning_life"]["bridges"] == 0
     assert wave["beyond_horizon"] == 1
     assert wave["wave"] == [
-        {"decade": 2030, "bridges": 1, "deck_area_m2": 280.0, "lane_km": 0.04},
-        {"decade": 2050, "bridges": 1, "deck_area_m2": 540.0, "lane_km": 0.12},
+        {
+            "decade": 2030,
+            "bridges": 1,
+            "deck_area_m2": 280.0,
+            "lane_km": 0.04,
+            "state": "wave_bucket_populated",
+        },
+        {
+            "decade": 2050,
+            "bridges": 1,
+            "deck_area_m2": 540.0,
+            "lane_km": 0.12,
+            "state": "wave_bucket_populated",
+        },
     ]
     assert wave["peak_decade"] == 2050
     with pytest.raises(ValidationError):
