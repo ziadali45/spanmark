@@ -29,3 +29,16 @@ def test_tour_register_order_already_optimal() -> None:
 def test_tour_rejects_depot_alone() -> None:
     with pytest.raises(ValidationError):
         routing.inspection_tour([(0.0, 0.0)])
+
+
+def test_tour_day_feasibility_overruns() -> None:
+    result = routing.tour_day_feasibility(
+        bridges_to_visit=6,
+        tour_km=120.0,
+        inspection_hours_per_bridge=1.0,
+        driving_speed_kmh=60.0,
+        working_hours=8.0,
+        access_setup_hours_per_bridge=0.5,
+    )
+    assert result["total_hours"] == 11.0
+    assert result["state"] == "tour_overruns_day_badly_split_it"

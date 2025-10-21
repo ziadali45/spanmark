@@ -18,7 +18,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import state_result
+from spanmark.validation import require_finite_range, state_result
 
 
 def _distance_km(first: tuple[float, float], second: tuple[float, float]) -> float:
@@ -28,11 +28,8 @@ def _distance_km(first: tuple[float, float], second: tuple[float, float]) -> flo
 
 def _tour_length_km(order: list[int], points: list[tuple[float, float]]) -> float:
     """Closed tour length: every leg plus the return to depot."""
-    legs = [
-        _distance_km(points[order[index]], points[order[(index + 1) % len(order)]])
-        for index in range(len(order))
-    ]
-    return sum(legs)
+    stops = [points[index] for index in order]
+    return sum(_distance_km(a, b) for a, b in zip(stops, stops[1:] + stops[:1], strict=True))
 
 
 def _nearest_neighbour_order(points: list[tuple[float, float]]) -> list[int]:
@@ -102,4 +99,56 @@ def inspection_tour(points: list[tuple[float, float]]) -> dict[str, Any]:
         register_order_km=round(register_km, 3),
         saving_share=round(saving_share, 4),
         bridges=len(points) - 1,
+    )
+
+
+def tour_day_feasibility(
+    *,
+    bridges_to_visit: int,
+    tour_km: float,
+    inspection_hours_per_bridge: float,
+    driving_speed_kmh: float,
+    working_hours: float,
+    access_setup_hours_per_bridge: float,
+) -> dict[str, Any]:
+    """Whether an inspection tour fits the working day it assumes.
+
+    Route optimisation minimises kilometres, but the
+    day is spent in inspections and access setup, not
+    driving. A tour that fits on distance and overruns
+    on hours produces rushed last inspections — the
+    ones whose findings nobody trusts. Setup share
+    states whether better access planning or fewer
+    bridges per day is the honest fix.
+    """
+    bridges = require_finite_range(float(bridges_to_visit), "bridges_to_visit", 1.0, 100_000.0)
+    distance = require_finite_range(tour_km, "tour_km", 0.0, 100_000.0)
+    inspection = require_finite_range(
+        inspection_hours_per_bridge, "inspection_hours_per_bridge", 0.0, 100.0
+    )
+    speed = require_finite_range(driving_speed_kmh, "driving_speed_kmh", 1.0, 200.0)
+    working = require_finite_range(working_hours, "working_hours", 1.0, 24.0)
+    setup = require_finite_range(
+        access_setup_hours_per_bridge, "access_setup_hours_per_bridge", 0.0, 100.0
+    )
+    driving_hours = distance / speed
+    site_hours = bridges * (inspection + setup)
+    total = driving_hours + site_hours
+    setup_share = bridges * setup / total if total else 0.0
+    if total > working * 1.25:
+        verdict = "tour_overruns_day_badly_split_it"
+    elif total > working:
+        verdict = "tour_overruns_working_day"
+    elif setup_share >= 0.4:
+        verdict = "setup_dominates_tour_day"
+    elif total >= working * 0.9:
+        verdict = "tour_fits_without_slack"
+    else:
+        verdict = "tour_day_feasible"
+    return state_result(
+        verdict,
+        total_hours=round(total, 2),
+        driving_hours=round(driving_hours, 2),
+        site_hours=round(site_hours, 2),
+        setup_share=round(setup_share, 4),
     )
