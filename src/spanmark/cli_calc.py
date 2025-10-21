@@ -169,6 +169,7 @@ from spanmark import (
     rockfall,
     root_intrusion,
     rope_access,
+    routing,
     saddle,
     sand_drift,
     sawcut,
@@ -584,6 +585,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("access-cost-share", inspection_cost.access_cost_share),
     ("sensor-fleet-health", sensors.sensor_fleet_health),
     ("ndt-coverage", ndt.ndt_coverage),
+    ("tour-day-feasibility", routing.tour_day_feasibility),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
