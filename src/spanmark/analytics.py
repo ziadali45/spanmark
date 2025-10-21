@@ -419,14 +419,15 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
         planned = sum(pair[0] for pair in pairs)
         actual = sum(pair[1] for pair in pairs)
         priorities.append(
-            {
-                "priority": priority,
-                "completed": len(pairs),
-                "planned_days": planned,
-                "actual_days": actual,
-                "overrun_share": _share(actual - planned, planned),
-                "finished_early": sum(1 for pair in pairs if pair[1] < pair[0]),
-            }
+            state_result(
+                "priority_overruns_window" if actual > planned else "priority_within_window",
+                priority=priority,
+                completed=len(pairs),
+                planned_days=planned,
+                actual_days=actual,
+                overrun_share=_share(actual - planned, planned),
+                finished_early=sum(1 for pair in pairs if pair[1] < pair[0]),
+            )
         )
     return state_result(
         "cycle_time_measured" if rows else "no_completed_work_to_measure",
