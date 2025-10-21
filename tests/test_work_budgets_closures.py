@@ -267,3 +267,17 @@ def test_estimate_accuracy_systematically_low() -> None:
     )
     assert result["bias_ratio"] == 0.9
     assert result["state"] == "estimates_systematically_low_apply_factor"
+
+
+def test_transition_usage_rejected_moves() -> None:
+    from spanmark import transitions
+
+    result = transitions.transition_usage(
+        transitions_taken=1_000,
+        transitions_defined=12,
+        transitions_never_taken=2,
+        rejected_transition_attempts=150,
+        median_days_in_state=30.0,
+    )
+    assert result["rejected_attempt_share"] == 0.15
+    assert result["state"] == "users_need_moves_table_forbids"

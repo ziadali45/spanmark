@@ -371,13 +371,14 @@ def defect_severity_mix(store: Store) -> dict[str, Any]:
     total_defects = sum(int(row["defects"]) for row in rows)
     total_cents = sum(int(row["estimated_cents"]) for row in rows)
     bands = [
-        {
-            "severity": int(row["severity"]),
-            "defects": int(row["defects"]),
-            "share": _share(int(row["defects"]), total_defects) or 0.0,
-            "estimated_cents": int(row["estimated_cents"]),
-            "oldest_on": row["oldest_on"],
-        }
+        state_result(
+            "severe_band" if int(row["severity"]) >= 4 else "lower_band",
+            severity=int(row["severity"]),
+            defects=int(row["defects"]),
+            share=_share(int(row["defects"]), total_defects) or 0.0,
+            estimated_cents=int(row["estimated_cents"]),
+            oldest_on=row["oldest_on"],
+        )
         for row in rows
     ]
     severe = sum(int(row["defects"]) for row in rows if int(row["severity"]) >= 4)
