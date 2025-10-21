@@ -121,3 +121,52 @@ def cover_survey_assessment(
         chloride_margin_mm=round(margin, 2),
         cover_shortfall_mm=round(max(specified - minimum_cover, 0.0), 2),
     )
+
+
+def ndt_coverage(
+    *,
+    elements_total: int,
+    elements_tested: int,
+    methods_used: int,
+    destructive_cores_taken: int,
+    readings_per_element_median: float,
+) -> dict[str, Any]:
+    """Whether non-destructive testing covers enough to conclude.
+
+    NDT conclusions extrapolate from tested elements to
+    the structure, and the extrapolation is only as
+    honest as the coverage. One method alone carries
+    its blind spots into every conclusion — half-cell
+    finds corrosion probability, not section loss — so
+    method count states corroboration. Cores are the
+    ground truth that calibrates the rest; a programme
+    with no cores is uncalibrated however many readings
+    it took, and readings per element states whether
+    each element was characterised or merely touched.
+    """
+    total = require_finite_range(float(elements_total), "elements_total", 1.0, 1_000_000.0)
+    tested = require_finite_range(float(elements_tested), "elements_tested", 0.0, 1_000_000.0)
+    methods = require_finite_range(float(methods_used), "methods_used", 0.0, 100.0)
+    cores = require_finite_range(
+        float(destructive_cores_taken), "destructive_cores_taken", 0.0, 100_000.0
+    )
+    readings = require_finite_range(
+        readings_per_element_median, "readings_per_element_median", 0.0, 1_000_000.0
+    )
+    coverage = tested / total
+    if coverage < 0.3:
+        verdict = "ndt_covers_minority_extrapolation_unsafe"
+    elif cores == 0:
+        verdict = "ndt_uncalibrated_no_cores"
+    elif methods < 2:
+        verdict = "single_method_blind_spots_uncorroborated"
+    elif readings < 5.0:
+        verdict = "elements_touched_not_characterised"
+    else:
+        verdict = "ndt_coverage_sound"
+    return state_result(
+        verdict,
+        tested_coverage_share=round(coverage, 4),
+        methods_used=int(methods),
+        cores_taken=int(cores),
+    )
