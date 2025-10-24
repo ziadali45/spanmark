@@ -142,3 +142,15 @@ def test_funding_stability_flat_cash() -> None:
     )
     assert result["real_change_share_per_year"] == -0.04
     assert result["state"] == "flat_cash_falling_real_growing_backlog"
+
+
+def test_outlook_scenario_spread_narrow() -> None:
+    result = outlook.outlook_scenario_spread(
+        optimistic_backlog_cents=90_000_000,
+        central_backlog_cents=100_000_000,
+        pessimistic_backlog_cents=110_000_000,
+        annual_budget_cents=100_000_000,
+        scenarios_with_probabilities=3,
+    )
+    assert result["spread_budget_years"] == 0.2
+    assert result["state"] == "scenarios_one_future_three_hats"

@@ -94,6 +94,25 @@ def _backlog_inputs(
     return backlog, committed, growth
 
 
+def _walk_backlog(
+    backlog: float, growth: float, horizon: int, available_for_year: Any
+) -> tuple[int | None, float, float, float]:
+    """Year-by-year backlog walk shared by flat and ramped funding."""
+    cleared_in = 0 if backlog == 0.0 else None
+    cumulative_available = 0.0
+    peak_backlog = backlog
+    for year in range(1, horizon + 1):
+        if cleared_in is not None:
+            break
+        available = available_for_year(year)
+        cumulative_available += available
+        backlog = backlog * (1.0 + growth) - available
+        peak_backlog = max(peak_backlog, backlog)
+        if backlog <= 0.0:
+            cleared_in = year
+    return cleared_in, cumulative_available, peak_backlog, backlog
+
+
 def funding_gap_projection(
     *,
     backlog_cents: int,
@@ -123,7 +142,13 @@ def funding_gap_projection(
         if cleared_in is not None:
             break
         backlog = backlog * (1.0 + growth) - available
-        years.append({"year": year, "backlog_cents": round(max(backlog, 0.0))})
+        years.append(
+            state_result(
+                "backlog_cleared_this_year" if backlog <= 0.0 else "backlog_remaining",
+                year=year,
+                backlog_cents=round(max(backlog, 0.0)),
+            )
+        )
         if backlog <= 0.0:
             cleared_in = year
     return state_result(
@@ -207,18 +232,13 @@ def funding_ramp(
     budget = float(require_cents(starting_budget_cents, "starting_budget_cents"))
     ramp = require_finite_range(budget_ramp_pct, "budget_ramp_pct", -50.0, 100.0) / 100.0
     horizon = require_int_range(horizon_years, "horizon_years", 1, 50)
-    cleared_in = 0 if backlog == 0.0 else None
-    cumulative_available = 0.0
-    peak_backlog = backlog
-    for year in range(1, horizon + 1):
-        if cleared_in is not None:
-            break
-        available = budget * (1.0 + ramp) ** (year - 1) * (1.0 - committed)
-        cumulative_available += available
-        backlog = backlog * (1.0 + growth) - available
-        peak_backlog = max(peak_backlog, backlog)
-        if backlog <= 0.0:
-            cleared_in = year
+
+    def available_for(year: int) -> float:
+        return budget * (1.0 + ramp) ** (year - 1) * (1.0 - committed)
+
+    cleared_in, cumulative_available, peak_backlog, backlog = _walk_backlog(
+        backlog, growth, horizon, available_for
+    )
     if cleared_in == 0:
         verdict = "no_backlog_to_clear"
     elif cleared_in is not None:
@@ -330,4 +350,49 @@ def funding_stability(
         real_change_share_per_year=round(real_change, 4),
         budget_variation_share=variation,
         backlog_growth_share_per_year=backlog_growth,
+    )
+
+
+def outlook_scenario_spread(
+    *,
+    optimistic_backlog_cents: int,
+    central_backlog_cents: int,
+    pessimistic_backlog_cents: int,
+    annual_budget_cents: int,
+    scenarios_with_probabilities: int,
+) -> dict[str, Any]:
+    """Whether scenario planning states a spread or a wish.
+
+    Three scenarios whose backlogs differ by two
+    percent are one scenario wearing three hats.
+    The spread against budget states how many years
+    of funding separate the futures; probabilities
+    stated or not states whether anyone will own
+    which future they planned for. A pessimistic
+    case below the central case is a labelling
+    error that planning will faithfully execute.
+    """
+    optimistic = require_cents(optimistic_backlog_cents, "optimistic_backlog_cents")
+    central = require_cents(central_backlog_cents, "central_backlog_cents")
+    pessimistic = require_cents(pessimistic_backlog_cents, "pessimistic_backlog_cents")
+    budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
+    probabilities = require_finite_range(
+        float(scenarios_with_probabilities), "scenarios_with_probabilities", 0.0, 100.0
+    )
+    spread_years = (pessimistic - optimistic) / budget
+    if not optimistic <= central <= pessimistic:
+        verdict = "scenarios_mislabelled_not_ordered"
+    elif spread_years < 0.5:
+        verdict = "scenarios_one_future_three_hats"
+    elif probabilities == 0:
+        verdict = "scenarios_without_probabilities_unowned"
+    elif spread_years >= 5.0:
+        verdict = "futures_five_budget_years_apart"
+    else:
+        verdict = "scenario_spread_honest"
+    return state_result(
+        verdict,
+        spread_budget_years=round(spread_years, 2),
+        central_backlog_years=round(central / budget, 2),
+        scenarios_with_probabilities=int(probabilities),
     )
