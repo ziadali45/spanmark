@@ -260,3 +260,15 @@ def test_risk_register_age_high_risk_no_plans() -> None:
     )
     assert result["scored_coverage_share"] == 0.9
     assert result["state"] == "high_risk_bridges_without_plans"
+
+
+def test_risk_appetite_gap_unreported() -> None:
+    result = risk.risk_appetite_gap(
+        bridges_above_tolerable_risk=20,
+        bridges_total=200,
+        years_above_tolerance_median=4.0,
+        funded_risk_reduction_share=0.2,
+        tolerance_breaches_reported_share=0.3,
+    )
+    assert result["above_tolerance_share"] == 0.1
+    assert result["state"] == "tolerance_breaches_unreported"
