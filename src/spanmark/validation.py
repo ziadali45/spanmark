@@ -505,3 +505,55 @@ def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable")
         if failed:
             return state
     return ok_state
+
+
+def validation_profile(
+    *,
+    submissions: int,
+    rejected_for_range: int,
+    rejected_for_format: int,
+    rejected_for_missing: int,
+    median_fields_per_submission: float,
+) -> dict[str, Any]:
+    """Which validation failures dominate, and what they mean.
+
+    Range rejections mean users enter values the domain
+    forbids — or the domain forbids values reality
+    produces, and the two need telling apart before
+    either is fixed. Format rejections are interface
+    friction; missing-field rejections on long forms
+    are form design failing, not users failing.
+    Submission length states whether the form asks
+    for a record or an essay.
+    """
+    total = require_finite_range(float(submissions), "submissions", 1.0, 100_000_000.0)
+    by_range = require_finite_range(
+        float(rejected_for_range), "rejected_for_range", 0.0, 100_000_000.0
+    )
+    by_format = require_finite_range(
+        float(rejected_for_format), "rejected_for_format", 0.0, 100_000_000.0
+    )
+    by_missing = require_finite_range(
+        float(rejected_for_missing), "rejected_for_missing", 0.0, 100_000_000.0
+    )
+    fields = require_finite_range(
+        median_fields_per_submission, "median_fields_per_submission", 0.0, 10_000.0
+    )
+    rejected = by_range + by_format + by_missing
+    rejection_share = rejected / total
+    if rejection_share >= 0.25:
+        verdict = "quarter_of_submissions_rejected"
+    elif by_range > by_format + by_missing and rejected:
+        verdict = "range_rules_fight_reality_check_bounds"
+    elif fields >= 40.0 and by_missing >= by_format:
+        verdict = "long_form_missing_fields_by_design"
+    elif by_format > by_range and rejected:
+        verdict = "format_friction_dominates"
+    else:
+        verdict = "validation_profile_ordinary"
+    return state_result(
+        verdict,
+        rejection_share=round(rejection_share, 4),
+        rejected_total=int(rejected),
+        median_fields_per_submission=fields,
+    )

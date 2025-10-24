@@ -206,6 +206,7 @@ from spanmark import (
     tsunami,
     uplift,
     utility_pipe,
+    validation,
     vibration,
     vortex,
     waterproofing,
@@ -591,6 +592,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("transition-usage", transitions.transition_usage),
     ("error-profile", observability.error_profile),
     ("backup-cadence", health.backup_cadence),
+    ("validation-profile", validation.validation_profile),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
