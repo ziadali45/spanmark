@@ -593,6 +593,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("error-profile", observability.error_profile),
     ("backup-cadence", health.backup_cadence),
     ("validation-profile", validation.validation_profile),
+    ("forecast-horizon-honesty", forecast.forecast_horizon_honesty),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
