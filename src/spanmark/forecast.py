@@ -217,6 +217,17 @@ def _condition_index(state: list[float], total: float) -> float:
     return weighted / total
 
 
+def _quantities(cs1: float, cs2: float, cs3: float, cs4: float) -> list[float]:
+    """Validated condition quantities, total checked once."""
+    quantities = [
+        require_finite_range(value, name, 0.0, 1_000_000.0)
+        for value, name in ((cs1, "cs1"), (cs2, "cs2"), (cs3, "cs3"), (cs4, "cs4"))
+    ]
+    if sum(quantities) <= 0:
+        raise ValidationError("condition quantities must total more than zero")
+    return quantities
+
+
 def condition_index_outlook(
     *,
     cs1: float,
@@ -236,13 +247,8 @@ def condition_index_outlook(
     the same Markov drift year by year names that crossing
     without pretending the drift is a fitted curve.
     """
-    quantities = [
-        require_finite_range(value, name, 0.0, 1_000_000.0)
-        for value, name in ((cs1, "cs1"), (cs2, "cs2"), (cs3, "cs3"), (cs4, "cs4"))
-    ]
+    quantities = _quantities(cs1, cs2, cs3, cs4)
     total = sum(quantities)
-    if total <= 0:
-        raise ValidationError("condition quantities must total more than zero")
     rate = require_finite_range(annual_rate, "annual_rate", 0.0, 0.5)
     floor = require_finite_range(floor_index, "floor_index", 0.0, 100.0)
     horizon = require_count(horizon_years, "horizon_years", max_count=100, min_count=0)
@@ -301,13 +307,8 @@ def treatment_effect(
     polishing cs2 while cs4 keeps growing has improved the
     average and ignored the liability.
     """
-    opening = [
-        require_finite_range(value, name, 0.0, 1_000_000.0)
-        for value, name in ((cs1, "cs1"), (cs2, "cs2"), (cs3, "cs3"), (cs4, "cs4"))
-    ]
+    opening = _quantities(cs1, cs2, cs3, cs4)
     total_quantity = sum(opening)
-    if total_quantity <= 0:
-        raise ValidationError("condition quantities must total more than zero")
     drift_rate = require_finite_range(annual_rate, "annual_rate", 0.0, 0.5)
     treat_at = require_count(treatment_year, "treatment_year", max_count=100, min_count=0)
     share_treated = require_finite_range(treated_share, "treated_share", 0.0, 1.0)
@@ -399,4 +400,54 @@ def forecast_skill(
         bias_ratio=round(bias_ratio, 4),
         mean_error_points=bias,
         horizon_years=horizon,
+    )
+
+
+def forecast_horizon_honesty(
+    *,
+    horizon_years: float,
+    inspection_interval_years: float,
+    deterioration_rate_uncertainty_share: float,
+    treatments_assumed: int,
+    treatments_funded_share: float,
+) -> dict[str, Any]:
+    """Whether a forecast horizon outruns its evidence.
+
+    A thirty-year forecast from six-year inspection
+    intervals extrapolates five observations into a
+    generation. Rate uncertainty compounds with
+    horizon, so the honest output widens; a point
+    forecast at long horizon with narrow stated
+    uncertainty is precision theatre. Treatments
+    assumed but unfunded bend the curve toward a
+    future nobody bought.
+    """
+    horizon = require_finite_range(horizon_years, "horizon_years", 0.0, 1_000.0)
+    interval = require_finite_range(
+        inspection_interval_years, "inspection_interval_years", 0.1, 100.0
+    )
+    uncertainty = require_finite_range(
+        deterioration_rate_uncertainty_share, "deterioration_rate_uncertainty_share", 0.0, 10.0
+    )
+    treatments = require_finite_range(
+        float(treatments_assumed), "treatments_assumed", 0.0, 100_000.0
+    )
+    funded = require_finite_range(treatments_funded_share, "treatments_funded_share", 0.0, 1.0)
+    intervals_spanned = horizon / interval
+    compounded = uncertainty * intervals_spanned**0.5
+    if treatments and funded < 0.5:
+        verdict = "forecast_assumes_unfunded_treatments"
+    elif intervals_spanned >= 5.0 and compounded >= 0.5:
+        verdict = "horizon_outruns_evidence_widen_bands"
+    elif intervals_spanned >= 5.0:
+        verdict = "long_horizon_from_few_observations"
+    elif horizon <= interval:
+        verdict = "horizon_within_one_inspection_cycle"
+    else:
+        verdict = "forecast_horizon_proportionate"
+    return state_result(
+        verdict,
+        inspection_intervals_spanned=round(intervals_spanned, 2),
+        compounded_uncertainty_share=round(compounded, 4),
+        treatments_funded_share=funded,
     )

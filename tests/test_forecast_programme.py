@@ -260,3 +260,15 @@ def test_inspector_succession_retirement_cliff() -> None:
     assert result["over_sixty_share"] == 0.5
     assert result["replacement_years"] == 10.0
     assert result["state"] == "retirement_cliff_without_pipeline"
+
+
+def test_forecast_horizon_unfunded() -> None:
+    result = forecast.forecast_horizon_honesty(
+        horizon_years=30.0,
+        inspection_interval_years=6.0,
+        deterioration_rate_uncertainty_share=0.2,
+        treatments_assumed=10,
+        treatments_funded_share=0.2,
+    )
+    assert result["inspection_intervals_spanned"] == 5.0
+    assert result["state"] == "forecast_assumes_unfunded_treatments"
