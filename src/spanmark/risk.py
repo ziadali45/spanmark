@@ -49,6 +49,11 @@ ORDER BY b.code
 """
 
 
+def _band(score: float) -> str:
+    """Risk band for a score; thresholds stated once."""
+    return "high" if score >= HIGH_BAND_SCORE else "medium" if score >= MEDIUM_BAND_SCORE else "low"
+
+
 def _score(row: dict[str, Any], health_index: float, day: date) -> dict[str, Any]:
     health_points = round(100.0 - health_index, 2)
     trucks = row["trucks_per_day"]
@@ -60,7 +65,7 @@ def _score(row: dict[str, Any], health_index: float, day: date) -> dict[str, Any
     age_points = min(15.0, max(0, age - 50) * 0.5)
     parts = (health_points, traffic_points, overdue_points, rating_points, age_points)
     score = round(sum(parts), 2)
-    band = "high" if score >= 80 else "medium" if score >= 45 else "low"
+    band = _band(score)
     return state_result(
         f"risk_band_{band}",
         bridge_id=int(row["bridge_id"]),
@@ -306,12 +311,8 @@ def score_stability(
     stable = health + traffic + age
     paperwork = overdue + rating
     stable_share = stable / score if score else 0.0
-    if score >= 80.0:
-        band_floor, next_band = 80.0, "high"
-    elif score >= 45.0:
-        band_floor, next_band = 45.0, "medium"
-    else:
-        band_floor, next_band = 0.0, "low"
+    next_band = _band(score)
+    band_floor = {"high": HIGH_BAND_SCORE, "medium": MEDIUM_BAND_SCORE, "low": 0.0}[next_band]
     if paperwork and score - paperwork < band_floor:
         verdict = "band_held_by_paperwork_points"
     elif stable_share >= 0.8:
@@ -376,4 +377,55 @@ def risk_register_age(
         median_score_age_days=median,
         stale_score_share=stale,
         high_risk_with_plan_share=planned,
+    )
+
+
+def risk_appetite_gap(
+    *,
+    bridges_above_tolerable_risk: int,
+    bridges_total: int,
+    years_above_tolerance_median: float,
+    funded_risk_reduction_share: float,
+    tolerance_breaches_reported_share: float,
+) -> dict[str, Any]:
+    """Distance between stated risk appetite and lived risk.
+
+    Every owner states a tolerable risk; the register
+    states how many bridges sit above it, for how
+    long, and whether the reduction is funded. A
+    tolerance breached for years without funding is
+    not a tolerance but a decoration, and breaches
+    unreported to the board mean the decoration is
+    also a secret. The gap, not the appetite
+    statement, is the governance fact.
+    """
+    above = require_finite_range(
+        float(bridges_above_tolerable_risk), "bridges_above_tolerable_risk", 0.0, 1_000_000.0
+    )
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    years = require_finite_range(
+        years_above_tolerance_median, "years_above_tolerance_median", 0.0, 1_000.0
+    )
+    funded = require_finite_range(
+        funded_risk_reduction_share, "funded_risk_reduction_share", 0.0, 1.0
+    )
+    reported = require_finite_range(
+        tolerance_breaches_reported_share, "tolerance_breaches_reported_share", 0.0, 1.0
+    )
+    above_share = above / total
+    if above and reported < 0.5:
+        verdict = "tolerance_breaches_unreported"
+    elif above and years >= 3.0 and funded < 0.5:
+        verdict = "tolerance_decoration_unfunded_breach"
+    elif above_share >= 0.1:
+        verdict = "tenth_of_network_above_tolerance"
+    elif above == 0:
+        verdict = "network_within_stated_appetite"
+    else:
+        verdict = "breaches_funded_and_reported"
+    return state_result(
+        verdict,
+        above_tolerance_share=round(above_share, 4),
+        median_years_above=years,
+        funded_reduction_share=funded,
     )
