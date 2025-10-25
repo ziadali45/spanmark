@@ -48,7 +48,13 @@ def due_bridges(store: Store, *, kind: str, as_of: str) -> list[dict[str, Any]]:
     day = parse_date(as_of, "as_of").isoformat()
     rows = store.fetch_all(_DUE_SQL, (kind, kind, day))
     for row in rows:
-        row.update(kind=kind, never_inspected=row["last_completed_on"] is None)
+        row.update(
+            state_result(
+                "never_inspected" if row["last_completed_on"] is None else "inspection_due",
+                kind=kind,
+                never_inspected=row["last_completed_on"] is None,
+            )
+        )
     return rows
 
 
@@ -203,4 +209,53 @@ def inspector_succession(
         junior_share=round(junior_share, 4),
         replacement_years=round(replacement_years, 2) if replacement_years else None,
         bridges_per_inspector=load,
+    )
+
+
+def inspection_seasonality(
+    *,
+    inspections_by_quarter_peak_share: float,
+    weather_lost_days_per_year: float,
+    daylight_limited_months: int,
+    backlog_cleared_in_summer_share: float,
+    overtime_hours_share: float,
+) -> dict[str, Any]:
+    """Whether the inspection year fits the seasons it lives in.
+
+    Inspections bunch into fair weather and long
+    days; a programme planned evenly across quarters
+    that reality delivers in one is a summer crunch
+    with winter paperwork. Weather-lost days state
+    the contingency the calendar needs; overtime
+    share states whether the crunch is staffed or
+    merely suffered.
+    """
+    peak = require_finite_range(
+        inspections_by_quarter_peak_share, "inspections_by_quarter_peak_share", 0.0, 1.0
+    )
+    weather = require_finite_range(
+        weather_lost_days_per_year, "weather_lost_days_per_year", 0.0, 366.0
+    )
+    daylight = require_finite_range(
+        float(daylight_limited_months), "daylight_limited_months", 0.0, 12.0
+    )
+    summer = require_finite_range(
+        backlog_cleared_in_summer_share, "backlog_cleared_in_summer_share", 0.0, 1.0
+    )
+    overtime = require_finite_range(overtime_hours_share, "overtime_hours_share", 0.0, 1.0)
+    if peak >= 0.5 and overtime >= 0.2:
+        verdict = "summer_crunch_staffed_by_overtime"
+    elif weather >= 30.0:
+        verdict = "month_a_year_lost_to_weather"
+    elif peak >= 0.5:
+        verdict = "half_the_year_in_one_quarter"
+    elif summer >= 0.8:
+        verdict = "backlog_waits_for_summer"
+    else:
+        verdict = "inspection_seasonality_managed"
+    return state_result(
+        verdict,
+        peak_quarter_share=peak,
+        weather_lost_days_per_year=weather,
+        daylight_limited_months=int(daylight),
     )
