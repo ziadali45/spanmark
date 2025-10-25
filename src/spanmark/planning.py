@@ -176,13 +176,10 @@ def costed_by_year(
     grouped by the year the money falls in.
     """
     by_year: dict[str, int] = {}
-    total = 0
     for item in items:
-        cents = int(item[cents_key])
-        total += cents
         year = str(item[due_key])[:4]
-        by_year[year] = by_year.get(year, 0) + cents
-    return total, dict(sorted(by_year.items()))
+        by_year[year] = by_year.get(year, 0) + int(item[cents_key])
+    return sum(by_year.values()), dict(sorted(by_year.items()))
 
 
 def programme_summary(
@@ -465,4 +462,56 @@ def programme_credibility(
         years_funded_share=funded,
         projects_with_design_share=designed,
         slipped_share=slipped,
+    )
+
+
+def plan_dependency_risk(
+    *,
+    projects_total: int,
+    projects_with_predecessors: int,
+    longest_dependency_chain: int,
+    critical_path_slack_days: float,
+    shared_resource_projects: int,
+) -> dict[str, Any]:
+    """Whether a programme is a plan or a pile of projects.
+
+    Dependencies convert individual slippage into
+    programme slippage. Chain length states how many
+    projects must all go right in sequence; slack on
+    the critical path states the forgiveness left;
+    shared-resource projects state the contention no
+    dependency arrow draws — the same crew promised
+    to three sites in one month.
+    """
+    total = require_finite_range(float(projects_total), "projects_total", 1.0, 1_000_000.0)
+    with_predecessors = require_finite_range(
+        float(projects_with_predecessors), "projects_with_predecessors", 0.0, 1_000_000.0
+    )
+    chain = require_finite_range(
+        float(longest_dependency_chain), "longest_dependency_chain", 0.0, 100_000.0
+    )
+    slack = require_finite_range(
+        critical_path_slack_days, "critical_path_slack_days", 0.0, 100_000.0
+    )
+    shared = require_finite_range(
+        float(shared_resource_projects), "shared_resource_projects", 0.0, 1_000_000.0
+    )
+    dependent_share = with_predecessors / total
+    shared_share = shared / total
+    if chain >= 5 and slack < 30.0:
+        verdict = "long_chain_no_slack_one_slip_moves_all"
+    elif shared_share >= 0.5:
+        verdict = "shared_resources_promised_many_times"
+    elif dependent_share >= 0.8:
+        verdict = "programme_tightly_coupled"
+    elif chain <= 1:
+        verdict = "projects_independent_slippage_local"
+    else:
+        verdict = "dependency_risk_ordinary"
+    return state_result(
+        verdict,
+        dependent_share=round(dependent_share, 4),
+        longest_chain=int(chain),
+        critical_path_slack_days=slack,
+        shared_resource_share=round(shared_share, 4),
     )
