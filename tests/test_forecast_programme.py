@@ -272,3 +272,17 @@ def test_forecast_horizon_unfunded() -> None:
     )
     assert result["inspection_intervals_spanned"] == 5.0
     assert result["state"] == "forecast_assumes_unfunded_treatments"
+
+
+def test_inspection_seasonality_crunch() -> None:
+    from spanmark import programme
+
+    result = programme.inspection_seasonality(
+        inspections_by_quarter_peak_share=0.55,
+        weather_lost_days_per_year=12.0,
+        daylight_limited_months=3,
+        backlog_cleared_in_summer_share=0.6,
+        overtime_hours_share=0.25,
+    )
+    assert result["peak_quarter_share"] == 0.55
+    assert result["state"] == "summer_crunch_staffed_by_overtime"
