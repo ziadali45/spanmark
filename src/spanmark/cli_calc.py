@@ -596,6 +596,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("forecast-horizon-honesty", forecast.forecast_horizon_honesty),
     ("risk-appetite-gap", risk.risk_appetite_gap),
     ("outlook-scenario-spread", outlook.outlook_scenario_spread),
+    ("plan-dependency-risk", planning.plan_dependency_risk),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

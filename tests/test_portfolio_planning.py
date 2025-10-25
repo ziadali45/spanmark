@@ -229,3 +229,15 @@ def test_programme_credibility_unfunded_years() -> None:
     )
     assert result["programme_years"] == 5
     assert result["state"] == "later_years_unfunded_wish_not_plan"
+
+
+def test_plan_dependency_risk_long_chain() -> None:
+    result = planning.plan_dependency_risk(
+        projects_total=20,
+        projects_with_predecessors=12,
+        longest_dependency_chain=6,
+        critical_path_slack_days=10.0,
+        shared_resource_projects=4,
+    )
+    assert result["dependent_share"] == 0.6
+    assert result["state"] == "long_chain_no_slack_one_slip_moves_all"
