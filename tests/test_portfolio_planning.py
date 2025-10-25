@@ -241,3 +241,15 @@ def test_plan_dependency_risk_long_chain() -> None:
     )
     assert result["dependent_share"] == 0.6
     assert result["state"] == "long_chain_no_slack_one_slip_moves_all"
+
+
+def test_portfolio_diversity_lockstep() -> None:
+    result = portfolio.portfolio_diversity(
+        structure_types=3,
+        largest_type_share=0.85,
+        materials=2,
+        largest_material_share=0.9,
+        median_age_years=55.0,
+    )
+    assert result["structure_types"] == 3
+    assert result["state"] == "one_type_one_material_lockstep_stock"

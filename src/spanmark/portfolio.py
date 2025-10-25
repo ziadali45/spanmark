@@ -9,18 +9,28 @@ from spanmark.store import Store
 from spanmark.validation import parse_date, require_finite_range, state_result
 
 
+def _with_state(rows: list[dict[str, Any]], state_for: Any) -> list[dict[str, Any]]:
+    """Attach each row's verdict state, one shape for every slice."""
+    for row in rows:
+        row.update(state_result(state_for(row)))
+    return rows
+
+
 def by_owner(store: Store) -> list[dict[str, Any]]:
-    return store.fetch_all(
-        """
+    return _with_state(
+        store.fetch_all(
+            """
         SELECT owner, COUNT(*) AS bridges,
                ROUND(SUM(length_m), 2) AS total_length_m,
                SUM(status = 'closed') AS closed_count,
                SUM(status = 'restricted') AS restricted_count,
                MIN(year_built) AS oldest_year
-        FROM bridges
-        GROUP BY owner
-        ORDER BY bridges DESC, owner
-        """
+            FROM bridges
+            GROUP BY owner
+            ORDER BY bridges DESC, owner
+            """
+        ),
+        lambda row: "owner_has_closed_bridges" if row["closed_count"] else "owner_all_open",
     )
 
 
@@ -179,7 +189,7 @@ def deck_area_by_status(store: Store) -> list[dict[str, Any]]:
     how much carriageway each status actually holds, which is
     the number a closure programme spends.
     """
-    return store.fetch_all(
+    rows = store.fetch_all(
         """
         SELECT status,
                COUNT(*) AS bridges,
@@ -191,6 +201,9 @@ def deck_area_by_status(store: Store) -> list[dict[str, Any]]:
         ORDER BY deck_area_m2 DESC, status
         """
     )
+    for row in rows:
+        row.update(state_result(f"status_{row['status']}"))
+    return rows
 
 
 def age_profile(
@@ -295,4 +308,48 @@ def owner_concentration(
         owners_total=int(owners),
         health_gap_points=round(health_gap, 2),
         unowned_share=unowned,
+    )
+
+
+def portfolio_diversity(
+    *,
+    structure_types: int,
+    largest_type_share: float,
+    materials: int,
+    largest_material_share: float,
+    median_age_years: float,
+) -> dict[str, Any]:
+    """How concentrated the stock is by type, material, and age.
+
+    A network of one structure type ages, fails, and
+    needs skills in lockstep; diversity spreads the
+    renewal wave and the knowledge risk. Dominant
+    type and material shares state the concentration;
+    median age states whether diversity is also
+    generational or one boom built everything.
+    """
+    types = require_finite_range(float(structure_types), "structure_types", 0.0, 10_000.0)
+    type_share = require_finite_range(largest_type_share, "largest_type_share", 0.0, 1.0)
+    material_count = require_finite_range(float(materials), "materials", 0.0, 10_000.0)
+    material_share = require_finite_range(
+        largest_material_share, "largest_material_share", 0.0, 1.0
+    )
+    median_age = require_finite_range(median_age_years, "median_age_years", 0.0, 1_000.0)
+    if type_share >= 0.8 and material_share >= 0.8:
+        verdict = "one_type_one_material_lockstep_stock"
+    elif type_share >= 0.8:
+        verdict = "single_type_dominates_stock"
+    elif material_share >= 0.8:
+        verdict = "single_material_dominates_stock"
+    elif types >= 8 and material_count >= 5:
+        verdict = "stock_genuinely_diverse"
+    else:
+        verdict = "portfolio_diversity_ordinary"
+    return state_result(
+        verdict,
+        structure_types=int(types),
+        largest_type_share=type_share,
+        materials=int(material_count),
+        largest_material_share=material_share,
+        median_age_years=median_age,
     )
