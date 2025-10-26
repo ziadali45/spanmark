@@ -69,9 +69,15 @@ def budget_utilisation(store: Store, *, fiscal_year: int | None = None) -> list[
     rows = store.fetch_all(_UTILISATION_SQL, (fiscal_year, fiscal_year, None, None))
     for row in rows:
         allocated = int(row["allocated_cents"])
-        used = allocated - _remaining(row)
-        pct = round(100.0 * used / allocated, 2) if allocated else 0.0
-        row.update(remaining_cents=_remaining(row), utilisation_pct=pct)
+        remaining = _remaining(row)
+        pct = round(100.0 * (allocated - remaining) / allocated, 2) if allocated else 0.0
+        row.update(
+            state_result(
+                "budget_exhausted" if remaining <= 0 else "budget_has_room",
+                remaining_cents=remaining,
+                utilisation_pct=pct,
+            )
+        )
     return rows
 
 
@@ -182,4 +188,46 @@ def budget_burn_profile(
         spent_share=round(spent_share, 4),
         pipeline_cents=committed - spent,
         year_elapsed_share=elapsed,
+    )
+
+
+def budget_flexibility(
+    *,
+    allocated_cents: int,
+    committed_cents: int,
+    contingency_cents: int,
+    categories: int,
+    largest_category_share: float,
+) -> dict[str, Any]:
+    """How much room a budget has to absorb surprise.
+
+    Uncommitted share is the room; contingency is the
+    room set aside on purpose; category concentration
+    states whether one line's overrun eats the rest.
+    A budget fully committed by spring with no
+    contingency has decided that nothing unexpected
+    will happen to bridges this year.
+    """
+    allocated = require_cents(allocated_cents, "allocated_cents", allow_zero=False)
+    committed = require_cents(committed_cents, "committed_cents")
+    contingency = require_cents(contingency_cents, "contingency_cents")
+    category_count = require_finite_range(float(categories), "categories", 0.0, 10_000.0)
+    largest = require_finite_range(largest_category_share, "largest_category_share", 0.0, 1.0)
+    uncommitted_share = (allocated - committed) / allocated
+    contingency_share = contingency / allocated
+    if committed > allocated:
+        verdict = "budget_overcommitted"
+    elif uncommitted_share < 0.05 and contingency == 0:
+        verdict = "no_room_for_surprise"
+    elif largest >= 0.7:
+        verdict = "one_category_eats_the_budget"
+    elif contingency_share >= 0.1:
+        verdict = "contingency_honestly_provided"
+    else:
+        verdict = "budget_flexibility_ordinary"
+    return state_result(
+        verdict,
+        uncommitted_share=round(uncommitted_share, 4),
+        contingency_share=round(contingency_share, 4),
+        categories=int(category_count),
     )
