@@ -140,3 +140,15 @@ def test_diversion_capacity_over_capacity() -> None:
     assert result["diversion_utilisation"] == 1.2
     assert result["extra_vehicle_km_per_day"] == 96_000.0
     assert result["state"] == "diversion_over_capacity"
+
+
+def test_budget_flexibility_no_room() -> None:
+    result = budgets.budget_flexibility(
+        allocated_cents=100_000_000,
+        committed_cents=97_000_000,
+        contingency_cents=0,
+        categories=6,
+        largest_category_share=0.4,
+    )
+    assert result["uncommitted_share"] == 0.03
+    assert result["state"] == "no_room_for_surprise"
