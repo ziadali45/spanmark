@@ -44,7 +44,10 @@ def create_contractor(
 
 
 def list_contractors(store: Store, *, active_only: bool = False) -> list[dict[str, Any]]:
-    return store.rows("contractors", "code", "(? = 0 OR active = 1)", (1 if active_only else 0,))
+    rows = store.rows("contractors", "code", "(? = 0 OR active = 1)", (1 if active_only else 0,))
+    for row in rows:
+        row.update(state_result("contractor_active" if row["active"] else "contractor_inactive"))
+    return rows
 
 
 def set_contractor_active(
@@ -167,4 +170,48 @@ def contractor_capacity(
         overdue_share=round(overdue_share, 4),
         concurrent_sites=int(sites),
         supervisor_span_sites=span,
+    )
+
+
+def contractor_dependence(
+    *,
+    largest_contractor_share_of_spend: float,
+    active_contractors: int,
+    framework_years_remaining: float,
+    rework_rate_share: float,
+    payment_days_median: float,
+) -> dict[str, Any]:
+    """How dependent the network is on one contractor.
+
+    Spend concentration states the leverage; active
+    count states the alternative; framework years
+    state how long the dependence is contracted;
+    rework states what the dependence costs in
+    quality; payment days state whether the owner
+    is a customer worth keeping.
+    """
+    largest = require_finite_range(
+        largest_contractor_share_of_spend, "largest_contractor_share_of_spend", 0.0, 1.0
+    )
+    active = require_finite_range(float(active_contractors), "active_contractors", 0.0, 100_000.0)
+    framework = require_finite_range(
+        framework_years_remaining, "framework_years_remaining", 0.0, 100.0
+    )
+    rework = require_finite_range(rework_rate_share, "rework_rate_share", 0.0, 1.0)
+    payment = require_finite_range(payment_days_median, "payment_days_median", 0.0, 10_000.0)
+    if largest >= 0.6 and active <= 2:
+        verdict = "single_contractor_no_alternative"
+    elif rework >= 0.1:
+        verdict = "rework_rate_prices_the_dependence"
+    elif payment >= 90.0:
+        verdict = "slow_payment_erodes_market"
+    elif framework >= 5.0 and largest >= 0.5:
+        verdict = "dependence_locked_in_for_years"
+    else:
+        verdict = "contractor_market_healthy"
+    return state_result(
+        verdict,
+        largest_spend_share=largest,
+        active_contractors=int(active),
+        framework_years_remaining=framework,
     )

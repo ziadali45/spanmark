@@ -88,3 +88,15 @@ def test_contractor_capacity_crews_overcommitted() -> None:
     )
     assert result["crew_utilisation"] == 1.2
     assert result["state"] == "crews_overcommitted_beyond_roster"
+
+
+def test_contractor_dependence_single() -> None:
+    result = contractors.contractor_dependence(
+        largest_contractor_share_of_spend=0.7,
+        active_contractors=2,
+        framework_years_remaining=3.0,
+        rework_rate_share=0.02,
+        payment_days_median=30.0,
+    )
+    assert result["largest_spend_share"] == 0.7
+    assert result["state"] == "single_contractor_no_alternative"
