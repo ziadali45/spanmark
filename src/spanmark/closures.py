@@ -103,7 +103,7 @@ def list_closures(
 ) -> list[dict[str, Any]]:
     optional_choice(status, "status", CLOSURE_STATUSES)
     day = parse_date(on_date, "on_date").isoformat() if on_date else None
-    return store.fetch_all(
+    rows = store.fetch_all(
         """
         SELECT c.*, b.code AS bridge_code FROM closures c
         JOIN bridges b ON b.id = c.bridge_id
@@ -114,6 +114,9 @@ def list_closures(
         """,
         (bridge_id, bridge_id, status, status, day, day, day),
     )
+    for row in rows:
+        row.update(state_result(f"closure_{row['status']}"))
+    return rows
 
 
 def closure_burden(
@@ -216,4 +219,48 @@ def diversion_capacity(
         diversion_utilisation=round(utilisation, 4),
         extra_vehicle_km_per_day=round(diverted * extra_km, 2),
         extra_vehicle_hours_per_day=round(diverted * extra_minutes / 60.0, 2),
+    )
+
+
+def closure_notice_adequacy(
+    *,
+    notice_days_given: float,
+    closure_days: float,
+    freight_share_of_traffic: float,
+    alternative_routes: int,
+    notice_channels_used: int,
+) -> dict[str, Any]:
+    """Whether closure notice matches who must rearrange.
+
+    A weekend closure noticed a month ahead is
+    courtesy; a month closure noticed a weekend
+    ahead strands freight contracts and school runs.
+    Notice against duration states the proportion;
+    freight share states who cannot improvise;
+    channels state whether notice reached beyond
+    the sign at the bridge.
+    """
+    notice = require_finite_range(notice_days_given, "notice_days_given", 0.0, 10_000.0)
+    duration = require_finite_range(closure_days, "closure_days", 0.0, 10_000.0)
+    freight = require_finite_range(freight_share_of_traffic, "freight_share_of_traffic", 0.0, 1.0)
+    alternatives = require_finite_range(
+        float(alternative_routes), "alternative_routes", 0.0, 10_000.0
+    )
+    channels = require_finite_range(float(notice_channels_used), "notice_channels_used", 0.0, 100.0)
+    ratio = notice / duration if duration else 0.0
+    if duration >= 7.0 and notice < 7.0:
+        verdict = "long_closure_short_notice"
+    elif freight >= 0.3 and notice < 30.0:
+        verdict = "freight_needs_months_notice"
+    elif alternatives == 0 and notice < duration:
+        verdict = "no_alternative_and_short_notice"
+    elif channels < 2:
+        verdict = "notice_one_channel_only"
+    else:
+        verdict = "closure_notice_adequate"
+    return state_result(
+        verdict,
+        notice_to_duration_ratio=round(ratio, 2),
+        freight_share=freight,
+        alternative_routes=int(alternatives),
     )

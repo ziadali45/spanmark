@@ -152,3 +152,15 @@ def test_budget_flexibility_no_room() -> None:
     )
     assert result["uncommitted_share"] == 0.03
     assert result["state"] == "no_room_for_surprise"
+
+
+def test_closure_notice_short() -> None:
+    result = closures.closure_notice_adequacy(
+        notice_days_given=3.0,
+        closure_days=30.0,
+        freight_share_of_traffic=0.1,
+        alternative_routes=2,
+        notice_channels_used=3,
+    )
+    assert result["notice_to_duration_ratio"] == 0.1
+    assert result["state"] == "long_closure_short_notice"
