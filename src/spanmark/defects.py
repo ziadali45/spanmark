@@ -95,7 +95,7 @@ def list_defects(
     optional_choice(status, "status", DEFECT_STATUSES)
     if max_severity is not None:
         require_int_range(max_severity, "max_severity", 1, 4)
-    return store.fetch_all(
+    rows = store.fetch_all(
         """
         SELECT d.*, e.kind AS element_kind, s.number AS span_number,
                b.code AS bridge_code
@@ -110,6 +110,9 @@ def list_defects(
         """,
         (bridge_id, bridge_id, status, status, max_severity, max_severity),
     )
+    for row in rows:
+        row.update(state_result(f"defect_{row['status']}"))
+    return rows
 
 
 def recurrence_risk(
@@ -215,4 +218,47 @@ def defect_ageing_profile(
         over_five_years_share=round(over_five_share, 4),
         severe_open_defects=int(severe),
         median_age_days=median,
+    )
+
+
+def defect_triage_quality(
+    *,
+    defects_reported: int,
+    defects_confirmed: int,
+    median_triage_days: float,
+    severity_upgraded_share: float,
+    duplicates_share: float,
+) -> dict[str, Any]:
+    """Whether defect triage sorts signal from noise.
+
+    Confirmation rate states reporter calibration;
+    upgrade share states whether initial severity
+    understates; duplicates state whether the
+    register already knew. Slow triage with high
+    upgrades means severe defects wait in the
+    ordinary queue wearing ordinary labels.
+    """
+    reported = require_finite_range(float(defects_reported), "defects_reported", 1.0, 10_000_000.0)
+    confirmed = require_finite_range(
+        float(defects_confirmed), "defects_confirmed", 0.0, 10_000_000.0
+    )
+    triage = require_finite_range(median_triage_days, "median_triage_days", 0.0, 100_000.0)
+    upgraded = require_finite_range(severity_upgraded_share, "severity_upgraded_share", 0.0, 1.0)
+    duplicates = require_finite_range(duplicates_share, "duplicates_share", 0.0, 1.0)
+    confirmation_share = confirmed / reported
+    if upgraded >= 0.2 and triage >= 30.0:
+        verdict = "severe_defects_wait_in_ordinary_queue"
+    elif confirmation_share < 0.5:
+        verdict = "half_of_reports_not_defects"
+    elif duplicates >= 0.2:
+        verdict = "register_rediscovers_known_defects"
+    elif triage >= 90.0:
+        verdict = "triage_quarter_behind_reporting"
+    else:
+        verdict = "defect_triage_sound"
+    return state_result(
+        verdict,
+        confirmation_share=round(confirmation_share, 4),
+        median_triage_days=triage,
+        severity_upgraded_share=upgraded,
     )

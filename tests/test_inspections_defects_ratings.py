@@ -246,3 +246,15 @@ def test_rating_currency_never_rated() -> None:
     assert result["current_rating_share"] == 0.75
     assert result["never_rated_share"] == 0.1
     assert result["state"] == "tenth_of_network_never_rated"
+
+
+def test_defect_triage_quality_slow_upgrades() -> None:
+    result = defects.defect_triage_quality(
+        defects_reported=200,
+        defects_confirmed=180,
+        median_triage_days=45.0,
+        severity_upgraded_share=0.25,
+        duplicates_share=0.05,
+    )
+    assert result["confirmation_share"] == 0.9
+    assert result["state"] == "severe_defects_wait_in_ordinary_queue"
