@@ -70,8 +70,9 @@ def _spans_by_bridge(
     return spans
 
 
-def _sum_field(values: list[dict[str, Any]], field: str) -> int:
-    return sum(int(row[field]) for row in values)
+def _sum_fields(values: list[dict[str, Any]], *fields: str) -> dict[str, int]:
+    """Network totals for several value fields in one pass."""
+    return {field: sum(int(row[field]) for row in values) for field in fields}
 
 
 def bridge_values(store: Store, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
@@ -112,9 +113,7 @@ def network_value(store: Store) -> dict[str, Any]:
     return state_result(
         "network_valued" if values else "no_bridges_to_value",
         bridges=len(values),
-        replacement_cents=_sum_field(values, "replacement_cents"),
-        depreciated_cents=_sum_field(values, "depreciated_cents"),
-        annual_maintenance_cents=_sum_field(values, "annual_maintenance_cents"),
+        **_sum_fields(values, "replacement_cents", "depreciated_cents", "annual_maintenance_cents"),
     )
 
 
@@ -390,4 +389,46 @@ def deferral_cost(
         future_repair_cents=round(future_repair),
         deferred_present_cents=round(deferred_present),
         deferral_premium_share=round(premium_share, 4),
+    )
+
+
+def discount_rate_sensitivity(
+    *,
+    net_present_cents_at_base: int,
+    net_present_cents_at_high: int,
+    net_present_cents_at_low: int,
+    base_discount_rate_pct: float,
+    horizon_years: float,
+) -> dict[str, Any]:
+    """Whether the discount rate chooses the answer.
+
+    Long-horizon bridge economics invert on the
+    discount rate: at high rates the future is
+    nearly free to ignore, at low rates it
+    dominates. When the sign of net present value
+    flips across the stated band, the decision is
+    a values choice wearing arithmetic, and the
+    appraisal should say so.
+    """
+    base = require_cents(abs(net_present_cents_at_base), "net_present_cents_at_base")
+    high = net_present_cents_at_high
+    low = net_present_cents_at_low
+    rate = require_finite_range(base_discount_rate_pct, "base_discount_rate_pct", 0.0, 100.0)
+    horizon = require_finite_range(horizon_years, "horizon_years", 0.0, 1_000.0)
+    spread = abs(low - high)
+    spread_share = spread / base if base else 0.0
+    sign_flip = (high < 0 < low) or (low < 0 < high)
+    if sign_flip:
+        verdict = "discount_rate_chooses_the_answer"
+    elif spread_share >= 1.0:
+        verdict = "value_doubles_across_rate_band"
+    elif horizon >= 50.0 and rate >= 5.0:
+        verdict = "high_rate_erases_long_horizon"
+    else:
+        verdict = "value_robust_to_discount_rate"
+    return state_result(
+        verdict,
+        spread_cents=spread,
+        spread_share_of_base=round(spread_share, 4),
+        base_discount_rate_pct=rate,
     )
