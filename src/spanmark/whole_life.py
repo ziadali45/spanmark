@@ -400,3 +400,55 @@ def option_value_waiting(
         waiting_cost_cents=round(waiting_cost),
         net_waiting_value_cents=round(net),
     )
+
+
+def optimism_bias_check(
+    *,
+    forecast_cost_cents: int,
+    reference_class_overrun_share: float,
+    contingency_included_share: float,
+    forecast_benefit_share_of_cost: float,
+    reference_class_benefit_shortfall_share: float,
+) -> dict[str, Any]:
+    """Whether an appraisal prices its own optimism.
+
+    Reference classes state what similar projects
+    actually cost against forecast; an appraisal
+    whose contingency is below the class overrun
+    has assumed it will beat history without saying
+    why. Benefit shortfall applies the same honesty
+    to the other side of the ledger.
+    """
+    cost = require_cents(forecast_cost_cents, "forecast_cost_cents", allow_zero=False)
+    overrun = require_finite_range(
+        reference_class_overrun_share, "reference_class_overrun_share", 0.0, 10.0
+    )
+    contingency = require_finite_range(
+        contingency_included_share, "contingency_included_share", 0.0, 10.0
+    )
+    benefit = require_finite_range(
+        forecast_benefit_share_of_cost, "forecast_benefit_share_of_cost", 0.0, 100.0
+    )
+    shortfall = require_finite_range(
+        reference_class_benefit_shortfall_share,
+        "reference_class_benefit_shortfall_share",
+        0.0,
+        1.0,
+    )
+    uplift_needed = max(overrun - contingency, 0.0)
+    adjusted_benefit = benefit * (1.0 - shortfall)
+    adjusted_cost_share = 1.0 + uplift_needed
+    if uplift_needed >= 0.2:
+        verdict = "contingency_below_reference_class_history"
+    elif adjusted_benefit < adjusted_cost_share:
+        verdict = "benefits_below_cost_after_honesty"
+    elif contingency >= overrun:
+        verdict = "optimism_priced_at_reference_class"
+    else:
+        verdict = "optimism_partially_priced"
+    return state_result(
+        verdict,
+        forecast_cost_cents=cost,
+        uplift_still_needed_share=round(uplift_needed, 4),
+        adjusted_benefit_share=round(adjusted_benefit, 4),
+    )
