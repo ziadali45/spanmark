@@ -272,3 +272,15 @@ def test_risk_appetite_gap_unreported() -> None:
     )
     assert result["above_tolerance_share"] == 0.1
     assert result["state"] == "tolerance_breaches_unreported"
+
+
+def test_discount_rate_sign_flip() -> None:
+    result = economics.discount_rate_sensitivity(
+        net_present_cents_at_base=10_000_000,
+        net_present_cents_at_high=-5_000_000,
+        net_present_cents_at_low=20_000_000,
+        base_discount_rate_pct=3.5,
+        horizon_years=60.0,
+    )
+    assert result["spread_cents"] == 25_000_000
+    assert result["state"] == "discount_rate_chooses_the_answer"
