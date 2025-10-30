@@ -6,6 +6,7 @@ import pytest
 
 from spanmark.errors import ValidationError
 from spanmark.reliability import (
+    common_cause_exposure,
     girder_line_survival,
     inspection_interval,
     redundancy_benefit,
@@ -133,3 +134,15 @@ def test_remaining_life_quantile_rejects_certainty() -> None:
             shape=2.0,
             target_failure_probability=1.0,
         )
+
+
+def test_common_cause_exposure_shared() -> None:
+    result = common_cause_exposure(
+        redundant_elements=3,
+        shared_environment_share=1.0,
+        shared_material_batch_share=1.0,
+        inspection_method_same_share=1.0,
+        independent_failure_probability=0.01,
+    )
+    assert result["beta_factor"] == 1.0
+    assert result["state"] == "redundancy_mostly_common_cause"
