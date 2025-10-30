@@ -95,9 +95,8 @@ def redundancy_benefit(
 
 def _binomial_survival(total: int, required: int, failure: float) -> float:
     """Probability at least the required count of lines survive."""
-    survival = 1.0 - failure
     return sum(
-        math.comb(total, sound) * survival**sound * failure ** (total - sound)
+        math.comb(total, sound) * (1.0 - failure) ** sound * failure ** (total - sound)
         for sound in range(required, total + 1)
     )
 
@@ -238,4 +237,52 @@ def remaining_life_quantile(
         remaining_years_to_target=round(remaining, 2),
         age_at_target_years=round(quantile_age, 2),
         target_failure_probability=target,
+    )
+
+
+def common_cause_exposure(
+    *,
+    redundant_elements: int,
+    shared_environment_share: float,
+    shared_material_batch_share: float,
+    inspection_method_same_share: float,
+    independent_failure_probability: float,
+) -> dict[str, Any]:
+    """Whether redundancy survives common-cause failure.
+
+    Parallel elements that share environment,
+    material batch, and inspection blind spots fail
+    together in the ways that matter. The beta
+    factor — the share of failure probability that
+    is common — states how much of the redundancy
+    arithmetic survives contact with reality.
+    """
+    elements = require_finite_range(float(redundant_elements), "redundant_elements", 1.0, 100_000.0)
+    environment = require_finite_range(
+        shared_environment_share, "shared_environment_share", 0.0, 1.0
+    )
+    batch = require_finite_range(
+        shared_material_batch_share, "shared_material_batch_share", 0.0, 1.0
+    )
+    method = require_finite_range(
+        inspection_method_same_share, "inspection_method_same_share", 0.0, 1.0
+    )
+    probability = require_finite_range(
+        independent_failure_probability, "independent_failure_probability", 0.0, 1.0
+    )
+    beta = min(1.0, 0.5 * environment + 0.3 * batch + 0.2 * method)
+    system_failure = beta * probability + (1.0 - beta) * probability**elements
+    if beta >= 0.5:
+        verdict = "redundancy_mostly_common_cause"
+    elif environment >= 0.8:
+        verdict = "shared_environment_defeats_redundancy"
+    elif beta <= 0.1:
+        verdict = "redundancy_genuinely_independent"
+    else:
+        verdict = "common_cause_material_but_partial"
+    return state_result(
+        verdict,
+        beta_factor=round(beta, 4),
+        system_failure_probability=round(system_failure, 6),
+        redundant_elements=int(elements),
     )
