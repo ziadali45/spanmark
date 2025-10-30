@@ -9,6 +9,7 @@ from spanmark.resilience import (
     allocate_diverted_traffic,
     deferred_closure_cost,
     detour_cost,
+    graceful_degradation,
     recovery_curve,
     severance_risk,
     single_point_failure,
@@ -121,3 +122,15 @@ def test_single_point_failure_community_severed() -> None:
     )
     assert result["exposed_crossing_share"] == 0.1
     assert result["state"] == "community_severed_by_one_failure"
+
+
+def test_graceful_degradation_brittle() -> None:
+    result = graceful_degradation(
+        capacity_loss_share=0.3,
+        traffic_served_share=0.4,
+        essential_trips_served_share=0.95,
+        degradation_steps=3,
+        warning_hours_before_loss=6.0,
+    )
+    assert result["traffic_served_share"] == 0.4
+    assert result["state"] == "small_loss_collapses_service_brittle"

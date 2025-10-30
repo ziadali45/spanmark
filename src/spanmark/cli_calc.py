@@ -607,6 +607,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("optimism-bias-check", whole_life.optimism_bias_check),
     ("common-cause-exposure", reliability.common_cause_exposure),
     ("compound-event-exposure", climate.compound_event_exposure),
+    ("graceful-degradation", resilience.graceful_degradation),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

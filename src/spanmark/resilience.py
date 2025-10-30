@@ -30,9 +30,10 @@ TRUCK_EMISSIONS_KG_PER_KM = 0.85
 
 def _fleet_totals(car_km: float, truck_km: float) -> tuple[float, float]:
     """User cost and emissions for a car/truck kilometre split."""
-    cost = car_km * CAR_COST_CENTS_PER_KM + truck_km * TRUCK_COST_CENTS_PER_KM
-    emissions = car_km * CAR_EMISSIONS_KG_PER_KM + truck_km * TRUCK_EMISSIONS_KG_PER_KM
-    return cost, emissions
+    return (
+        car_km * CAR_COST_CENTS_PER_KM + truck_km * TRUCK_COST_CENTS_PER_KM,
+        car_km * CAR_EMISSIONS_KG_PER_KM + truck_km * TRUCK_EMISSIONS_KG_PER_KM,
+    )
 
 
 def detour_cost(
@@ -310,4 +311,48 @@ def single_point_failure(
         exposed_crossing_share=round(exposed_share, 4),
         largest_detour_km=detour,
         population_severed_max=int(population),
+    )
+
+
+def graceful_degradation(
+    *,
+    capacity_loss_share: float,
+    traffic_served_share: float,
+    essential_trips_served_share: float,
+    degradation_steps: int,
+    warning_hours_before_loss: float,
+) -> dict[str, Any]:
+    """Whether capacity loss degrades service or collapses it.
+
+    Resilient networks lose capacity in steps users
+    can plan around; brittle ones serve everything
+    until they serve nothing. Served share against
+    capacity loss states the slope; essential trips
+    state whether priority survives; warning hours
+    state whether degradation arrives announced.
+    """
+    loss = require_finite_range(capacity_loss_share, "capacity_loss_share", 0.0, 1.0)
+    served = require_finite_range(traffic_served_share, "traffic_served_share", 0.0, 1.0)
+    essential = require_finite_range(
+        essential_trips_served_share, "essential_trips_served_share", 0.0, 1.0
+    )
+    steps = require_finite_range(float(degradation_steps), "degradation_steps", 0.0, 100_000.0)
+    warning = require_finite_range(
+        warning_hours_before_loss, "warning_hours_before_loss", 0.0, 100_000.0
+    )
+    if essential < 0.9:
+        verdict = "essential_trips_not_protected"
+    elif loss < 0.5 and served < 0.5:
+        verdict = "small_loss_collapses_service_brittle"
+    elif steps <= 1 and loss > 0:
+        verdict = "single_step_from_full_to_nothing"
+    elif warning < 1.0 and loss >= 0.3:
+        verdict = "capacity_loss_arrives_unannounced"
+    else:
+        verdict = "degradation_graceful"
+    return state_result(
+        verdict,
+        capacity_loss_share=loss,
+        traffic_served_share=served,
+        essential_trips_served_share=essential,
     )
