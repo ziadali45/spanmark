@@ -6,6 +6,7 @@ import pytest
 
 from spanmark.climate import (
     adaptation_benefit,
+    compound_event_exposure,
     design_storm_currency,
     flood_frequency_shift,
     freeze_thaw_exposure,
@@ -155,3 +156,15 @@ def test_design_storm_currency_repeated_exceedances() -> None:
     assert result["expected_exceedances_per_decade"] == 0.1
     assert result["exceedance_ratio"] == 30.0
     assert result["state"] == "design_storm_arriving_repeatedly_hydrology_stale"
+
+
+def test_compound_event_correlated() -> None:
+    result = compound_event_exposure(
+        flood_return_years=100.0,
+        storm_surge_return_years=100.0,
+        correlation_share=0.8,
+        bridges_exposed_to_both_share=0.4,
+        design_assumes_independence_share=0.9,
+    )
+    assert result["joint_return_years"] == 124.7
+    assert result["state"] == "design_independence_assumption_false"
