@@ -351,3 +351,51 @@ def design_storm_currency(
         exceedance_ratio=round(ratio, 2),
         years_since_hydrology_updated=stale,
     )
+
+
+def compound_event_exposure(
+    *,
+    flood_return_years: float,
+    storm_surge_return_years: float,
+    correlation_share: float,
+    bridges_exposed_to_both_share: float,
+    design_assumes_independence_share: float,
+) -> dict[str, Any]:
+    """Joint probability when flood and surge arrive together.
+
+    Design that multiplies independent probabilities
+    understates the joint event wherever the same
+    storm drives river and coast. Correlation
+    interpolates between independence and the
+    single-driver case; exposed share states how
+    much of the network lives where both can reach.
+    """
+    flood = require_finite_range(flood_return_years, "flood_return_years", 1.0, 100_000.0)
+    surge = require_finite_range(
+        storm_surge_return_years, "storm_surge_return_years", 1.0, 100_000.0
+    )
+    correlation = require_finite_range(correlation_share, "correlation_share", 0.0, 1.0)
+    exposed = require_finite_range(
+        bridges_exposed_to_both_share, "bridges_exposed_to_both_share", 0.0, 1.0
+    )
+    assumes = require_finite_range(
+        design_assumes_independence_share, "design_assumes_independence_share", 0.0, 1.0
+    )
+    independent = 1.0 / (flood * surge)
+    single_driver = 1.0 / max(flood, surge)
+    joint = independent + correlation * (single_driver - independent)
+    joint_return = 1.0 / joint if joint else 0.0
+    if correlation >= 0.5 and assumes >= 0.5:
+        verdict = "design_independence_assumption_false"
+    elif exposed >= 0.3 and correlation >= 0.3:
+        verdict = "compound_events_reach_third_of_network"
+    elif joint_return < min(flood, surge):
+        verdict = "joint_event_more_frequent_than_either_alone"
+    else:
+        verdict = "compound_exposure_ordinary"
+    return state_result(
+        verdict,
+        joint_annual_probability=round(joint, 6),
+        joint_return_years=round(joint_return, 1),
+        exposed_to_both_share=exposed,
+    )
