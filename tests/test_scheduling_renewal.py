@@ -248,3 +248,15 @@ def test_schedule_adherence_estimation() -> None:
     )
     assert result["finished_on_time_share"] == 0.4
     assert result["state"] == "estimation_fails_finishes_late"
+
+
+def test_renewal_timing_deferral_risk() -> None:
+    result = renewal.renewal_timing_value(
+        renew_now_cents=100_000_000,
+        renew_later_cents=95_000_000,
+        years_deferred=5.0,
+        interim_maintenance_cents_per_year=1_000_000,
+        risk_cost_cents_per_year=3_000_000,
+    )
+    assert result["saving_cents"] == -15_000_000
+    assert result["state"] == "deferral_carries_risk_not_saving"
