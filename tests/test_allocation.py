@@ -105,3 +105,15 @@ def test_candidate_pool_health_uncosted() -> None:
     )
     assert result["costed_share"] == 0.6
     assert result["state"] == "pool_uncosted_optimisation_premature"
+
+
+def test_allocation_fairness_tilt() -> None:
+    result = allocation.allocation_fairness(
+        regions_total=10,
+        regions_funded=9,
+        largest_region_share=0.5,
+        need_share_of_largest_region=0.25,
+        smallest_region_funded_share=0.02,
+    )
+    assert result["largest_region_tilt_share"] == 0.25
+    assert result["state"] == "largest_region_funded_beyond_need"
