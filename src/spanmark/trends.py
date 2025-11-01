@@ -286,21 +286,17 @@ def _series_points(
         )
         for row in rows
     ]
-    if register == "cable":
-        cable = store.require_row("stay_cables", component_id)
-        threshold = float(cable["design_tension_kn"]) * 1.10
-    if register == "lighting":
-        # Lamps dim toward the illuminance their stretch requires,
-        # which is stated per unit, so the falling average-lux
-        # series aims at that unit's own required value.
-        unit = store.require_row("lighting_units", component_id)
-        threshold = float(unit["required_lux"])
-    if register == "dehumidification":
-        # Humidity creeps up as plant capacity fades; the series
-        # aims at the target stated for that protected space, so a
-        # crossing date is when the space stops being held dry.
-        system = store.require_row("dehumidification_systems", component_id)
-        threshold = float(system["target_rh_pct"])
+    # Some thresholds live on the component row itself: cable
+    # tension aims above design, lamps dim toward their required
+    # lux, humidity creeps toward the space's target.
+    own_threshold = {
+        "cable": ("stay_cables", "design_tension_kn", 1.10),
+        "lighting": ("lighting_units", "required_lux", 1.0),
+        "dehumidification": ("dehumidification_systems", "target_rh_pct", 1.0),
+    }.get(register)
+    if own_threshold is not None:
+        table, field, factor = own_threshold
+        threshold = float(store.require_row(table, component_id)[field]) * factor
     return points, threshold
 
 
@@ -657,4 +653,48 @@ def trend_agreement(
         improving_share=round(improving_share, 4),
         median_slope_per_year=median,
         slope_spread_per_year=spread,
+    )
+
+
+def trend_break_detection(
+    *,
+    observations: int,
+    slope_before_per_year: float,
+    slope_after_per_year: float,
+    years_since_break: float,
+    intervention_at_break_share: float,
+) -> dict[str, Any]:
+    """Whether a trend broke, and whether anything explains it.
+
+    A slope change after an intervention is the
+    intervention working or failing; the same break
+    with no intervention is the asset changing
+    behaviour, which demands a cause. Years since
+    the break state whether the new slope is
+    measured or extrapolated from two points.
+    """
+    count = require_finite_range(float(observations), "observations", 0.0, 10_000_000.0)
+    before = require_finite_range(slope_before_per_year, "slope_before_per_year", -1_000.0, 1_000.0)
+    after = require_finite_range(slope_after_per_year, "slope_after_per_year", -1_000.0, 1_000.0)
+    years = require_finite_range(years_since_break, "years_since_break", 0.0, 1_000.0)
+    intervention = require_finite_range(
+        intervention_at_break_share, "intervention_at_break_share", 0.0, 1.0
+    )
+    change = after - before
+    reversed_sign = (before < 0 < after) or (after < 0 < before)
+    if count < 6:
+        verdict = "too_few_observations_to_call_a_break"
+    elif reversed_sign and intervention < 0.5:
+        verdict = "trend_reversed_without_intervention_find_cause"
+    elif reversed_sign:
+        verdict = "intervention_reversed_the_trend"
+    elif abs(change) >= abs(before) and before != 0:
+        verdict = "slope_doubled_after_break"
+    else:
+        verdict = "no_material_trend_break"
+    return state_result(
+        verdict,
+        slope_change_per_year=round(change, 4),
+        years_since_break=years,
+        observations=int(count),
     )

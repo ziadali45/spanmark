@@ -608,6 +608,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("common-cause-exposure", reliability.common_cause_exposure),
     ("compound-event-exposure", climate.compound_event_exposure),
     ("graceful-degradation", resilience.graceful_degradation),
+    ("trend-break-detection", trends.trend_break_detection),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
