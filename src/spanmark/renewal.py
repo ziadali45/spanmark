@@ -102,8 +102,9 @@ def renewal_programme(
     candidates = renewal_candidates(store, horizon_years=horizon_years, threshold_pct=threshold_pct)
     by_bridge: dict[str, int] = {}
     for row in candidates:
-        code = str(row["bridge_code"])
-        by_bridge[code] = by_bridge.get(code, 0) + int(row["estimated_cents"])
+        by_bridge[str(row["bridge_code"])] = by_bridge.get(str(row["bridge_code"]), 0) + int(
+            row["estimated_cents"]
+        )
     return state_result(
         "renewal_candidates_found" if candidates else "no_renewal_candidates_in_horizon",
         horizon_years=horizon_years,
@@ -266,4 +267,48 @@ def renewal_bunching(
         near_wave_years_of_budget=round(near_years, 2),
         largest_renewal_share_of_budget=round(largest / budget, 4),
         bridges_due_same_year_max=int(same_year),
+    )
+
+
+def renewal_timing_value(
+    *,
+    renew_now_cents: int,
+    renew_later_cents: int,
+    years_deferred: float,
+    interim_maintenance_cents_per_year: int,
+    risk_cost_cents_per_year: int,
+) -> dict[str, Any]:
+    """Whether deferring renewal saves or merely postpones.
+
+    Later renewal is cheaper only if the discount
+    on the capital beats interim maintenance plus
+    the risk carried meanwhile. Pricing all three
+    states whether deferral is economics or
+    procrastination with a spreadsheet.
+    """
+    now = require_cents(renew_now_cents, "renew_now_cents", allow_zero=False)
+    later = require_cents(renew_later_cents, "renew_later_cents")
+    years = require_finite_range(years_deferred, "years_deferred", 0.0, 100.0)
+    interim = require_cents(
+        interim_maintenance_cents_per_year, "interim_maintenance_cents_per_year"
+    )
+    risk = require_cents(risk_cost_cents_per_year, "risk_cost_cents_per_year")
+    carrying = (interim + risk) * years
+    deferred_total = later + carrying
+    saving = now - deferred_total
+    if years == 0:
+        verdict = "no_deferral_priced"
+    elif saving < 0 and risk > interim:
+        verdict = "deferral_carries_risk_not_saving"
+    elif saving < 0:
+        verdict = "deferral_costs_more_than_renewing"
+    elif saving >= now * 0.1:
+        verdict = "deferral_genuinely_saves"
+    else:
+        verdict = "deferral_roughly_neutral"
+    return state_result(
+        verdict,
+        carrying_cost_cents=round(carrying),
+        deferred_total_cents=round(deferred_total),
+        saving_cents=round(saving),
     )
