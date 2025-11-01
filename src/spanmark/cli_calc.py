@@ -611,6 +611,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("trend-break-detection", trends.trend_break_detection),
     ("data-freshness-profile", quality.data_freshness_profile),
     ("schedule-adherence", scheduling.schedule_adherence),
+    ("allocation-fairness", allocation.allocation_fairness),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

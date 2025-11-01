@@ -74,9 +74,8 @@ def _knapsack(candidates: list[dict[str, Any]], capacity: int) -> tuple[list[int
         value = int(item["value"])
         previous, current = best[i - 1], best[i]
         for cap in range(capacity + 1):
-            current[cap] = previous[cap]
-            if units <= cap and previous[cap - units] + value > current[cap]:
-                current[cap] = previous[cap - units] + value
+            take = previous[cap - units] + value if units <= cap else 0
+            current[cap] = max(previous[cap], take)
     chosen: list[int] = []
     cap = capacity
     for i in range(len(candidates), 0, -1):
@@ -322,4 +321,49 @@ def candidate_pool_health(
         costed_share=round(costed_share, 4),
         defect_linked_share=round(linked_share, 4),
         pool_to_budget_ratio=round(pool / budget, 4),
+    )
+
+
+def allocation_fairness(
+    *,
+    regions_total: int,
+    regions_funded: int,
+    largest_region_share: float,
+    need_share_of_largest_region: float,
+    smallest_region_funded_share: float,
+) -> dict[str, Any]:
+    """Whether allocation follows need or political weight.
+
+    Funded share against need share for the largest
+    region states the tilt; unfunded regions state
+    who the programme never reaches; the smallest
+    region's funded share states whether fairness
+    is a floor or a slogan.
+    """
+    regions = require_finite_range(float(regions_total), "regions_total", 1.0, 100_000.0)
+    funded = require_finite_range(float(regions_funded), "regions_funded", 0.0, 100_000.0)
+    largest = require_finite_range(largest_region_share, "largest_region_share", 0.0, 1.0)
+    need = require_finite_range(
+        need_share_of_largest_region, "need_share_of_largest_region", 0.0, 1.0
+    )
+    smallest = require_finite_range(
+        smallest_region_funded_share, "smallest_region_funded_share", 0.0, 1.0
+    )
+    funded_share = funded / regions
+    tilt = largest - need
+    if tilt >= 0.2:
+        verdict = "largest_region_funded_beyond_need"
+    elif funded_share < 0.5:
+        verdict = "half_the_regions_unreached"
+    elif smallest == 0.0:
+        verdict = "smallest_region_never_funded"
+    elif abs(tilt) <= 0.05:
+        verdict = "allocation_follows_need"
+    else:
+        verdict = "allocation_tilted_but_broad"
+    return state_result(
+        verdict,
+        regions_funded_share=round(funded_share, 4),
+        largest_region_tilt_share=round(tilt, 4),
+        smallest_region_funded_share=smallest,
     )
