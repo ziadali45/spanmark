@@ -136,7 +136,10 @@ def components_without_readings(store: Store) -> list[dict[str, Any]]:
         f"(SELECT 1 FROM {readings} r WHERE r.{foreign_key} = c.id)"
         for register, table, readings, foreign_key in _READING_REGISTERS
     ]
-    return store.fetch_all(" UNION ALL ".join(branches) + " ORDER BY 4, 1, 3")
+    rows = store.fetch_all(" UNION ALL ".join(branches) + " ORDER BY 4, 1, 3")
+    for row in rows:
+        row.update(state_result("component_never_measured"))
+    return rows
 
 
 def stale_component_readings(store: Store, *, as_of: str, days: int = 730) -> list[dict[str, Any]]:
@@ -332,4 +335,49 @@ def duplicate_record_risk(
         suspect_duplicate_share=round(suspect_share, 4),
         codes_reused=int(reused),
         merged_records_last_year=int(merged),
+    )
+
+
+def data_freshness_profile(
+    *,
+    records_total: int,
+    records_updated_last_year: int,
+    median_record_age_years: float,
+    fields_with_source_share: float,
+    automated_feed_share: float,
+) -> dict[str, Any]:
+    """How current the register's picture of itself is.
+
+    A register updated in bursts before audits is a
+    photograph album, not a monitor. Updated share
+    and median age state currency; sourced fields
+    state whether values can be checked; automated
+    feeds state whether freshness survives staff
+    turnover.
+    """
+    total = require_finite_range(float(records_total), "records_total", 1.0, 100_000_000.0)
+    updated = require_finite_range(
+        float(records_updated_last_year), "records_updated_last_year", 0.0, 100_000_000.0
+    )
+    median_age = require_finite_range(
+        median_record_age_years, "median_record_age_years", 0.0, 1_000.0
+    )
+    sourced = require_finite_range(fields_with_source_share, "fields_with_source_share", 0.0, 1.0)
+    automated = require_finite_range(automated_feed_share, "automated_feed_share", 0.0, 1.0)
+    updated_share = updated / total
+    if median_age >= 5.0:
+        verdict = "median_record_half_decade_old"
+    elif updated_share < 0.1:
+        verdict = "register_barely_updated"
+    elif sourced < 0.5:
+        verdict = "half_the_fields_unsourced"
+    elif automated >= 0.5:
+        verdict = "freshness_automated_and_sourced"
+    else:
+        verdict = "data_freshness_ordinary"
+    return state_result(
+        verdict,
+        updated_last_year_share=round(updated_share, 4),
+        median_record_age_years=median_age,
+        fields_with_source_share=sourced,
     )
