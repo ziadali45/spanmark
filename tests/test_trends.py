@@ -382,3 +382,15 @@ def test_trend_agreement_splitting_cohorts() -> None:
     )
     assert result["worsening_share"] == 0.4
     assert result["state"] == "fleet_splitting_into_cohorts"
+
+
+def test_trend_break_reversed() -> None:
+    result = trends.trend_break_detection(
+        observations=24,
+        slope_before_per_year=-0.5,
+        slope_after_per_year=0.3,
+        years_since_break=2.0,
+        intervention_at_break_share=0.0,
+    )
+    assert result["slope_change_per_year"] == 0.8
+    assert result["state"] == "trend_reversed_without_intervention_find_cause"
