@@ -111,10 +111,8 @@ def _leg_km(first: tuple[float, float], second: tuple[float, float]) -> float:
 
 def _tour_legs(home: tuple[float, float], order: list[tuple[str, float, float]]) -> list[float]:
     """Every leg of the day, depot out and depot back included."""
-    legs = [_leg_km(home, (order[0][1], order[0][2]))]
-    legs.extend(_leg_km((a[1], a[2]), (b[1], b[2])) for a, b in pairwise(order))
-    legs.append(_leg_km((order[-1][1], order[-1][2]), home))
-    return legs
+    points = [home, *((stop[1], stop[2]) for stop in order), home]
+    return [_leg_km(a, b) for a, b in pairwise(points)]
 
 
 def crew_day_route(
@@ -358,4 +356,50 @@ def schedule_slack(
         weather_lost_days_expected=weather,
         float_per_task_days=round(float_total / count, 2),
         critical_share=critical,
+    )
+
+
+def schedule_adherence(
+    *,
+    tasks_planned: int,
+    tasks_started_on_time: int,
+    tasks_finished_on_time: int,
+    median_slip_days: float,
+    rescheduled_share: float,
+) -> dict[str, Any]:
+    """Whether the schedule predicts or merely decorates.
+
+    Start adherence and finish adherence fail for
+    different reasons: late starts are readiness,
+    late finishes are estimation. Median slip
+    states the typical miss; rescheduled share
+    states how often the plan is rewritten instead
+    of met.
+    """
+    planned = require_finite_range(float(tasks_planned), "tasks_planned", 1.0, 10_000_000.0)
+    started = require_finite_range(
+        float(tasks_started_on_time), "tasks_started_on_time", 0.0, 10_000_000.0
+    )
+    finished = require_finite_range(
+        float(tasks_finished_on_time), "tasks_finished_on_time", 0.0, 10_000_000.0
+    )
+    slip = require_finite_range(median_slip_days, "median_slip_days", 0.0, 100_000.0)
+    rescheduled = require_finite_range(rescheduled_share, "rescheduled_share", 0.0, 1.0)
+    start_share = started / planned
+    finish_share = finished / planned
+    if rescheduled >= 0.5:
+        verdict = "plan_rewritten_more_than_met"
+    elif start_share < 0.5:
+        verdict = "readiness_fails_starts_late"
+    elif finish_share < 0.5 and start_share >= 0.8:
+        verdict = "estimation_fails_finishes_late"
+    elif finish_share >= 0.9:
+        verdict = "schedule_predicts_well"
+    else:
+        verdict = "schedule_adherence_partial"
+    return state_result(
+        verdict,
+        started_on_time_share=round(start_share, 4),
+        finished_on_time_share=round(finish_share, 4),
+        median_slip_days=slip,
     )

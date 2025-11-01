@@ -610,6 +610,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("graceful-degradation", resilience.graceful_degradation),
     ("trend-break-detection", trends.trend_break_detection),
     ("data-freshness-profile", quality.data_freshness_profile),
+    ("schedule-adherence", scheduling.schedule_adherence),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
