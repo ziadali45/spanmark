@@ -277,3 +277,15 @@ def test_duplicate_record_risk_split_histories() -> None:
     )
     assert result["suspect_duplicate_share"] == 0.06
     assert result["state"] == "duplicate_bridges_likely_split_histories"
+
+
+def test_data_freshness_stale() -> None:
+    result = quality.data_freshness_profile(
+        records_total=1_000,
+        records_updated_last_year=300,
+        median_record_age_years=6.0,
+        fields_with_source_share=0.8,
+        automated_feed_share=0.2,
+    )
+    assert result["updated_last_year_share"] == 0.3
+    assert result["state"] == "median_record_half_decade_old"
