@@ -236,3 +236,15 @@ def test_renewal_bunching_wave_exceeds_budgets() -> None:
     )
     assert result["near_wave_years_of_budget"] == 6.0
     assert result["state"] == "five_year_wave_exceeds_five_budgets"
+
+
+def test_schedule_adherence_estimation() -> None:
+    result = scheduling.schedule_adherence(
+        tasks_planned=100,
+        tasks_started_on_time=90,
+        tasks_finished_on_time=40,
+        median_slip_days=14.0,
+        rescheduled_share=0.2,
+    )
+    assert result["finished_on_time_share"] == 0.4
+    assert result["state"] == "estimation_fails_finishes_late"
