@@ -186,3 +186,15 @@ def test_league_table_honesty_measures_luck() -> None:
     )
     assert result["few_order_share"] == 0.25
     assert result["state"] == "league_table_measures_luck"
+
+
+def test_target_gaming_risk_gap() -> None:
+    result = performance.target_gaming_risk(
+        measures_total=10,
+        measures_tied_to_pay_share=0.6,
+        measures_improving_share=0.9,
+        outcomes_improving_share=0.3,
+        measure_definitions_changed_last_year=1,
+    )
+    assert result["measure_outcome_gap_share"] == 0.6
+    assert result["state"] == "measures_improve_outcomes_do_not_gaming"
