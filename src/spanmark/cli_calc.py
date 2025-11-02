@@ -613,6 +613,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("schedule-adherence", scheduling.schedule_adherence),
     ("allocation-fairness", allocation.allocation_fairness),
     ("renewal-timing-value", renewal.renewal_timing_value),
+    ("exercise-realism", response.exercise_realism),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

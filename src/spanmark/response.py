@@ -298,3 +298,49 @@ def post_event_readiness(
         days_to_clear_priority=round(days_priority, 2) if days_priority is not None else None,
         days_to_assess_all=round(days_all, 2) if days_all is not None else None,
     )
+
+
+def exercise_realism(
+    *,
+    exercises_last_five_years: int,
+    live_exercise_share: float,
+    scenarios_beyond_design_share: float,
+    findings_closed_share: float,
+    mutual_aid_agreements: int,
+) -> dict[str, Any]:
+    """Whether emergency exercises rehearse reality or theatre.
+
+    Tabletop exercises with design scenarios and
+    unclosed findings rehearse the meeting, not
+    the event. Live share, beyond-design share,
+    and findings closure state whether the next
+    real event will be the first honest test.
+    """
+    exercises = require_finite_range(
+        float(exercises_last_five_years), "exercises_last_five_years", 0.0, 100_000.0
+    )
+    live = require_finite_range(live_exercise_share, "live_exercise_share", 0.0, 1.0)
+    beyond = require_finite_range(
+        scenarios_beyond_design_share, "scenarios_beyond_design_share", 0.0, 1.0
+    )
+    closed = require_finite_range(findings_closed_share, "findings_closed_share", 0.0, 1.0)
+    aid = require_finite_range(
+        float(mutual_aid_agreements), "mutual_aid_agreements", 0.0, 100_000.0
+    )
+    if exercises == 0:
+        verdict = "no_exercises_event_will_be_first_test"
+    elif closed < 0.5:
+        verdict = "exercise_findings_unclosed_theatre"
+    elif live == 0:
+        verdict = "tabletop_only_never_live"
+    elif beyond == 0:
+        verdict = "scenarios_never_beyond_design"
+    else:
+        verdict = "exercises_rehearse_reality"
+    return state_result(
+        verdict,
+        exercises_last_five_years=int(exercises),
+        live_exercise_share=live,
+        findings_closed_share=closed,
+        mutual_aid_agreements=int(aid),
+    )
