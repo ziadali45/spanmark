@@ -98,3 +98,15 @@ def test_post_event_readiness_priority_slow() -> None:
     )
     assert result["days_to_clear_priority"] == 5.0
     assert result["state"] == "priority_routes_uncleared_after_three_days"
+
+
+def test_exercise_realism_unclosed() -> None:
+    result = response.exercise_realism(
+        exercises_last_five_years=5,
+        live_exercise_share=0.4,
+        scenarios_beyond_design_share=0.2,
+        findings_closed_share=0.3,
+        mutual_aid_agreements=2,
+    )
+    assert result["findings_closed_share"] == 0.3
+    assert result["state"] == "exercise_findings_unclosed_theatre"
