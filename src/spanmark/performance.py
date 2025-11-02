@@ -64,7 +64,7 @@ def contractor_performance(store: Store) -> list[dict[str, Any]]:
 
 
 def inspector_workload(store: Store) -> list[dict[str, Any]]:
-    return store.fetch_all(
+    rows = store.fetch_all(
         """
         SELECT inspector,
                COUNT(*) AS inspections,
@@ -77,6 +77,13 @@ def inspector_workload(store: Store) -> list[dict[str, Any]]:
         ORDER BY open_count DESC, inspector
         """
     )
+    for row in rows:
+        row.update(
+            state_result(
+                "inspector_overloaded" if int(row["open_count"] or 0) >= 20 else "inspector_loaded"
+            )
+        )
+    return rows
 
 
 def bridge_cost_history(store: Store, bridge_id: int) -> dict[str, Any]:
@@ -318,4 +325,49 @@ def league_table_honesty(
         few_order_share=round(few_share, 4),
         score_spread_points=spread,
         rank_churn_share=churn,
+    )
+
+
+def target_gaming_risk(
+    *,
+    measures_total: int,
+    measures_tied_to_pay_share: float,
+    measures_improving_share: float,
+    outcomes_improving_share: float,
+    measure_definitions_changed_last_year: int,
+) -> dict[str, Any]:
+    """Whether performance measures invite gaming.
+
+    Measures tied to pay improve whether or not
+    outcomes do. The gap between measure improvement
+    and outcome improvement states the gaming;
+    definition changes state whether the ruler
+    itself moves when results disappoint.
+    """
+    total = require_finite_range(float(measures_total), "measures_total", 1.0, 100_000.0)
+    tied = require_finite_range(measures_tied_to_pay_share, "measures_tied_to_pay_share", 0.0, 1.0)
+    improving = require_finite_range(measures_improving_share, "measures_improving_share", 0.0, 1.0)
+    outcomes = require_finite_range(outcomes_improving_share, "outcomes_improving_share", 0.0, 1.0)
+    changed = require_finite_range(
+        float(measure_definitions_changed_last_year),
+        "measure_definitions_changed_last_year",
+        0.0,
+        100_000.0,
+    )
+    gap = improving - outcomes
+    if gap >= 0.4 and tied >= 0.5:
+        verdict = "measures_improve_outcomes_do_not_gaming"
+    elif changed >= total / 2.0:
+        verdict = "ruler_moves_when_results_disappoint"
+    elif tied >= 0.8:
+        verdict = "every_measure_tied_to_pay"
+    elif abs(gap) <= 0.1:
+        verdict = "measures_track_outcomes"
+    else:
+        verdict = "gaming_risk_ordinary"
+    return state_result(
+        verdict,
+        measure_outcome_gap_share=round(gap, 4),
+        measures_tied_to_pay_share=tied,
+        definitions_changed=int(changed),
     )
