@@ -616,6 +616,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("exercise-realism", response.exercise_realism),
     ("target-gaming-risk", performance.target_gaming_risk),
     ("inspection-value-ratio", inspection_cost.inspection_value_ratio),
+    ("inspection-consistency", inspections.inspection_consistency),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

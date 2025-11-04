@@ -258,3 +258,15 @@ def test_defect_triage_quality_slow_upgrades() -> None:
     )
     assert result["confirmation_share"] == 0.9
     assert result["state"] == "severe_defects_wait_in_ordinary_queue"
+
+
+def test_inspection_consistency_coin_flip() -> None:
+    result = inspections.inspection_consistency(
+        bridges_double_inspected=50,
+        condition_score_spread_points=12.0,
+        severe_agreement_share=0.55,
+        inspector_pairs=8,
+        years_since_calibration=2.0,
+    )
+    assert result["severe_agreement_share"] == 0.55
+    assert result["state"] == "severe_agreement_near_coin_flip"
