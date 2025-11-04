@@ -130,7 +130,7 @@ def list_inspections(
     store: Store, *, bridge_id: int | None = None, status: str | None = None
 ) -> list[dict[str, Any]]:
     optional_choice(status, "status", INSPECTION_STATUSES)
-    return store.fetch_all(
+    rows = store.fetch_all(
         """
         SELECT i.*, b.code AS bridge_code FROM inspections i
         JOIN bridges b ON b.id = i.bridge_id
@@ -139,6 +139,9 @@ def list_inspections(
         """,
         (bridge_id, bridge_id, status, status),
     )
+    for row in rows:
+        row.update(state_result(f"inspection_{row['status']}"))
+    return rows
 
 
 def overdue_inspections(store: Store, *, as_of: str) -> list[dict[str, Any]]:
@@ -268,4 +271,48 @@ def inspection_yield(
         no_findings_share=round(clean_share, 4),
         repeat_defect_share=repeat,
         median_days_to_report=report_days,
+    )
+
+
+def inspection_consistency(
+    *,
+    bridges_double_inspected: int,
+    condition_score_spread_points: float,
+    severe_agreement_share: float,
+    inspector_pairs: int,
+    years_since_calibration: float,
+) -> dict[str, Any]:
+    """Whether two inspectors see the same bridge.
+
+    Double inspection states agreement where it
+    matters: severe findings. Score spread states
+    calibration drift; years since calibration
+    states whether drift is surprising. A programme
+    whose severe agreement is coin-flip is sorting
+    bridges by inspector, not condition.
+    """
+    double = require_finite_range(
+        float(bridges_double_inspected), "bridges_double_inspected", 0.0, 1_000_000.0
+    )
+    spread = require_finite_range(
+        condition_score_spread_points, "condition_score_spread_points", 0.0, 100.0
+    )
+    agreement = require_finite_range(severe_agreement_share, "severe_agreement_share", 0.0, 1.0)
+    pairs = require_finite_range(float(inspector_pairs), "inspector_pairs", 0.0, 100_000.0)
+    years = require_finite_range(years_since_calibration, "years_since_calibration", 0.0, 1_000.0)
+    if double < 10:
+        verdict = "consistency_unmeasured_too_few_doubles"
+    elif agreement < 0.6:
+        verdict = "severe_agreement_near_coin_flip"
+    elif spread >= 20.0:
+        verdict = "score_spread_calibration_drift"
+    elif years >= 5.0:
+        verdict = "calibration_half_decade_stale"
+    else:
+        verdict = "inspectors_see_same_bridge"
+    return state_result(
+        verdict,
+        severe_agreement_share=agreement,
+        condition_score_spread_points=spread,
+        inspector_pairs=int(pairs),
     )
