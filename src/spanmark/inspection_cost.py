@@ -34,17 +34,15 @@ PER_METRE_CENTS: dict[str, int] = {
 
 def _estimate(bridge: dict[str, Any], kind: str) -> dict[str, Any]:
     length = float(bridge["length_m"])
-    base = BASE_CENTS[kind]
-    per_metre = PER_METRE_CENTS[kind]
     return state_result(
         "inspection_cost_estimated",
         bridge_id=int(bridge["id"]),
         bridge_code=bridge["code"],
         kind=kind,
         length_m=length,
-        base_cents=base,
-        per_metre_cents=per_metre,
-        estimated_cents=round(base + per_metre * length),
+        base_cents=BASE_CENTS[kind],
+        per_metre_cents=PER_METRE_CENTS[kind],
+        estimated_cents=round(BASE_CENTS[kind] + PER_METRE_CENTS[kind] * length),
     )
 
 
@@ -157,4 +155,50 @@ def access_cost_share(
         access_and_traffic_share=round(access_share, 4),
         total_cost_cents=total,
         repeat_access_share=repeat,
+    )
+
+
+def inspection_value_ratio(
+    *,
+    inspection_spend_cents: int,
+    defects_found_value_cents: int,
+    failures_avoided_value_cents: int,
+    bridges_inspected: int,
+    bridges_total: int,
+) -> dict[str, Any]:
+    """What inspection spend buys in found and avoided loss.
+
+    Inspection budgets defend themselves by defects
+    found, but the value is failures that did not
+    happen. Found value against spend states the
+    visible return; avoided value states the
+    invisible one; coverage states whether the
+    ratio describes the network or its easiest
+    bridges.
+    """
+    spend = require_cents(inspection_spend_cents, "inspection_spend_cents", allow_zero=False)
+    found = require_cents(defects_found_value_cents, "defects_found_value_cents")
+    avoided = require_cents(failures_avoided_value_cents, "failures_avoided_value_cents")
+    inspected = require_finite_range(
+        float(bridges_inspected), "bridges_inspected", 0.0, 1_000_000.0
+    )
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    coverage = inspected / total
+    total_value = found + avoided
+    ratio = total_value / spend
+    if coverage < 0.5:
+        verdict = "value_ratio_describes_half_the_network"
+    elif ratio < 1.0:
+        verdict = "inspection_spend_exceeds_stated_value"
+    elif avoided > found * 5:
+        verdict = "value_mostly_invisible_failures_avoided"
+    elif ratio >= 5.0:
+        verdict = "inspection_pays_many_times_over"
+    else:
+        verdict = "inspection_value_positive"
+    return state_result(
+        verdict,
+        value_to_spend_ratio=round(ratio, 2),
+        coverage_share=round(coverage, 4),
+        total_value_cents=total_value,
     )
