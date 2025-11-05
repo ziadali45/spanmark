@@ -16,6 +16,7 @@ from spanmark.store import Store
 from spanmark.validation import (
     optional_choice,
     require_below,
+    require_cents,
     require_choice,
     require_code,
     require_finite_range,
@@ -104,7 +105,7 @@ def list_permits(
     store: Store, *, bridge_id: int | None = None, status: str | None = None
 ) -> list[dict[str, Any]]:
     optional_choice(status, "status", PERMIT_STATUSES)
-    return store.fetch_all(
+    rows = store.fetch_all(
         """
         SELECT p.*, b.code AS bridge_code FROM permits p
         JOIN bridges b ON b.id = p.bridge_id
@@ -113,6 +114,9 @@ def list_permits(
         """,
         (bridge_id, bridge_id, status, status),
     )
+    for row in rows:
+        row.update(state_result(f"permit_{row['status']}"))
+    return rows
 
 
 def permit_burden(
@@ -227,4 +231,45 @@ def permit_compliance(
         expired_crossings=int(expired),
         unescorted_crossings=int(unescorted),
         median_processing_days=processing,
+    )
+
+
+def permit_fee_adequacy(
+    *,
+    fees_collected_cents: int,
+    assessment_cost_cents: int,
+    wear_cost_cents: int,
+    permits_issued: int,
+    fee_waived_share: float,
+) -> dict[str, Any]:
+    """Whether permit fees cover what permits cost.
+
+    Assessment engineering and accelerated wear are
+    the real price of an overweight crossing; a fee
+    below them subsidises heavy haulage from the
+    maintenance budget. Waived share states how
+    much of even that fee is forgone.
+    """
+    fees = require_cents(fees_collected_cents, "fees_collected_cents")
+    assessment = require_cents(assessment_cost_cents, "assessment_cost_cents")
+    wear = require_cents(wear_cost_cents, "wear_cost_cents")
+    issued = require_finite_range(float(permits_issued), "permits_issued", 0.0, 10_000_000.0)
+    waived = require_finite_range(fee_waived_share, "fee_waived_share", 0.0, 1.0)
+    cost = assessment + wear
+    coverage = fees / cost if cost else 0.0
+    if issued == 0:
+        verdict = "no_permits_issued"
+    elif coverage < 0.5:
+        verdict = "fees_cover_half_the_cost_subsidy"
+    elif waived >= 0.3:
+        verdict = "third_of_fees_waived"
+    elif coverage >= 1.0:
+        verdict = "fees_cover_assessment_and_wear"
+    else:
+        verdict = "fees_partially_cover_cost"
+    return state_result(
+        verdict,
+        fee_coverage_ratio=round(coverage, 4),
+        total_cost_cents=cost,
+        fee_waived_share=waived,
     )

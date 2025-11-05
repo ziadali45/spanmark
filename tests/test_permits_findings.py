@@ -201,3 +201,15 @@ def test_finding_closure_rate_accumulating() -> None:
     )
     assert result["closure_share"] == 0.4
     assert result["state"] == "findings_accumulating_faster_than_closure"
+
+
+def test_permit_fee_adequacy_subsidy() -> None:
+    result = permits.permit_fee_adequacy(
+        fees_collected_cents=3_000_000,
+        assessment_cost_cents=4_000_000,
+        wear_cost_cents=6_000_000,
+        permits_issued=100,
+        fee_waived_share=0.1,
+    )
+    assert result["fee_coverage_ratio"] == 0.3
+    assert result["state"] == "fees_cover_half_the_cost_subsidy"
