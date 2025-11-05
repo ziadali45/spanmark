@@ -213,3 +213,15 @@ def test_permit_fee_adequacy_subsidy() -> None:
     )
     assert result["fee_coverage_ratio"] == 0.3
     assert result["state"] == "fees_cover_half_the_cost_subsidy"
+
+
+def test_finding_evidence_unlocated() -> None:
+    result = findings.finding_evidence_quality(
+        findings_total=500,
+        findings_with_photos_share=0.8,
+        findings_with_measurements_share=0.6,
+        findings_with_location_share=0.4,
+        findings_disputed_share=0.1,
+    )
+    assert result["evidence_share"] == 0.6
+    assert result["state"] == "half_the_findings_cannot_be_found_again"
