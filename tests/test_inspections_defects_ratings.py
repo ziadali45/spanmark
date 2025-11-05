@@ -270,3 +270,15 @@ def test_inspection_consistency_coin_flip() -> None:
     )
     assert result["severe_agreement_share"] == 0.55
     assert result["state"] == "severe_agreement_near_coin_flip"
+
+
+def test_rating_margin_permits_over() -> None:
+    result = ratings.rating_margin_distribution(
+        bridges_rated=200,
+        bridges_within_ten_percent_of_limit=40,
+        median_rating_factor=1.2,
+        bridges_below_one_share=0.05,
+        permit_loads_over_rating_share=0.08,
+    )
+    assert result["near_limit_share"] == 0.2
+    assert result["state"] == "permits_routinely_over_rating"

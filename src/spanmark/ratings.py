@@ -84,7 +84,10 @@ def current_rating(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any
 
 
 def list_ratings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("load_ratings", bridge_id, "effective_on DESC, id DESC")
+    rows = store.rows_on_bridge("load_ratings", bridge_id, "effective_on DESC, id DESC")
+    for row in rows:
+        row.update(state_result("rating_recorded"))
+    return rows
 
 
 def expiring_ratings(store: Store, *, as_of: str, within_days: int = 90) -> list[dict[str, Any]]:
@@ -207,4 +210,52 @@ def rating_currency(
         never_rated_share=round(never_share, 4),
         stale_rating_share=round(stale / total, 4),
         posted_bridges=int(posted),
+    )
+
+
+def rating_margin_distribution(
+    *,
+    bridges_rated: int,
+    bridges_within_ten_percent_of_limit: int,
+    median_rating_factor: float,
+    bridges_below_one_share: float,
+    permit_loads_over_rating_share: float,
+) -> dict[str, Any]:
+    """How much margin the rated stock actually carries.
+
+    A network whose median rating factor hovers
+    near one is a network one deterioration step
+    from postings everywhere. Within-ten-percent
+    share states the queue for restriction;
+    permits over rating state whether the limit
+    is enforced or decorative.
+    """
+    rated = require_finite_range(float(bridges_rated), "bridges_rated", 1.0, 1_000_000.0)
+    near = require_finite_range(
+        float(bridges_within_ten_percent_of_limit),
+        "bridges_within_ten_percent_of_limit",
+        0.0,
+        1_000_000.0,
+    )
+    median = require_finite_range(median_rating_factor, "median_rating_factor", 0.0, 100.0)
+    below = require_finite_range(bridges_below_one_share, "bridges_below_one_share", 0.0, 1.0)
+    permits = require_finite_range(
+        permit_loads_over_rating_share, "permit_loads_over_rating_share", 0.0, 1.0
+    )
+    near_share = near / rated
+    if permits >= 0.05:
+        verdict = "permits_routinely_over_rating"
+    elif below >= 0.1:
+        verdict = "tenth_of_stock_below_rating_one"
+    elif near_share >= 0.3:
+        verdict = "third_of_stock_near_posting"
+    elif median >= 1.5:
+        verdict = "ratings_carry_comfortable_margin"
+    else:
+        verdict = "rating_margins_ordinary"
+    return state_result(
+        verdict,
+        near_limit_share=round(near_share, 4),
+        median_rating_factor=median,
+        below_one_share=below,
     )
