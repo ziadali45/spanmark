@@ -76,7 +76,7 @@ def amend_finding(
 
 def list_findings(store: Store, inspection_id: int) -> list[dict[str, Any]]:
     store.require_row("inspections", inspection_id)
-    return store.fetch_all(
+    rows = store.fetch_all(
         """
         SELECT f.*, e.kind AS element_kind, s.number AS span_number
         FROM findings f
@@ -87,6 +87,13 @@ def list_findings(store: Store, inspection_id: int) -> list[dict[str, Any]]:
         """,
         (inspection_id,),
     )
+    for row in rows:
+        row.update(
+            state_result(
+                "finding_poor_condition" if int(row["condition"]) <= 2 else "finding_recorded"
+            )
+        )
+    return rows
 
 
 def worst_elements(store: Store, *, limit: int = 20) -> list[dict[str, Any]]:
@@ -207,4 +214,50 @@ def finding_closure_rate(
         amendment_share=round(amendment_share, 4),
         median_days_open=median,
         severe_findings_open=int(severe),
+    )
+
+
+def finding_evidence_quality(
+    *,
+    findings_total: int,
+    findings_with_photos_share: float,
+    findings_with_measurements_share: float,
+    findings_with_location_share: float,
+    findings_disputed_share: float,
+) -> dict[str, Any]:
+    """Whether findings carry evidence enough to act on.
+
+    A finding without photo, measurement, or
+    location is an opinion the next inspector
+    cannot verify and a contractor can dispute.
+    Evidence shares state actionability; disputed
+    share states what missing evidence costs.
+    """
+    total = require_finite_range(float(findings_total), "findings_total", 1.0, 10_000_000.0)
+    photos = require_finite_range(
+        findings_with_photos_share, "findings_with_photos_share", 0.0, 1.0
+    )
+    measured = require_finite_range(
+        findings_with_measurements_share, "findings_with_measurements_share", 0.0, 1.0
+    )
+    located = require_finite_range(
+        findings_with_location_share, "findings_with_location_share", 0.0, 1.0
+    )
+    disputed = require_finite_range(findings_disputed_share, "findings_disputed_share", 0.0, 1.0)
+    evidence = (photos + measured + located) / 3.0
+    if located < 0.5:
+        verdict = "half_the_findings_cannot_be_found_again"
+    elif evidence < 0.5:
+        verdict = "findings_are_opinions_not_evidence"
+    elif disputed >= 0.2:
+        verdict = "missing_evidence_invites_disputes"
+    elif evidence >= 0.9:
+        verdict = "findings_fully_evidenced"
+    else:
+        verdict = "evidence_quality_partial"
+    return state_result(
+        verdict,
+        evidence_share=round(evidence, 4),
+        findings_total=int(total),
+        disputed_share=disputed,
     )
