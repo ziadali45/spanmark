@@ -63,12 +63,10 @@ BRIDGE_IMPORT_SCHEMA: dict[str, Any] = {
 
 
 def export_json(store: Store) -> dict[str, Any]:
-    document: dict[str, Any] = {}
-    for table in EXPORT_TABLES:
-        if table not in TABLES:
-            raise ValidationError(f"unknown table: {table}")
-        document[table] = store.rows(table, "id")
-    return document
+    unknown = [table for table in EXPORT_TABLES if table not in TABLES]
+    if unknown:
+        raise ValidationError(f"unknown table: {unknown[0]}")
+    return {table: store.rows(table, "id") for table in EXPORT_TABLES}
 
 
 def import_bridges(store: Store, *, actor: str, document: dict[str, Any]) -> int:
@@ -304,4 +302,49 @@ def backup_posture(
         mutations_exposed=round(exposed, 2),
         backups_retained=retained,
         offsite_copies=offsite,
+    )
+
+
+def migration_rehearsal(
+    *,
+    rehearsals_run: int,
+    production_rows: int,
+    rehearsal_rows: int,
+    rehearsal_duration_hours: float,
+    cutover_window_hours: float,
+) -> dict[str, Any]:
+    """Whether a data migration has been rehearsed at scale.
+
+    A rehearsal on a tenth of the rows proves the
+    script, not the cutover. Row coverage states
+    scale honesty; duration against window states
+    whether the real migration fits the night it
+    is promised.
+    """
+    rehearsals = require_finite_range(float(rehearsals_run), "rehearsals_run", 0.0, 100_000.0)
+    production = require_finite_range(
+        float(production_rows), "production_rows", 1.0, 1_000_000_000.0
+    )
+    rehearsal = require_finite_range(float(rehearsal_rows), "rehearsal_rows", 0.0, 1_000_000_000.0)
+    duration = require_finite_range(
+        rehearsal_duration_hours, "rehearsal_duration_hours", 0.0, 100_000.0
+    )
+    window = require_finite_range(cutover_window_hours, "cutover_window_hours", 0.0, 100_000.0)
+    coverage = rehearsal / production
+    projected = duration / coverage if coverage else 0.0
+    if rehearsals == 0:
+        verdict = "migration_never_rehearsed"
+    elif coverage < 0.5:
+        verdict = "rehearsal_at_fraction_of_scale"
+    elif projected > window:
+        verdict = "projected_cutover_exceeds_window"
+    elif rehearsals >= 2 and coverage >= 0.9:
+        verdict = "migration_rehearsed_at_scale"
+    else:
+        verdict = "migration_partially_rehearsed"
+    return state_result(
+        verdict,
+        rehearsal_coverage_share=round(coverage, 4),
+        projected_duration_hours=round(projected, 2),
+        cutover_window_hours=window,
     )

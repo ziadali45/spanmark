@@ -156,3 +156,15 @@ def test_summary_honesty_missing_fifth() -> None:
     assert result["coverage_share"] == 0.8
     assert result["headline_gap_points"] == 8.0
     assert result["state"] == "fifth_of_network_missing_from_headline"
+
+
+def test_migration_rehearsal_fraction() -> None:
+    result = transfer.migration_rehearsal(
+        rehearsals_run=1,
+        production_rows=1_000_000,
+        rehearsal_rows=100_000,
+        rehearsal_duration_hours=1.0,
+        cutover_window_hours=8.0,
+    )
+    assert result["rehearsal_coverage_share"] == 0.1
+    assert result["state"] == "rehearsal_at_fraction_of_scale"
