@@ -49,17 +49,8 @@ def defects_to_csv(store: Store) -> str:
         ORDER BY d.severity, d.id
         """
     )
-    columns = [
-        "id",
-        "bridge_code",
-        "element_kind",
-        "category",
-        "severity",
-        "status",
-        "discovered_on",
-        "estimated_cost_cents",
-    ]
-    return _to_csv(rows, columns)
+    columns = ["id", "bridge_code", "element_kind", "category", "severity", "status"]
+    return _to_csv(rows, [*columns, "discovered_on", "estimated_cost_cents"])
 
 
 def _parse_number(value: str, field: str, line: int) -> float:
@@ -181,4 +172,45 @@ def import_readiness(
         rows_offered=offered,
         rows_needing_repair=round(offered * (1.0 - valid)),
         duplicate_codes=duplicates,
+    )
+
+
+def export_fidelity(
+    *,
+    rows_exported: int,
+    rows_in_register: int,
+    columns_exported_share: float,
+    round_trip_loss_share: float,
+    encoding_errors: int,
+) -> dict[str, Any]:
+    """Whether an export carries the register or a shadow.
+
+    Row coverage and column coverage state what
+    left; round-trip loss states what re-import
+    would silently drop; encoding errors state
+    whose names the file mangles. An export that
+    loses a fifth on return is a summary, not a
+    transfer.
+    """
+    exported = require_finite_range(float(rows_exported), "rows_exported", 0.0, 100_000_000.0)
+    register = require_finite_range(float(rows_in_register), "rows_in_register", 1.0, 100_000_000.0)
+    columns = require_finite_range(columns_exported_share, "columns_exported_share", 0.0, 1.0)
+    loss = require_finite_range(round_trip_loss_share, "round_trip_loss_share", 0.0, 1.0)
+    errors = require_finite_range(float(encoding_errors), "encoding_errors", 0.0, 10_000_000.0)
+    coverage = exported / register
+    if loss >= 0.2:
+        verdict = "round_trip_loses_a_fifth_summary_not_transfer"
+    elif coverage < 0.9:
+        verdict = "export_omits_tenth_of_register"
+    elif errors > 0:
+        verdict = "encoding_mangles_names"
+    elif columns < 0.8:
+        verdict = "columns_left_behind"
+    else:
+        verdict = "export_faithful"
+    return state_result(
+        verdict,
+        row_coverage_share=round(coverage, 4),
+        columns_exported_share=columns,
+        round_trip_loss_share=loss,
     )

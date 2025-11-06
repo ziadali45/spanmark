@@ -198,3 +198,15 @@ def test_target_gaming_risk_gap() -> None:
     )
     assert result["measure_outcome_gap_share"] == 0.6
     assert result["state"] == "measures_improve_outcomes_do_not_gaming"
+
+
+def test_export_fidelity_round_trip() -> None:
+    result = csv_transfer.export_fidelity(
+        rows_exported=1_000,
+        rows_in_register=1_000,
+        columns_exported_share=1.0,
+        round_trip_loss_share=0.25,
+        encoding_errors=0,
+    )
+    assert result["row_coverage_share"] == 1.0
+    assert result["state"] == "round_trip_loses_a_fifth_summary_not_transfer"
