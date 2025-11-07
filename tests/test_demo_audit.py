@@ -98,3 +98,15 @@ def test_audit_actor_concentration_shared() -> None:
     )
     assert result["shared_account_share"] == 0.4
     assert result["state"] == "shared_accounts_dissolve_attribution"
+
+
+def test_demo_coverage_minority() -> None:
+    result = demo.demo_coverage(
+        workflows_total=20,
+        workflows_exercised_by_demo=6,
+        registers_seeded=20,
+        registers_total=26,
+        edge_cases_seeded=3,
+    )
+    assert result["workflow_coverage_share"] == 0.3
+    assert result["state"] == "demo_exercises_minority_of_workflows"
