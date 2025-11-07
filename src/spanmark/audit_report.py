@@ -15,7 +15,7 @@ from spanmark.validation import (
 
 
 def actor_activity(store: Store) -> list[dict[str, Any]]:
-    return store.fetch_all(
+    rows = store.fetch_all(
         """
         SELECT actor, COUNT(*) AS actions,
                COUNT(DISTINCT entity) AS entity_kinds,
@@ -26,6 +26,9 @@ def actor_activity(store: Store) -> list[dict[str, Any]]:
         ORDER BY actions DESC, actor
         """
     )
+    for row in rows:
+        row.update(state_result("actor_active_in_trail"))
+    return rows
 
 
 def entity_history(store: Store, *, entity: str, entity_id: int) -> list[dict[str, Any]]:
@@ -148,4 +151,47 @@ def audit_retention(
         retention_years_required=required,
         implied_years_kept=round(years_kept, 2),
         storage_mb=storage,
+    )
+
+
+def audit_actor_concentration(
+    *,
+    actors_total: int,
+    mutations_last_year: int,
+    largest_actor_share: float,
+    shared_account_share: float,
+    dormant_actors_with_access: int,
+) -> dict[str, Any]:
+    """Whether the audit trail can attribute actions to people.
+
+    Shared accounts dissolve attribution; one actor
+    making most mutations is either a bottleneck or
+    a borrowed login; dormant access is tomorrow's
+    unattributed change. Concentration states
+    whether the trail names people or just activity.
+    """
+    actors = require_finite_range(float(actors_total), "actors_total", 1.0, 1_000_000.0)
+    mutations = require_finite_range(
+        float(mutations_last_year), "mutations_last_year", 0.0, 100_000_000.0
+    )
+    largest = require_finite_range(largest_actor_share, "largest_actor_share", 0.0, 1.0)
+    shared = require_finite_range(shared_account_share, "shared_account_share", 0.0, 1.0)
+    dormant = require_finite_range(
+        float(dormant_actors_with_access), "dormant_actors_with_access", 0.0, 1_000_000.0
+    )
+    if shared >= 0.3:
+        verdict = "shared_accounts_dissolve_attribution"
+    elif largest >= 0.7:
+        verdict = "one_actor_makes_most_changes"
+    elif dormant >= actors * 0.5:
+        verdict = "half_the_access_dormant"
+    elif mutations == 0:
+        verdict = "no_mutations_to_attribute"
+    else:
+        verdict = "attribution_healthy"
+    return state_result(
+        verdict,
+        largest_actor_share=largest,
+        shared_account_share=shared,
+        dormant_actors=int(dormant),
     )

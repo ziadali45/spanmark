@@ -86,3 +86,15 @@ def test_seed_safety_mixed_with_real_data() -> None:
     )
     assert result["existing_bridges"] == 50
     assert result["state"] == "demo_mixed_with_real_data_restore_only"
+
+
+def test_audit_actor_concentration_shared() -> None:
+    result = audit_report.audit_actor_concentration(
+        actors_total=20,
+        mutations_last_year=5_000,
+        largest_actor_share=0.3,
+        shared_account_share=0.4,
+        dormant_actors_with_access=2,
+    )
+    assert result["shared_account_share"] == 0.4
+    assert result["state"] == "shared_accounts_dissolve_attribution"
