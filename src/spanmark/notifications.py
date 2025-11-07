@@ -16,10 +16,8 @@ from spanmark.validation import require_finite_range, require_int_range, state_r
 
 def _section(title: str, rows: list[dict[str, Any]], fields: tuple[str, ...]) -> list[str]:
     heading = f"{title} ({len(rows)})"
-    if not rows:
-        return [heading, "  none"]
     body = ["  " + "  ".join(f"{field}={row.get(field)}" for field in fields) for row in rows]
-    return [heading, *body]
+    return [heading, *(body or ["  none"])]
 
 
 def digest_text(store: Store, *, as_of: str, horizon_days: int = 90) -> str:
@@ -151,4 +149,49 @@ def alert_escalation(
         escalation_share=round(escalation_share, 4),
         median_ack_hours=median,
         critical_alerts_unacked=int(critical),
+    )
+
+
+def alert_signal_quality(
+    *,
+    alerts_sent: int,
+    alerts_actioned: int,
+    alerts_false_positive: int,
+    median_alerts_per_person_week: float,
+    alerts_muted_share: float,
+) -> dict[str, Any]:
+    """Whether alerts still mean anything to recipients.
+
+    Actioned share is precision from the human
+    side; false positives are precision from the
+    system side; muted share is the verdict
+    recipients deliver themselves. Volume per
+    person states whether attention can survive.
+    """
+    sent = require_finite_range(float(alerts_sent), "alerts_sent", 1.0, 100_000_000.0)
+    actioned = require_finite_range(float(alerts_actioned), "alerts_actioned", 0.0, 100_000_000.0)
+    false_positive = require_finite_range(
+        float(alerts_false_positive), "alerts_false_positive", 0.0, 100_000_000.0
+    )
+    weekly = require_finite_range(
+        median_alerts_per_person_week, "median_alerts_per_person_week", 0.0, 100_000.0
+    )
+    muted = require_finite_range(alerts_muted_share, "alerts_muted_share", 0.0, 1.0)
+    actioned_share = actioned / sent
+    false_share = false_positive / sent
+    if muted >= 0.3:
+        verdict = "recipients_muting_the_alerts"
+    elif false_share >= 0.5:
+        verdict = "half_the_alerts_false"
+    elif weekly >= 50.0:
+        verdict = "alert_volume_exceeds_attention"
+    elif actioned_share >= 0.8:
+        verdict = "alerts_mostly_actioned_signal"
+    else:
+        verdict = "alert_signal_partial"
+    return state_result(
+        verdict,
+        actioned_share=round(actioned_share, 4),
+        false_positive_share=round(false_share, 4),
+        alerts_muted_share=muted,
     )
