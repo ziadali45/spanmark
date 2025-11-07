@@ -622,6 +622,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("finding-evidence-quality", findings.finding_evidence_quality),
     ("export-fidelity", csv_transfer.export_fidelity),
     ("migration-rehearsal", transfer.migration_rehearsal),
+    ("report-audience-fit", reports.report_audience_fit),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

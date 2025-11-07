@@ -168,3 +168,15 @@ def test_migration_rehearsal_fraction() -> None:
     )
     assert result["rehearsal_coverage_share"] == 0.1
     assert result["state"] == "rehearsal_at_fraction_of_scale"
+
+
+def test_report_audience_fit_unread() -> None:
+    result = reports.report_audience_fit(
+        report_pages=80,
+        median_reader_minutes=10.0,
+        decisions_supported_last_year=5,
+        reports_produced_last_year=12,
+        automated_share=0.5,
+    )
+    assert result["minutes_per_page"] == 0.12
+    assert result["state"] == "report_longer_than_attention"

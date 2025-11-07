@@ -180,10 +180,13 @@ def audit_trail(
     store: Store, *, entity: str | None = None, limit: int = 100
 ) -> list[dict[str, Any]]:
     limit = require_count(limit, "limit", max_count=1000)
-    return store.fetch_all(
+    rows = store.fetch_all(
         "SELECT * FROM audit_log WHERE (? IS NULL OR entity = ?) ORDER BY id DESC LIMIT ?",
         (entity, entity, limit),
     )
+    for row in rows:
+        row.update(state_result(f"audit_{row['action']}"))
+    return rows
 
 
 def health_decomposition(
@@ -344,4 +347,50 @@ def summary_honesty(
         coverage_share=round(coverage, 4),
         headline_gap_points=round(gap, 2),
         excluded_no_data_share=no_data,
+    )
+
+
+def report_audience_fit(
+    *,
+    report_pages: int,
+    median_reader_minutes: float,
+    decisions_supported_last_year: int,
+    reports_produced_last_year: int,
+    automated_share: float,
+) -> dict[str, Any]:
+    """Whether reports are read and used or merely produced.
+
+    Pages against reader minutes states whether the
+    report fits its audience; decisions supported
+    against reports produced states whether
+    production serves choice; automation states
+    whether unread reports at least cost nobody
+    their weekend.
+    """
+    pages = require_finite_range(float(report_pages), "report_pages", 0.0, 100_000.0)
+    minutes = require_finite_range(median_reader_minutes, "median_reader_minutes", 0.0, 100_000.0)
+    decisions = require_finite_range(
+        float(decisions_supported_last_year), "decisions_supported_last_year", 0.0, 1_000_000.0
+    )
+    produced = require_finite_range(
+        float(reports_produced_last_year), "reports_produced_last_year", 1.0, 1_000_000.0
+    )
+    automated = require_finite_range(automated_share, "automated_share", 0.0, 1.0)
+    minutes_per_page = minutes / pages if pages else 0.0
+    decisions_per_report = decisions / produced
+    if decisions == 0:
+        verdict = "reports_support_no_decisions"
+    elif pages >= 50 and minutes_per_page < 0.5:
+        verdict = "report_longer_than_attention"
+    elif decisions_per_report < 0.1:
+        verdict = "ten_reports_per_decision"
+    elif automated >= 0.8:
+        verdict = "reporting_automated_and_used"
+    else:
+        verdict = "report_audience_fit_ordinary"
+    return state_result(
+        verdict,
+        minutes_per_page=round(minutes_per_page, 2),
+        decisions_per_report=round(decisions_per_report, 4),
+        automated_share=automated,
     )
