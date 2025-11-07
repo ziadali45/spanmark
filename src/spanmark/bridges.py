@@ -93,7 +93,7 @@ def list_bridges(
         # Escape LIKE wildcards so a search for "50%" cannot match everything.
         escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{escaped}%"
-    return store.fetch_all(
+    rows = store.fetch_all(
         """
         SELECT * FROM bridges
         WHERE (? IS NULL OR status = ?)
@@ -103,6 +103,9 @@ def list_bridges(
         """,
         (status, status, pattern, pattern, pattern, pattern),
     )
+    for row in rows:
+        row.update(state_result(f"bridge_{row['status']}"))
+    return rows
 
 
 def set_bridge_status(store: Store, *, actor: str, bridge_id: int, status: str) -> dict[str, Any]:
@@ -228,4 +231,47 @@ def status_dwell(
         bridges_closed=int(closed),
         median_restricted_days=restricted_days,
         median_closed_days=closed_days,
+    )
+
+
+def inventory_currency(
+    *,
+    bridges_total: int,
+    bridges_verified_last_cycle: int,
+    median_years_since_verification: float,
+    fields_changed_share: float,
+    bridges_not_found_share: float,
+) -> dict[str, Any]:
+    """Whether the inventory still describes the ground.
+
+    Verification coverage and age state currency;
+    changed fields state drift rate; not-found
+    bridges state whether the register invents
+    structures the ground has lost.
+    """
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    verified = require_finite_range(
+        float(bridges_verified_last_cycle), "bridges_verified_last_cycle", 0.0, 1_000_000.0
+    )
+    median = require_finite_range(
+        median_years_since_verification, "median_years_since_verification", 0.0, 1_000.0
+    )
+    changed = require_finite_range(fields_changed_share, "fields_changed_share", 0.0, 1.0)
+    missing = require_finite_range(bridges_not_found_share, "bridges_not_found_share", 0.0, 1.0)
+    coverage = verified / total
+    if missing >= 0.02:
+        verdict = "register_invents_bridges_ground_lost"
+    elif median >= 10.0:
+        verdict = "median_bridge_unverified_a_decade"
+    elif coverage < 0.5:
+        verdict = "half_the_inventory_unverified"
+    elif changed >= 0.3:
+        verdict = "inventory_drifts_fast_verify_often"
+    else:
+        verdict = "inventory_current"
+    return state_result(
+        verdict,
+        verification_coverage_share=round(coverage, 4),
+        median_years_since_verification=median,
+        bridges_not_found_share=missing,
     )
