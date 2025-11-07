@@ -136,3 +136,15 @@ def test_backup_cadence_never_restored() -> None:
     )
     assert result["verified_share"] == 0.0
     assert result["state"] == "backups_never_restored_hope_only"
+
+
+def test_alert_signal_quality_muted() -> None:
+    result = notifications.alert_signal_quality(
+        alerts_sent=1_000,
+        alerts_actioned=300,
+        alerts_false_positive=400,
+        median_alerts_per_person_week=20.0,
+        alerts_muted_share=0.4,
+    )
+    assert result["actioned_share"] == 0.3
+    assert result["state"] == "recipients_muting_the_alerts"
