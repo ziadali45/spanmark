@@ -204,3 +204,15 @@ def test_element_coverage_blind_spots() -> None:
     assert result["bridge_coverage_share"] == 0.6
     assert result["elements_per_bridge"] == 9.0
     assert result["state"] == "third_of_bridges_have_no_elements"
+
+
+def test_inventory_currency_missing() -> None:
+    result = bridges.inventory_currency(
+        bridges_total=500,
+        bridges_verified_last_cycle=400,
+        median_years_since_verification=3.0,
+        fields_changed_share=0.1,
+        bridges_not_found_share=0.04,
+    )
+    assert result["verification_coverage_share"] == 0.8
+    assert result["state"] == "register_invents_bridges_ground_lost"
