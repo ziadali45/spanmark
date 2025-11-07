@@ -247,3 +247,46 @@ def seed_safety(
         days_since_seed=age,
         demo_rows_deleted_share=deleted,
     )
+
+
+def demo_coverage(
+    *,
+    workflows_total: int,
+    workflows_exercised_by_demo: int,
+    registers_seeded: int,
+    registers_total: int,
+    edge_cases_seeded: int,
+) -> dict[str, Any]:
+    """Whether the demo exercises the system or decorates it.
+
+    Workflow coverage states what a new user can
+    try; register coverage states what data shapes
+    they will meet; edge cases state whether the
+    demo teaches the hard paths or only the happy
+    one.
+    """
+    workflows = require_finite_range(float(workflows_total), "workflows_total", 1.0, 100_000.0)
+    exercised = require_finite_range(
+        float(workflows_exercised_by_demo), "workflows_exercised_by_demo", 0.0, 100_000.0
+    )
+    seeded = require_finite_range(float(registers_seeded), "registers_seeded", 0.0, 100_000.0)
+    registers = require_finite_range(float(registers_total), "registers_total", 1.0, 100_000.0)
+    edge = require_finite_range(float(edge_cases_seeded), "edge_cases_seeded", 0.0, 100_000.0)
+    workflow_share = exercised / workflows
+    register_share = seeded / registers
+    if workflow_share < 0.5:
+        verdict = "demo_exercises_minority_of_workflows"
+    elif edge == 0:
+        verdict = "demo_happy_path_only"
+    elif register_share < 0.5:
+        verdict = "half_the_registers_empty_in_demo"
+    elif workflow_share >= 0.9:
+        verdict = "demo_covers_the_system"
+    else:
+        verdict = "demo_coverage_partial"
+    return state_result(
+        verdict,
+        workflow_coverage_share=round(workflow_share, 4),
+        register_coverage_share=round(register_share, 4),
+        edge_cases_seeded=int(edge),
+    )
