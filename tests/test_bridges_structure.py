@@ -216,3 +216,15 @@ def test_inventory_currency_missing() -> None:
     )
     assert result["verification_coverage_share"] == 0.8
     assert result["state"] == "register_invents_bridges_ground_lost"
+
+
+def test_element_granularity_coarse() -> None:
+    result = structure.element_granularity(
+        elements_total=500,
+        elements_with_quantity_share=0.9,
+        median_elements_per_span=1.0,
+        elements_merged_share=0.2,
+        condition_states_recorded_share=0.9,
+    )
+    assert result["median_elements_per_span"] == 1.0
+    assert result["state"] == "one_element_per_span_failures_hidden"
