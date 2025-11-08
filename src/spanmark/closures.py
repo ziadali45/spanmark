@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_finite_range,
     require_text,
     require_window,
+    rows_with_state,
     state_result,
 )
 
@@ -103,20 +104,20 @@ def list_closures(
 ) -> list[dict[str, Any]]:
     optional_choice(status, "status", CLOSURE_STATUSES)
     day = parse_date(on_date, "on_date").isoformat() if on_date else None
-    rows = store.fetch_all(
-        """
-        SELECT c.*, b.code AS bridge_code FROM closures c
-        JOIN bridges b ON b.id = c.bridge_id
-        WHERE (? IS NULL OR c.bridge_id = ?)
-          AND (? IS NULL OR c.status = ?)
-          AND (? IS NULL OR (c.starts_on <= ? AND c.ends_on >= ?))
-        ORDER BY c.starts_on, c.id
-        """,
-        (bridge_id, bridge_id, status, status, day, day, day),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT c.*, b.code AS bridge_code FROM closures c
+            JOIN bridges b ON b.id = c.bridge_id
+            WHERE (? IS NULL OR c.bridge_id = ?)
+              AND (? IS NULL OR c.status = ?)
+              AND (? IS NULL OR (c.starts_on <= ? AND c.ends_on >= ?))
+            ORDER BY c.starts_on, c.id
+            """,
+            (bridge_id, bridge_id, status, status, day, day, day),
+        ),
+        lambda row: f"closure_{row['status']}",
     )
-    for row in rows:
-        row.update(state_result(f"closure_{row['status']}"))
-    return rows
 
 
 def closure_burden(

@@ -14,6 +14,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_text,
+    rows_with_state,
     state_result,
 )
 
@@ -95,24 +96,24 @@ def list_defects(
     optional_choice(status, "status", DEFECT_STATUSES)
     if max_severity is not None:
         require_int_range(max_severity, "max_severity", 1, 4)
-    rows = store.fetch_all(
-        """
-        SELECT d.*, e.kind AS element_kind, s.number AS span_number,
-               b.code AS bridge_code
-        FROM defects d
-        JOIN elements e ON e.id = d.element_id
-        JOIN spans s ON s.id = e.span_id
-        JOIN bridges b ON b.id = s.bridge_id
-        WHERE (? IS NULL OR b.id = ?)
-          AND (? IS NULL OR d.status = ?)
-          AND (? IS NULL OR d.severity <= ?)
-        ORDER BY d.severity, d.discovered_on, d.id
-        """,
-        (bridge_id, bridge_id, status, status, max_severity, max_severity),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT d.*, e.kind AS element_kind, s.number AS span_number,
+                   b.code AS bridge_code
+            FROM defects d
+            JOIN elements e ON e.id = d.element_id
+            JOIN spans s ON s.id = e.span_id
+            JOIN bridges b ON b.id = s.bridge_id
+            WHERE (? IS NULL OR b.id = ?)
+              AND (? IS NULL OR d.status = ?)
+              AND (? IS NULL OR d.severity <= ?)
+            ORDER BY d.severity, d.discovered_on, d.id
+            """,
+            (bridge_id, bridge_id, status, status, max_severity, max_severity),
+        ),
+        lambda row: f"defect_{row['status']}",
     )
-    for row in rows:
-        row.update(state_result(f"defect_{row['status']}"))
-    return rows
 
 
 def recurrence_risk(
