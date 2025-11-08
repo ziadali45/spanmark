@@ -78,7 +78,10 @@ def add_span(
 
 def list_spans(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     store.require_row("bridges", bridge_id)
-    return store.rows("spans", "number", "bridge_id = ?", (bridge_id,))
+    rows = store.rows("spans", "number", "bridge_id = ?", (bridge_id,))
+    for row in rows:
+        row.update(state_result("span_recorded"))
+    return rows
 
 
 def _check_condition_quantities(
@@ -258,4 +261,49 @@ def element_coverage(
         elements_per_bridge=round(elements / bridges, 2),
         bare_span_share=round(bare_share, 4),
         never_inspected_share=never,
+    )
+
+
+def element_granularity(
+    *,
+    elements_total: int,
+    elements_with_quantity_share: float,
+    median_elements_per_span: float,
+    elements_merged_share: float,
+    condition_states_recorded_share: float,
+) -> dict[str, Any]:
+    """Whether elements are recorded at actionable grain.
+
+    One element per span hides which bearing failed;
+    a hundred elements per span buries inspectors
+    in bookkeeping. Quantity and condition-state
+    shares state whether the grain carries the
+    measurements decisions need.
+    """
+    total = require_finite_range(float(elements_total), "elements_total", 1.0, 10_000_000.0)
+    quantity = require_finite_range(
+        elements_with_quantity_share, "elements_with_quantity_share", 0.0, 1.0
+    )
+    median = require_finite_range(
+        median_elements_per_span, "median_elements_per_span", 0.0, 100_000.0
+    )
+    merged = require_finite_range(elements_merged_share, "elements_merged_share", 0.0, 1.0)
+    states = require_finite_range(
+        condition_states_recorded_share, "condition_states_recorded_share", 0.0, 1.0
+    )
+    if median <= 1.0:
+        verdict = "one_element_per_span_failures_hidden"
+    elif quantity < 0.5:
+        verdict = "half_the_elements_unquantified"
+    elif states < 0.5:
+        verdict = "condition_states_missing_forecast_blind"
+    elif median >= 50.0:
+        verdict = "grain_so_fine_bookkeeping_dominates"
+    else:
+        verdict = "element_granularity_actionable"
+    return state_result(
+        verdict,
+        elements_total=int(total),
+        median_elements_per_span=median,
+        merged_share=merged,
     )
