@@ -15,6 +15,7 @@ from spanmark.validation import (
     require_int_range,
     require_positive,
     require_text,
+    rows_with_state,
     state_result,
 )
 
@@ -93,19 +94,19 @@ def list_bridges(
         # Escape LIKE wildcards so a search for "50%" cannot match everything.
         escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{escaped}%"
-    rows = store.fetch_all(
-        """
-        SELECT * FROM bridges
-        WHERE (? IS NULL OR status = ?)
-          AND (? IS NULL OR name LIKE ? ESCAPE '\\' OR code LIKE ? ESCAPE '\\'
-               OR route LIKE ? ESCAPE '\\')
-        ORDER BY code
-        """,
-        (status, status, pattern, pattern, pattern, pattern),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT * FROM bridges
+            WHERE (? IS NULL OR status = ?)
+              AND (? IS NULL OR name LIKE ? ESCAPE '\\' OR code LIKE ? ESCAPE '\\'
+                   OR route LIKE ? ESCAPE '\\')
+            ORDER BY code
+            """,
+            (status, status, pattern, pattern, pattern, pattern),
+        ),
+        lambda row: f"bridge_{row['status']}",
     )
-    for row in rows:
-        row.update(state_result(f"bridge_{row['status']}"))
-    return rows
 
 
 def set_bridge_status(store: Store, *, actor: str, bridge_id: int, status: str) -> dict[str, Any]:

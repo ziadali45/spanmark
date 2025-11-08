@@ -494,6 +494,18 @@ def state_result(state: str, **fields: Any) -> dict[str, Any]:
     return {**fields, "state": state}
 
 
+def rows_with_state(rows: list[dict[str, Any]], state_for: Any) -> list[dict[str, Any]]:
+    """Attach each row's verdict state, one shape for every list.
+
+    List endpoints across the registers each attach a state
+    derived from the row; the loop and the merge live here so
+    a register states only its vocabulary.
+    """
+    for row in rows:
+        row.update(state_result(state_for(row)))
+    return rows
+
+
 def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:
     """First failing check's state, else the ok state.
 
