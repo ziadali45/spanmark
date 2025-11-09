@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_int_range,
     require_text,
     require_window,
+    rows_with_state,
     state_result,
 )
 
@@ -130,18 +131,18 @@ def list_inspections(
     store: Store, *, bridge_id: int | None = None, status: str | None = None
 ) -> list[dict[str, Any]]:
     optional_choice(status, "status", INSPECTION_STATUSES)
-    rows = store.fetch_all(
-        """
-        SELECT i.*, b.code AS bridge_code FROM inspections i
-        JOIN bridges b ON b.id = i.bridge_id
-        WHERE (? IS NULL OR i.bridge_id = ?) AND (? IS NULL OR i.status = ?)
-        ORDER BY i.due_on, i.id
-        """,
-        (bridge_id, bridge_id, status, status),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT i.*, b.code AS bridge_code FROM inspections i
+            JOIN bridges b ON b.id = i.bridge_id
+            WHERE (? IS NULL OR i.bridge_id = ?) AND (? IS NULL OR i.status = ?)
+            ORDER BY i.due_on, i.id
+            """,
+            (bridge_id, bridge_id, status, status),
+        ),
+        lambda row: f"inspection_{row['status']}",
     )
-    for row in rows:
-        row.update(state_result(f"inspection_{row['status']}"))
-    return rows
 
 
 def overdue_inspections(store: Store, *, as_of: str) -> list[dict[str, Any]]:

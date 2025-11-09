@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.store import Store
@@ -289,4 +290,56 @@ def heavy_vehicle_burden(
         mean_truck_axles=axles,
         design_consumption_ratio=round(consumption, 4),
         overloaded_share=overloaded,
+    )
+
+
+def traffic_growth_risk(
+    *,
+    current_vehicles_per_day: float,
+    annual_growth_share: float,
+    capacity_vehicles_per_day: float,
+    freight_growth_share: float,
+    years_to_capacity_planned: float,
+) -> dict[str, Any]:
+    """When growth consumes the capacity the bridge carries.
+
+    Compounding growth against fixed capacity
+    states the saturation year; freight growth
+    above total growth states the fatigue clock
+    running faster than the congestion clock.
+    Planned years state whether anyone has priced
+    the date.
+    """
+    current = require_finite_range(
+        current_vehicles_per_day, "current_vehicles_per_day", 1.0, 10_000_000.0
+    )
+    growth = require_finite_range(annual_growth_share, "annual_growth_share", -0.5, 1.0)
+    capacity = require_finite_range(
+        capacity_vehicles_per_day, "capacity_vehicles_per_day", 1.0, 10_000_000.0
+    )
+    freight = require_finite_range(freight_growth_share, "freight_growth_share", -0.5, 1.0)
+    planned = require_finite_range(
+        years_to_capacity_planned, "years_to_capacity_planned", 0.0, 1_000.0
+    )
+    if growth > 0 and capacity > current:
+        years = math.log(capacity / current) / math.log(1.0 + growth)
+    elif capacity <= current:
+        years = 0.0
+    else:
+        years = 999.0
+    if years == 0.0:
+        verdict = "already_at_capacity"
+    elif freight >= growth * 2.0 and freight > 0:
+        verdict = "freight_outgrowing_traffic_fatigue_first"
+    elif years < planned:
+        verdict = "saturation_before_planned_date"
+    elif years <= 10.0:
+        verdict = "capacity_consumed_within_decade"
+    else:
+        verdict = "growth_within_capacity"
+    return state_result(
+        verdict,
+        years_to_capacity=round(years, 2),
+        utilisation_share=round(current / capacity, 4),
+        freight_growth_share=freight,
     )
