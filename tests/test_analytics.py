@@ -288,3 +288,15 @@ def test_heavy_vehicle_burden_overloading() -> None:
     assert result["truck_share"] == 0.2
     assert result["design_consumption_ratio"] == 2.5
     assert result["state"] == "overloading_consuming_fatigue_life_enforce"
+
+
+def test_traffic_growth_risk_saturation() -> None:
+    result = traffic.traffic_growth_risk(
+        current_vehicles_per_day=40_000.0,
+        annual_growth_share=0.03,
+        capacity_vehicles_per_day=50_000.0,
+        freight_growth_share=0.03,
+        years_to_capacity_planned=20.0,
+    )
+    assert result["years_to_capacity"] == 7.55
+    assert result["state"] == "saturation_before_planned_date"

@@ -24,6 +24,7 @@ from spanmark.validation import (
     require_positive,
     require_text,
     require_window,
+    rows_with_state,
     state_result,
 )
 
@@ -105,18 +106,18 @@ def list_permits(
     store: Store, *, bridge_id: int | None = None, status: str | None = None
 ) -> list[dict[str, Any]]:
     optional_choice(status, "status", PERMIT_STATUSES)
-    rows = store.fetch_all(
-        """
-        SELECT p.*, b.code AS bridge_code FROM permits p
-        JOIN bridges b ON b.id = p.bridge_id
-        WHERE (? IS NULL OR p.bridge_id = ?) AND (? IS NULL OR p.status = ?)
-        ORDER BY p.valid_from, p.id
-        """,
-        (bridge_id, bridge_id, status, status),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT p.*, b.code AS bridge_code FROM permits p
+            JOIN bridges b ON b.id = p.bridge_id
+            WHERE (? IS NULL OR p.bridge_id = ?) AND (? IS NULL OR p.status = ?)
+            ORDER BY p.valid_from, p.id
+            """,
+            (bridge_id, bridge_id, status, status),
+        ),
+        lambda row: f"permit_{row['status']}",
     )
-    for row in rows:
-        row.update(state_result(f"permit_{row['status']}"))
-    return rows
 
 
 def permit_burden(

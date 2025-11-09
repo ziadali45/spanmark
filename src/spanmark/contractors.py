@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_text,
+    rows_with_state,
     state_result,
 )
 
@@ -44,10 +45,10 @@ def create_contractor(
 
 
 def list_contractors(store: Store, *, active_only: bool = False) -> list[dict[str, Any]]:
-    rows = store.rows("contractors", "code", "(? = 0 OR active = 1)", (1 if active_only else 0,))
-    for row in rows:
-        row.update(state_result("contractor_active" if row["active"] else "contractor_inactive"))
-    return rows
+    return rows_with_state(
+        store.rows("contractors", "code", "(? = 0 OR active = 1)", (1 if active_only else 0,)),
+        lambda row: "contractor_active" if row["active"] else "contractor_inactive",
+    )
 
 
 def set_contractor_active(
