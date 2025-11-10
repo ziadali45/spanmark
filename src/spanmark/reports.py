@@ -15,7 +15,13 @@ from typing import Any
 
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_count, require_finite_range, state_result
+from spanmark.validation import (
+    parse_date,
+    require_count,
+    require_finite_range,
+    rows_with_state,
+    state_result,
+)
 
 
 def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -180,13 +186,13 @@ def audit_trail(
     store: Store, *, entity: str | None = None, limit: int = 100
 ) -> list[dict[str, Any]]:
     limit = require_count(limit, "limit", max_count=1000)
-    rows = store.fetch_all(
-        "SELECT * FROM audit_log WHERE (? IS NULL OR entity = ?) ORDER BY id DESC LIMIT ?",
-        (entity, entity, limit),
+    return rows_with_state(
+        store.fetch_all(
+            "SELECT * FROM audit_log WHERE (? IS NULL OR entity = ?) ORDER BY id DESC LIMIT ?",
+            (entity, entity, limit),
+        ),
+        lambda row: f"audit_{row['action']}",
     )
-    for row in rows:
-        row.update(state_result(f"audit_{row['action']}"))
-    return rows
 
 
 def health_decomposition(

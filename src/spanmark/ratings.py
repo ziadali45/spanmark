@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_positive,
     require_text,
     require_window,
+    rows_with_state,
     state_result,
 )
 
@@ -84,10 +85,10 @@ def current_rating(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any
 
 
 def list_ratings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    rows = store.rows_on_bridge("load_ratings", bridge_id, "effective_on DESC, id DESC")
-    for row in rows:
-        row.update(state_result("rating_recorded"))
-    return rows
+    return rows_with_state(
+        store.rows_on_bridge("load_ratings", bridge_id, "effective_on DESC, id DESC"),
+        lambda row: "rating_recorded",
+    )
 
 
 def expiring_ratings(store: Store, *, as_of: str, within_days: int = 90) -> list[dict[str, Any]]:

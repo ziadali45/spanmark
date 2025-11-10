@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_share,
+    rows_with_state,
     state_result,
 )
 
@@ -136,10 +137,10 @@ def components_without_readings(store: Store) -> list[dict[str, Any]]:
         f"(SELECT 1 FROM {readings} r WHERE r.{foreign_key} = c.id)"
         for register, table, readings, foreign_key in _READING_REGISTERS
     ]
-    rows = store.fetch_all(" UNION ALL ".join(branches) + " ORDER BY 4, 1, 3")
-    for row in rows:
-        row.update(state_result("component_never_measured"))
-    return rows
+    return rows_with_state(
+        store.fetch_all(" UNION ALL ".join(branches) + " ORDER BY 4, 1, 3"),
+        lambda row: "component_never_measured",
+    )
 
 
 def stale_component_readings(store: Store, *, as_of: str, days: int = 730) -> list[dict[str, Any]]:

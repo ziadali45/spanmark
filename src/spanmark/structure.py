@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    rows_with_state,
     state_result,
 )
 
@@ -78,10 +79,10 @@ def add_span(
 
 def list_spans(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     store.require_row("bridges", bridge_id)
-    rows = store.rows("spans", "number", "bridge_id = ?", (bridge_id,))
-    for row in rows:
-        row.update(state_result("span_recorded"))
-    return rows
+    return rows_with_state(
+        store.rows("spans", "number", "bridge_id = ?", (bridge_id,)),
+        lambda row: "span_recorded",
+    )
 
 
 def _check_condition_quantities(
