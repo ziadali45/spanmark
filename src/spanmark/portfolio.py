@@ -6,18 +6,11 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_finite_range, state_result
-
-
-def _with_state(rows: list[dict[str, Any]], state_for: Any) -> list[dict[str, Any]]:
-    """Attach each row's verdict state, one shape for every slice."""
-    for row in rows:
-        row.update(state_result(state_for(row)))
-    return rows
+from spanmark.validation import parse_date, require_finite_range, rows_with_state, state_result
 
 
 def by_owner(store: Store) -> list[dict[str, Any]]:
-    return _with_state(
+    return rows_with_state(
         store.fetch_all(
             """
         SELECT owner, COUNT(*) AS bridges,
@@ -189,21 +182,21 @@ def deck_area_by_status(store: Store) -> list[dict[str, Any]]:
     how much carriageway each status actually holds, which is
     the number a closure programme spends.
     """
-    rows = store.fetch_all(
-        """
-        SELECT status,
-               COUNT(*) AS bridges,
-               ROUND(SUM(length_m * width_m), 1) AS deck_area_m2,
-               ROUND(SUM(length_m * lanes) / 1000.0, 3) AS lane_km,
-               ROUND(AVG(width_m), 2) AS average_width_m
-        FROM bridges
-        GROUP BY status
-        ORDER BY deck_area_m2 DESC, status
-        """
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT status,
+                   COUNT(*) AS bridges,
+                   ROUND(SUM(length_m * width_m), 1) AS deck_area_m2,
+                   ROUND(SUM(length_m * lanes) / 1000.0, 3) AS lane_km,
+                   ROUND(AVG(width_m), 2) AS average_width_m
+            FROM bridges
+            GROUP BY status
+            ORDER BY deck_area_m2 DESC, status
+            """
+        ),
+        lambda row: f"status_{row['status']}",
     )
-    for row in rows:
-        row.update(state_result(f"status_{row['status']}"))
-    return rows
 
 
 def age_profile(

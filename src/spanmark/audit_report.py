@@ -10,25 +10,26 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_window,
+    rows_with_state,
     state_result,
 )
 
 
 def actor_activity(store: Store) -> list[dict[str, Any]]:
-    rows = store.fetch_all(
-        """
-        SELECT actor, COUNT(*) AS actions,
-               COUNT(DISTINCT entity) AS entity_kinds,
-               MIN(created_at) AS first_action_at,
-               MAX(created_at) AS last_action_at
-        FROM audit_log
-        GROUP BY actor
-        ORDER BY actions DESC, actor
-        """
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT actor, COUNT(*) AS actions,
+                   COUNT(DISTINCT entity) AS entity_kinds,
+                   MIN(created_at) AS first_action_at,
+                   MAX(created_at) AS last_action_at
+            FROM audit_log
+            GROUP BY actor
+            ORDER BY actions DESC, actor
+            """
+        ),
+        lambda row: "actor_active_in_trail",
     )
-    for row in rows:
-        row.update(state_result("actor_active_in_trail"))
-    return rows
 
 
 def entity_history(store: Store, *, entity: str, entity_id: int) -> list[dict[str, Any]]:
