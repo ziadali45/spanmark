@@ -22,6 +22,7 @@ from spanmark.validation import (
     require_positive,
     require_text,
     require_window,
+    rows_with_state,
     state_result,
     utilisation_state,
 )
@@ -94,7 +95,10 @@ def repair_impact(store: Store, *, actor: str, impact_id: int, repaired_on: str)
 
 
 def list_barriers(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("barriers", bridge_id)
+    return rows_with_state(
+        store.rows_on_bridge("barriers", bridge_id),
+        lambda row: f"barrier_{row['status']}",
+    )
 
 
 def transition_barrier(store: Store, *, actor: str, barrier_id: int, status: str) -> dict[str, Any]:
