@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_code,
     require_finite_range,
     require_text,
+    rows_with_state,
 )
 
 MATERIAL_UNITS = ("each", "kg", "t", "m", "m2", "m3", "litre", "bag")
@@ -90,10 +91,13 @@ def move_material(
 
 
 def list_materials(store: Store, *, low_only: bool = False) -> list[dict[str, Any]]:
-    return store.fetch_all(
-        "SELECT *, ROUND(stock * unit_cost_cents) AS stock_value_cents "
-        "FROM materials WHERE (? = 0 OR stock <= reorder_level) ORDER BY code",
-        (1 if low_only else 0,),
+    return rows_with_state(
+        store.fetch_all(
+            "SELECT *, ROUND(stock * unit_cost_cents) AS stock_value_cents "
+            "FROM materials WHERE (? = 0 OR stock <= reorder_level) ORDER BY code",
+            (1 if low_only else 0,),
+        ),
+        lambda row: "material_low" if row["stock"] <= row["reorder_level"] else "material_stocked",
     )
 
 
