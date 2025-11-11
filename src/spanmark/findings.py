@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_text,
+    rows_with_state,
     state_result,
 )
 
@@ -76,24 +77,20 @@ def amend_finding(
 
 def list_findings(store: Store, inspection_id: int) -> list[dict[str, Any]]:
     store.require_row("inspections", inspection_id)
-    rows = store.fetch_all(
-        """
-        SELECT f.*, e.kind AS element_kind, s.number AS span_number
-        FROM findings f
-        JOIN elements e ON e.id = f.element_id
-        JOIN spans s ON s.id = e.span_id
-        WHERE f.inspection_id = ?
-        ORDER BY f.condition, s.number, e.kind
-        """,
-        (inspection_id,),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT f.*, e.kind AS element_kind, s.number AS span_number
+            FROM findings f
+            JOIN elements e ON e.id = f.element_id
+            JOIN spans s ON s.id = e.span_id
+            WHERE f.inspection_id = ?
+            ORDER BY f.condition, s.number, e.kind
+            """,
+            (inspection_id,),
+        ),
+        lambda row: "finding_poor_condition" if int(row["condition"]) <= 2 else "finding_recorded",
     )
-    for row in rows:
-        row.update(
-            state_result(
-                "finding_poor_condition" if int(row["condition"]) <= 2 else "finding_recorded"
-            )
-        )
-    return rows
 
 
 def worst_elements(store: Store, *, limit: int = 20) -> list[dict[str, Any]]:

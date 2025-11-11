@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_code,
     require_finite_range,
     require_text,
+    rows_with_state,
     state_result,
 )
 
@@ -197,21 +198,24 @@ def list_work_orders(
 ) -> list[dict[str, Any]]:
     optional_choice(status, "status", WORK_STATUSES)
     optional_choice(priority, "priority", PRIORITIES)
-    return store.fetch_all(
-        """
-        SELECT w.*, b.code AS bridge_code, c.code AS contractor_code
-        FROM work_orders w
-        JOIN bridges b ON b.id = w.bridge_id
-        LEFT JOIN contractors c ON c.id = w.contractor_id
-        WHERE (? IS NULL OR w.bridge_id = ?)
-          AND (? IS NULL OR w.status = ?)
-          AND (? IS NULL OR w.priority = ?)
-        ORDER BY CASE w.priority
-                   WHEN 'emergency' THEN 0 WHEN 'high' THEN 1
-                   WHEN 'normal' THEN 2 ELSE 3 END,
-                 w.planned_start, w.id
-        """,
-        (bridge_id, bridge_id, status, status, priority, priority),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT w.*, b.code AS bridge_code, c.code AS contractor_code
+            FROM work_orders w
+            JOIN bridges b ON b.id = w.bridge_id
+            LEFT JOIN contractors c ON c.id = w.contractor_id
+            WHERE (? IS NULL OR w.bridge_id = ?)
+              AND (? IS NULL OR w.status = ?)
+              AND (? IS NULL OR w.priority = ?)
+            ORDER BY CASE w.priority
+                       WHEN 'emergency' THEN 0 WHEN 'high' THEN 1
+                       WHEN 'normal' THEN 2 ELSE 3 END,
+                     w.planned_start, w.id
+            """,
+            (bridge_id, bridge_id, status, status, priority, priority),
+        ),
+        lambda row: f"work_order_{row['status']}",
     )
 
 
