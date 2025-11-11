@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_int_range,
     require_text,
     require_window,
+    rows_with_state,
 )
 
 BOOKING_STATUSES = ("booked", "done", "cancelled")
@@ -107,10 +108,13 @@ def crew_schedule(
 
 
 def list_crews(store: Store) -> list[dict[str, Any]]:
-    return store.fetch_all(
-        """
-        SELECT c.*, COUNT(bk.id) AS bookings
-        FROM crews c LEFT JOIN crew_bookings bk ON bk.crew_id = c.id
-        GROUP BY c.id ORDER BY c.code
-        """
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT c.*, COUNT(bk.id) AS bookings
+            FROM crews c LEFT JOIN crew_bookings bk ON bk.crew_id = c.id
+            GROUP BY c.id ORDER BY c.code
+            """
+        ),
+        lambda row: "crew_booked" if row["bookings"] else "crew_unbooked",
     )
