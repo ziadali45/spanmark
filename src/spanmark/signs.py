@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_int_range,
     require_positive,
     require_text,
+    rows_with_state,
     state_result,
     utilisation_state,
 )
@@ -64,12 +65,15 @@ def list_signs(
     store: Store, *, bridge_id: int | None = None, kind: str | None = None
 ) -> list[dict[str, Any]]:
     optional_choice(kind, "kind", SIGN_KINDS)
-    return store.fetch_all(
-        "SELECT s.*, b.code AS bridge_code FROM signs s "
-        "JOIN bridges b ON b.id = s.bridge_id "
-        "WHERE (? IS NULL OR s.bridge_id = ?) AND (? IS NULL OR s.kind = ?) "
-        "ORDER BY b.code, s.kind, s.id",
-        (bridge_id, bridge_id, kind, kind),
+    return rows_with_state(
+        store.fetch_all(
+            "SELECT s.*, b.code AS bridge_code FROM signs s "
+            "JOIN bridges b ON b.id = s.bridge_id "
+            "WHERE (? IS NULL OR s.bridge_id = ?) AND (? IS NULL OR s.kind = ?) "
+            "ORDER BY b.code, s.kind, s.id",
+            (bridge_id, bridge_id, kind, kind),
+        ),
+        lambda row: f"sign_{row['kind']}",
     )
 
 

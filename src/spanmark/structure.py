@@ -149,14 +149,17 @@ def update_element_condition(
 
 def list_elements(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     store.require_row("bridges", bridge_id)
-    return store.fetch_all(
-        """
-        SELECT e.*, s.number AS span_number
-        FROM elements e JOIN spans s ON s.id = e.span_id
-        WHERE s.bridge_id = ?
-        ORDER BY s.number, e.kind
-        """,
-        (bridge_id,),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT e.*, s.number AS span_number
+            FROM elements e JOIN spans s ON s.id = e.span_id
+            WHERE s.bridge_id = ?
+            ORDER BY s.number, e.kind
+            """,
+            (bridge_id,),
+        ),
+        lambda row: f"element_{row['kind']}",
     )
 
 
