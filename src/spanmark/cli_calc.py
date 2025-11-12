@@ -629,6 +629,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("inventory-currency", bridges.inventory_currency),
     ("element-granularity", structure.element_granularity),
     ("traffic-growth-risk", traffic.traffic_growth_risk),
+    ("ponding-recovery", ponding.ponding_recovery),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
