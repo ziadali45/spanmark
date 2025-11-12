@@ -9,6 +9,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     median,
     percent_change,
     require_cents,
@@ -121,14 +122,12 @@ def contingency_allowance(
     )
     raw_pct = mean + CONTINGENCY_Z[confidence] * spread
     allowance_pct = max(raw_pct, 0.0)
-    if completed < 8:
-        verdict = "too_few_completed_orders_to_price"
-    elif raw_pct <= 0.0:
-        verdict = "estimates_run_cold_no_allowance"
-    elif allowance_pct >= 25.0:
-        verdict = "allowance_signals_estimate_problem"
-    else:
-        verdict = "allowance_from_estimate_history"
+    verdict = first_failure_state(
+        (completed < 8, "too_few_completed_orders_to_price"),
+        (raw_pct <= 0.0, "estimates_run_cold_no_allowance"),
+        (allowance_pct >= 25.0, "allowance_signals_estimate_problem"),
+        ok_state="allowance_from_estimate_history",
+    )
     return state_result(
         verdict,
         base_estimate_cents=base,
@@ -162,18 +161,17 @@ def defect_queue_outlook(
         target_open_defects, "target_open_defects", max_count=1_000_000, min_count=0
     )
     net_per_month = arrivals - closures
+    months: float | None = None
     if open_count <= target:
-        months: float | None = 0.0
-        verdict = "already_at_or_below_target"
+        months = 0.0
     elif net_per_month < 0.0:
         months = round((open_count - target) / -net_per_month, 2)
-        verdict = "queue_shrinking_toward_target"
-    elif net_per_month == 0.0:
-        months = None
-        verdict = "queue_treading_water"
-    else:
-        months = None
-        verdict = "queue_growing_away_from_target"
+    verdict = first_failure_state(
+        (open_count <= target, "already_at_or_below_target"),
+        (net_per_month < 0.0, "queue_shrinking_toward_target"),
+        (net_per_month == 0.0, "queue_treading_water"),
+        ok_state="queue_growing_away_from_target",
+    )
     return state_result(
         verdict,
         net_change_per_month=round(net_per_month, 2),
