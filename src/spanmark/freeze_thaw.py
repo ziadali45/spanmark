@@ -48,3 +48,42 @@ def freeze_thaw_assessment(
         saturation_share=saturation,
         severity_index=severity,
     )
+
+
+def deicing_salt_balance(
+    *,
+    dose_g_m2: float,
+    events_per_winter: int,
+    deck_area_m2: float,
+    washout_share: float,
+    residual_limit_g_m2: float,
+) -> dict[str, Any]:
+    """Seasonal salt load against what rain washes away.
+
+    Each spreading is small; the winter total is what the
+    concrete and the watercourse receive. Washout between
+    events decides how much of that total stays on the deck
+    feeding freeze-thaw scaling and chloride ingress, so
+    the balance states both the tonnes spread and the
+    residual dose the surface actually lives under.
+    """
+    dose = require_positive(dose_g_m2, "dose_g_m2", max_value=200.0)
+    events = require_finite_range(float(events_per_winter), "events_per_winter", 0.0, 365.0)
+    area = require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
+    washout = require_share(washout_share, "washout_share")
+    limit = require_positive(residual_limit_g_m2, "residual_limit_g_m2", max_value=1_000.0)
+    seasonal_dose = dose * events
+    residual = seasonal_dose * (1.0 - washout)
+    state = first_failure_state(
+        (residual > 2.0 * limit, "salt_residual_high"),
+        (residual > limit, "salt_residual_above_limit"),
+        (washout < 0.3 and events > 0, "salt_persists_between_events"),
+        ok_state="salt_balance_workable",
+    )
+    return state_result(
+        state,
+        seasonal_dose_g_m2=round(seasonal_dose, 3),
+        residual_g_m2=round(residual, 3),
+        salt_spread_kg=round(seasonal_dose * area / 1_000.0, 3),
+        residual_to_limit_ratio=round(residual / limit, 4),
+    )
