@@ -49,3 +49,43 @@ def oxide_jacking_assessment(
         gap_utilisation=utilisation,
         bow_per_metre_mm=bow_ratio,
     )
+
+
+def section_loss_projection(
+    *,
+    current_loss_mm: float,
+    loss_rate_mm_per_year: float,
+    allowable_loss_mm: float,
+    coating_remaining_years: float,
+    inspection_interval_years: float,
+) -> dict[str, Any]:
+    """Years until ply section loss reaches the allowable limit.
+
+    A measured loss is a position, not a deadline: the rate
+    turns it into one, and sound coating pauses the clock
+    rather than resetting it. The projection states whether
+    the limit falls before the next inspection can catch it,
+    inside a ten-year plan, or beyond both, so recoating is
+    argued against the deadline it actually buys.
+    """
+    current = require_finite_range(current_loss_mm, "current_loss_mm", 0.0, 100.0)
+    rate = require_positive(loss_rate_mm_per_year, "loss_rate_mm_per_year", max_value=10.0)
+    allowable = require_positive(allowable_loss_mm, "allowable_loss_mm", max_value=100.0)
+    coating = require_finite_range(coating_remaining_years, "coating_remaining_years", 0.0, 100.0)
+    interval = require_positive(
+        inspection_interval_years, "inspection_interval_years", max_value=50.0
+    )
+    remaining = allowable - current
+    years = coating + remaining / rate if remaining > 0.0 else 0.0
+    state = first_failure_state(
+        (remaining <= 0.0, "allowable_loss_already_exceeded"),
+        (years < interval, "limit_before_next_inspection"),
+        (years < 10.0, "limit_inside_ten_year_plan"),
+        ok_state="section_loss_projection_workable",
+    )
+    return state_result(
+        state,
+        remaining_loss_mm=round(remaining, 3),
+        years_to_allowable=round(years, 4),
+        inspections_before_limit=int(years // interval) if years else 0,
+    )
