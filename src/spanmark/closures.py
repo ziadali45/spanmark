@@ -14,6 +14,7 @@ from spanmark.errors import ConflictError, ValidationError
 from spanmark.store import Store
 from spanmark.transitions import require_transition
 from spanmark.validation import (
+    first_failure_state,
     optional_choice,
     parse_date,
     require_choice,
@@ -150,14 +151,12 @@ def closure_burden(
     vehicles = require_finite_range(vehicles_per_day, "vehicles_per_day", 0.0, 1_000_000.0)
     equivalent_days = full_days + 0.5 * partial_days + 0.25 * lane_days
     burden_share = equivalent_days / period
-    if burden_share >= 0.25:
-        verdict = "bridge_restricted_quarter_of_period"
-    elif burden_share >= 0.1:
-        verdict = "closure_burden_material"
-    elif equivalent_days > 0.0:
-        verdict = "closure_burden_light"
-    else:
-        verdict = "no_closure_burden"
+    verdict = first_failure_state(
+        (burden_share >= 0.25, "bridge_restricted_quarter_of_period"),
+        (burden_share >= 0.1, "closure_burden_material"),
+        (equivalent_days > 0.0, "closure_burden_light"),
+        ok_state="no_closure_burden",
+    )
     return state_result(
         verdict,
         equivalent_full_closure_days=round(equivalent_days, 2),
@@ -205,16 +204,16 @@ def diversion_capacity(
         float(emergency_route_uses_diversion), "emergency_route_uses_diversion", 0.0, 1.0
     )
     utilisation = diverted / capacity
-    if emergency >= 1.0 and utilisation >= 0.85:
-        verdict = "emergency_route_on_saturated_diversion"
-    elif utilisation >= 1.0:
-        verdict = "diversion_over_capacity"
-    elif utilisation >= 0.85:
-        verdict = "diversion_near_capacity_fragile"
-    elif extra_minutes >= 30.0:
-        verdict = "diversion_capacity_fine_cost_high"
-    else:
-        verdict = "diversion_absorbs_closure"
+    verdict = first_failure_state(
+        (
+            emergency >= 1.0 and utilisation >= 0.85,
+            "emergency_route_on_saturated_diversion",
+        ),
+        (utilisation >= 1.0, "diversion_over_capacity"),
+        (utilisation >= 0.85, "diversion_near_capacity_fragile"),
+        (extra_minutes >= 30.0, "diversion_capacity_fine_cost_high"),
+        ok_state="diversion_absorbs_closure",
+    )
     return state_result(
         verdict,
         diversion_utilisation=round(utilisation, 4),
@@ -249,16 +248,16 @@ def closure_notice_adequacy(
     )
     channels = require_finite_range(float(notice_channels_used), "notice_channels_used", 0.0, 100.0)
     ratio = notice / duration if duration else 0.0
-    if duration >= 7.0 and notice < 7.0:
-        verdict = "long_closure_short_notice"
-    elif freight >= 0.3 and notice < 30.0:
-        verdict = "freight_needs_months_notice"
-    elif alternatives == 0 and notice < duration:
-        verdict = "no_alternative_and_short_notice"
-    elif channels < 2:
-        verdict = "notice_one_channel_only"
-    else:
-        verdict = "closure_notice_adequate"
+    verdict = first_failure_state(
+        (duration >= 7.0 and notice < 7.0, "long_closure_short_notice"),
+        (freight >= 0.3 and notice < 30.0, "freight_needs_months_notice"),
+        (
+            alternatives == 0 and notice < duration,
+            "no_alternative_and_short_notice",
+        ),
+        (channels < 2, "notice_one_channel_only"),
+        ok_state="closure_notice_adequate",
+    )
     return state_result(
         verdict,
         notice_to_duration_ratio=round(ratio, 2),
