@@ -12,6 +12,7 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -123,16 +124,16 @@ def virement_assessment(
     floor_cents = round(allocated * floor_share)
     movable = max(0, donor_remaining - floor_cents)
     coverage = transfer / shortfall if shortfall else None
-    if transfer > donor_remaining:
-        verdict = "transfer_exceeds_donor_headroom"
-    elif transfer > movable:
-        verdict = "transfer_breaches_donor_floor"
-    elif coverage is not None and coverage < 0.5:
-        verdict = "transfer_too_small_to_rescue_recipient"
-    elif coverage is not None and coverage > 1.5:
-        verdict = "transfer_exceeds_recipient_need"
-    else:
-        verdict = "virement_sound"
+    verdict = first_failure_state(
+        (transfer > donor_remaining, "transfer_exceeds_donor_headroom"),
+        (transfer > movable, "transfer_breaches_donor_floor"),
+        (
+            coverage is not None and coverage < 0.5,
+            "transfer_too_small_to_rescue_recipient",
+        ),
+        (coverage is not None and coverage > 1.5, "transfer_exceeds_recipient_need"),
+        ok_state="virement_sound",
+    )
     return state_result(
         verdict,
         donor_remaining_cents=donor_remaining,
@@ -172,16 +173,16 @@ def budget_burn_profile(
     completed = require_finite_range(work_completed_share, "work_completed_share", 0.0, 1.0)
     committed_share = committed / allocated
     spent_share = spent / allocated
-    if spent > committed:
-        verdict = "spending_beyond_commitment"
-    elif spent_share > completed + 0.15:
-        verdict = "spending_ahead_of_work_done"
-    elif committed_share < elapsed - 0.3:
-        verdict = "commitment_lagging_the_year"
-    elif committed_share >= 0.95 and elapsed < 0.5:
-        verdict = "budget_committed_early_no_flexibility"
-    else:
-        verdict = "budget_burn_aligned"
+    verdict = first_failure_state(
+        (spent > committed, "spending_beyond_commitment"),
+        (spent_share > completed + 0.15, "spending_ahead_of_work_done"),
+        (committed_share < elapsed - 0.3, "commitment_lagging_the_year"),
+        (
+            committed_share >= 0.95 and elapsed < 0.5,
+            "budget_committed_early_no_flexibility",
+        ),
+        ok_state="budget_burn_aligned",
+    )
     return state_result(
         verdict,
         committed_share=round(committed_share, 4),
@@ -215,16 +216,13 @@ def budget_flexibility(
     largest = require_finite_range(largest_category_share, "largest_category_share", 0.0, 1.0)
     uncommitted_share = (allocated - committed) / allocated
     contingency_share = contingency / allocated
-    if committed > allocated:
-        verdict = "budget_overcommitted"
-    elif uncommitted_share < 0.05 and contingency == 0:
-        verdict = "no_room_for_surprise"
-    elif largest >= 0.7:
-        verdict = "one_category_eats_the_budget"
-    elif contingency_share >= 0.1:
-        verdict = "contingency_honestly_provided"
-    else:
-        verdict = "budget_flexibility_ordinary"
+    verdict = first_failure_state(
+        (committed > allocated, "budget_overcommitted"),
+        (uncommitted_share < 0.05 and contingency == 0, "no_room_for_surprise"),
+        (largest >= 0.7, "one_category_eats_the_budget"),
+        (contingency_share >= 0.1, "contingency_honestly_provided"),
+        ok_state="budget_flexibility_ordinary",
+    )
     return state_result(
         verdict,
         uncommitted_share=round(uncommitted_share, 4),

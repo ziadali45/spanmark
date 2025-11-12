@@ -631,6 +631,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("traffic-growth-risk", traffic.traffic_growth_risk),
     ("ponding-recovery", ponding.ponding_recovery),
     ("sediment-trap-cleanout", sediment.sediment_trap_cleanout),
+    ("deicing-salt-balance", freeze_thaw.deicing_salt_balance),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
