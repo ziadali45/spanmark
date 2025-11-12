@@ -206,14 +206,12 @@ def marginal_budget_value(
     )
     gained = enlarged - current
     rate = gained / (increment / 100_000_000.0)
-    if gained <= 0:
-        verdict = "increment_buys_no_value"
-    elif previous_rate and rate < 0.25 * previous_rate:
-        verdict = "marginal_value_collapsed"
-    elif previous_rate and rate < 0.6 * previous_rate:
-        verdict = "marginal_value_fading"
-    else:
-        verdict = "increment_still_buys_real_work"
+    verdict = first_failure_state(
+        (gained <= 0, "increment_buys_no_value"),
+        (bool(previous_rate) and rate < 0.25 * previous_rate, "marginal_value_collapsed"),
+        (bool(previous_rate) and rate < 0.6 * previous_rate, "marginal_value_fading"),
+        ok_state="increment_still_buys_real_work",
+    )
     return state_result(
         verdict,
         value_gained=gained,
@@ -256,14 +254,15 @@ def allocation_regret(
     count = require_finite_range(float(candidates), "candidates", 0.0, 1_000_000.0)
     regret = optimal - greedy
     regret_share = regret / optimal if optimal else 0.0
-    if regret <= 0:
-        verdict = "greedy_matches_optimum_here"
-    elif regret_share >= 0.15:
-        verdict = "greedy_leaves_material_value"
-    elif greedy_spent < optimal_spent and regret_share < 0.05:
-        verdict = "greedy_defensible_simplification"
-    else:
-        verdict = "exact_programme_earns_its_keep"
+    verdict = first_failure_state(
+        (regret <= 0, "greedy_matches_optimum_here"),
+        (regret_share >= 0.15, "greedy_leaves_material_value"),
+        (
+            greedy_spent < optimal_spent and regret_share < 0.05,
+            "greedy_defensible_simplification",
+        ),
+        ok_state="exact_programme_earns_its_keep",
+    )
     return state_result(
         verdict,
         regret_value=regret,
@@ -306,16 +305,13 @@ def candidate_pool_health(
     pool = require_cents(pool_cost_cents, "pool_cost_cents")
     costed_share = costed / total
     linked_share = linked / total
-    if costed_share < 0.9:
-        verdict = "pool_uncosted_optimisation_premature"
-    elif linked_share < 0.7:
-        verdict = "pool_value_unlinked_to_defects"
-    elif stale >= 0.4:
-        verdict = "pool_estimates_stale_reprice_first"
-    elif pool <= budget:
-        verdict = "pool_fits_budget_no_choice_needed"
-    else:
-        verdict = "pool_ready_for_exact_programme"
+    verdict = first_failure_state(
+        (costed_share < 0.9, "pool_uncosted_optimisation_premature"),
+        (linked_share < 0.7, "pool_value_unlinked_to_defects"),
+        (stale >= 0.4, "pool_estimates_stale_reprice_first"),
+        (pool <= budget, "pool_fits_budget_no_choice_needed"),
+        ok_state="pool_ready_for_exact_programme",
+    )
     return state_result(
         verdict,
         costed_share=round(costed_share, 4),
