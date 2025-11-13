@@ -13,6 +13,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_active,
     require_cents,
@@ -107,14 +108,12 @@ def workload_concentration(
     )
     money_share = committed / network
     order_share = orders / network_orders
-    if insurance < 3.0:
-        verdict = "insurance_expiring_under_committed_work"
-    elif money_share >= 0.5:
-        verdict = "half_the_programme_on_one_contractor"
-    elif money_share >= 0.3:
-        verdict = "contractor_concentration_material"
-    else:
-        verdict = "workload_spread_across_contractors"
+    verdict = first_failure_state(
+        (insurance < 3.0, "insurance_expiring_under_committed_work"),
+        (money_share >= 0.5, "half_the_programme_on_one_contractor"),
+        (money_share >= 0.3, "contractor_concentration_material"),
+        ok_state="workload_spread_across_contractors",
+    )
     return state_result(
         verdict,
         committed_share=round(money_share, 4),
@@ -155,16 +154,13 @@ def contractor_capacity(
     open_count = require_finite_range(float(open_orders), "open_orders", 0.0, 1_000_000.0)
     crew_utilisation = committed / available
     overdue_share = overdue / open_count if open_count else 0.0
-    if crew_utilisation > 1.0:
-        verdict = "crews_overcommitted_beyond_roster"
-    elif overdue_share >= 0.3:
-        verdict = "overdue_share_shows_capacity_crossed"
-    elif span >= 6.0:
-        verdict = "supervision_stretched_thin"
-    elif crew_utilisation >= 0.9:
-        verdict = "crews_full_no_room_for_urgent_work"
-    else:
-        verdict = "contractor_has_honest_capacity"
+    verdict = first_failure_state(
+        (crew_utilisation > 1.0, "crews_overcommitted_beyond_roster"),
+        (overdue_share >= 0.3, "overdue_share_shows_capacity_crossed"),
+        (span >= 6.0, "supervision_stretched_thin"),
+        (crew_utilisation >= 0.9, "crews_full_no_room_for_urgent_work"),
+        ok_state="contractor_has_honest_capacity",
+    )
     return state_result(
         verdict,
         crew_utilisation=round(crew_utilisation, 4),
@@ -200,16 +196,13 @@ def contractor_dependence(
     )
     rework = require_finite_range(rework_rate_share, "rework_rate_share", 0.0, 1.0)
     payment = require_finite_range(payment_days_median, "payment_days_median", 0.0, 10_000.0)
-    if largest >= 0.6 and active <= 2:
-        verdict = "single_contractor_no_alternative"
-    elif rework >= 0.1:
-        verdict = "rework_rate_prices_the_dependence"
-    elif payment >= 90.0:
-        verdict = "slow_payment_erodes_market"
-    elif framework >= 5.0 and largest >= 0.5:
-        verdict = "dependence_locked_in_for_years"
-    else:
-        verdict = "contractor_market_healthy"
+    verdict = first_failure_state(
+        (largest >= 0.6 and active <= 2, "single_contractor_no_alternative"),
+        (rework >= 0.1, "rework_rate_prices_the_dependence"),
+        (payment >= 90.0, "slow_payment_erodes_market"),
+        (framework >= 5.0 and largest >= 0.5, "dependence_locked_in_for_years"),
+        ok_state="contractor_market_healthy",
+    )
     return state_result(
         verdict,
         largest_spend_share=largest,
