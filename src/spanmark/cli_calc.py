@@ -638,6 +638,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("surcharge-thrust", earth_pressure.surcharge_thrust),
     ("scruton-damper-requirement", rain_wind.scruton_damper_requirement),
     ("bearing-rotation-demand", thermal_gradient.bearing_rotation_demand),
+    ("tuned-mass-damper", modal_mass.tuned_mass_damper),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
