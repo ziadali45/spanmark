@@ -7,6 +7,7 @@ from typing import Any
 from spanmark import inspection_cost, renewal
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_finite_range,
     require_int_range,
@@ -189,14 +190,12 @@ def required_budget(
     available = grown / payment_weight if payment_weight else 0.0
     required = available / (1.0 - committed)
     uplift = (required - current) / current if current else 0.0
-    if backlog == 0.0:
-        verdict = "no_backlog_to_clear"
-    elif required <= current:
-        verdict = "current_budget_clears_in_target"
-    elif uplift <= 0.25:
-        verdict = "modest_uplift_clears_in_target"
-    else:
-        verdict = "major_uplift_needed_for_target"
+    verdict = first_failure_state(
+        (backlog == 0.0, "no_backlog_to_clear"),
+        (required <= current, "current_budget_clears_in_target"),
+        (uplift <= 0.25, "modest_uplift_clears_in_target"),
+        ok_state="major_uplift_needed_for_target",
+    )
     return state_result(
         verdict,
         required_available_cents=round(available),
@@ -239,14 +238,12 @@ def funding_ramp(
     cleared_in, cumulative_available, peak_backlog, backlog = _walk_backlog(
         backlog, growth, horizon, available_for
     )
-    if cleared_in == 0:
-        verdict = "no_backlog_to_clear"
-    elif cleared_in is not None:
-        verdict = "ramp_clears_backlog"
-    elif ramp > growth:
-        verdict = "ramp_catching_up_beyond_horizon"
-    else:
-        verdict = "ramp_never_catches_backlog"
+    verdict = first_failure_state(
+        (cleared_in == 0, "no_backlog_to_clear"),
+        (cleared_in is not None, "ramp_clears_backlog"),
+        (ramp > growth, "ramp_catching_up_beyond_horizon"),
+        ok_state="ramp_never_catches_backlog",
+    )
     return state_result(
         verdict,
         cleared_in_years=cleared_in,
@@ -287,14 +284,12 @@ def commitment_profile(
     total_committed = next_year + year_after + later
     free_next_year = budget - next_year
     backlog_coverage = free_next_year / backlog if backlog else None
-    if next_year > budget:
-        verdict = "next_year_overcommitted"
-    elif later > budget:
-        verdict = "later_years_borrowed_against"
-    elif backlog and free_next_year < backlog:
-        verdict = "free_budget_cannot_cover_backlog"
-    else:
-        verdict = "commitments_leave_real_choice"
+    verdict = first_failure_state(
+        (next_year > budget, "next_year_overcommitted"),
+        (later > budget, "later_years_borrowed_against"),
+        (bool(backlog) and free_next_year < backlog, "free_budget_cannot_cover_backlog"),
+        ok_state="commitments_leave_real_choice",
+    )
     return state_result(
         verdict,
         total_committed_cents=total_committed,
@@ -334,16 +329,16 @@ def funding_stability(
         backlog_growth_share_per_year, "backlog_growth_share_per_year", -1.0, 10.0
     )
     real_change = -inflation / 100.0 if flat > 0 else 0.0
-    if variation >= 0.33:
-        verdict = "budget_swings_prevent_multi_year_contracts"
-    elif flat >= 3 and inflation >= 3.0 and backlog_growth > 0:
-        verdict = "flat_cash_falling_real_growing_backlog"
-    elif real_change <= -0.05:
-        verdict = "real_budget_falling_fast"
-    elif backlog_growth >= 0.1:
-        verdict = "backlog_outgrowing_funding"
-    else:
-        verdict = "funding_stable_in_real_terms"
+    verdict = first_failure_state(
+        (variation >= 0.33, "budget_swings_prevent_multi_year_contracts"),
+        (
+            flat >= 3 and inflation >= 3.0 and backlog_growth > 0,
+            "flat_cash_falling_real_growing_backlog",
+        ),
+        (real_change <= -0.05, "real_budget_falling_fast"),
+        (backlog_growth >= 0.1, "backlog_outgrowing_funding"),
+        ok_state="funding_stable_in_real_terms",
+    )
     return state_result(
         verdict,
         annual_budget_cents=budget,
