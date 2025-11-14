@@ -635,6 +635,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("section-loss-projection", oxide_jacking.section_loss_projection),
     ("footing-settlement", bearing_pressure.footing_settlement),
     ("hold-down-spacing", wind_uplift.hold_down_spacing),
+    ("surcharge-thrust", earth_pressure.surcharge_thrust),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
