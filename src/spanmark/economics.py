@@ -16,7 +16,13 @@ from typing import Any
 from spanmark import reports
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import require_cents, require_count, require_finite_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_cents,
+    require_count,
+    require_finite_range,
+    state_result,
+)
 
 # Planning unit rates, cents per square metre of deck area.
 UNIT_RATES_CENTS: dict[str, int] = {
@@ -158,18 +164,17 @@ def maintenance_adequacy(
     required = round(replacement * ANNUAL_MAINTENANCE_PCT / 100.0)
     surplus = budget - required
     adequacy = budget / required if required else 0.0
-    if surplus < 0:
-        verdict = "budget_below_steady_state_upkeep"
-        years_to_clear: float | None = None
-    elif backlog == 0:
-        verdict = "upkeep_funded_no_backlog"
+    years_to_clear: float | None = None
+    if backlog == 0 and surplus >= 0:
         years_to_clear = 0.0
-    elif surplus == 0:
-        verdict = "upkeep_funded_backlog_never_clears"
-        years_to_clear = None
-    else:
-        verdict = "surplus_retires_backlog"
+    elif surplus > 0:
         years_to_clear = round(backlog / surplus, 2)
+    verdict = first_failure_state(
+        (surplus < 0, "budget_below_steady_state_upkeep"),
+        (backlog == 0, "upkeep_funded_no_backlog"),
+        (surplus == 0, "upkeep_funded_backlog_never_clears"),
+        ok_state="surplus_retires_backlog",
+    )
     return state_result(
         verdict,
         required_annual_cents=required,
@@ -220,14 +225,12 @@ def renewal_sinking_fund(
         else current_deposit * ((1.0 + discount) ** years - 1.0) / discount
     )
     coverage = accumulated_at_current / inflated_bill if inflated_bill else 0.0
-    if coverage >= 1.0:
-        verdict = "fund_on_track_for_renewal"
-    elif coverage >= 0.75:
-        verdict = "fund_close_but_short"
-    elif inflation > discount:
-        verdict = "inflation_outruns_the_fund"
-    else:
-        verdict = "fund_well_short_of_renewal"
+    verdict = first_failure_state(
+        (coverage >= 1.0, "fund_on_track_for_renewal"),
+        (coverage >= 0.75, "fund_close_but_short"),
+        (inflation > discount, "inflation_outruns_the_fund"),
+        ok_state="fund_well_short_of_renewal",
+    )
     return state_result(
         verdict,
         inflated_renewal_cents=round(inflated_bill),
@@ -266,16 +269,13 @@ def depreciation_gap(
     gap = depreciated - straight_line
     gap_share = gap / replacement
     implied_age = life * (1.0 - depreciated / replacement)
-    if gap_share <= -0.15:
-        verdict = "condition_well_behind_the_books"
-    elif gap_share < -0.05:
-        verdict = "condition_behind_the_books"
-    elif gap_share >= 0.15:
-        verdict = "condition_well_ahead_of_the_books"
-    elif gap_share > 0.05:
-        verdict = "condition_ahead_of_the_books"
-    else:
-        verdict = "condition_matches_straight_line"
+    verdict = first_failure_state(
+        (gap_share <= -0.15, "condition_well_behind_the_books"),
+        (gap_share < -0.05, "condition_behind_the_books"),
+        (gap_share >= 0.15, "condition_well_ahead_of_the_books"),
+        (gap_share > 0.05, "condition_ahead_of_the_books"),
+        ok_state="condition_matches_straight_line",
+    )
     return state_result(
         verdict,
         straight_line_cents=straight_line,
