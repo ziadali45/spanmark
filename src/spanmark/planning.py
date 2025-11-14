@@ -11,6 +11,7 @@ from spanmark import budgets, inspections, ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     life_due_on,
     parse_date,
     require_cents,
@@ -74,14 +75,12 @@ def spend_projection(
     uncommitted = allocated - spent - committed
     months_remaining = 12.0 * (1.0 - elapsed / 100.0)
     monthly = round(uncommitted / months_remaining) if months_remaining else 0
-    if projected > allocated * 1.05:
-        verdict = "overspend_projected_at_current_pace"
-    elif uncommitted < 0:
-        verdict = "commitments_already_exceed_allocation"
-    elif projected < allocated * 0.8:
-        verdict = "underspend_projected_at_current_pace"
-    else:
-        verdict = "spending_on_pace_for_allocation"
+    verdict = first_failure_state(
+        (projected > allocated * 1.05, "overspend_projected_at_current_pace"),
+        (uncommitted < 0, "commitments_already_exceed_allocation"),
+        (projected < allocated * 0.8, "underspend_projected_at_current_pace"),
+        ok_state="spending_on_pace_for_allocation",
+    )
     return state_result(
         verdict,
         utilisation_pct=round(utilisation_pct, 2),
@@ -346,14 +345,12 @@ def programme_smoothness(
     mean_year = total / years if years else 0.0
     spike_ratio = peak / mean_year if mean_year else 0.0
     excess_over_budget = max(0, peak - budget)
-    if peak > budget:
-        verdict = "peak_year_exceeds_annual_budget"
-    elif spike_ratio >= 2.0:
-        verdict = "renewal_spike_needs_smoothing"
-    elif spike_ratio >= 1.5:
-        verdict = "renewal_demand_uneven"
-    else:
-        verdict = "renewal_demand_smooth"
+    verdict = first_failure_state(
+        (peak > budget, "peak_year_exceeds_annual_budget"),
+        (spike_ratio >= 2.0, "renewal_spike_needs_smoothing"),
+        (spike_ratio >= 1.5, "renewal_demand_uneven"),
+        ok_state="renewal_demand_smooth",
+    )
     return state_result(
         verdict,
         mean_year_cents=round(mean_year),
@@ -399,16 +396,13 @@ def calendar_collision(
     )
     window = require_count(window_days, "window_days", max_count=3_650)
     density = planned / window if window else 0.0
-    if detour > 0:
-        verdict = "detour_route_itself_closed_reschedule"
-    elif same_route > 0:
-        verdict = "same_route_closures_overlap"
-    elif overlaps >= 5:
-        verdict = "closure_calendar_piled_up"
-    elif overlaps > 0:
-        verdict = "closures_overlap_manageable"
-    else:
-        verdict = "closure_calendar_clear"
+    verdict = first_failure_state(
+        (detour > 0, "detour_route_itself_closed_reschedule"),
+        (same_route > 0, "same_route_closures_overlap"),
+        (overlaps >= 5, "closure_calendar_piled_up"),
+        (overlaps > 0, "closures_overlap_manageable"),
+        ok_state="closure_calendar_clear",
+    )
     return state_result(
         verdict,
         closures_planned=planned,
@@ -446,16 +440,16 @@ def programme_credibility(
         projects_slipped_last_year_share, "projects_slipped_last_year_share", 0.0, 1.0
     )
     contingency = require_finite_range(contingency_share, "contingency_share", 0.0, 1.0)
-    if funded < 0.5 and years >= 3:
-        verdict = "later_years_unfunded_wish_not_plan"
-    elif designed < 0.4:
-        verdict = "projects_named_not_designed"
-    elif slipped >= 0.4 and contingency < slipped / 2.0:
-        verdict = "contingency_below_demonstrated_slippage"
-    elif funded >= 0.9 and designed >= 0.8:
-        verdict = "programme_credible"
-    else:
-        verdict = "programme_partially_credible"
+    verdict = first_failure_state(
+        (funded < 0.5 and years >= 3, "later_years_unfunded_wish_not_plan"),
+        (designed < 0.4, "projects_named_not_designed"),
+        (
+            slipped >= 0.4 and contingency < slipped / 2.0,
+            "contingency_below_demonstrated_slippage",
+        ),
+        (funded >= 0.9 and designed >= 0.8, "programme_credible"),
+        ok_state="programme_partially_credible",
+    )
     return state_result(
         verdict,
         programme_years=int(years),
