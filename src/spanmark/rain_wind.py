@@ -52,3 +52,41 @@ def rain_wind_assessment(
         in_wind_band=in_band,
         log_decrement=damping,
     )
+
+
+def scruton_damper_requirement(
+    *,
+    mass_per_m_kg: float,
+    cable_diameter_m: float,
+    log_decrement: float,
+    target_scruton: float,
+) -> dict[str, Any]:
+    """Scruton number of a stay and the damping it still needs.
+
+    Rain-wind response is governed less by wind speed than
+    by how much mass and damping stand against the air the
+    cable displaces: the Scruton number states that ratio,
+    and inverting it states the log decrement a damper must
+    deliver. A heavy cable can be safe untreated where a
+    light one of the same diameter is not.
+    """
+    mass = require_positive(mass_per_m_kg, "mass_per_m_kg", max_value=10_000.0)
+    diameter = require_positive(cable_diameter_m, "cable_diameter_m", max_value=5.0)
+    damping = require_finite_range(log_decrement, "log_decrement", 0.0, 2.0)
+    target = require_positive(target_scruton, "target_scruton", max_value=1_000.0)
+    air = 1.225 * diameter**2
+    scruton = mass * damping / air
+    required = target * air / mass
+    state = first_failure_state(
+        (scruton < 5.0, "scruton_severely_low_damper_essential"),
+        (scruton < target, "damper_required_to_reach_target"),
+        (damping < 0.005, "inherent_damping_very_low"),
+        ok_state="scruton_adequate",
+    )
+    return state_result(
+        state,
+        scruton_number=round(scruton, 4),
+        required_log_decrement=round(required, 6),
+        damping_shortfall=round(max(required - damping, 0.0), 6),
+        target_scruton=target,
+    )

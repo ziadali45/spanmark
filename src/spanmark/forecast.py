@@ -14,6 +14,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_count,
     require_finite_range,
@@ -187,12 +188,11 @@ def intervention_window(
         severe += rate * poor
         poor *= 1.0 - rate
     saving_share = (cost_now - best_cost) / cost_now if cost_now else 0.0
-    if best_year == 0:
-        verdict = "intervene_now_escalation_outruns_discount"
-    elif best_year == horizon:
-        verdict = "defer_beyond_horizon_still_cheaper"
-    else:
-        verdict = "window_opens_at_best_year"
+    verdict = first_failure_state(
+        (best_year == 0, "intervene_now_escalation_outruns_discount"),
+        (best_year == horizon, "defer_beyond_horizon_still_cheaper"),
+        ok_state="window_opens_at_best_year",
+    )
     return state_result(
         verdict,
         best_year=best_year,
@@ -261,12 +261,11 @@ def condition_index_outlook(
             crossing_year = year
     index_at_horizon = _condition_index(state, total)
     decay_per_year = (index_now - index_at_horizon) / horizon if horizon else 0.0
-    if crossing_year == 0:
-        verdict = "already_below_floor"
-    elif crossing_year is not None:
-        verdict = "crosses_floor_within_horizon"
-    else:
-        verdict = "holds_above_floor"
+    verdict = first_failure_state(
+        (crossing_year == 0, "already_below_floor"),
+        (crossing_year is not None, "crosses_floor_within_horizon"),
+        ok_state="holds_above_floor",
+    )
     return state_result(
         verdict,
         index_now=round(index_now, 2),
@@ -330,14 +329,12 @@ def treatment_effect(
     index_untreated = _condition_index(untreated, total_quantity)
     index_treated = _condition_index(treated, total_quantity)
     points_bought = index_treated - index_untreated
-    if treat_at > horizon:
-        verdict = "treatment_after_horizon_no_effect"
-    elif points_bought <= 0.0:
-        verdict = "treatment_buys_no_condition"
-    elif points_bought >= 5.0:
-        verdict = "treatment_buys_substantial_condition"
-    else:
-        verdict = "treatment_buys_modest_condition"
+    verdict = first_failure_state(
+        (treat_at > horizon, "treatment_after_horizon_no_effect"),
+        (points_bought <= 0.0, "treatment_buys_no_condition"),
+        (points_bought >= 5.0, "treatment_buys_substantial_condition"),
+        ok_state="treatment_buys_modest_condition",
+    )
     return state_result(
         verdict,
         index_without_treatment=round(index_untreated, 2),
@@ -382,18 +379,14 @@ def forecast_skill(
     horizon = require_finite_range(horizon_years, "horizon_years", 0.0, 100.0)
     within_share = within / made
     bias_ratio = abs(bias) / absolute if absolute else 0.0
-    if made < 10:
-        verdict = "too_few_forecasts_scored_to_judge"
-    elif bias_ratio >= 0.8 and bias > 0:
-        verdict = "forecasts_systematically_optimistic"
-    elif bias_ratio >= 0.8:
-        verdict = "forecasts_systematically_pessimistic"
-    elif within_share >= 0.8:
-        verdict = "forecast_skill_budgetable"
-    elif within_share < 0.5:
-        verdict = "forecasts_rarely_within_tolerance"
-    else:
-        verdict = "forecast_skill_partial"
+    verdict = first_failure_state(
+        (made < 10, "too_few_forecasts_scored_to_judge"),
+        (bias_ratio >= 0.8 and bias > 0, "forecasts_systematically_optimistic"),
+        (bias_ratio >= 0.8, "forecasts_systematically_pessimistic"),
+        (within_share >= 0.8, "forecast_skill_budgetable"),
+        (within_share < 0.5, "forecasts_rarely_within_tolerance"),
+        ok_state="forecast_skill_partial",
+    )
     return state_result(
         verdict,
         within_tolerance_share=round(within_share, 4),
