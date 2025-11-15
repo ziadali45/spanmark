@@ -19,6 +19,7 @@ from spanmark import reports
 from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_count,
     require_finite_range,
@@ -152,12 +153,11 @@ def exposure_concentration(
     total_weighted = sum(weighted.values())
     high_share = weighted["high"] / total_weighted if total_weighted else 0.0
     herfindahl = sum((area / total_area) ** 2 for area in areas.values())
-    if high_share >= 0.5:
-        verdict = "exposure_concentrated_in_high_band"
-    elif herfindahl >= 0.5:
-        verdict = "single_band_dominates_area"
-    else:
-        verdict = "exposure_spread_across_bands"
+    verdict = first_failure_state(
+        (high_share >= 0.5, "exposure_concentrated_in_high_band"),
+        (herfindahl >= 0.5, "single_band_dominates_area"),
+        ok_state="exposure_spread_across_bands",
+    )
     return state_result(
         verdict,
         total_area_m2=round(total_area, 1),
@@ -205,14 +205,15 @@ def band_crossing_outlook(
         if crossing_year is None and stepped >= HIGH_BAND_SCORE:
             crossing_year = year
     final_score = score + drift * horizon + (step if 0 <= expiry <= horizon else 0.0)
-    if crossing_year == 0:
-        verdict = "already_high_band"
-    elif crossing_year is not None and crossing_year != drift_only_year:
-        verdict = "rating_step_forces_crossing"
-    elif crossing_year is not None:
-        verdict = "drift_crosses_within_horizon"
-    else:
-        verdict = "stays_below_high_band"
+    verdict = first_failure_state(
+        (crossing_year == 0, "already_high_band"),
+        (
+            crossing_year is not None and crossing_year != drift_only_year,
+            "rating_step_forces_crossing",
+        ),
+        (crossing_year is not None, "drift_crosses_within_horizon"),
+        ok_state="stays_below_high_band",
+    )
     return state_result(
         verdict,
         score_at_horizon=round(final_score, 2),
@@ -257,14 +258,12 @@ def tail_risk_share(
     worst_share_of_tail = worst / decile_sum if decile_sum else 0.0
     decile_mean = decile_sum / decile_count if decile_count else 0.0
     stock_mean = total_sum / stock if stock else 0.0
-    if tail_share >= 0.5:
-        verdict = "risk_concentrated_in_worst_decile"
-    elif worst_share_of_tail >= 0.5:
-        verdict = "single_bridge_dominates_the_tail"
-    elif tail_share >= 0.3:
-        verdict = "tail_carries_material_share"
-    else:
-        verdict = "risk_spread_across_stock"
+    verdict = first_failure_state(
+        (tail_share >= 0.5, "risk_concentrated_in_worst_decile"),
+        (worst_share_of_tail >= 0.5, "single_bridge_dominates_the_tail"),
+        (tail_share >= 0.3, "tail_carries_material_share"),
+        ok_state="risk_spread_across_stock",
+    )
     return state_result(
         verdict,
         tail_share_of_score=round(tail_share, 4),
@@ -313,14 +312,15 @@ def score_stability(
     stable_share = stable / score if score else 0.0
     next_band = _band(score)
     band_floor = {"high": HIGH_BAND_SCORE, "medium": MEDIUM_BAND_SCORE, "low": 0.0}[next_band]
-    if paperwork and score - paperwork < band_floor:
-        verdict = "band_held_by_paperwork_points"
-    elif stable_share >= 0.8:
-        verdict = "score_mostly_structural"
-    elif paperwork >= stable:
-        verdict = "score_mostly_administrative"
-    else:
-        verdict = "score_mixed_stable_and_paperwork"
+    verdict = first_failure_state(
+        (
+            bool(paperwork) and score - paperwork < band_floor,
+            "band_held_by_paperwork_points",
+        ),
+        (stable_share >= 0.8, "score_mostly_structural"),
+        (paperwork >= stable, "score_mostly_administrative"),
+        ok_state="score_mixed_stable_and_paperwork",
+    )
     return state_result(
         verdict,
         band=next_band,
