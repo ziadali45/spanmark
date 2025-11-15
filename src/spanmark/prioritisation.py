@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_cents,
     require_count,
@@ -173,14 +174,12 @@ def bundle_saving(
     bundled = mobilisation + round(count * repair * (1.0 + coordination))
     saving = separate - bundled
     saving_share = saving / separate if separate else 0.0
-    if count == 1:
-        verdict = "single_defect_nothing_to_bundle"
-    elif saving_share >= 0.2:
-        verdict = "bundle_the_visit"
-    elif saving > 0:
-        verdict = "bundling_saves_a_little"
-    else:
-        verdict = "coordination_eats_the_saving"
+    verdict = first_failure_state(
+        (count == 1, "single_defect_nothing_to_bundle"),
+        (saving_share >= 0.2, "bundle_the_visit"),
+        (saving > 0, "bundling_saves_a_little"),
+        ok_state="coordination_eats_the_saving",
+    )
     return state_result(
         verdict,
         defect_count=count,
@@ -217,12 +216,11 @@ def score_ageing_outlook(
     age_points_now = min(AGE_POINTS_CAP, age // DAYS_PER_AGE_POINT)
     age_points_later = min(AGE_POINTS_CAP, (age + horizon) // DAYS_PER_AGE_POINT)
     days_to_cap = max(AGE_POINTS_CAP * DAYS_PER_AGE_POINT - age, 0)
-    if age_points_now >= AGE_POINTS_CAP:
-        verdict = "age_points_already_capped"
-    elif days_to_cap <= horizon:
-        verdict = "age_points_cap_within_horizon"
-    else:
-        verdict = "score_still_ageing_at_horizon"
+    verdict = first_failure_state(
+        (age_points_now >= AGE_POINTS_CAP, "age_points_already_capped"),
+        (days_to_cap <= horizon, "age_points_cap_within_horizon"),
+        ok_state="score_still_ageing_at_horizon",
+    )
     return state_result(
         verdict,
         score_now=fixed_points + age_points_now,
@@ -304,14 +302,12 @@ def score_composition(
     dominant_driver = max(parts, key=lambda name: parts[name])
     dominant_share = parts[dominant_driver] / total_score if total_score else 0.0
     margin_to_cutoff = total_score - cutoff
-    if total_score <= 0:
-        verdict = "score_has_no_positive_driver"
-    elif dominant_share >= 0.6:
-        verdict = f"score_dominated_by_{dominant_driver}"
-    elif margin_to_cutoff >= 0:
-        verdict = "above_cutoff_mixed_drivers"
-    else:
-        verdict = "below_cutoff_mixed_drivers"
+    verdict = first_failure_state(
+        (total_score <= 0, "score_has_no_positive_driver"),
+        (dominant_share >= 0.6, f"score_dominated_by_{dominant_driver}"),
+        (margin_to_cutoff >= 0, "above_cutoff_mixed_drivers"),
+        ok_state="below_cutoff_mixed_drivers",
+    )
     return state_result(
         verdict,
         total_score=total_score,
@@ -360,16 +356,16 @@ def cutoff_sensitivity(
     above_cost = require_cents(cost_above_cutoff_cents, "cost_above_cutoff_cents")
     band_cost = require_cents(cost_within_band_cents, "cost_within_band_cents")
     band_ratio = band / above if above else 0.0
-    if above == 0:
-        verdict = "nothing_above_cutoff"
-    elif band_cost <= budget - above_cost and band > 0:
-        verdict = "whole_band_affordable_include_it"
-    elif band_ratio >= 1.0:
-        verdict = "cutoff_rations_among_equals"
-    elif band_ratio >= 0.5:
-        verdict = "cutoff_band_material"
-    else:
-        verdict = "ranking_has_natural_break"
+    verdict = first_failure_state(
+        (above == 0, "nothing_above_cutoff"),
+        (
+            band_cost <= budget - above_cost and band > 0,
+            "whole_band_affordable_include_it",
+        ),
+        (band_ratio >= 1.0, "cutoff_rations_among_equals"),
+        (band_ratio >= 0.5, "cutoff_band_material"),
+        ok_state="ranking_has_natural_break",
+    )
     return state_result(
         verdict,
         defects_above_cutoff=above,
