@@ -39,3 +39,40 @@ def test_validation() -> None:
         shrinkage.shrinkage_strain_microstrain(
             humidity_pct=5.0, thickness_mm=200.0, water_cement_ratio=0.5
         )
+
+
+def test_restrained_shrinkage_cracks_slab() -> None:
+    result = shrinkage.restrained_shrinkage_stress(
+        shrinkage_microstrain=500.0,
+        modulus_gpa=30.0,
+        creep_coefficient=2.0,
+        restraint_share=0.8,
+        tensile_strength_mpa=3.0,
+    )
+    assert result["elastic_stress_mpa"] == 12.0
+    assert result["relaxed_stress_mpa"] == 4.0
+    assert result["stress_to_tensile_ratio"] == 1.3333
+    assert result["state"] == "restrained_shrinkage_cracks_slab"
+
+
+def test_restrained_shrinkage_workable_on_sliding_bearings() -> None:
+    result = shrinkage.restrained_shrinkage_stress(
+        shrinkage_microstrain=500.0,
+        modulus_gpa=30.0,
+        creep_coefficient=2.0,
+        restraint_share=0.2,
+        tensile_strength_mpa=3.0,
+    )
+    assert result["relaxed_stress_mpa"] == 1.0
+    assert result["state"] == "restrained_shrinkage_workable"
+
+
+def test_restrained_shrinkage_validation() -> None:
+    with pytest.raises(ValidationError):
+        shrinkage.restrained_shrinkage_stress(
+            shrinkage_microstrain=500.0,
+            modulus_gpa=30.0,
+            creep_coefficient=2.0,
+            restraint_share=1.5,
+            tensile_strength_mpa=3.0,
+        )

@@ -641,6 +641,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("tuned-mass-damper", modal_mass.tuned_mass_damper),
     ("slab-grout-relevelling", approach_slab.slab_grout_relevelling),
     ("parapet-vehicle-containment", parapet.parapet_vehicle_containment),
+    ("restrained-shrinkage-stress", shrinkage.restrained_shrinkage_stress),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
