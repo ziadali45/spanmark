@@ -42,3 +42,40 @@ def test_acceptable_and_failure_states() -> None:
 def test_ratcheting_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(growth_per_cycle=0.5)
+
+
+def test_relief_layer_sized() -> None:
+    result = ratcheting.relief_layer_sizing(
+        cyclic_displacement_mm=30.0,
+        allowable_strain_share=0.3,
+        provided_thickness_mm=150.0,
+        cycles_per_year=365,
+        design_years=100,
+    )
+    assert result["required_thickness_mm"] == 100.0
+    assert result["thickness_utilisation"] == 0.6667
+    assert result["design_cycles"] == 36_500
+    assert result["state"] == "relief_layer_sized"
+
+
+def test_relief_layer_too_thin() -> None:
+    result = ratcheting.relief_layer_sizing(
+        cyclic_displacement_mm=30.0,
+        allowable_strain_share=0.3,
+        provided_thickness_mm=80.0,
+        cycles_per_year=365,
+        design_years=100,
+    )
+    assert result["thickness_utilisation"] == 1.25
+    assert result["state"] == "relief_layer_too_thin_bottoms_out"
+
+
+def test_relief_layer_validation() -> None:
+    with pytest.raises(ValidationError):
+        ratcheting.relief_layer_sizing(
+            cyclic_displacement_mm=30.0,
+            allowable_strain_share=0.0,
+            provided_thickness_mm=150.0,
+            cycles_per_year=365,
+            design_years=100,
+        )
