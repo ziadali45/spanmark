@@ -9,6 +9,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
@@ -201,14 +202,12 @@ def crew_day_capacity(
     total_minutes = work_minutes + travel_minutes + breaks
     slack = shift - total_minutes
     utilisation = total_minutes / shift if shift else 0.0
-    if slack < 0:
-        verdict = "day_overruns_the_shift"
-    elif utilisation >= 0.9:
-        verdict = "day_fits_with_no_contingency"
-    elif utilisation >= 0.6:
-        verdict = "day_well_loaded"
-    else:
-        verdict = "day_underloaded_add_visits"
+    verdict = first_failure_state(
+        (slack < 0, "day_overruns_the_shift"),
+        (utilisation >= 0.9, "day_fits_with_no_contingency"),
+        (utilisation >= 0.6, "day_well_loaded"),
+        ok_state="day_underloaded_add_visits",
+    )
     return state_result(
         verdict,
         visits=stops,
@@ -340,16 +339,13 @@ def schedule_slack(
     float_total = require_finite_range(float_days_total, "float_days_total", 0.0, 100_000.0)
     count = require_finite_range(float(tasks), "tasks", 1.0, 1_000_000.0)
     margin = window - project
-    if margin < 0:
-        verdict = "programme_exceeds_window"
-    elif margin < weather:
-        verdict = "weather_alone_overruns_window"
-    elif critical >= 0.7:
-        verdict = "most_tasks_critical_no_absorption"
-    elif margin >= weather * 2.0:
-        verdict = "schedule_slack_healthy"
-    else:
-        verdict = "schedule_slack_thin"
+    verdict = first_failure_state(
+        (margin < 0, "programme_exceeds_window"),
+        (margin < weather, "weather_alone_overruns_window"),
+        (critical >= 0.7, "most_tasks_critical_no_absorption"),
+        (margin >= weather * 2.0, "schedule_slack_healthy"),
+        ok_state="schedule_slack_thin",
+    )
     return state_result(
         verdict,
         margin_days=round(margin, 2),
@@ -387,16 +383,16 @@ def schedule_adherence(
     rescheduled = require_finite_range(rescheduled_share, "rescheduled_share", 0.0, 1.0)
     start_share = started / planned
     finish_share = finished / planned
-    if rescheduled >= 0.5:
-        verdict = "plan_rewritten_more_than_met"
-    elif start_share < 0.5:
-        verdict = "readiness_fails_starts_late"
-    elif finish_share < 0.5 and start_share >= 0.8:
-        verdict = "estimation_fails_finishes_late"
-    elif finish_share >= 0.9:
-        verdict = "schedule_predicts_well"
-    else:
-        verdict = "schedule_adherence_partial"
+    verdict = first_failure_state(
+        (rescheduled >= 0.5, "plan_rewritten_more_than_met"),
+        (start_share < 0.5, "readiness_fails_starts_late"),
+        (
+            finish_share < 0.5 and start_share >= 0.8,
+            "estimation_fails_finishes_late",
+        ),
+        (finish_share >= 0.9, "schedule_predicts_well"),
+        ok_state="schedule_adherence_partial",
+    )
     return state_result(
         verdict,
         started_on_time_share=round(start_share, 4),
