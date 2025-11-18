@@ -40,3 +40,41 @@ def test_acceptable_and_failure_states() -> None:
 def test_geotextile_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(gradient_ratio=-1.0)
+
+
+def test_filter_drainage_adequate() -> None:
+    result = geotextile.filter_drainage_capacity(
+        fabric_permeability_m_s=0.01,
+        fabric_thickness_mm=5.0,
+        hydraulic_gradient=1.0,
+        inflow_l_s_per_m=0.02,
+        drain_length_m=10.0,
+    )
+    assert result["transmissivity_m2_s"] == 0.00005
+    assert result["capacity_l_s_per_m"] == 0.05
+    assert result["conveyance_utilisation"] == 0.4
+    assert result["state"] == "filter_drainage_adequate"
+
+
+def test_filter_conveyance_exceeded() -> None:
+    result = geotextile.filter_drainage_capacity(
+        fabric_permeability_m_s=0.01,
+        fabric_thickness_mm=5.0,
+        hydraulic_gradient=0.2,
+        inflow_l_s_per_m=0.02,
+        drain_length_m=10.0,
+    )
+    assert result["capacity_l_s_per_m"] == 0.01
+    assert result["conveyance_utilisation"] == 2.0
+    assert result["state"] == "filter_conveyance_exceeded_ponding"
+
+
+def test_filter_drainage_validation() -> None:
+    with pytest.raises(ValidationError):
+        geotextile.filter_drainage_capacity(
+            fabric_permeability_m_s=0.01,
+            fabric_thickness_mm=0.0,
+            hydraulic_gradient=1.0,
+            inflow_l_s_per_m=0.02,
+            drain_length_m=10.0,
+        )
