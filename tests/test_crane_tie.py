@@ -40,3 +40,40 @@ def test_acceptable_and_failure_states() -> None:
 def test_crane_tie_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(wind_share=1.5)
+
+
+def test_anchor_group_load_workable() -> None:
+    result = crane_tie.anchor_group_load(
+        tie_force_kn=400.0,
+        anchors_in_group=8,
+        eccentricity_share=0.25,
+        anchor_capacity_kn=100.0,
+        proof_tested_share=0.5,
+    )
+    assert result["mean_anchor_load_kn"] == 50.0
+    assert result["peak_anchor_load_kn"] == 62.5
+    assert result["peak_utilisation"] == 0.625
+    assert result["state"] == "anchor_group_load_workable"
+
+
+def test_anchor_group_peak_beyond_capacity() -> None:
+    result = crane_tie.anchor_group_load(
+        tie_force_kn=800.0,
+        anchors_in_group=8,
+        eccentricity_share=0.25,
+        anchor_capacity_kn=100.0,
+        proof_tested_share=0.5,
+    )
+    assert result["peak_anchor_load_kn"] == 125.0
+    assert result["state"] == "peak_anchor_beyond_capacity"
+
+
+def test_anchor_group_validation() -> None:
+    with pytest.raises(ValidationError):
+        crane_tie.anchor_group_load(
+            tie_force_kn=400.0,
+            anchors_in_group=8,
+            eccentricity_share=1.5,
+            anchor_capacity_kn=100.0,
+            proof_tested_share=0.5,
+        )
