@@ -10,7 +10,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import percent_change, require_count, require_finite_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    percent_change,
+    require_count,
+    require_finite_range,
+    state_result,
+)
 
 
 def _performance_fields(row: dict[str, Any]) -> dict[str, Any]:
@@ -152,14 +158,12 @@ def contractor_scorecard(
     raw = 0.5 * on_time + 0.35 * variance_score + 0.15 * completion_score
     shrink = completed / (completed + 5.0) if completed else 0.0
     score = 50.0 + shrink * (raw - 50.0)
-    if completed < 5:
-        verdict = "insufficient_history_to_rank"
-    elif score >= 75.0:
-        verdict = "strong_contractor"
-    elif score >= 60.0:
-        verdict = "adequate_contractor"
-    else:
-        verdict = "contractor_needs_watching"
+    verdict = first_failure_state(
+        (completed < 5, "insufficient_history_to_rank"),
+        (score >= 75.0, "strong_contractor"),
+        (score >= 60.0, "adequate_contractor"),
+        ok_state="contractor_needs_watching",
+    )
     return state_result(
         verdict,
         completed_orders=completed,
@@ -209,14 +213,12 @@ def capacity_headroom(
     headroom_days = usable_capacity - committed_days
     shortfall_days = programme_days - headroom_days
     utilisation = committed_days / usable_capacity if usable_capacity else 0.0
-    if shortfall_days > 0.0:
-        verdict = "programme_exceeds_crew_capacity"
-    elif utilisation >= 0.9:
-        verdict = "capacity_committed_to_the_reserve"
-    elif headroom_days >= programme_days * 2.0:
-        verdict = "ample_capacity_headroom"
-    else:
-        verdict = "programme_fits_with_headroom"
+    verdict = first_failure_state(
+        (shortfall_days > 0.0, "programme_exceeds_crew_capacity"),
+        (utilisation >= 0.9, "capacity_committed_to_the_reserve"),
+        (headroom_days >= programme_days * 2.0, "ample_capacity_headroom"),
+        ok_state="programme_fits_with_headroom",
+    )
     return state_result(
         verdict,
         gross_capacity_crew_days=round(gross_capacity, 1),
@@ -260,16 +262,16 @@ def variance_credibility(
     largest = require_finite_range(largest_order_share, "largest_order_share", 0.0, 1.0)
     dated = require_finite_range(dated_share, "dated_share", 0.0, 1.0)
     standard_error = spread / completed**0.5 if completed else None
-    if completed < 5:
-        verdict = "too_few_orders_to_judge_variance"
-    elif largest >= 0.5:
-        verdict = "variance_is_one_large_order"
-    elif dated < 0.5:
-        verdict = "on_time_figure_covers_minority"
-    elif standard_error is not None and abs(mean) > 2.0 * standard_error:
-        verdict = "variance_bias_is_real_adjust_estimates"
-    else:
-        verdict = "variance_within_noise"
+    verdict = first_failure_state(
+        (completed < 5, "too_few_orders_to_judge_variance"),
+        (largest >= 0.5, "variance_is_one_large_order"),
+        (dated < 0.5, "on_time_figure_covers_minority"),
+        (
+            standard_error is not None and abs(mean) > 2.0 * standard_error,
+            "variance_bias_is_real_adjust_estimates",
+        ),
+        ok_state="variance_within_noise",
+    )
     return state_result(
         verdict,
         completed_orders=completed,
@@ -310,16 +312,13 @@ def league_table_honesty(
         orders_per_contractor_median, "orders_per_contractor_median", 0.0, 1_000_000.0
     )
     few_share = few / ranked
-    if churn >= 0.7:
-        verdict = "league_table_measures_luck"
-    elif few_share >= 0.5:
-        verdict = "half_the_table_rests_on_few_orders"
-    elif spread < 5.0:
-        verdict = "scores_do_not_separate_contractors"
-    elif median >= 20.0:
-        verdict = "league_table_ranks_signal"
-    else:
-        verdict = "league_table_thin_but_usable"
+    verdict = first_failure_state(
+        (churn >= 0.7, "league_table_measures_luck"),
+        (few_share >= 0.5, "half_the_table_rests_on_few_orders"),
+        (spread < 5.0, "scores_do_not_separate_contractors"),
+        (median >= 20.0, "league_table_ranks_signal"),
+        ok_state="league_table_thin_but_usable",
+    )
     return state_result(
         verdict,
         few_order_share=round(few_share, 4),
