@@ -41,3 +41,37 @@ def test_acceptable_and_failure_states() -> None:
 def test_drivability_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(efficiency=1.5)
+
+
+def test_pile_setup_capacity_adequate() -> None:
+    result = drivability.pile_setup_capacity(
+        initial_capacity_kn=1_000.0,
+        setup_factor_per_log_cycle=0.3,
+        days_since_driving=100.0,
+        required_capacity_kn=1_200.0,
+    )
+    assert result["setup_capacity_kn"] == 1_600.0
+    assert result["capacity_gain_share"] == 0.6
+    assert result["capacity_to_required_ratio"] == 1.3333
+    assert result["state"] == "setup_capacity_adequate"
+
+
+def test_pile_setup_capacity_still_short() -> None:
+    result = drivability.pile_setup_capacity(
+        initial_capacity_kn=1_000.0,
+        setup_factor_per_log_cycle=0.3,
+        days_since_driving=10.0,
+        required_capacity_kn=1_500.0,
+    )
+    assert result["setup_capacity_kn"] == 1_300.0
+    assert result["state"] == "setup_capacity_still_short"
+
+
+def test_pile_setup_validation() -> None:
+    with pytest.raises(ValidationError):
+        drivability.pile_setup_capacity(
+            initial_capacity_kn=1_000.0,
+            setup_factor_per_log_cycle=0.3,
+            days_since_driving=0.0,
+            required_capacity_kn=1_200.0,
+        )
