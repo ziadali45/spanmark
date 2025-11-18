@@ -296,16 +296,13 @@ def single_point_failure(
         freight_share_without_alternative, "freight_share_without_alternative", 0.0, 1.0
     )
     exposed_share = exposed / total
-    if population >= 10_000 and exposed > 0:
-        verdict = "community_severed_by_one_failure"
-    elif freight >= 0.5:
-        verdict = "freight_route_single_point_failure"
-    elif detour >= 100.0 and exposed > 0:
-        verdict = "alternative_exists_only_on_map"
-    elif exposed_share >= 0.2:
-        verdict = "fifth_of_crossings_without_alternative"
-    else:
-        verdict = "network_has_alternatives"
+    verdict = first_failure_state(
+        (population >= 10_000 and exposed > 0, "community_severed_by_one_failure"),
+        (freight >= 0.5, "freight_route_single_point_failure"),
+        (detour >= 100.0 and exposed > 0, "alternative_exists_only_on_map"),
+        (exposed_share >= 0.2, "fifth_of_crossings_without_alternative"),
+        ok_state="network_has_alternatives",
+    )
     return state_result(
         verdict,
         exposed_crossing_share=round(exposed_share, 4),
@@ -340,16 +337,13 @@ def graceful_degradation(
     warning = require_finite_range(
         warning_hours_before_loss, "warning_hours_before_loss", 0.0, 100_000.0
     )
-    if essential < 0.9:
-        verdict = "essential_trips_not_protected"
-    elif loss < 0.5 and served < 0.5:
-        verdict = "small_loss_collapses_service_brittle"
-    elif steps <= 1 and loss > 0:
-        verdict = "single_step_from_full_to_nothing"
-    elif warning < 1.0 and loss >= 0.3:
-        verdict = "capacity_loss_arrives_unannounced"
-    else:
-        verdict = "degradation_graceful"
+    verdict = first_failure_state(
+        (essential < 0.9, "essential_trips_not_protected"),
+        (loss < 0.5 and served < 0.5, "small_loss_collapses_service_brittle"),
+        (steps <= 1 and loss > 0, "single_step_from_full_to_nothing"),
+        (warning < 1.0 and loss >= 0.3, "capacity_loss_arrives_unannounced"),
+        ok_state="degradation_graceful",
+    )
     return state_result(
         verdict,
         capacity_loss_share=loss,

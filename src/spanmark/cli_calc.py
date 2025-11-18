@@ -47,6 +47,7 @@ from spanmark import (
     cofferdam,
     collision,
     column,
+    comparison,
     components,
     concrete,
     consolidation,
@@ -646,6 +647,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("anchor-group-load", crane_tie.anchor_group_load),
     ("pile-setup-capacity", drivability.pile_setup_capacity),
     ("filter-drainage-capacity", geotextile.filter_drainage_capacity),
+    ("peer-benchmark-gap", comparison.peer_benchmark_gap),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

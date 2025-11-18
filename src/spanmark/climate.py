@@ -335,16 +335,19 @@ def design_storm_currency(
     )
     expected = 10.0 / period
     ratio = exceedances / expected if expected else 0.0
-    if exceedances >= 3 and ratio >= 3.0:
-        verdict = "design_storm_arriving_repeatedly_hydrology_stale"
-    elif stale >= 20.0 and floodplain >= 0.3:
-        verdict = "hydrology_two_decades_old_on_floodplain_network"
-    elif intensity >= 15.0:
-        verdict = "rainfall_intensity_outgrown_design"
-    elif stale >= 10.0:
-        verdict = "hydrology_update_due"
-    else:
-        verdict = "design_storm_current"
+    verdict = first_failure_state(
+        (
+            exceedances >= 3 and ratio >= 3.0,
+            "design_storm_arriving_repeatedly_hydrology_stale",
+        ),
+        (
+            stale >= 20.0 and floodplain >= 0.3,
+            "hydrology_two_decades_old_on_floodplain_network",
+        ),
+        (intensity >= 15.0, "rainfall_intensity_outgrown_design"),
+        (stale >= 10.0, "hydrology_update_due"),
+        ok_state="design_storm_current",
+    )
     return state_result(
         verdict,
         expected_exceedances_per_decade=round(expected, 4),
@@ -385,14 +388,18 @@ def compound_event_exposure(
     single_driver = 1.0 / max(flood, surge)
     joint = independent + correlation * (single_driver - independent)
     joint_return = 1.0 / joint if joint else 0.0
-    if correlation >= 0.5 and assumes >= 0.5:
-        verdict = "design_independence_assumption_false"
-    elif exposed >= 0.3 and correlation >= 0.3:
-        verdict = "compound_events_reach_third_of_network"
-    elif joint_return < min(flood, surge):
-        verdict = "joint_event_more_frequent_than_either_alone"
-    else:
-        verdict = "compound_exposure_ordinary"
+    verdict = first_failure_state(
+        (correlation >= 0.5 and assumes >= 0.5, "design_independence_assumption_false"),
+        (
+            exposed >= 0.3 and correlation >= 0.3,
+            "compound_events_reach_third_of_network",
+        ),
+        (
+            joint_return < min(flood, surge),
+            "joint_event_more_frequent_than_either_alone",
+        ),
+        ok_state="compound_exposure_ordinary",
+    )
     return state_result(
         verdict,
         joint_annual_probability=round(joint, 6),

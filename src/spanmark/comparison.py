@@ -13,7 +13,12 @@ from typing import Any
 from spanmark import economics, reports, risk
 from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_count, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    state_result,
+)
 
 
 def compare_bridges(store: Store, bridge_ids: list[int], *, as_of: str) -> dict[str, Any]:
@@ -60,4 +65,43 @@ def compare_bridges(store: Store, bridge_ids: list[int], *, as_of: str) -> dict[
         worst_health_code=min(rows, key=lambda row: float(row["health_index"]))["code"],
         highest_risk_code=max(rows, key=lambda row: float(row["risk_score"]))["code"],
         total_replacement_cents=sum(int(row["replacement_cents"]) for row in rows),
+    )
+
+
+def peer_benchmark_gap(
+    *,
+    health_index: float,
+    peer_median_health: float,
+    risk_score: float,
+    peer_median_risk: float,
+    peer_count: int,
+) -> dict[str, Any]:
+    """One bridge against its peer median, health and risk together.
+
+    A health index alone invites the wrong argument: a
+    bridge below its peers on health and above them on
+    risk is the investment case, while one below on both
+    may simply be old and quiet. The gap states both
+    directions and refuses to benchmark against a peer
+    group too small to have a median worth the name.
+    """
+    health = require_finite_range(health_index, "health_index", 0.0, 100.0)
+    peer_health = require_finite_range(peer_median_health, "peer_median_health", 0.0, 100.0)
+    risk = require_finite_range(risk_score, "risk_score", 0.0, 100.0)
+    peer_risk = require_finite_range(peer_median_risk, "peer_median_risk", 0.0, 100.0)
+    peers = require_count(peer_count, "peer_count", max_count=100_000, min_count=0)
+    health_gap = health - peer_health
+    risk_gap = risk - peer_risk
+    state = first_failure_state(
+        (peers < 5, "peer_group_too_small_to_benchmark"),
+        (health_gap <= -10.0 and risk_gap >= 10.0, "worse_than_peers_on_both_axes"),
+        (health_gap <= -10.0, "health_below_peers_risk_ordinary"),
+        (risk_gap >= 10.0, "risk_above_peers_health_ordinary"),
+        ok_state="in_line_with_peers",
+    )
+    return state_result(
+        state,
+        health_gap_points=round(health_gap, 2),
+        risk_gap_points=round(risk_gap, 2),
+        peer_count=peers,
     )
