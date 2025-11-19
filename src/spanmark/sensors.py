@@ -277,16 +277,13 @@ def sensor_fleet_health(
     overdue = require_finite_range(calibration_overdue_share, "calibration_overdue_share", 0.0, 1.0)
     reporting_share = reporting / total
     drifting_share = drifting / total
-    if reporting_share < 0.7:
-        verdict = "third_of_fleet_dark"
-    elif overdue >= 0.5:
-        verdict = "fleet_reporting_but_uncalibrated"
-    elif drifting_share >= 0.2:
-        verdict = "fifth_of_fleet_drifting"
-    elif battery < 90.0:
-        verdict = "battery_cliff_within_quarter"
-    else:
-        verdict = "sensor_fleet_healthy"
+    verdict = first_failure_state(
+        (reporting_share < 0.7, "third_of_fleet_dark"),
+        (overdue >= 0.5, "fleet_reporting_but_uncalibrated"),
+        (drifting_share >= 0.2, "fifth_of_fleet_drifting"),
+        (battery < 90.0, "battery_cliff_within_quarter"),
+        ok_state="sensor_fleet_healthy",
+    )
     return state_result(
         verdict,
         reporting_share=round(reporting_share, 4),

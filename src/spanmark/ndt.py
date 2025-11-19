@@ -154,16 +154,13 @@ def ndt_coverage(
         readings_per_element_median, "readings_per_element_median", 0.0, 1_000_000.0
     )
     coverage = tested / total
-    if coverage < 0.3:
-        verdict = "ndt_covers_minority_extrapolation_unsafe"
-    elif cores == 0:
-        verdict = "ndt_uncalibrated_no_cores"
-    elif methods < 2:
-        verdict = "single_method_blind_spots_uncorroborated"
-    elif readings < 5.0:
-        verdict = "elements_touched_not_characterised"
-    else:
-        verdict = "ndt_coverage_sound"
+    verdict = first_failure_state(
+        (coverage < 0.3, "ndt_covers_minority_extrapolation_unsafe"),
+        (cores == 0, "ndt_uncalibrated_no_cores"),
+        (methods < 2, "single_method_blind_spots_uncorroborated"),
+        (readings < 5.0, "elements_touched_not_characterised"),
+        ok_state="ndt_coverage_sound",
+    )
     return state_result(
         verdict,
         tested_coverage_share=round(coverage, 4),

@@ -648,6 +648,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("pile-setup-capacity", drivability.pile_setup_capacity),
     ("filter-drainage-capacity", geotextile.filter_drainage_capacity),
     ("peer-benchmark-gap", comparison.peer_benchmark_gap),
+    ("transition-taper-length", approach.transition_taper_length),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

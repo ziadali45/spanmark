@@ -18,7 +18,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, state_result
+from spanmark.validation import first_failure_state, require_finite_range, state_result
 
 
 def _distance_km(first: tuple[float, float], second: tuple[float, float]) -> float:
@@ -135,16 +135,13 @@ def tour_day_feasibility(
     site_hours = bridges * (inspection + setup)
     total = driving_hours + site_hours
     setup_share = bridges * setup / total if total else 0.0
-    if total > working * 1.25:
-        verdict = "tour_overruns_day_badly_split_it"
-    elif total > working:
-        verdict = "tour_overruns_working_day"
-    elif setup_share >= 0.4:
-        verdict = "setup_dominates_tour_day"
-    elif total >= working * 0.9:
-        verdict = "tour_fits_without_slack"
-    else:
-        verdict = "tour_day_feasible"
+    verdict = first_failure_state(
+        (total > working * 1.25, "tour_overruns_day_badly_split_it"),
+        (total > working, "tour_overruns_working_day"),
+        (setup_share >= 0.4, "setup_dominates_tour_day"),
+        (total >= working * 0.9, "tour_fits_without_slack"),
+        ok_state="tour_day_feasible",
+    )
     return state_result(
         verdict,
         total_hours=round(total, 2),
