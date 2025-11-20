@@ -89,3 +89,42 @@ def anchor_bolt_assessment(
         (bolt_load / capacity > 0.8, "bolt_load_share_high"),
     )
     return state_result(state, bolt_load_kn=round(bolt_load, 4))
+
+
+def grout_bed_contact(
+    *,
+    nominal_pressure_mpa: float,
+    contact_share: float,
+    grout_strength_mpa: float,
+    largest_void_mm: float,
+    bearing_length_mm: float,
+) -> dict[str, Any]:
+    """Peak grout pressure when the bed only partly touches.
+
+    A plinth bedded on voids carries its load on the
+    contact that remains, so peak pressure is nominal
+    pressure divided by contact share. A single large
+    void under one corner also rocks the bearing, which
+    no average pressure figure will ever confess.
+    """
+    nominal = require_positive(nominal_pressure_mpa, "nominal_pressure_mpa", max_value=1_000.0)
+    contact = require_finite_range(contact_share, "contact_share", 0.01, 1.0)
+    strength = require_positive(grout_strength_mpa, "grout_strength_mpa", max_value=200.0)
+    void = require_finite_range(largest_void_mm, "largest_void_mm", 0.0, 5_000.0)
+    length = require_positive(bearing_length_mm, "bearing_length_mm", max_value=10_000.0)
+    peak = nominal / contact
+    void_share = void / length
+    state = first_failure_state(
+        (peak > strength, "grout_peak_pressure_beyond_strength"),
+        (void_share > 0.25, "void_under_corner_rocking_risk"),
+        (contact < 0.8, "bedding_contact_incomplete_rebed"),
+        (peak > 0.7 * strength, "grout_pressure_margin_thin"),
+        ok_state="grout_bed_contact_sound",
+    )
+    return state_result(
+        state,
+        peak_pressure_mpa=round(peak, 4),
+        contact_share=contact,
+        largest_void_share=round(void_share, 4),
+        peak_utilisation=round(peak / strength, 4),
+    )
