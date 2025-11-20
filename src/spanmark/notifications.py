@@ -11,7 +11,12 @@ from typing import Any
 
 from spanmark import planning, quality
 from spanmark.store import Store
-from spanmark.validation import require_finite_range, require_int_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_int_range,
+    state_result,
+)
 
 
 def _section(title: str, rows: list[dict[str, Any]], fields: tuple[str, ...]) -> list[str]:
@@ -82,16 +87,13 @@ def digest_burden(
     repeat = require_finite_range(repeat_items_share, "repeat_items_share", 0.0, 1.0)
     interval = require_finite_range(digest_interval_days, "digest_interval_days", 0.0, 366.0)
     audience = require_int_range(recipients, "recipients", 0, 100_000)
-    if repeat >= 0.7:
-        verdict = "digest_repeating_unactioned_items"
-    elif actioned < 0.3 and items > 0:
-        verdict = "digest_not_changing_behaviour"
-    elif interval > 31.0:
-        verdict = "digest_too_infrequent_for_its_items"
-    elif audience == 0:
-        verdict = "digest_has_no_recipients"
-    else:
-        verdict = "digest_earning_its_send"
+    verdict = first_failure_state(
+        (repeat >= 0.7, "digest_repeating_unactioned_items"),
+        (actioned < 0.3 and items > 0, "digest_not_changing_behaviour"),
+        (interval > 31.0, "digest_too_infrequent_for_its_items"),
+        (audience == 0, "digest_has_no_recipients"),
+        ok_state="digest_earning_its_send",
+    )
     return state_result(
         verdict,
         attention_items=items,
@@ -133,16 +135,13 @@ def alert_escalation(
     )
     ack_share = acked / sent
     escalation_share = escalated / sent
-    if critical > 0:
-        verdict = "critical_alerts_unacknowledged"
-    elif ack_share < 0.5:
-        verdict = "majority_of_alerts_unanswered"
-    elif median >= 24.0:
-        verdict = "alerts_acknowledged_next_day_reports_not_alerts"
-    elif escalation_share >= 0.3:
-        verdict = "first_human_often_does_not_answer"
-    else:
-        verdict = "alerts_reach_a_human"
+    verdict = first_failure_state(
+        (critical > 0, "critical_alerts_unacknowledged"),
+        (ack_share < 0.5, "majority_of_alerts_unanswered"),
+        (median >= 24.0, "alerts_acknowledged_next_day_reports_not_alerts"),
+        (escalation_share >= 0.3, "first_human_often_does_not_answer"),
+        ok_state="alerts_reach_a_human",
+    )
     return state_result(
         verdict,
         acknowledgement_share=round(ack_share, 4),
@@ -179,16 +178,13 @@ def alert_signal_quality(
     muted = require_finite_range(alerts_muted_share, "alerts_muted_share", 0.0, 1.0)
     actioned_share = actioned / sent
     false_share = false_positive / sent
-    if muted >= 0.3:
-        verdict = "recipients_muting_the_alerts"
-    elif false_share >= 0.5:
-        verdict = "half_the_alerts_false"
-    elif weekly >= 50.0:
-        verdict = "alert_volume_exceeds_attention"
-    elif actioned_share >= 0.8:
-        verdict = "alerts_mostly_actioned_signal"
-    else:
-        verdict = "alert_signal_partial"
+    verdict = first_failure_state(
+        (muted >= 0.3, "recipients_muting_the_alerts"),
+        (false_share >= 0.5, "half_the_alerts_false"),
+        (weekly >= 50.0, "alert_volume_exceeds_attention"),
+        (actioned_share >= 0.8, "alerts_mostly_actioned_signal"),
+        ok_state="alert_signal_partial",
+    )
     return state_result(
         verdict,
         actioned_share=round(actioned_share, 4),
