@@ -9,7 +9,12 @@ from spanmark import __version__
 from spanmark.errors import EnvironmentError_
 from spanmark.schema import MIGRATIONS
 from spanmark.store import Store
-from spanmark.validation import require_finite_range, require_int_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_int_range,
+    state_result,
+)
 
 
 def health_check(store: Store) -> dict[str, Any]:
@@ -81,14 +86,12 @@ def database_growth(
     audit_share = require_finite_range(audit_share_of_database, "audit_share_of_database", 0.0, 1.0)
     count = require_int_range(bridges, "bridges", 0, 10_000_000)
     years_left = free / growth if growth else None
-    if years_left is not None and years_left < 2.0:
-        verdict = "disk_exhausted_within_two_years"
-    elif audit_share >= 0.6:
-        verdict = "audit_trail_dominates_database"
-    elif years_left is not None and years_left < 5.0:
-        verdict = "storage_planning_due"
-    else:
-        verdict = "database_growth_comfortable"
+    verdict = first_failure_state(
+        (years_left is not None and years_left < 2.0, "disk_exhausted_within_two_years"),
+        (audit_share >= 0.6, "audit_trail_dominates_database"),
+        (years_left is not None and years_left < 5.0, "storage_planning_due"),
+        ok_state="database_growth_comfortable",
+    )
     return state_result(
         verdict,
         database_mb=size,
@@ -130,16 +133,13 @@ def migration_posture(
     )
     downgrade = require_finite_range(downgrade_tested_share, "downgrade_tested_share", 0.0, 1.0)
     lag = int(expected - applied)
-    if lag > 0:
-        verdict = "schema_behind_code_migrations_pending"
-    elif backup < 0.9:
-        verdict = "migrations_run_without_backup"
-    elif downgrade < 0.5:
-        verdict = "rollback_untested_hope_not_plan"
-    elif quiet >= 730.0:
-        verdict = "schema_untouched_two_years"
-    else:
-        verdict = "migration_posture_controlled"
+    verdict = first_failure_state(
+        (lag > 0, "schema_behind_code_migrations_pending"),
+        (backup < 0.9, "migrations_run_without_backup"),
+        (downgrade < 0.5, "rollback_untested_hope_not_plan"),
+        (quiet >= 730.0, "schema_untouched_two_years"),
+        ok_state="migration_posture_controlled",
+    )
     return state_result(
         verdict,
         migrations_applied=int(applied),
@@ -178,18 +178,14 @@ def backup_cadence(
     )
     locations = require_finite_range(float(backup_locations), "backup_locations", 0.0, 10_000.0)
     verified_share = verified / taken if taken else 0.0
-    if taken == 0:
-        verdict = "no_backups_at_all"
-    elif age > objective * 2.0:
-        verdict = "recovery_point_double_objective"
-    elif verified == 0:
-        verdict = "backups_never_restored_hope_only"
-    elif locations < 2:
-        verdict = "backups_share_fate_with_register"
-    elif verified_share < 0.5:
-        verdict = "most_backups_unverified"
-    else:
-        verdict = "backup_cadence_sound"
+    verdict = first_failure_state(
+        (taken == 0, "no_backups_at_all"),
+        (age > objective * 2.0, "recovery_point_double_objective"),
+        (verified == 0, "backups_never_restored_hope_only"),
+        (locations < 2, "backups_share_fate_with_register"),
+        (verified_share < 0.5, "most_backups_unverified"),
+        ok_state="backup_cadence_sound",
+    )
     return state_result(
         verdict,
         verified_share=round(verified_share, 4),

@@ -650,6 +650,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("peer-benchmark-gap", comparison.peer_benchmark_gap),
     ("transition-taper-length", approach.transition_taper_length),
     ("two-way-slab-moment", slab.two_way_slab_moment),
+    ("bearing-seat-pressure", seat.bearing_seat_pressure),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
