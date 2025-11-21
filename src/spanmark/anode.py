@@ -75,3 +75,47 @@ def anode_assessment(
         (utilisation > UTILISATION_LIMIT, "utilisation_assumed_high"),
     )
     return state_result(state, required_mass_kg=required, total_output_a=round(total_output, 4))
+
+
+def anode_remaining_life(
+    *,
+    installed_mass_kg: float,
+    consumed_share: float,
+    current_demand_a: float,
+    capacity_ah_kg: float,
+    utilisation: float,
+    inspection_interval_years: float,
+) -> dict[str, Any]:
+    """Years of protection left in partly consumed anodes.
+
+    An anode does not fail when its mass runs out; it
+    fails when the shape that remains can no longer
+    deliver current, which utilisation already discounts.
+    Remaining life is therefore usable charge over demand,
+    judged against the inspection interval that would
+    next look at it — protection that expires between
+    inspections expires unseen.
+    """
+    mass = require_positive(installed_mass_kg, "installed_mass_kg", max_value=1_000_000.0)
+    consumed = require_share(consumed_share, "consumed_share")
+    current = require_positive(current_demand_a, "current_demand_a", max_value=10_000.0)
+    capacity = require_positive(capacity_ah_kg, "capacity_ah_kg", max_value=10_000.0)
+    util = require_share(utilisation, "utilisation")
+    interval = require_positive(
+        inspection_interval_years, "inspection_interval_years", max_value=100.0
+    )
+    remaining_mass = mass * (1.0 - consumed)
+    usable_charge_ah = remaining_mass * capacity * util
+    years = usable_charge_ah / (current * HOURS_PER_YEAR)
+    state = first_failure_state(
+        (years < interval, "protection_expires_before_next_inspection"),
+        (consumed > UTILISATION_LIMIT, "anode_shape_spent_replace_now"),
+        (years < 2.0 * interval, "plan_replacement_within_two_intervals"),
+        ok_state="anode_life_ample",
+    )
+    return state_result(
+        state,
+        remaining_mass_kg=round(remaining_mass, 3),
+        usable_charge_ah=round(usable_charge_ah, 1),
+        remaining_life_years=round(years, 3),
+    )
