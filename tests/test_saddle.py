@@ -64,3 +64,28 @@ def test_deviator_states() -> None:
     assert _deviator(deviator_capacity_kn=900.0)["state"] == "deviator_share_high"
     with pytest.raises(ValidationError):
         _deviator(deviation_angle_deg=120.0)
+
+
+def test_strand_bending_workable() -> None:
+    result = saddle.strand_bending_at_saddle(
+        wire_diameter_mm=5.0,
+        saddle_radius_mm=2_500.0,
+        tensile_stress_mpa=600.0,
+        wire_strength_mpa=1_770.0,
+        elastic_modulus_gpa=200.0,
+    )
+    assert result["bending_stress_mpa"] == 200.0
+    assert result["combined_stress_mpa"] == 800.0
+    assert result["state"] == "strand_bending_workable"
+
+
+def test_strand_bending_tight_saddle() -> None:
+    result = saddle.strand_bending_at_saddle(
+        wire_diameter_mm=5.0,
+        saddle_radius_mm=800.0,
+        tensile_stress_mpa=600.0,
+        wire_strength_mpa=1_770.0,
+        elastic_modulus_gpa=200.0,
+    )
+    assert result["bending_stress_mpa"] == 625.0
+    assert result["state"] == "saddle_radius_taxes_wires"

@@ -15,7 +15,12 @@ from typing import Any
 from spanmark import bridges
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_finite_range, require_int_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_int_range,
+    state_result,
+)
 
 BRIDGE_COLUMNS = bridges.BRIDGE_FIELDS
 
@@ -155,18 +160,14 @@ def import_readiness(
     duplicates = require_int_range(duplicate_codes, "duplicate_codes", 0, 10_000_000)
     columns = require_finite_range(columns_recognised_share, "columns_recognised_share", 0.0, 1.0)
     units = require_int_range(units_declared, "units_declared", 0, 1)
-    if duplicates > 0:
-        verdict = "duplicate_codes_resolve_before_import"
-    elif units == 0:
-        verdict = "units_undeclared_confirm_before_import"
-    elif columns < 0.8:
-        verdict = "columns_unrecognised_map_first"
-    elif valid >= 0.95:
-        verdict = "import_ready_after_row_repairs"
-    elif valid >= 0.7:
-        verdict = "import_repairable_with_effort"
-    else:
-        verdict = "file_not_worth_repairing"
+    verdict = first_failure_state(
+        (duplicates > 0, "duplicate_codes_resolve_before_import"),
+        (units == 0, "units_undeclared_confirm_before_import"),
+        (columns < 0.8, "columns_unrecognised_map_first"),
+        (valid >= 0.95, "import_ready_after_row_repairs"),
+        (valid >= 0.7, "import_repairable_with_effort"),
+        ok_state="file_not_worth_repairing",
+    )
     return state_result(
         verdict,
         rows_offered=offered,
@@ -198,16 +199,13 @@ def export_fidelity(
     loss = require_finite_range(round_trip_loss_share, "round_trip_loss_share", 0.0, 1.0)
     errors = require_finite_range(float(encoding_errors), "encoding_errors", 0.0, 10_000_000.0)
     coverage = exported / register
-    if loss >= 0.2:
-        verdict = "round_trip_loses_a_fifth_summary_not_transfer"
-    elif coverage < 0.9:
-        verdict = "export_omits_tenth_of_register"
-    elif errors > 0:
-        verdict = "encoding_mangles_names"
-    elif columns < 0.8:
-        verdict = "columns_left_behind"
-    else:
-        verdict = "export_faithful"
+    verdict = first_failure_state(
+        (loss >= 0.2, "round_trip_loses_a_fifth_summary_not_transfer"),
+        (coverage < 0.9, "export_omits_tenth_of_register"),
+        (errors > 0, "encoding_mangles_names"),
+        (columns < 0.8, "columns_left_behind"),
+        ok_state="export_faithful",
+    )
     return state_result(
         verdict,
         row_coverage_share=round(coverage, 4),
