@@ -6,6 +6,7 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_count,
     require_finite_range,
     require_int_range,
@@ -90,14 +91,12 @@ def audit_coverage(
     largest = require_finite_range(largest_actor_share, "largest_actor_share", 0.0, 1.0)
     actor_share = with_actor / total
     detail_share = with_detail / total
-    if actor_share < 0.95:
-        verdict = "mutations_without_actor_present"
-    elif largest >= 0.9 and actors <= 2:
-        verdict = "audit_actor_is_a_shared_login"
-    elif detail_share < 0.8:
-        verdict = "audit_detail_too_thin_to_reconstruct"
-    else:
-        verdict = "audit_trail_can_answer"
+    verdict = first_failure_state(
+        (actor_share < 0.95, "mutations_without_actor_present"),
+        (largest >= 0.9 and actors <= 2, "audit_actor_is_a_shared_login"),
+        (detail_share < 0.8, "audit_detail_too_thin_to_reconstruct"),
+        ok_state="audit_trail_can_answer",
+    )
     return state_result(
         verdict,
         actor_coverage_share=round(actor_share, 4),
@@ -138,14 +137,12 @@ def audit_retention(
     )
     storage = require_finite_range(storage_mb, "storage_mb", 0.0, 1_000_000.0)
     years_kept = rows / mutations if mutations else oldest
-    if oldest < required:
-        verdict = "audit_retention_shorter_than_required"
-    elif mutations and years_kept < required:
-        verdict = "audit_growth_will_breach_retention"
-    elif storage >= 10_000.0:
-        verdict = "audit_storage_material_archive_cold_years"
-    else:
-        verdict = "audit_retention_sound"
+    verdict = first_failure_state(
+        (oldest < required, "audit_retention_shorter_than_required"),
+        (mutations > 0 and years_kept < required, "audit_growth_will_breach_retention"),
+        (storage >= 10_000.0, "audit_storage_material_archive_cold_years"),
+        ok_state="audit_retention_sound",
+    )
     return state_result(
         verdict,
         oldest_audit_years=oldest,
@@ -180,16 +177,13 @@ def audit_actor_concentration(
     dormant = require_finite_range(
         float(dormant_actors_with_access), "dormant_actors_with_access", 0.0, 1_000_000.0
     )
-    if shared >= 0.3:
-        verdict = "shared_accounts_dissolve_attribution"
-    elif largest >= 0.7:
-        verdict = "one_actor_makes_most_changes"
-    elif dormant >= actors * 0.5:
-        verdict = "half_the_access_dormant"
-    elif mutations == 0:
-        verdict = "no_mutations_to_attribute"
-    else:
-        verdict = "attribution_healthy"
+    verdict = first_failure_state(
+        (shared >= 0.3, "shared_accounts_dissolve_attribution"),
+        (largest >= 0.7, "one_actor_makes_most_changes"),
+        (dormant >= actors * 0.5, "half_the_access_dormant"),
+        (mutations == 0, "no_mutations_to_attribute"),
+        ok_state="attribution_healthy",
+    )
     return state_result(
         verdict,
         largest_actor_share=largest,

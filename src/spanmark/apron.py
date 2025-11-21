@@ -13,7 +13,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import first_failure_state, require_positive, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Launched slope the stone must cover, horizontal to
 # vertical, for stable riprap under flow.
@@ -89,4 +94,44 @@ def filter_layer_assessment(
         state,
         retention_ratio=round(retention, 4),
         permeability_ratio=round(permeability, 4),
+    )
+
+
+def launched_thickness(
+    *,
+    apron_volume_m3_per_m: float,
+    observed_scour_depth_m: float,
+    design_scour_depth_m: float,
+    minimum_thickness_m: float,
+    stone_loss_share: float,
+) -> dict[str, Any]:
+    """Stone thickness remaining after the apron has launched.
+
+    Design volume is a promise; launched thickness is the
+    fact. Stone lost to the current, buried, or spread
+    thinner than the slope demands leaves the toe bare,
+    and scour already deeper than design means the apron
+    was sized for a smaller flood than the river sent.
+    """
+    volume = require_positive(apron_volume_m3_per_m, "apron_volume_m3_per_m", max_value=1_000.0)
+    observed = require_positive(observed_scour_depth_m, "observed_scour_depth_m", max_value=30.0)
+    design = require_positive(design_scour_depth_m, "design_scour_depth_m", max_value=30.0)
+    minimum = require_positive(minimum_thickness_m, "minimum_thickness_m", max_value=5.0)
+    loss = require_finite_range(stone_loss_share, "stone_loss_share", 0.0, 1.0)
+    slope_length = observed * math.sqrt(1.0 + LAUNCH_SLOPE**2)
+    remaining_volume = volume * (1.0 - loss)
+    thickness = remaining_volume / slope_length
+    state = first_failure_state(
+        (thickness < minimum, "launched_stone_too_thin_toe_bare"),
+        (observed > design, "scour_deeper_than_design_apron_undersized"),
+        (loss >= 0.3, "third_of_stone_lost_replenish"),
+        (thickness < 1.2 * minimum, "launched_thickness_margin_thin"),
+        ok_state="launched_apron_holding",
+    )
+    return state_result(
+        state,
+        launched_thickness_m=round(thickness, 4),
+        slope_length_m=round(slope_length, 4),
+        remaining_volume_m3_per_m=round(remaining_volume, 4),
+        scour_to_design_ratio=round(observed / design, 4),
     )
