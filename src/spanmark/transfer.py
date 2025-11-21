@@ -19,7 +19,12 @@ import jsonschema
 from spanmark import bridges, structure
 from spanmark.errors import EnvironmentError_, SpanError, ValidationError
 from spanmark.store import TABLES, Store
-from spanmark.validation import require_finite_range, require_int_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_int_range,
+    state_result,
+)
 
 EXPORT_TABLES = (
     "bridges",
@@ -287,16 +292,13 @@ def backup_posture(
     offsite = require_int_range(offsite_copies, "offsite_copies", 0, 1_000)
     mutations = require_finite_range(mutations_per_day, "mutations_per_day", 0.0, 1_000_000.0)
     exposed = mutations * hours / 24.0
-    if retained == 0:
-        verdict = "no_backups_retained"
-    elif offsite == 0:
-        verdict = "backups_share_the_building_risk"
-    elif tested > 90.0:
-        verdict = "restore_never_recently_tested"
-    elif exposed > 500.0:
-        verdict = "backup_interval_exposes_too_much_work"
-    else:
-        verdict = "backup_posture_sound"
+    verdict = first_failure_state(
+        (retained == 0, "no_backups_retained"),
+        (offsite == 0, "backups_share_the_building_risk"),
+        (tested > 90.0, "restore_never_recently_tested"),
+        (exposed > 500.0, "backup_interval_exposes_too_much_work"),
+        ok_state="backup_posture_sound",
+    )
     return state_result(
         verdict,
         mutations_exposed=round(exposed, 2),

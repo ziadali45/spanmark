@@ -652,6 +652,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("two-way-slab-moment", slab.two_way_slab_moment),
     ("bearing-seat-pressure", seat.bearing_seat_pressure),
     ("grout-bed-contact", plinth.grout_bed_contact),
+    ("strand-bending-at-saddle", saddle.strand_bending_at_saddle),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
