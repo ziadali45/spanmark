@@ -14,6 +14,7 @@ from typing import Any
 from spanmark.errors import ConflictError, StateError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     optional_text,
     require_count,
     require_finite_range,
@@ -149,14 +150,12 @@ def inspector_agreement(
     severe = require_int_range(severe_disagreements, "severe_disagreements", 0, 1_000_000)
     exact_share = exact / paired
     within_share = within / paired
-    if severe > 0:
-        verdict = "severe_disagreements_investigate_access"
-    elif abs(bias) >= 0.5:
-        verdict = "inspector_bias_calibrate"
-    elif within_share < 0.8:
-        verdict = "condition_scale_used_inconsistently"
-    else:
-        verdict = "inspectors_agree_on_condition"
+    verdict = first_failure_state(
+        (severe > 0, "severe_disagreements_investigate_access"),
+        (abs(bias) >= 0.5, "inspector_bias_calibrate"),
+        (within_share < 0.8, "condition_scale_used_inconsistently"),
+        ok_state="inspectors_agree_on_condition",
+    )
     return state_result(
         verdict,
         exact_agreement_share=round(exact_share, 4),
@@ -195,16 +194,13 @@ def finding_closure_rate(
     )
     closure_share = closed / raised
     amendment_share = amended / raised
-    if severe > 0 and median >= 180.0:
-        verdict = "severe_findings_ageing_open"
-    elif closure_share < 0.5:
-        verdict = "findings_accumulating_faster_than_closure"
-    elif amendment_share >= 0.3:
-        verdict = "first_recording_needs_correction_often"
-    elif closure_share >= 0.9 and median <= 90.0:
-        verdict = "findings_close_promptly"
-    else:
-        verdict = "finding_closure_partial"
+    verdict = first_failure_state(
+        (severe > 0 and median >= 180.0, "severe_findings_ageing_open"),
+        (closure_share < 0.5, "findings_accumulating_faster_than_closure"),
+        (amendment_share >= 0.3, "first_recording_needs_correction_often"),
+        (closure_share >= 0.9 and median <= 90.0, "findings_close_promptly"),
+        ok_state="finding_closure_partial",
+    )
     return state_result(
         verdict,
         closure_share=round(closure_share, 4),
@@ -242,16 +238,13 @@ def finding_evidence_quality(
     )
     disputed = require_finite_range(findings_disputed_share, "findings_disputed_share", 0.0, 1.0)
     evidence = (photos + measured + located) / 3.0
-    if located < 0.5:
-        verdict = "half_the_findings_cannot_be_found_again"
-    elif evidence < 0.5:
-        verdict = "findings_are_opinions_not_evidence"
-    elif disputed >= 0.2:
-        verdict = "missing_evidence_invites_disputes"
-    elif evidence >= 0.9:
-        verdict = "findings_fully_evidenced"
-    else:
-        verdict = "evidence_quality_partial"
+    verdict = first_failure_state(
+        (located < 0.5, "half_the_findings_cannot_be_found_again"),
+        (evidence < 0.5, "findings_are_opinions_not_evidence"),
+        (disputed >= 0.2, "missing_evidence_invites_disputes"),
+        (evidence >= 0.9, "findings_fully_evidenced"),
+        ok_state="evidence_quality_partial",
+    )
     return state_result(
         verdict,
         evidence_share=round(evidence, 4),

@@ -655,6 +655,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("strand-bending-at-saddle", saddle.strand_bending_at_saddle),
     ("launched-thickness", apron.launched_thickness),
     ("anode-remaining-life", anode.anode_remaining_life),
+    ("guide-wear-clearance", guide.guide_wear_clearance),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
