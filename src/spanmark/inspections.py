@@ -14,6 +14,7 @@ from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
+    first_failure_state,
     optional_choice,
     parse_date,
     require_choice,
@@ -198,14 +199,12 @@ def interval_extension_risk(
     added_exposure = exposure_defect_years(proposed) - exposure_defect_years(current)
     visits_saved_per_decade = 120.0 / current - 120.0 / proposed
     expected_added_cost = added_exposure * consequence
-    if proposed <= current:
-        verdict = "interval_not_extended"
-    elif added_exposure >= 1.0:
-        verdict = "extension_adds_material_exposure"
-    elif added_exposure > 0.0:
-        verdict = "extension_adds_modest_exposure"
-    else:
-        verdict = "extension_adds_no_exposure"
+    verdict = first_failure_state(
+        (proposed <= current, "interval_not_extended"),
+        (added_exposure >= 1.0, "extension_adds_material_exposure"),
+        (added_exposure > 0.0, "extension_adds_modest_exposure"),
+        ok_state="extension_adds_no_exposure",
+    )
     return state_result(
         verdict,
         exposure_now_defect_years=round(exposure_defect_years(current), 4),
@@ -256,16 +255,16 @@ def inspection_yield(
     )
     severe_share = severe / completed
     clean_share = clean / completed
-    if repeat >= 0.4:
-        verdict = "inspections_documenting_not_triggering"
-    elif report_days >= 90.0:
-        verdict = "findings_waiting_in_report_queue"
-    elif clean_share >= 0.8 and severe_share < 0.02:
-        verdict = "yield_suspiciously_clean_check_coverage"
-    elif severe_share >= 0.1:
-        verdict = "inspections_finding_serious_defects"
-    else:
-        verdict = "inspection_yield_ordinary"
+    verdict = first_failure_state(
+        (repeat >= 0.4, "inspections_documenting_not_triggering"),
+        (report_days >= 90.0, "findings_waiting_in_report_queue"),
+        (
+            clean_share >= 0.8 and severe_share < 0.02,
+            "yield_suspiciously_clean_check_coverage",
+        ),
+        (severe_share >= 0.1, "inspections_finding_serious_defects"),
+        ok_state="inspection_yield_ordinary",
+    )
     return state_result(
         verdict,
         severe_finding_share=round(severe_share, 4),
@@ -301,16 +300,13 @@ def inspection_consistency(
     agreement = require_finite_range(severe_agreement_share, "severe_agreement_share", 0.0, 1.0)
     pairs = require_finite_range(float(inspector_pairs), "inspector_pairs", 0.0, 100_000.0)
     years = require_finite_range(years_since_calibration, "years_since_calibration", 0.0, 1_000.0)
-    if double < 10:
-        verdict = "consistency_unmeasured_too_few_doubles"
-    elif agreement < 0.6:
-        verdict = "severe_agreement_near_coin_flip"
-    elif spread >= 20.0:
-        verdict = "score_spread_calibration_drift"
-    elif years >= 5.0:
-        verdict = "calibration_half_decade_stale"
-    else:
-        verdict = "inspectors_see_same_bridge"
+    verdict = first_failure_state(
+        (double < 10, "consistency_unmeasured_too_few_doubles"),
+        (agreement < 0.6, "severe_agreement_near_coin_flip"),
+        (spread >= 20.0, "score_spread_calibration_drift"),
+        (years >= 5.0, "calibration_half_decade_stale"),
+        ok_state="inspectors_see_same_bridge",
+    )
     return state_result(
         verdict,
         severe_agreement_share=agreement,
