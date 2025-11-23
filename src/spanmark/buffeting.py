@@ -62,3 +62,44 @@ def buffeting_assessment(
         peak_wind_m_s=peak_wind,
         peak_acceleration_m_s2=response,
     )
+
+
+def buffeting_fatigue_damage(
+    *,
+    natural_hz: float,
+    windy_hours_per_year: float,
+    stress_range_mpa: float,
+    reference_stress_mpa: float,
+    allowable_cycles: float,
+    sn_exponent: float,
+) -> dict[str, Any]:
+    """Annual fatigue damage from buffeting stress cycles.
+
+    Buffeting damage is counted in millions of small
+    cycles, not storms: natural frequency times windy
+    hours is the cycle count, and the S-N exponent turns
+    a modest stress range into the damage rate that
+    decides whether details crack in a decade or a
+    century.
+    """
+    natural = require_positive(natural_hz, "natural_hz", max_value=50.0)
+    hours = require_finite_range(windy_hours_per_year, "windy_hours_per_year", 0.0, 8_766.0)
+    stress = require_finite_range(stress_range_mpa, "stress_range_mpa", 0.0, 1_000.0)
+    reference = require_positive(reference_stress_mpa, "reference_stress_mpa", max_value=1_000.0)
+    allowable = require_positive(allowable_cycles, "allowable_cycles", max_value=1e12)
+    exponent = require_finite_range(sn_exponent, "sn_exponent", 1.0, 10.0)
+    cycles_per_year = natural * 3_600.0 * hours
+    damage_per_year = cycles_per_year / allowable * (stress / reference) ** exponent
+    life_years = 1.0 / damage_per_year if damage_per_year else 9999.0
+    state = first_failure_state(
+        (life_years < 25.0, "buffeting_fatigue_life_short"),
+        (stress > reference, "stress_range_above_reference_detail"),
+        (life_years < 75.0, "buffeting_fatigue_life_watch"),
+        ok_state="buffeting_fatigue_life_ample",
+    )
+    return state_result(
+        state,
+        cycles_per_year=round(cycles_per_year),
+        damage_per_year=round(damage_per_year, 6),
+        fatigue_life_years=round(life_years, 2),
+    )
