@@ -12,6 +12,7 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_below,
     require_choice,
@@ -142,16 +143,13 @@ def posting_consistency(
         heaviest_regular_tonnes, "heaviest_regular_tonnes", 0.0, 1_000.0
     )
     detour = require_finite_range(detour_km, "detour_km", 0.0, 2_000.0)
-    if posted > operating:
-        verdict = "posted_above_operating_rating_correct_sign"
-    elif inventory > operating:
-        verdict = "inventory_above_operating_rating_recheck"
-    elif heaviest > posted:
-        verdict = "regular_traffic_exceeds_posting"
-    elif posted < 0.7 * inventory:
-        verdict = "posting_wastes_rated_capacity"
-    else:
-        verdict = "posting_consistent_with_ratings"
+    verdict = first_failure_state(
+        (posted > operating, "posted_above_operating_rating_correct_sign"),
+        (inventory > operating, "inventory_above_operating_rating_recheck"),
+        (heaviest > posted, "regular_traffic_exceeds_posting"),
+        (posted < 0.7 * inventory, "posting_wastes_rated_capacity"),
+        ok_state="posting_consistent_with_ratings",
+    )
     return state_result(
         verdict,
         posting_headroom_tonnes=round(posted - heaviest, 2),
@@ -195,16 +193,13 @@ def rating_currency(
     posted = require_finite_range(float(posted_bridges), "posted_bridges", 0.0, 1_000_000.0)
     current_share = current / total
     never_share = never / total
-    if never_share >= 0.1:
-        verdict = "tenth_of_network_never_rated"
-    elif stale / total >= 0.3:
-        verdict = "ratings_predate_a_decade_of_decay"
-    elif posted > 0 and current_share < 0.8:
-        verdict = "posted_bridges_on_stale_ratings"
-    elif current_share >= 0.95:
-        verdict = "ratings_current_across_network"
-    else:
-        verdict = "rating_currency_partial"
+    verdict = first_failure_state(
+        (never_share >= 0.1, "tenth_of_network_never_rated"),
+        (stale / total >= 0.3, "ratings_predate_a_decade_of_decay"),
+        (posted > 0 and current_share < 0.8, "posted_bridges_on_stale_ratings"),
+        (current_share >= 0.95, "ratings_current_across_network"),
+        ok_state="rating_currency_partial",
+    )
     return state_result(
         verdict,
         current_rating_share=round(current_share, 4),
@@ -244,16 +239,13 @@ def rating_margin_distribution(
         permit_loads_over_rating_share, "permit_loads_over_rating_share", 0.0, 1.0
     )
     near_share = near / rated
-    if permits >= 0.05:
-        verdict = "permits_routinely_over_rating"
-    elif below >= 0.1:
-        verdict = "tenth_of_stock_below_rating_one"
-    elif near_share >= 0.3:
-        verdict = "third_of_stock_near_posting"
-    elif median >= 1.5:
-        verdict = "ratings_carry_comfortable_margin"
-    else:
-        verdict = "rating_margins_ordinary"
+    verdict = first_failure_state(
+        (permits >= 0.05, "permits_routinely_over_rating"),
+        (below >= 0.1, "tenth_of_stock_below_rating_one"),
+        (near_share >= 0.3, "third_of_stock_near_posting"),
+        (median >= 1.5, "ratings_carry_comfortable_margin"),
+        ok_state="rating_margins_ordinary",
+    )
     return state_result(
         verdict,
         near_limit_share=round(near_share, 4),
