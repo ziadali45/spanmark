@@ -658,6 +658,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("guide-wear-clearance", guide.guide_wear_clearance),
     ("buffeting-fatigue-damage", buffeting.buffeting_fatigue_damage),
     ("catch-ditch-capacity", rockfall.catch_ditch_capacity),
+    ("ballast-required", uplift.ballast_required),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

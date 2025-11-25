@@ -585,16 +585,13 @@ def trend_coverage(
     years = require_finite_range(median_series_years, "median_series_years", 0.0, 200.0)
     registers = require_finite_range(registers_covered_share, "registers_covered_share", 0.0, 1.0)
     fitted_share = fitted / total
-    if registers < 0.7:
-        verdict = "whole_registers_dark_to_trends"
-    elif fitted_share < 0.5:
-        verdict = "minority_of_fleet_fitted"
-    elif years < 2.0:
-        verdict = "series_too_short_for_slopes"
-    elif fitted_share >= 0.85:
-        verdict = "trend_coverage_sound"
-    else:
-        verdict = "trend_coverage_partial"
+    verdict = first_failure_state(
+        (registers < 0.7, "whole_registers_dark_to_trends"),
+        (fitted_share < 0.5, "minority_of_fleet_fitted"),
+        (years < 2.0, "series_too_short_for_slopes"),
+        (fitted_share >= 0.85, "trend_coverage_sound"),
+        ok_state="trend_coverage_partial",
+    )
     return state_result(
         verdict,
         fitted_share=round(fitted_share, 4),
@@ -637,16 +634,16 @@ def trend_agreement(
     spread = require_finite_range(slope_spread_per_year, "slope_spread_per_year", 0.0, 1_000.0)
     worsening_share = worsening / fitted
     improving_share = improving / fitted
-    if worsening_share >= 0.7:
-        verdict = "fleet_worsening_together"
-    elif worsening_share >= 0.3 and improving_share >= 0.3:
-        verdict = "fleet_splitting_into_cohorts"
-    elif spread >= abs(median) * 4.0 and spread > 0:
-        verdict = "median_represents_nobody"
-    elif improving_share >= 0.6:
-        verdict = "fleet_improving_together"
-    else:
-        verdict = "fleet_mostly_stable"
+    verdict = first_failure_state(
+        (worsening_share >= 0.7, "fleet_worsening_together"),
+        (
+            worsening_share >= 0.3 and improving_share >= 0.3,
+            "fleet_splitting_into_cohorts",
+        ),
+        (spread >= abs(median) * 4.0 and spread > 0, "median_represents_nobody"),
+        (improving_share >= 0.6, "fleet_improving_together"),
+        ok_state="fleet_mostly_stable",
+    )
     return state_result(
         verdict,
         worsening_share=round(worsening_share, 4),
@@ -682,16 +679,16 @@ def trend_break_detection(
     )
     change = after - before
     reversed_sign = (before < 0 < after) or (after < 0 < before)
-    if count < 6:
-        verdict = "too_few_observations_to_call_a_break"
-    elif reversed_sign and intervention < 0.5:
-        verdict = "trend_reversed_without_intervention_find_cause"
-    elif reversed_sign:
-        verdict = "intervention_reversed_the_trend"
-    elif abs(change) >= abs(before) and before != 0:
-        verdict = "slope_doubled_after_break"
-    else:
-        verdict = "no_material_trend_break"
+    verdict = first_failure_state(
+        (count < 6, "too_few_observations_to_call_a_break"),
+        (
+            reversed_sign and intervention < 0.5,
+            "trend_reversed_without_intervention_find_cause",
+        ),
+        (reversed_sign, "intervention_reversed_the_trend"),
+        (abs(change) >= abs(before) and before != 0, "slope_doubled_after_break"),
+        ok_state="no_material_trend_break",
+    )
     return state_result(
         verdict,
         slope_change_per_year=round(change, 4),
