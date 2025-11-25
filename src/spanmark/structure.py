@@ -13,6 +13,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_choice,
     require_finite_range,
     require_int_range,
@@ -191,16 +192,13 @@ def condition_state_balance(
     total = good + fair + poor + severe
     tail_growth = severe - previous
     weighted_index = 100.0 * (good + 0.75 * fair + 0.4 * poor)
-    if abs(total - 1.0) > 0.02:
-        verdict = "condition_shares_do_not_sum"
-    elif tail_growth >= 0.05:
-        verdict = "severe_tail_growing_fast"
-    elif severe >= 0.15:
-        verdict = "severe_tail_large_but_stable"
-    elif poor + severe >= 0.3:
-        verdict = "element_mostly_poor_or_worse"
-    else:
-        verdict = "condition_balance_sound"
+    verdict = first_failure_state(
+        (abs(total - 1.0) > 0.02, "condition_shares_do_not_sum"),
+        (tail_growth >= 0.05, "severe_tail_growing_fast"),
+        (severe >= 0.15, "severe_tail_large_but_stable"),
+        (poor + severe >= 0.3, "element_mostly_poor_or_worse"),
+        ok_state="condition_balance_sound",
+    )
     return state_result(
         verdict,
         shares_total=round(total, 4),
@@ -249,16 +247,13 @@ def element_coverage(
     spans = require_finite_range(float(spans_total), "spans_total", 1.0, 1_000_000.0)
     bridge_coverage = with_elements / bridges
     bare_share = bare_spans / spans
-    if bridge_coverage < 0.7:
-        verdict = "third_of_bridges_have_no_elements"
-    elif never >= 0.3:
-        verdict = "elements_recorded_but_never_inspected"
-    elif bare_share >= 0.2:
-        verdict = "spans_without_elements_blind_spots"
-    elif bridge_coverage >= 0.95 and never < 0.1:
-        verdict = "element_coverage_sound"
-    else:
-        verdict = "element_coverage_partial"
+    verdict = first_failure_state(
+        (bridge_coverage < 0.7, "third_of_bridges_have_no_elements"),
+        (never >= 0.3, "elements_recorded_but_never_inspected"),
+        (bare_share >= 0.2, "spans_without_elements_blind_spots"),
+        (bridge_coverage >= 0.95 and never < 0.1, "element_coverage_sound"),
+        ok_state="element_coverage_partial",
+    )
     return state_result(
         verdict,
         bridge_coverage_share=round(bridge_coverage, 4),
@@ -295,16 +290,13 @@ def element_granularity(
     states = require_finite_range(
         condition_states_recorded_share, "condition_states_recorded_share", 0.0, 1.0
     )
-    if median <= 1.0:
-        verdict = "one_element_per_span_failures_hidden"
-    elif quantity < 0.5:
-        verdict = "half_the_elements_unquantified"
-    elif states < 0.5:
-        verdict = "condition_states_missing_forecast_blind"
-    elif median >= 50.0:
-        verdict = "grain_so_fine_bookkeeping_dominates"
-    else:
-        verdict = "element_granularity_actionable"
+    verdict = first_failure_state(
+        (median <= 1.0, "one_element_per_span_failures_hidden"),
+        (quantity < 0.5, "half_the_elements_unquantified"),
+        (states < 0.5, "condition_states_missing_forecast_blind"),
+        (median >= 50.0, "grain_so_fine_bookkeeping_dominates"),
+        ok_state="element_granularity_actionable",
+    )
     return state_result(
         verdict,
         elements_total=int(total),
