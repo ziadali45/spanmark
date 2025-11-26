@@ -39,3 +39,32 @@ def test_acceptable_and_failure_states() -> None:
 def test_weigh_motion_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(capture_share=1.5)
+
+
+def test_axle_damage_spectrum_within_design() -> None:
+    result = weigh_motion.axle_damage_spectrum(
+        mean_axle_load_kn=80.0,
+        reference_axle_kn=80.0,
+        trucks_per_day=1_000.0,
+        overloaded_share=0.1,
+        overload_factor=1.5,
+        design_trucks_per_day=2_000.0,
+    )
+    assert result["mean_damage_per_truck"] == 1.4062
+    assert result["equivalent_standard_axles_per_day"] == 1_406.25
+    assert result["overload_damage_share"] == 0.36
+    assert result["state"] == "load_spectrum_within_design"
+
+
+def test_axle_damage_overloads_dominate() -> None:
+    result = weigh_motion.axle_damage_spectrum(
+        mean_axle_load_kn=80.0,
+        reference_axle_kn=80.0,
+        trucks_per_day=1_000.0,
+        overloaded_share=0.2,
+        overload_factor=2.0,
+        design_trucks_per_day=10_000.0,
+    )
+    assert result["mean_damage_per_truck"] == 4.0
+    assert result["overload_damage_share"] == 0.8
+    assert result["state"] == "overloads_do_most_of_the_damage"
