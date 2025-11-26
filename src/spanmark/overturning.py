@@ -58,3 +58,50 @@ def overturning_assessment(
         resultant_from_toe_m=resultant_m,
         eccentricity_m=eccentricity_m,
     )
+
+
+def sliding_resistance_balance(
+    *,
+    thrust_kn: float,
+    weight_kn: float,
+    friction_coefficient: float,
+    passive_capacity_kn: float,
+    passive_reliance_share: float,
+    target_safety_factor: float,
+) -> dict[str, Any]:
+    """Sliding resistance with passive pressure honestly discounted.
+
+    Passive resistance in front of the toe is real until
+    someone excavates, scours, or services a utility
+    through it. Crediting only the share of passive
+    capacity that will survive the wall's life states
+    whether friction alone nearly holds, or the design
+    is leaning on soil that may not be there.
+    """
+    thrust = require_positive(thrust_kn, "thrust_kn", max_value=10_000_000.0)
+    weight = require_positive(weight_kn, "weight_kn", max_value=10_000_000.0)
+    friction = require_finite_range(friction_coefficient, "friction_coefficient", 0.05, 1.5)
+    passive = require_finite_range(passive_capacity_kn, "passive_capacity_kn", 0.0, 10_000_000.0)
+    reliance = require_finite_range(passive_reliance_share, "passive_reliance_share", 0.0, 1.0)
+    target = require_positive(target_safety_factor, "target_safety_factor", max_value=10.0)
+    friction_resistance = weight * friction
+    credited_passive = passive * reliance
+    total_resistance = friction_resistance + credited_passive
+    safety = total_resistance / thrust
+    friction_only_safety = friction_resistance / thrust
+    deficit = max(target * thrust - total_resistance, 0.0)
+    state = first_failure_state(
+        (safety < 1.0, "sliding_expected"),
+        (friction_only_safety < 1.0 and reliance > 0.5, "sliding_held_by_passive_soil_only"),
+        (safety < target, "sliding_safety_below_target"),
+        (deficit > 0.0, "additional_resistance_required"),
+        ok_state="sliding_resistance_adequate",
+    )
+    return state_result(
+        state,
+        friction_resistance_kn=round(friction_resistance, 3),
+        credited_passive_kn=round(credited_passive, 3),
+        sliding_safety=round(safety, 4),
+        friction_only_safety=round(friction_only_safety, 4),
+        resistance_deficit_kn=round(deficit, 3),
+    )

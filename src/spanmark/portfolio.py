@@ -6,7 +6,13 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_finite_range, rows_with_state, state_result
+from spanmark.validation import (
+    first_failure_state,
+    parse_date,
+    require_finite_range,
+    rows_with_state,
+    state_result,
+)
 
 
 def by_owner(store: Store) -> list[dict[str, Any]]:
@@ -232,16 +238,13 @@ def age_profile(
     planning_life = require_finite_range(planning_life_years, "planning_life_years", 10.0, 300.0)
     skew_years = mean_age - median_age
     life_spent_share = mean_age / planning_life
-    if old_share >= 0.4:
-        verdict = "stock_dominated_by_old_cohort"
-    elif skew_years >= 10.0:
-        verdict = "old_tail_pulls_the_average"
-    elif young_share < 0.05:
-        verdict = "renewal_has_stalled"
-    elif life_spent_share >= 0.6:
-        verdict = "mean_bridge_past_mid_life"
-    else:
-        verdict = "age_profile_balanced"
+    verdict = first_failure_state(
+        (old_share >= 0.4, "stock_dominated_by_old_cohort"),
+        (skew_years >= 10.0, "old_tail_pulls_the_average"),
+        (young_share < 0.05, "renewal_has_stalled"),
+        (life_spent_share >= 0.6, "mean_bridge_past_mid_life"),
+        ok_state="age_profile_balanced",
+    )
     return state_result(
         verdict,
         mean_age_years=mean_age,
@@ -285,16 +288,13 @@ def owner_concentration(
     )
     network_health = require_finite_range(network_mean_health, "network_mean_health", 0.0, 100.0)
     health_gap = owner_health - network_health
-    if unowned >= 0.05:
-        verdict = "bridges_without_recorded_owner"
-    elif largest >= 0.6 and health_gap < -5.0:
-        verdict = "dominant_owner_lags_network"
-    elif largest >= 0.6:
-        verdict = "dominant_owner_carries_network"
-    elif owners >= 50:
-        verdict = "ownership_fragmented_coordination_cost"
-    else:
-        verdict = "ownership_spread_manageable"
+    verdict = first_failure_state(
+        (unowned >= 0.05, "bridges_without_recorded_owner"),
+        (largest >= 0.6 and health_gap < -5.0, "dominant_owner_lags_network"),
+        (largest >= 0.6, "dominant_owner_carries_network"),
+        (owners >= 50, "ownership_fragmented_coordination_cost"),
+        ok_state="ownership_spread_manageable",
+    )
     return state_result(
         verdict,
         largest_owner_share=largest,
@@ -328,16 +328,13 @@ def portfolio_diversity(
         largest_material_share, "largest_material_share", 0.0, 1.0
     )
     median_age = require_finite_range(median_age_years, "median_age_years", 0.0, 1_000.0)
-    if type_share >= 0.8 and material_share >= 0.8:
-        verdict = "one_type_one_material_lockstep_stock"
-    elif type_share >= 0.8:
-        verdict = "single_type_dominates_stock"
-    elif material_share >= 0.8:
-        verdict = "single_material_dominates_stock"
-    elif types >= 8 and material_count >= 5:
-        verdict = "stock_genuinely_diverse"
-    else:
-        verdict = "portfolio_diversity_ordinary"
+    verdict = first_failure_state(
+        (type_share >= 0.8 and material_share >= 0.8, "one_type_one_material_lockstep_stock"),
+        (type_share >= 0.8, "single_type_dominates_stock"),
+        (material_share >= 0.8, "single_material_dominates_stock"),
+        (types >= 8 and material_count >= 5, "stock_genuinely_diverse"),
+        ok_state="portfolio_diversity_ordinary",
+    )
     return state_result(
         verdict,
         structure_types=int(types),
