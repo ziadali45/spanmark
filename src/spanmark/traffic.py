@@ -8,6 +8,7 @@ from typing import Any
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
@@ -226,14 +227,12 @@ def count_reliability(
     method_score = 1.0 if automatic else 0.5
     seasonal_score = 1.0 if seasonal or duration >= 30.0 else 0.6
     score = 0.4 * age_score + 0.25 * duration_score + 0.2 * method_score + 0.15 * seasonal_score
-    if score >= 0.85:
-        verdict = "count_reliable_for_exposure"
-    elif drift_share >= 0.25:
-        verdict = "count_stale_against_growth_recount"
-    elif score >= 0.6:
-        verdict = "count_usable_with_caution"
-    else:
-        verdict = "count_too_weak_recount"
+    verdict = first_failure_state(
+        (score >= 0.85, "count_reliable_for_exposure"),
+        (drift_share >= 0.25, "count_stale_against_growth_recount"),
+        (score >= 0.6, "count_usable_with_caution"),
+        ok_state="count_too_weak_recount",
+    )
     return state_result(
         verdict,
         reliability_score=round(score, 4),
@@ -274,16 +273,16 @@ def heavy_vehicle_burden(
     actual = require_finite_range(actual_esals_per_day, "actual_esals_per_day", 0.0, 10_000_000.0)
     consumption = actual / design
     truck_share = trucks / vehicles
-    if consumption >= 2.0 and overloaded >= 0.1:
-        verdict = "overloading_consuming_fatigue_life_enforce"
-    elif consumption >= 2.0:
-        verdict = "design_traffic_doubled_strengthen_or_reassess"
-    elif consumption >= 1.25:
-        verdict = "heavy_traffic_above_design"
-    elif overloaded >= 0.2:
-        verdict = "overload_share_high_despite_design_headroom"
-    else:
-        verdict = "heavy_traffic_within_design"
+    verdict = first_failure_state(
+        (
+            consumption >= 2.0 and overloaded >= 0.1,
+            "overloading_consuming_fatigue_life_enforce",
+        ),
+        (consumption >= 2.0, "design_traffic_doubled_strengthen_or_reassess"),
+        (consumption >= 1.25, "heavy_traffic_above_design"),
+        (overloaded >= 0.2, "overload_share_high_despite_design_headroom"),
+        ok_state="heavy_traffic_within_design",
+    )
     return state_result(
         verdict,
         truck_share=round(truck_share, 4),
@@ -327,16 +326,13 @@ def traffic_growth_risk(
         years = 0.0
     else:
         years = 999.0
-    if years == 0.0:
-        verdict = "already_at_capacity"
-    elif freight >= growth * 2.0 and freight > 0:
-        verdict = "freight_outgrowing_traffic_fatigue_first"
-    elif years < planned:
-        verdict = "saturation_before_planned_date"
-    elif years <= 10.0:
-        verdict = "capacity_consumed_within_decade"
-    else:
-        verdict = "growth_within_capacity"
+    verdict = first_failure_state(
+        (years == 0.0, "already_at_capacity"),
+        (freight >= growth * 2.0 and freight > 0, "freight_outgrowing_traffic_fatigue_first"),
+        (years < planned, "saturation_before_planned_date"),
+        (years <= 10.0, "capacity_consumed_within_decade"),
+        ok_state="growth_within_capacity",
+    )
     return state_result(
         verdict,
         years_to_capacity=round(years, 2),

@@ -48,3 +48,29 @@ def test_assessment_states() -> None:
 def test_validation() -> None:
     with pytest.raises(ValidationError):
         pile_group.group_efficiency(rows=0.0, columns=4.0, spacing_diameters=3.0)
+
+
+def test_group_settlement_workable() -> None:
+    result = pile_group.group_settlement(
+        group_width_m=6.0,
+        pile_diameter_m=0.6,
+        single_pile_settlement_mm=10.0,
+        allowable_settlement_mm=50.0,
+        differential_share=0.3,
+    )
+    assert result["settlement_ratio"] == 3.1623
+    assert result["group_settlement_mm"] == 31.623
+    assert result["differential_settlement_mm"] == 9.487
+    assert result["state"] == "group_settlement_workable"
+
+
+def test_group_settlement_beyond_allowable() -> None:
+    result = pile_group.group_settlement(
+        group_width_m=6.0,
+        pile_diameter_m=0.6,
+        single_pile_settlement_mm=20.0,
+        allowable_settlement_mm=50.0,
+        differential_share=0.3,
+    )
+    assert result["group_settlement_mm"] == 63.246
+    assert result["state"] == "group_settlement_beyond_allowable"
