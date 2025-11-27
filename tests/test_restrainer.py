@@ -40,3 +40,31 @@ def test_acceptable_and_failure_states() -> None:
 def test_restrainer_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(displacement_mm=-1.0)
+
+
+def test_restrainer_energy_adequate() -> None:
+    result = restrainer.restrainer_energy_absorption(
+        cable_stiffness_kn_mm=10.0,
+        displacement_mm=150.0,
+        slack_mm=50.0,
+        cable_capacity_kn=1_500.0,
+        demand_energy_kj=150.0,
+        cable_count=4,
+    )
+    assert result["stretch_mm"] == 100.0
+    assert result["peak_force_per_cable_kn"] == 1_000.0
+    assert result["total_energy_kj"] == 200.0
+    assert result["energy_ratio"] == 1.3333
+    assert result["state"] == "restrainer_energy_adequate"
+
+
+def test_restrainer_energy_below_demand() -> None:
+    result = restrainer.restrainer_energy_absorption(
+        cable_stiffness_kn_mm=10.0,
+        displacement_mm=150.0,
+        slack_mm=50.0,
+        cable_capacity_kn=1_500.0,
+        demand_energy_kj=300.0,
+        cable_count=4,
+    )
+    assert result["state"] == "energy_absorption_below_demand"
