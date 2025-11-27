@@ -662,6 +662,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("expansion-movement-forecast", alkali_silica.expansion_movement_forecast),
     ("sliding-resistance-balance", overturning.sliding_resistance_balance),
     ("axle-damage-spectrum", weigh_motion.axle_damage_spectrum),
+    ("group-settlement", pile_group.group_settlement),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
