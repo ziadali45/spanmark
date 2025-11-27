@@ -227,14 +227,12 @@ def retrofit_benefit(
     event_probability = 1.0 - (1.0 - probability) ** horizon
     avoided = event_probability * (damage_before - damage_after) * replacement_cents
     ratio = avoided / retrofit_cost_cents if retrofit_cost_cents else 0.0
-    if damage_after >= damage_before:
-        verdict = "retrofit_does_not_reduce_damage"
-    elif ratio >= 1.0:
-        verdict = "expected_benefit_covers_cost"
-    elif ratio >= 0.5:
-        verdict = "benefit_partial_life_safety_case"
-    else:
-        verdict = "expected_benefit_well_below_cost"
+    verdict = first_failure_state(
+        (damage_after >= damage_before, "retrofit_does_not_reduce_damage"),
+        (ratio >= 1.0, "expected_benefit_covers_cost"),
+        (ratio >= 0.5, "benefit_partial_life_safety_case"),
+        ok_state="expected_benefit_well_below_cost",
+    )
     return state_result(
         verdict,
         damage_share_before=round(damage_before, 4),
@@ -282,16 +280,19 @@ def post_event_readiness(
     days_all = zone / daily if daily else None
     days_priority = priority / daily if daily else None
     plan_share = planned / zone
-    if daily == 0:
-        verdict = "no_inspection_teams_for_event"
-    elif days_priority is not None and days_priority > 3.0:
-        verdict = "priority_routes_uncleared_after_three_days"
-    elif plan_share < 0.5:
-        verdict = "most_hazard_bridges_without_plan"
-    elif days_all is not None and days_all > 30.0:
-        verdict = "full_network_assessment_over_a_month"
-    else:
-        verdict = "post_event_readiness_sound"
+    verdict = first_failure_state(
+        (daily == 0, "no_inspection_teams_for_event"),
+        (
+            days_priority is not None and days_priority > 3.0,
+            "priority_routes_uncleared_after_three_days",
+        ),
+        (plan_share < 0.5, "most_hazard_bridges_without_plan"),
+        (
+            days_all is not None and days_all > 30.0,
+            "full_network_assessment_over_a_month",
+        ),
+        ok_state="post_event_readiness_sound",
+    )
     return state_result(
         verdict,
         plan_coverage_share=round(plan_share, 4),
@@ -327,16 +328,13 @@ def exercise_realism(
     aid = require_finite_range(
         float(mutual_aid_agreements), "mutual_aid_agreements", 0.0, 100_000.0
     )
-    if exercises == 0:
-        verdict = "no_exercises_event_will_be_first_test"
-    elif closed < 0.5:
-        verdict = "exercise_findings_unclosed_theatre"
-    elif live == 0:
-        verdict = "tabletop_only_never_live"
-    elif beyond == 0:
-        verdict = "scenarios_never_beyond_design"
-    else:
-        verdict = "exercises_rehearse_reality"
+    verdict = first_failure_state(
+        (exercises == 0, "no_exercises_event_will_be_first_test"),
+        (closed < 0.5, "exercise_findings_unclosed_theatre"),
+        (live == 0, "tabletop_only_never_live"),
+        (beyond == 0, "scenarios_never_beyond_design"),
+        ok_state="exercises_rehearse_reality",
+    )
     return state_result(
         verdict,
         exercises_last_five_years=int(exercises),
