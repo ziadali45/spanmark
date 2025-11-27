@@ -14,6 +14,7 @@ from typing import Any
 from spanmark import inspections
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_actor,
     require_choice,
@@ -137,14 +138,12 @@ def inspector_capacity(
     total_capacity = inspectors * weeks * capacity_each_week
     shortfall = due - total_capacity
     utilisation = due / total_capacity if total_capacity else 0.0
-    if shortfall > 0.0:
-        verdict = "due_list_exceeds_inspector_capacity"
-    elif utilisation >= 0.9:
-        verdict = "programme_consumes_all_capacity"
-    elif utilisation >= 0.6:
-        verdict = "programme_fits_with_slack"
-    else:
-        verdict = "capacity_well_ahead_of_due_list"
+    verdict = first_failure_state(
+        (shortfall > 0.0, "due_list_exceeds_inspector_capacity"),
+        (utilisation >= 0.9, "programme_consumes_all_capacity"),
+        (utilisation >= 0.6, "programme_fits_with_slack"),
+        ok_state="capacity_well_ahead_of_due_list",
+    )
     return state_result(
         verdict,
         capacity_inspections=round(total_capacity, 1),
@@ -193,16 +192,16 @@ def inspector_succession(
     older_share = older / total
     junior_share = junior / total
     replacement_years = older / pipeline if pipeline else None
-    if older_share >= 0.4 and (replacement_years is None or replacement_years > 5.0):
-        verdict = "retirement_cliff_without_pipeline"
-    elif junior_share >= 0.6:
-        verdict = "workforce_junior_calibration_risk"
-    elif load >= 100.0:
-        verdict = "bridges_per_inspector_unwatchable"
-    elif older_share >= 0.3:
-        verdict = "succession_planning_due"
-    else:
-        verdict = "inspector_succession_sound"
+    verdict = first_failure_state(
+        (
+            older_share >= 0.4 and (replacement_years is None or replacement_years > 5.0),
+            "retirement_cliff_without_pipeline",
+        ),
+        (junior_share >= 0.6, "workforce_junior_calibration_risk"),
+        (load >= 100.0, "bridges_per_inspector_unwatchable"),
+        (older_share >= 0.3, "succession_planning_due"),
+        ok_state="inspector_succession_sound",
+    )
     return state_result(
         verdict,
         over_sixty_share=round(older_share, 4),
@@ -243,16 +242,13 @@ def inspection_seasonality(
         backlog_cleared_in_summer_share, "backlog_cleared_in_summer_share", 0.0, 1.0
     )
     overtime = require_finite_range(overtime_hours_share, "overtime_hours_share", 0.0, 1.0)
-    if peak >= 0.5 and overtime >= 0.2:
-        verdict = "summer_crunch_staffed_by_overtime"
-    elif weather >= 30.0:
-        verdict = "month_a_year_lost_to_weather"
-    elif peak >= 0.5:
-        verdict = "half_the_year_in_one_quarter"
-    elif summer >= 0.8:
-        verdict = "backlog_waits_for_summer"
-    else:
-        verdict = "inspection_seasonality_managed"
+    verdict = first_failure_state(
+        (peak >= 0.5 and overtime >= 0.2, "summer_crunch_staffed_by_overtime"),
+        (weather >= 30.0, "month_a_year_lost_to_weather"),
+        (peak >= 0.5, "half_the_year_in_one_quarter"),
+        (summer >= 0.8, "backlog_waits_for_summer"),
+        ok_state="inspection_seasonality_managed",
+    )
     return state_result(
         verdict,
         peak_quarter_share=peak,
