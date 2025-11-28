@@ -340,14 +340,12 @@ def residual_value_credit(
     credit = _present_value(undiscounted_credit, horizon, rate)
     credit = min(credit, float(cost))
     credit_share = credit / cost if cost else 0.0
-    if remaining_share == 0.0:
-        verdict = "life_ends_inside_horizon_no_credit"
-    elif credit_share >= 0.3:
-        verdict = "ranking_dominated_by_horizon_choice"
-    elif credit_share >= 0.1:
-        verdict = "residual_credit_material"
-    else:
-        verdict = "residual_credit_minor"
+    verdict = first_failure_state(
+        (remaining_share == 0.0, "life_ends_inside_horizon_no_credit"),
+        (credit_share >= 0.3, "ranking_dominated_by_horizon_choice"),
+        (credit_share >= 0.1, "residual_credit_material"),
+        ok_state="residual_credit_minor",
+    )
     return state_result(
         verdict,
         remaining_life_share=round(remaining_share, 4),
@@ -386,14 +384,12 @@ def option_value_waiting(
     information_value = cost * uncertainty / (1.0 + discount) ** years
     waiting_cost = decay * years
     net = information_value - waiting_cost
-    if uncertainty < 0.05:
-        verdict = "little_uncertainty_waiting_buys_nothing"
-    elif net > 0 and years <= 2.0:
-        verdict = "wait_for_information_worth_decay"
-    elif net > 0:
-        verdict = "information_valuable_but_slow"
-    else:
-        verdict = "decide_now_decay_exceeds_information"
+    verdict = first_failure_state(
+        (uncertainty < 0.05, "little_uncertainty_waiting_buys_nothing"),
+        (net > 0 and years <= 2.0, "wait_for_information_worth_decay"),
+        (net > 0, "information_valuable_but_slow"),
+        ok_state="decide_now_decay_exceeds_information",
+    )
     return state_result(
         verdict,
         information_value_cents=round(information_value),
@@ -438,14 +434,12 @@ def optimism_bias_check(
     uplift_needed = max(overrun - contingency, 0.0)
     adjusted_benefit = benefit * (1.0 - shortfall)
     adjusted_cost_share = 1.0 + uplift_needed
-    if uplift_needed >= 0.2:
-        verdict = "contingency_below_reference_class_history"
-    elif adjusted_benefit < adjusted_cost_share:
-        verdict = "benefits_below_cost_after_honesty"
-    elif contingency >= overrun:
-        verdict = "optimism_priced_at_reference_class"
-    else:
-        verdict = "optimism_partially_priced"
+    verdict = first_failure_state(
+        (uplift_needed >= 0.2, "contingency_below_reference_class_history"),
+        (adjusted_benefit < adjusted_cost_share, "benefits_below_cost_after_honesty"),
+        (contingency >= overrun, "optimism_priced_at_reference_class"),
+        ok_state="optimism_partially_priced",
+    )
     return state_result(
         verdict,
         forecast_cost_cents=cost,
