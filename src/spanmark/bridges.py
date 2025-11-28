@@ -8,6 +8,7 @@ from spanmark.errors import NotFoundError, StateError
 from spanmark.store import Store, utc_now
 from spanmark.transitions import require_transition
 from spanmark.validation import (
+    first_failure_state,
     optional_choice,
     require_choice,
     require_code,
@@ -157,14 +158,12 @@ def record_completeness(
     drawings = require_finite_range(drawings_held_share, "drawings_held_share", 0.0, 1.0)
     rating = require_int_range(load_rating_current, "load_rating_current", 0, 1)
     score = 0.3 * elements + 0.2 * spans + 0.2 * inspections + 0.15 * drawings + 0.15 * rating
-    if rating == 0:
-        verdict = "no_current_load_rating_on_record"
-    elif score >= 0.9:
-        verdict = "record_complete_for_decisions"
-    elif score >= 0.7:
-        verdict = "record_usable_with_gaps_named"
-    else:
-        verdict = "record_too_thin_to_rely_on"
+    verdict = first_failure_state(
+        (rating == 0, "no_current_load_rating_on_record"),
+        (score >= 0.9, "record_complete_for_decisions"),
+        (score >= 0.7, "record_usable_with_gaps_named"),
+        ok_state="record_too_thin_to_rely_on",
+    )
     return state_result(
         verdict,
         completeness_score=round(score, 4),
@@ -216,16 +215,16 @@ def status_dwell(
         0.0,
         1_000_000.0,
     )
-    if restricted > 0 and unreviewed / restricted >= 0.5:
-        verdict = "restrictions_without_review_dates"
-    elif restricted_days >= 1_095.0:
-        verdict = "restriction_has_become_the_strategy"
-    elif closed_days >= 1_825.0 and closed > 0:
-        verdict = "closed_bridges_awaiting_a_decision"
-    elif restricted_days <= 180.0:
-        verdict = "restrictions_turning_over"
-    else:
-        verdict = "status_dwell_watch"
+    verdict = first_failure_state(
+        (
+            restricted > 0 and unreviewed / restricted >= 0.5,
+            "restrictions_without_review_dates",
+        ),
+        (restricted_days >= 1_095.0, "restriction_has_become_the_strategy"),
+        (closed_days >= 1_825.0 and closed > 0, "closed_bridges_awaiting_a_decision"),
+        (restricted_days <= 180.0, "restrictions_turning_over"),
+        ok_state="status_dwell_watch",
+    )
     return state_result(
         verdict,
         bridges_restricted=int(restricted),
@@ -260,16 +259,13 @@ def inventory_currency(
     changed = require_finite_range(fields_changed_share, "fields_changed_share", 0.0, 1.0)
     missing = require_finite_range(bridges_not_found_share, "bridges_not_found_share", 0.0, 1.0)
     coverage = verified / total
-    if missing >= 0.02:
-        verdict = "register_invents_bridges_ground_lost"
-    elif median >= 10.0:
-        verdict = "median_bridge_unverified_a_decade"
-    elif coverage < 0.5:
-        verdict = "half_the_inventory_unverified"
-    elif changed >= 0.3:
-        verdict = "inventory_drifts_fast_verify_often"
-    else:
-        verdict = "inventory_current"
+    verdict = first_failure_state(
+        (missing >= 0.02, "register_invents_bridges_ground_lost"),
+        (median >= 10.0, "median_bridge_unverified_a_decade"),
+        (coverage < 0.5, "half_the_inventory_unverified"),
+        (changed >= 0.3, "inventory_drifts_fast_verify_often"),
+        ok_state="inventory_current",
+    )
     return state_result(
         verdict,
         verification_coverage_share=round(coverage, 4),

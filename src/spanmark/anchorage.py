@@ -11,7 +11,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    first_failure_state,
     require_concrete_strength_mpa,
+    require_finite_range,
     require_positive,
     state_result,
     utilisation_state,
@@ -69,3 +71,40 @@ def anchorage_assessment(
     # confinement; 0.85 of strength screens without it.
     state = utilisation_state(bearing / (0.85 * strength), over_state="bearing_overstressed")
     return state_result(state, bearing_stress_mpa=bearing, bursting_force_kn=bursting)
+
+
+def socket_fatigue_life(
+    *,
+    stress_range_mpa: float,
+    reference_range_mpa: float,
+    reference_cycles: float,
+    cycles_per_day: float,
+    sn_exponent: float,
+) -> dict[str, Any]:
+    """Fatigue life of a cable socket under traffic stress ranges.
+
+    The socket sees every truck as a stress range at the
+    wire entry, where bending and fretting concentrate.
+    Life from the S-N relation at the measured range,
+    divided by cycles per day, states whether the socket
+    outlasts the cable it terminates.
+    """
+    stress = require_positive(stress_range_mpa, "stress_range_mpa", max_value=2_000.0)
+    reference = require_positive(reference_range_mpa, "reference_range_mpa", max_value=2_000.0)
+    cycles_ref = require_positive(reference_cycles, "reference_cycles", max_value=1e12)
+    per_day = require_positive(cycles_per_day, "cycles_per_day", max_value=1_000_000.0)
+    exponent = require_finite_range(sn_exponent, "sn_exponent", 1.0, 10.0)
+    allowable_cycles = cycles_ref * (reference / stress) ** exponent
+    life_years = allowable_cycles / (per_day * 365.25)
+    state = first_failure_state(
+        (life_years < 25.0, "socket_fatigue_life_short"),
+        (stress > reference, "stress_range_above_socket_reference"),
+        (life_years < 75.0, "socket_fatigue_life_watch"),
+        ok_state="socket_fatigue_life_ample",
+    )
+    return state_result(
+        state,
+        allowable_cycles=round(allowable_cycles),
+        fatigue_life_years=round(life_years, 2),
+        stress_range_mpa=stress,
+    )
