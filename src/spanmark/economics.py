@@ -320,14 +320,12 @@ def unit_rate_sensitivity(
     budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
     value = area * rate
     band = value * uncertainty
-    if default_share >= 0.3:
-        verdict = "third_of_network_at_default_rate"
-    elif band > budget:
-        verdict = "rate_uncertainty_wider_than_annual_budget"
-    elif uncertainty >= 0.25:
-        verdict = "unit_rate_poorly_known"
-    else:
-        verdict = "valuation_rate_sound"
+    verdict = first_failure_state(
+        (default_share >= 0.3, "third_of_network_at_default_rate"),
+        (band > budget, "rate_uncertainty_wider_than_annual_budget"),
+        (uncertainty >= 0.25, "unit_rate_poorly_known"),
+        ok_state="valuation_rate_sound",
+    )
     return state_result(
         verdict,
         replacement_cents=round(value),
@@ -373,16 +371,13 @@ def deferral_cost(
     )
     deferred_present = present_future + present_interim
     premium_share = deferred_present / now - 1.0
-    if years == 0:
-        verdict = "no_deferral_priced"
-    elif premium_share >= 0.25:
-        verdict = "deferral_costs_a_quarter_more"
-    elif premium_share > 0:
-        verdict = "deferral_costs_more_than_repair"
-    elif premium_share >= -0.05:
-        verdict = "deferral_roughly_neutral"
-    else:
-        verdict = "deferral_genuinely_cheaper"
+    verdict = first_failure_state(
+        (years == 0, "no_deferral_priced"),
+        (premium_share >= 0.25, "deferral_costs_a_quarter_more"),
+        (premium_share > 0, "deferral_costs_more_than_repair"),
+        (premium_share >= -0.05, "deferral_roughly_neutral"),
+        ok_state="deferral_genuinely_cheaper",
+    )
     return state_result(
         verdict,
         repair_now_cents=now,
@@ -418,14 +413,12 @@ def discount_rate_sensitivity(
     spread = abs(low - high)
     spread_share = spread / base if base else 0.0
     sign_flip = (high < 0 < low) or (low < 0 < high)
-    if sign_flip:
-        verdict = "discount_rate_chooses_the_answer"
-    elif spread_share >= 1.0:
-        verdict = "value_doubles_across_rate_band"
-    elif horizon >= 50.0 and rate >= 5.0:
-        verdict = "high_rate_erases_long_horizon"
-    else:
-        verdict = "value_robust_to_discount_rate"
+    verdict = first_failure_state(
+        (sign_flip, "discount_rate_chooses_the_answer"),
+        (spread_share >= 1.0, "value_doubles_across_rate_band"),
+        (horizon >= 50.0 and rate >= 5.0, "high_rate_erases_long_horizon"),
+        ok_state="value_robust_to_discount_rate",
+    )
     return state_result(
         verdict,
         spread_cents=spread,

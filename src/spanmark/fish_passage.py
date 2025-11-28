@@ -71,3 +71,43 @@ def fish_passage_assessment(
         barrel_velocity_m_s=velocity,
         velocity_share=round(velocity / swim, 4),
     )
+
+
+def swim_endurance_transit(
+    *,
+    barrel_velocity_m_s: float,
+    burst_speed_m_s: float,
+    sustained_speed_m_s: float,
+    barrel_length_m: float,
+    burst_endurance_s: float,
+) -> dict[str, Any]:
+    """Whether a fish can transit the barrel before exhaustion.
+
+    Burst speed wins metres; endurance decides the barrel.
+    Ground speed is swim speed minus water velocity, and
+    transit time at burst pace against burst endurance
+    states whether the fish arrives or is swept back to
+    try again until it stops trying.
+    """
+    velocity = require_positive(barrel_velocity_m_s, "barrel_velocity_m_s", max_value=20.0)
+    burst = require_positive(burst_speed_m_s, "burst_speed_m_s", max_value=10.0)
+    sustained = require_positive(sustained_speed_m_s, "sustained_speed_m_s", max_value=10.0)
+    length = require_positive(barrel_length_m, "barrel_length_m", max_value=1_000.0)
+    endurance = require_positive(burst_endurance_s, "burst_endurance_s", max_value=100_000.0)
+    burst_ground = burst - velocity
+    sustained_ground = sustained - velocity
+    transit_s = length / burst_ground if burst_ground > 0.0 else 999_999.0
+    state = first_failure_state(
+        (burst_ground <= 0.0, "velocity_exceeds_burst_speed"),
+        (transit_s > endurance, "barrel_longer_than_burst_endurance"),
+        (sustained_ground <= 0.0 and transit_s > 0.5 * endurance, "no_sustained_progress"),
+        (transit_s > 0.8 * endurance, "transit_margin_thin"),
+        ok_state="swim_transit_workable",
+    )
+    return state_result(
+        state,
+        burst_ground_speed_m_s=round(burst_ground, 4),
+        sustained_ground_speed_m_s=round(sustained_ground, 4),
+        transit_time_s=round(transit_s, 3),
+        endurance_share_used=round(transit_s / endurance, 4),
+    )
