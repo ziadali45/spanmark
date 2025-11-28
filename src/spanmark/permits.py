@@ -14,6 +14,7 @@ from spanmark import ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     optional_choice,
     require_below,
     require_cents,
@@ -161,14 +162,12 @@ def permit_burden(
     excess_tonne_crossings = permits * excess
     headroom_share = excess / operating
     fee_coverage = fees / (permits * inspection) if permits and inspection else None
-    if permits >= 52 and headroom_share >= 0.1:
-        verdict = "permit_route_not_exception_rerate"
-    elif fee_coverage is not None and fee_coverage < 1.0:
-        verdict = "permit_fees_below_inspection_cost"
-    elif permits >= 26:
-        verdict = "permit_frequency_material"
-    else:
-        verdict = "permits_remain_exceptions"
+    verdict = first_failure_state(
+        (permits >= 52 and headroom_share >= 0.1, "permit_route_not_exception_rerate"),
+        (fee_coverage is not None and fee_coverage < 1.0, "permit_fees_below_inspection_cost"),
+        (permits >= 26, "permit_frequency_material"),
+        ok_state="permits_remain_exceptions",
+    )
     return state_result(
         verdict,
         excess_tonne_crossings=round(excess_tonne_crossings, 2),
@@ -216,16 +215,13 @@ def permit_compliance(
         median_processing_days, "median_processing_days", 0.0, 10_000.0
     )
     deviation_share = deviated / issued
-    if expired > 0:
-        verdict = "crossings_made_on_expired_permits"
-    elif deviation_share >= 0.1:
-        verdict = "route_deviation_common_unassessed_crossings"
-    elif unescorted > 0:
-        verdict = "escorted_crossings_made_alone"
-    elif processing >= 60.0:
-        verdict = "permit_office_slow_teaches_evasion"
-    else:
-        verdict = "permit_compliance_sound"
+    verdict = first_failure_state(
+        (expired > 0, "crossings_made_on_expired_permits"),
+        (deviation_share >= 0.1, "route_deviation_common_unassessed_crossings"),
+        (unescorted > 0, "escorted_crossings_made_alone"),
+        (processing >= 60.0, "permit_office_slow_teaches_evasion"),
+        ok_state="permit_compliance_sound",
+    )
     return state_result(
         verdict,
         route_deviation_share=round(deviation_share, 4),
@@ -258,16 +254,13 @@ def permit_fee_adequacy(
     waived = require_finite_range(fee_waived_share, "fee_waived_share", 0.0, 1.0)
     cost = assessment + wear
     coverage = fees / cost if cost else 0.0
-    if issued == 0:
-        verdict = "no_permits_issued"
-    elif coverage < 0.5:
-        verdict = "fees_cover_half_the_cost_subsidy"
-    elif waived >= 0.3:
-        verdict = "third_of_fees_waived"
-    elif coverage >= 1.0:
-        verdict = "fees_cover_assessment_and_wear"
-    else:
-        verdict = "fees_partially_cover_cost"
+    verdict = first_failure_state(
+        (issued == 0, "no_permits_issued"),
+        (coverage < 0.5, "fees_cover_half_the_cost_subsidy"),
+        (waived >= 0.3, "third_of_fees_waived"),
+        (coverage >= 1.0, "fees_cover_assessment_and_wear"),
+        ok_state="fees_partially_cover_cost",
+    )
     return state_result(
         verdict,
         fee_coverage_ratio=round(coverage, 4),

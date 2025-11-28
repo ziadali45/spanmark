@@ -665,6 +665,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("group-settlement", pile_group.group_settlement),
     ("restrainer-energy-absorption", restrainer.restrainer_energy_absorption),
     ("hanger-removal-redistribution", suspension.hanger_removal_redistribution),
+    ("scruton-amplitude", vortex.scruton_amplitude),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
