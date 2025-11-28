@@ -667,6 +667,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("hanger-removal-redistribution", suspension.hanger_removal_redistribution),
     ("scruton-amplitude", vortex.scruton_amplitude),
     ("socket-fatigue-life", anchorage.socket_fatigue_life),
+    ("abutment-spread-sensitivity", arch.abutment_spread_sensitivity),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
