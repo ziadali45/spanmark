@@ -25,3 +25,28 @@ def test_crack_assessment_exposure_limit() -> None:
     )
     assert result["limit_mm"] == 0.2
     assert result["state"] == "crack_width_exceeded"
+
+
+def test_crack_growth_tolerable() -> None:
+    result = crack.crack_growth_forecast(
+        exposure="humid",
+        measured_width_mm=0.15,
+        growth_rate_mm_per_year=0.005,
+        inspection_interval_years=6.0,
+        temperature_swing_mm=0.03,
+    )
+    assert result["structural_width_mm"] == 0.12
+    assert result["years_to_limit"] == 36.0
+    assert result["state"] == "crack_growth_tolerable"
+
+
+def test_crack_crosses_before_inspection() -> None:
+    result = crack.crack_growth_forecast(
+        exposure="marine_splash",
+        measured_width_mm=0.18,
+        growth_rate_mm_per_year=0.02,
+        inspection_interval_years=6.0,
+        temperature_swing_mm=0.0,
+    )
+    assert result["years_to_limit"] == 1.0
+    assert result["state"] == "crack_crosses_limit_before_inspection"

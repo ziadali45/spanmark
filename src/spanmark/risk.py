@@ -361,16 +361,13 @@ def risk_register_age(
     high = require_finite_range(float(high_risk_bridges), "high_risk_bridges", 0.0, 1_000_000.0)
     planned = require_finite_range(high_risk_with_plan_share, "high_risk_with_plan_share", 0.0, 1.0)
     coverage = scored / total
-    if high > 0 and planned < 0.5:
-        verdict = "high_risk_bridges_without_plans"
-    elif stale >= 0.4:
-        verdict = "scores_predate_last_inspection"
-    elif coverage < 0.8:
-        verdict = "fifth_of_network_unscored"
-    elif median > 365.0:
-        verdict = "median_score_over_a_year_old"
-    else:
-        verdict = "risk_register_current"
+    verdict = first_failure_state(
+        (high > 0 and planned < 0.5, "high_risk_bridges_without_plans"),
+        (stale >= 0.4, "scores_predate_last_inspection"),
+        (coverage < 0.8, "fifth_of_network_unscored"),
+        (median > 365.0, "median_score_over_a_year_old"),
+        ok_state="risk_register_current",
+    )
     return state_result(
         verdict,
         scored_coverage_share=round(coverage, 4),

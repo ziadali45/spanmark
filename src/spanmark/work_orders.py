@@ -14,6 +14,7 @@ from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.transitions import require_transition
 from spanmark.validation import (
+    first_failure_state,
     optional_choice,
     parse_date,
     require_cents,
@@ -251,14 +252,12 @@ def estimate_maturity(
     maturity = 0.4 * scope + 0.35 * quantities + 0.25 * rates
     implied_contingency = 0.5 * (1.0 - maturity)
     contingency_gap = implied_contingency - contingency
-    if maturity >= 0.85:
-        verdict = "estimate_mature_for_approval"
-    elif contingency_gap > 0.1:
-        verdict = "contingency_thin_for_estimate_maturity"
-    elif maturity >= 0.6:
-        verdict = "estimate_approvable_with_contingency"
-    else:
-        verdict = "estimate_too_immature_to_approve"
+    verdict = first_failure_state(
+        (maturity >= 0.85, "estimate_mature_for_approval"),
+        (contingency_gap > 0.1, "contingency_thin_for_estimate_maturity"),
+        (maturity >= 0.6, "estimate_approvable_with_contingency"),
+        ok_state="estimate_too_immature_to_approve",
+    )
     return state_result(
         verdict,
         maturity_score=round(maturity, 4),
@@ -298,18 +297,14 @@ def estimate_accuracy(
     within = require_finite_range(share_within_ten_percent, "share_within_ten_percent", 0.0, 1.0)
     largest = require_finite_range(largest_overrun_share, "largest_overrun_share", -10.0, 100.0)
     bias_ratio = abs(bias) / absolute if absolute else 0.0
-    if completed < 20:
-        verdict = "too_few_completed_orders_to_judge"
-    elif bias_ratio >= 0.8 and bias > 0:
-        verdict = "estimates_systematically_low_apply_factor"
-    elif largest >= 1.0 and within >= 0.8:
-        verdict = "usually_accurate_with_a_doubling_tail"
-    elif within >= 0.8:
-        verdict = "estimates_predict_outturn"
-    elif within < 0.5:
-        verdict = "estimates_do_not_predict_outturn"
-    else:
-        verdict = "estimate_accuracy_partial"
+    verdict = first_failure_state(
+        (completed < 20, "too_few_completed_orders_to_judge"),
+        (bias_ratio >= 0.8 and bias > 0, "estimates_systematically_low_apply_factor"),
+        (largest >= 1.0 and within >= 0.8, "usually_accurate_with_a_doubling_tail"),
+        (within >= 0.8, "estimates_predict_outturn"),
+        (within < 0.5, "estimates_do_not_predict_outturn"),
+        ok_state="estimate_accuracy_partial",
+    )
     return state_result(
         verdict,
         bias_ratio=round(bias_ratio, 4),
