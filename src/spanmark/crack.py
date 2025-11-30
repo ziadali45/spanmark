@@ -72,3 +72,46 @@ def crack_assessment(
         (width > 0.8 * limit, "crack_width_marginal"),
     )
     return state_result(state, exposure=exposure, crack_width_mm=width, limit_mm=limit)
+
+
+def crack_growth_forecast(
+    *,
+    exposure: str,
+    measured_width_mm: float,
+    growth_rate_mm_per_year: float,
+    inspection_interval_years: float,
+    temperature_swing_mm: float,
+) -> dict[str, Any]:
+    """When a measured crack reaches its exposure limit.
+
+    A crack inside its limit today is a forecast, not a
+    verdict: growth rate against the remaining width
+    margin states the year it crosses, and temperature
+    swing states how much of the measured width is
+    seasonal breathing rather than deterioration.
+    """
+    require_choice(exposure, "exposure", CRACK_LIMIT_MM)
+    width = require_finite_range(measured_width_mm, "measured_width_mm", 0.0, 10.0)
+    rate = require_finite_range(growth_rate_mm_per_year, "growth_rate_mm_per_year", 0.0, 10.0)
+    interval = require_positive(
+        inspection_interval_years, "inspection_interval_years", max_value=100.0
+    )
+    swing = require_finite_range(temperature_swing_mm, "temperature_swing_mm", 0.0, 10.0)
+    limit = CRACK_LIMIT_MM[exposure]
+    structural_width = max(width - swing, 0.0)
+    margin = limit - structural_width
+    years_to_limit = margin / rate if rate > 0.0 and margin > 0.0 else 0.0
+    state = first_failure_state(
+        (structural_width > limit, "crack_beyond_exposure_limit"),
+        (rate > 0.0 and years_to_limit < interval, "crack_crosses_limit_before_inspection"),
+        (swing >= width and width > 0.0, "width_is_seasonal_breathing"),
+        (rate > 0.0 and years_to_limit < 3.0 * interval, "crack_growth_watch"),
+        ok_state="crack_growth_tolerable",
+    )
+    return state_result(
+        state,
+        exposure=exposure,
+        limit_mm=limit,
+        structural_width_mm=round(structural_width, 4),
+        years_to_limit=round(years_to_limit, 2),
+    )

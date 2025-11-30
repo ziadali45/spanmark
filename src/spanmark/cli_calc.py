@@ -669,6 +669,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("socket-fatigue-life", anchorage.socket_fatigue_life),
     ("abutment-spread-sensitivity", arch.abutment_spread_sensitivity),
     ("swim-endurance-transit", fish_passage.swim_endurance_transit),
+    ("crack-growth-forecast", crack.crack_growth_forecast),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
