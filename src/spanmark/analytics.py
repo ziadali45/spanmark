@@ -466,12 +466,11 @@ def detection_sample_size(
         required = math.ceil(math.log(1.0 - confidence) / math.log(1.0 - prevalence))
     inspected = min(required, available)
     achieved = 1.0 - (1.0 - prevalence) ** inspected
-    if required > available:
-        verdict = "census_required_sample_exceeds_population"
-    elif required >= available * 0.8:
-        verdict = "sample_nearly_a_census"
-    else:
-        verdict = "sample_sized_for_prevalence"
+    verdict = first_failure_state(
+        (required > available, "census_required_sample_exceeds_population"),
+        (required >= available * 0.8, "sample_nearly_a_census"),
+        ok_state="sample_sized_for_prevalence",
+    )
     return state_result(
         verdict,
         required_sample=required,
@@ -508,16 +507,13 @@ def latency_profile(
     over = require_finite_range(share_over_target, "share_over_target", 0.0, 1.0)
     oldest = require_finite_range(oldest_open_days, "oldest_open_days", 0.0, 100_000.0)
     tail_ratio = p90 / median if median > 0 else 0.0
-    if oldest >= target * 10.0:
-        verdict = "oldest_item_abandoned"
-    elif median <= target and p90 >= target * 3.0:
-        verdict = "median_flatters_a_long_tail"
-    elif over >= 0.5:
-        verdict = "majority_over_target"
-    elif p90 <= target:
-        verdict = "latency_within_target"
-    else:
-        verdict = "latency_tail_over_target"
+    verdict = first_failure_state(
+        (oldest >= target * 10.0, "oldest_item_abandoned"),
+        (median <= target and p90 >= target * 3.0, "median_flatters_a_long_tail"),
+        (over >= 0.5, "majority_over_target"),
+        (p90 <= target, "latency_within_target"),
+        ok_state="latency_tail_over_target",
+    )
     return state_result(
         verdict,
         median_days=median,
