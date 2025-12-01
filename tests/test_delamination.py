@@ -30,3 +30,33 @@ def test_delamination_assessment_states() -> None:
     assert assess(120.0, 0, 1.0)["state"] == "programme_patch_repairs"
     assert assess(40.0, 0, 7.0)["state"] == "resurvey_due"
     assert assess(40.0, 0, 1.0)["state"] == "monitor"
+
+
+def test_delamination_growth_patch_programme() -> None:
+    result = delamination.delamination_growth_forecast(
+        hollow_area_m2=80.0,
+        deck_area_m2=2_000.0,
+        growth_share_per_year=0.1,
+        survey_method="chain_drag",
+        forecast_years=10.0,
+        patch_cost_cents_per_m2=50_000,
+    )
+    assert result["detection_share"] == 0.8
+    assert result["true_hollow_share"] == 0.05
+    assert result["share_at_horizon"] == 0.1297
+    assert result["breakout_area_now_m2"] == 130.0
+    assert result["patch_cost_now_cents"] == 6_500_000
+    assert result["state"] == "patch_programme_growing"
+
+
+def test_delamination_true_share_at_replacement() -> None:
+    result = delamination.delamination_growth_forecast(
+        hollow_area_m2=400.0,
+        deck_area_m2=2_000.0,
+        growth_share_per_year=0.05,
+        survey_method="impact_echo",
+        forecast_years=5.0,
+        patch_cost_cents_per_m2=50_000,
+    )
+    assert result["true_hollow_share"] == 0.2105
+    assert result["state"] == "replacement_share_reached_in_horizon"

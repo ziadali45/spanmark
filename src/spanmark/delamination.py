@@ -10,6 +10,7 @@ the bridge belongs in.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.validation import (
@@ -73,3 +74,77 @@ def delamination_assessment(
         spall_count=int(spalls),
         years_since_survey=years,
     )
+
+
+# Survey confidence by method: chain drag misses small or
+# deep hollows that impact-echo and radar catch, so the
+# sounded share is scaled before it is believed.
+SURVEY_DETECTION_SHARE = {
+    "chain_drag": 0.8,
+    "hammer_sounding": 0.85,
+    "impact_echo": 0.95,
+    "ground_penetrating_radar": 0.9,
+}
+
+
+def delamination_growth_forecast(
+    *,
+    hollow_area_m2: float,
+    deck_area_m2: float,
+    growth_share_per_year: float,
+    survey_method: str,
+    forecast_years: float,
+    patch_cost_cents_per_m2: int,
+) -> dict[str, Any]:
+    """Hollow area trajectory corrected for survey detection.
+
+    The sounded area understates the hollow area by the
+    method's detection share, and corrosion spreads the
+    boundary every year it is left. Correcting the survey,
+    growing it to the horizon, and pricing the breakout
+    states whether patching now is cheaper than the
+    replacement the trajectory is walking toward.
+    """
+    sounded_share = hollow_share(hollow_area_m2=hollow_area_m2, deck_area_m2=deck_area_m2)
+    growth = require_finite_range(growth_share_per_year, "growth_share_per_year", 0.0, 1.0)
+    years = require_finite_range(forecast_years, "forecast_years", 0.0, 100.0)
+    unit_cost = require_finite_range(
+        float(patch_cost_cents_per_m2), "patch_cost_cents_per_m2", 0.0, 1e9
+    )
+    detection = SURVEY_DETECTION_SHARE.get(survey_method)
+    if detection is None:
+        detection = 0.8
+        method_known = False
+    else:
+        method_known = True
+    true_share_now = min(sounded_share / detection, 1.0)
+    share_at_horizon = min(true_share_now * (1.0 + growth) ** years, 1.0)
+    breakout_now_m2 = repair_area_m2(hollow_area_m2=true_share_now * deck_area_m2)
+    breakout_horizon_m2 = repair_area_m2(hollow_area_m2=share_at_horizon * deck_area_m2)
+    years_to_replacement = 0.0
+    if true_share_now < REPLACE_SHARE and growth > 0.0:
+        years_to_replacement = _years_to_share(true_share_now, REPLACE_SHARE, growth)
+    growth_verdict = first_failure_state(
+        (not method_known, "survey_method_unknown_detection_assumed"),
+        (true_share_now >= REPLACE_SHARE, "true_hollow_share_at_replacement"),
+        (share_at_horizon >= REPLACE_SHARE, "replacement_share_reached_in_horizon"),
+        (share_at_horizon >= PATCH_SHARE, "patch_programme_growing"),
+        ok_state="delamination_contained",
+    )
+    growth_result = state_result(
+        growth_verdict,
+        survey_method=survey_method,
+        detection_share=detection,
+        true_hollow_share=round(true_share_now, 4),
+        share_at_horizon=round(share_at_horizon, 4),
+        breakout_area_now_m2=breakout_now_m2,
+        patch_cost_now_cents=round(breakout_now_m2 * unit_cost),
+        patch_cost_at_horizon_cents=round(breakout_horizon_m2 * unit_cost),
+        years_to_replacement_share=round(years_to_replacement, 2),
+    )
+    return growth_result
+
+
+def _years_to_share(current_share: float, target_share: float, growth: float) -> float:
+    """Years for compound growth to carry a share to its target."""
+    return math.log(target_share / current_share) / math.log(1.0 + growth)

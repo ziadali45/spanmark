@@ -674,6 +674,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("lateral-spreading-displacement", liquefaction.lateral_spreading_displacement),
     ("rating-sensitivity", rating_factor.rating_sensitivity),
     ("creep-redistribution", composite.creep_redistribution),
+    ("delamination-growth-forecast", delamination.delamination_growth_forecast),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -698,6 +699,7 @@ _CHOICE_FIELDS = {
     "soil": tuple(frost.HEAVE_SHARE),
     "cement_type": sulfate.CEMENT_TYPES,
     "reactivity": alkali_silica.REACTIVITY_CLASSES,
+    "survey_method": tuple(delamination.SURVEY_DETECTION_SHARE),
 }
 
 
