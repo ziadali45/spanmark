@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.validation import (
+    first_failure_state,
     require_deck_area_m2,
     require_finite_range,
     require_positive,
@@ -87,14 +88,12 @@ def spalling_assessment(
     )
     consumed = cover_consumed_share(spall_depth_mm=spall_depth_mm, cover_mm=cover_mm)
     deck_share = round(area / deck, 4)
-    if consumed >= 1.0:
-        verdict = "bars_exposed_treat_before_patch"
-    elif deck_share >= RESURFACE_SHARE:
-        verdict = "resurface_instead_of_patching"
-    elif consumed >= 0.75:
-        verdict = "patch_before_cover_is_gone"
-    else:
-        verdict = "routine_patch"
+    verdict = first_failure_state(
+        (consumed >= 1.0, "bars_exposed_treat_before_patch"),
+        (deck_share >= RESURFACE_SHARE, "resurface_instead_of_patching"),
+        (consumed >= 0.75, "patch_before_cover_is_gone"),
+        ok_state="routine_patch",
+    )
     return state_result(
         verdict,
         deck_share=deck_share,

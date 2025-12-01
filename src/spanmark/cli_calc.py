@@ -675,6 +675,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("rating-sensitivity", rating_factor.rating_sensitivity),
     ("creep-redistribution", composite.creep_redistribution),
     ("delamination-growth-forecast", delamination.delamination_growth_forecast),
+    ("cutoff-wall-design", seepage.cutoff_wall_design),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -700,6 +701,7 @@ _CHOICE_FIELDS = {
     "cement_type": sulfate.CEMENT_TYPES,
     "reactivity": alkali_silica.REACTIVITY_CLASSES,
     "survey_method": tuple(delamination.SURVEY_DETECTION_SHARE),
+    "founding_layer": tuple(seepage.CUTOFF_FOUNDING_EFFECTIVENESS),
 }
 
 
