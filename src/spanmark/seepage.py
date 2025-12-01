@@ -74,3 +74,65 @@ def seepage_assessment(
         seepage_flow_l_s=flow,
         drain_capacity_l_s=drain,
     )
+
+
+# Cutoff effectiveness by founding layer: a wall keyed into
+# clay stops the path; one ending in sand only lengthens it.
+CUTOFF_FOUNDING_EFFECTIVENESS = {
+    "clay_keyed": 1.0,
+    "weathered_rock": 0.9,
+    "dense_gravel": 0.7,
+    "loose_sand": 0.45,
+}
+
+
+def cutoff_wall_design(
+    *,
+    head_m: float,
+    existing_path_length_m: float,
+    void_ratio: float,
+    cutoff_depth_m: float,
+    founding_layer: str,
+    target_safety_factor: float,
+) -> dict[str, Any]:
+    """Cutoff depth needed to reach a piping safety target.
+
+    A cutoff wall buys safety by lengthening the seepage
+    path twice its depth — down and back up — discounted
+    by how well its toe is founded. Solving the path
+    length the target safety demands states the depth
+    that must be built, against the depth proposed.
+    """
+    head = require_positive(head_m, "head_m", max_value=200.0)
+    existing_path = require_positive(
+        existing_path_length_m, "existing_path_length_m", max_value=10_000.0
+    )
+    proposed_depth = require_finite_range(cutoff_depth_m, "cutoff_depth_m", 0.0, 200.0)
+    target = require_positive(target_safety_factor, "target_safety_factor", max_value=20.0)
+    critical = critical_gradient(void_ratio=void_ratio)
+    effectiveness = CUTOFF_FOUNDING_EFFECTIVENESS.get(founding_layer)
+    founding_known = effectiveness is not None
+    if effectiveness is None:
+        effectiveness = 0.45
+    required_exit_gradient = critical / target
+    required_path_m = head / required_exit_gradient
+    path_deficit_m = max(required_path_m - existing_path, 0.0)
+    required_depth_m = path_deficit_m / (2.0 * effectiveness)
+    achieved_path_m = existing_path + 2.0 * proposed_depth * effectiveness
+    achieved_safety = critical / (head / achieved_path_m)
+    cutoff_verdict = first_failure_state(
+        (not founding_known, "founding_layer_unknown_assumed_sand"),
+        (achieved_safety < 1.0, "piping_imminent_even_with_cutoff"),
+        (proposed_depth < required_depth_m, "cutoff_too_shallow_for_target"),
+        (effectiveness < 0.6, "cutoff_toe_poorly_founded"),
+        ok_state="cutoff_depth_adequate",
+    )
+    cutoff_result = state_result(
+        cutoff_verdict,
+        founding_layer=founding_layer,
+        founding_effectiveness=effectiveness,
+        required_path_length_m=round(required_path_m, 3),
+        required_cutoff_depth_m=round(required_depth_m, 3),
+        achieved_safety_factor=round(achieved_safety, 4),
+    )
+    return cutoff_result

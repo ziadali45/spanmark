@@ -354,16 +354,13 @@ def target_gaming_risk(
         100_000.0,
     )
     gap = improving - outcomes
-    if gap >= 0.4 and tied >= 0.5:
-        verdict = "measures_improve_outcomes_do_not_gaming"
-    elif changed >= total / 2.0:
-        verdict = "ruler_moves_when_results_disappoint"
-    elif tied >= 0.8:
-        verdict = "every_measure_tied_to_pay"
-    elif abs(gap) <= 0.1:
-        verdict = "measures_track_outcomes"
-    else:
-        verdict = "gaming_risk_ordinary"
+    verdict = first_failure_state(
+        (gap >= 0.4 and tied >= 0.5, "measures_improve_outcomes_do_not_gaming"),
+        (changed >= total / 2.0, "ruler_moves_when_results_disappoint"),
+        (tied >= 0.8, "every_measure_tied_to_pay"),
+        (abs(gap) <= 0.1, "measures_track_outcomes"),
+        ok_state="gaming_risk_ordinary",
+    )
     return state_result(
         verdict,
         measure_outcome_gap_share=round(gap, 4),
