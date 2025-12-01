@@ -410,16 +410,16 @@ def risk_appetite_gap(
         tolerance_breaches_reported_share, "tolerance_breaches_reported_share", 0.0, 1.0
     )
     above_share = above / total
-    if above and reported < 0.5:
-        verdict = "tolerance_breaches_unreported"
-    elif above and years >= 3.0 and funded < 0.5:
-        verdict = "tolerance_decoration_unfunded_breach"
-    elif above_share >= 0.1:
-        verdict = "tenth_of_network_above_tolerance"
-    elif above == 0:
-        verdict = "network_within_stated_appetite"
-    else:
-        verdict = "breaches_funded_and_reported"
+    verdict = first_failure_state(
+        (above > 0 and reported < 0.5, "tolerance_breaches_unreported"),
+        (
+            above > 0 and years >= 3.0 and funded < 0.5,
+            "tolerance_decoration_unfunded_breach",
+        ),
+        (above_share >= 0.1, "tenth_of_network_above_tolerance"),
+        (above == 0, "network_within_stated_appetite"),
+        ok_state="breaches_funded_and_reported",
+    )
     return state_result(
         verdict,
         above_tolerance_share=round(above_share, 4),

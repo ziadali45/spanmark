@@ -334,16 +334,13 @@ def migration_rehearsal(
     window = require_finite_range(cutover_window_hours, "cutover_window_hours", 0.0, 100_000.0)
     coverage = rehearsal / production
     projected = duration / coverage if coverage else 0.0
-    if rehearsals == 0:
-        verdict = "migration_never_rehearsed"
-    elif coverage < 0.5:
-        verdict = "rehearsal_at_fraction_of_scale"
-    elif projected > window:
-        verdict = "projected_cutover_exceeds_window"
-    elif rehearsals >= 2 and coverage >= 0.9:
-        verdict = "migration_rehearsed_at_scale"
-    else:
-        verdict = "migration_partially_rehearsed"
+    verdict = first_failure_state(
+        (rehearsals == 0, "migration_never_rehearsed"),
+        (coverage < 0.5, "rehearsal_at_fraction_of_scale"),
+        (projected > window, "projected_cutover_exceeds_window"),
+        (rehearsals >= 2 and coverage >= 0.9, "migration_rehearsed_at_scale"),
+        ok_state="migration_partially_rehearsed",
+    )
     return state_result(
         verdict,
         rehearsal_coverage_share=round(coverage, 4),
