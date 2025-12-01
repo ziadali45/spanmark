@@ -492,16 +492,13 @@ def plan_dependency_risk(
     )
     dependent_share = with_predecessors / total
     shared_share = shared / total
-    if chain >= 5 and slack < 30.0:
-        verdict = "long_chain_no_slack_one_slip_moves_all"
-    elif shared_share >= 0.5:
-        verdict = "shared_resources_promised_many_times"
-    elif dependent_share >= 0.8:
-        verdict = "programme_tightly_coupled"
-    elif chain <= 1:
-        verdict = "projects_independent_slippage_local"
-    else:
-        verdict = "dependency_risk_ordinary"
+    verdict = first_failure_state(
+        (chain >= 5 and slack < 30.0, "long_chain_no_slack_one_slip_moves_all"),
+        (shared_share >= 0.5, "shared_resources_promised_many_times"),
+        (dependent_share >= 0.8, "programme_tightly_coupled"),
+        (chain <= 1, "projects_independent_slippage_local"),
+        ok_state="dependency_risk_ordinary",
+    )
     return state_result(
         verdict,
         dependent_share=round(dependent_share, 4),

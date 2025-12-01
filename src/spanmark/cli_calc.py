@@ -49,6 +49,7 @@ from spanmark import (
     column,
     comparison,
     components,
+    composite,
     concrete,
     consolidation,
     containment,
@@ -672,6 +673,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("crack-growth-forecast", crack.crack_growth_forecast),
     ("lateral-spreading-displacement", liquefaction.lateral_spreading_displacement),
     ("rating-sensitivity", rating_factor.rating_sensitivity),
+    ("creep-redistribution", composite.creep_redistribution),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

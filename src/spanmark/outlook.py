@@ -375,16 +375,13 @@ def outlook_scenario_spread(
         float(scenarios_with_probabilities), "scenarios_with_probabilities", 0.0, 100.0
     )
     spread_years = (pessimistic - optimistic) / budget
-    if not optimistic <= central <= pessimistic:
-        verdict = "scenarios_mislabelled_not_ordered"
-    elif spread_years < 0.5:
-        verdict = "scenarios_one_future_three_hats"
-    elif probabilities == 0:
-        verdict = "scenarios_without_probabilities_unowned"
-    elif spread_years >= 5.0:
-        verdict = "futures_five_budget_years_apart"
-    else:
-        verdict = "scenario_spread_honest"
+    verdict = first_failure_state(
+        (not optimistic <= central <= pessimistic, "scenarios_mislabelled_not_ordered"),
+        (spread_years < 0.5, "scenarios_one_future_three_hats"),
+        (probabilities == 0, "scenarios_without_probabilities_unowned"),
+        (spread_years >= 5.0, "futures_five_budget_years_apart"),
+        ok_state="scenario_spread_honest",
+    )
     return state_result(
         verdict,
         spread_budget_years=round(spread_years, 2),
