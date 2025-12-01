@@ -347,16 +347,13 @@ def allocation_fairness(
     )
     funded_share = funded / regions
     tilt = largest - need
-    if tilt >= 0.2:
-        verdict = "largest_region_funded_beyond_need"
-    elif funded_share < 0.5:
-        verdict = "half_the_regions_unreached"
-    elif smallest == 0.0:
-        verdict = "smallest_region_never_funded"
-    elif abs(tilt) <= 0.05:
-        verdict = "allocation_follows_need"
-    else:
-        verdict = "allocation_tilted_but_broad"
+    verdict = first_failure_state(
+        (tilt >= 0.2, "largest_region_funded_beyond_need"),
+        (funded_share < 0.5, "half_the_regions_unreached"),
+        (smallest == 0.0, "smallest_region_never_funded"),
+        (abs(tilt) <= 0.05, "allocation_follows_need"),
+        ok_state="allocation_tilted_but_broad",
+    )
     return state_result(
         verdict,
         regions_funded_share=round(funded_share, 4),

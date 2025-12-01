@@ -428,16 +428,16 @@ def forecast_horizon_honesty(
     funded = require_finite_range(treatments_funded_share, "treatments_funded_share", 0.0, 1.0)
     intervals_spanned = horizon / interval
     compounded = uncertainty * intervals_spanned**0.5
-    if treatments and funded < 0.5:
-        verdict = "forecast_assumes_unfunded_treatments"
-    elif intervals_spanned >= 5.0 and compounded >= 0.5:
-        verdict = "horizon_outruns_evidence_widen_bands"
-    elif intervals_spanned >= 5.0:
-        verdict = "long_horizon_from_few_observations"
-    elif horizon <= interval:
-        verdict = "horizon_within_one_inspection_cycle"
-    else:
-        verdict = "forecast_horizon_proportionate"
+    verdict = first_failure_state(
+        (treatments > 0 and funded < 0.5, "forecast_assumes_unfunded_treatments"),
+        (
+            intervals_spanned >= 5.0 and compounded >= 0.5,
+            "horizon_outruns_evidence_widen_bands",
+        ),
+        (intervals_spanned >= 5.0, "long_horizon_from_few_observations"),
+        (horizon <= interval, "horizon_within_one_inspection_cycle"),
+        ok_state="forecast_horizon_proportionate",
+    )
     return state_result(
         verdict,
         inspection_intervals_spanned=round(intervals_spanned, 2),
