@@ -676,6 +676,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("creep-redistribution", composite.creep_redistribution),
     ("delamination-growth-forecast", delamination.delamination_growth_forecast),
     ("cutoff-wall-design", seepage.cutoff_wall_design),
+    ("sulfate-penetration-forecast", sulfate.sulfate_penetration_forecast),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
