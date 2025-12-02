@@ -41,3 +41,31 @@ def test_acceptable_and_failure_states() -> None:
 def test_crash_cushion_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(redirective=2.0)
+
+
+def test_cushion_test_level_adequate() -> None:
+    result = crash_cushion.test_level_adequacy(
+        posted_speed_kmh=90.0,
+        certified_level="TL3",
+        stroke_m=4.0,
+        heavy_vehicle_share=0.1,
+        years_since_installation=5.0,
+        cartridges_damaged_share=0.0,
+    )
+    assert result["certified_speed_kmh"] == 100.0
+    assert result["energy_ratio_posted_to_certified"] == 0.81
+    assert result["required_stroke_m"] == 2.655
+    assert result["state"] == "cushion_test_level_adequate"
+
+
+def test_cushion_underrated_for_posted_speed() -> None:
+    result = crash_cushion.test_level_adequacy(
+        posted_speed_kmh=100.0,
+        certified_level="TL2",
+        stroke_m=4.0,
+        heavy_vehicle_share=0.1,
+        years_since_installation=5.0,
+        cartridges_damaged_share=0.0,
+    )
+    assert result["energy_ratio_posted_to_certified"] == 2.0408
+    assert result["state"] == "cushion_underrated_for_posted_speed"
