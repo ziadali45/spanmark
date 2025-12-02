@@ -272,14 +272,12 @@ def common_cause_exposure(
     )
     beta = min(1.0, 0.5 * environment + 0.3 * batch + 0.2 * method)
     system_failure = beta * probability + (1.0 - beta) * probability**elements
-    if beta >= 0.5:
-        verdict = "redundancy_mostly_common_cause"
-    elif environment >= 0.8:
-        verdict = "shared_environment_defeats_redundancy"
-    elif beta <= 0.1:
-        verdict = "redundancy_genuinely_independent"
-    else:
-        verdict = "common_cause_material_but_partial"
+    verdict = first_failure_state(
+        (beta >= 0.5, "redundancy_mostly_common_cause"),
+        (environment >= 0.8, "shared_environment_defeats_redundancy"),
+        (beta <= 0.1, "redundancy_genuinely_independent"),
+        ok_state="common_cause_material_but_partial",
+    )
     return state_result(
         verdict,
         beta_factor=round(beta, 4),

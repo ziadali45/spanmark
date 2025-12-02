@@ -152,14 +152,12 @@ def opening_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     blockers = [row for row in assessed if row["state"] in BLOCKING_STATES]
     unknown = [row for row in assessed if row["state"] == "no_reading"]
     warnings = [row for row in assessed if row["state"] in ("current_margin_low", "end_of_life")]
-    if not assessed:
-        verdict = "no_units"
-    elif blockers:
-        verdict = "blocked"
-    elif unknown:
-        verdict = "unproven"
-    else:
-        verdict = "ready"
+    verdict = first_failure_state(
+        (not assessed, "no_units"),
+        (bool(blockers), "blocked"),
+        (bool(unknown), "unproven"),
+        ok_state="ready",
+    )
     return state_result(
         verdict,
         bridge_id=bridge_id,
