@@ -679,6 +679,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("sulfate-penetration-forecast", sulfate.sulfate_penetration_forecast),
     ("test-level-adequacy", crash_cushion.test_level_adequacy),
     ("pumping-energy-cost", pump_station.pumping_energy_cost),
+    ("flutter-upgrade-assessment", flutter.flutter_upgrade_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -707,6 +708,7 @@ _CHOICE_FIELDS = {
     "founding_layer": tuple(seepage.CUTOFF_FOUNDING_EFFECTIVENESS),
     "certified_level": tuple(name for name, _speed in crash_cushion.TEST_LEVEL_SPEED_KMH),
     "condition": tuple(pump_station.EFFICIENCY_BY_CONDITION),
+    "edge_treatment": tuple(flutter.EDGE_TREATMENT_GAIN),
 }
 
 

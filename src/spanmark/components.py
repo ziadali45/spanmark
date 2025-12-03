@@ -41,7 +41,12 @@ from spanmark import (
     wim,
 )
 from spanmark.store import Store
-from spanmark.validation import require_finite_range, require_int_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_int_range,
+    state_result,
+)
 
 # States that need action before the next routine cycle, per register.
 _URGENT = {"closure_risk", "over_open", "offset_alert", "breakdown_alert", "overdue"}
@@ -396,16 +401,13 @@ def register_breadth(
         median_components_per_bridge, "median_components_per_bridge", 0.0, 100_000.0
     )
     populated_share = populated / total_registers
-    if bridge_share < 0.5:
-        verdict = "half_the_network_unenrolled"
-    elif populated_share < 0.7:
-        verdict = "registers_defined_but_empty"
-    elif median_depth < 3.0:
-        verdict = "enrolment_shallow_per_bridge"
-    elif populated_share >= 0.95 and bridge_share >= 0.9:
-        verdict = "register_breadth_sound"
-    else:
-        verdict = "register_breadth_partial"
+    verdict = first_failure_state(
+        (bridge_share < 0.5, "half_the_network_unenrolled"),
+        (populated_share < 0.7, "registers_defined_but_empty"),
+        (median_depth < 3.0, "enrolment_shallow_per_bridge"),
+        (populated_share >= 0.95 and bridge_share >= 0.9, "register_breadth_sound"),
+        ok_state="register_breadth_partial",
+    )
     return state_result(
         verdict,
         populated_register_share=round(populated_share, 4),
