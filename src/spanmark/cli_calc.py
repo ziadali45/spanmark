@@ -678,6 +678,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("cutoff-wall-design", seepage.cutoff_wall_design),
     ("sulfate-penetration-forecast", sulfate.sulfate_penetration_forecast),
     ("test-level-adequacy", crash_cushion.test_level_adequacy),
+    ("pumping-energy-cost", pump_station.pumping_energy_cost),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -705,6 +706,7 @@ _CHOICE_FIELDS = {
     "survey_method": tuple(delamination.SURVEY_DETECTION_SHARE),
     "founding_layer": tuple(seepage.CUTOFF_FOUNDING_EFFECTIVENESS),
     "certified_level": tuple(name for name, _speed in crash_cushion.TEST_LEVEL_SPEED_KMH),
+    "condition": tuple(pump_station.EFFICIENCY_BY_CONDITION),
 }
 
 

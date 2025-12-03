@@ -75,3 +75,67 @@ def pump_station_assessment(
         cycle_time_minutes=cycle,
         starts_per_hour=starts,
     )
+
+
+# Pump efficiency by condition: a worn impeller spends
+# electricity moving water in circles inside the casing.
+EFFICIENCY_BY_CONDITION = {
+    "new": 0.78,
+    "serviced": 0.72,
+    "worn": 0.58,
+    "severely_worn": 0.42,
+}
+
+
+def pumping_energy_cost(
+    *,
+    flow_m3_s: float,
+    lift_head_m: float,
+    condition: str,
+    running_hours_per_year: float,
+    tariff_cents_per_kwh: int,
+    standby_test_hours_per_year: float,
+) -> dict[str, Any]:
+    """Annual pumping energy and cost at the pump's actual condition.
+
+    Nameplate efficiency flatters an old station: worn
+    impellers recirculate flow and the meter records the
+    difference. Power from flow, head, and condition
+    efficiency, priced over running and standby-test
+    hours, states what deferred overhaul actually costs.
+    """
+    flow = require_positive(flow_m3_s, "flow_m3_s", max_value=100.0)
+    head = require_positive(lift_head_m, "lift_head_m", max_value=500.0)
+    hours = require_finite_range(running_hours_per_year, "running_hours_per_year", 0.0, 8_766.0)
+    tariff = require_finite_range(float(tariff_cents_per_kwh), "tariff_cents_per_kwh", 0.0, 1e6)
+    test_hours = require_finite_range(
+        standby_test_hours_per_year, "standby_test_hours_per_year", 0.0, 8_766.0
+    )
+    efficiency = EFFICIENCY_BY_CONDITION.get(condition)
+    condition_known = efficiency is not None
+    if efficiency is None:
+        efficiency = EFFICIENCY_BY_CONDITION["worn"]
+    hydraulic_power_kw = 9.81 * flow * head
+    shaft_power_kw = hydraulic_power_kw / efficiency
+    annual_energy_kwh = shaft_power_kw * (hours + test_hours)
+    new_efficiency_energy_kwh = (
+        hydraulic_power_kw / EFFICIENCY_BY_CONDITION["new"] * (hours + test_hours)
+    )
+    waste_share = 1.0 - new_efficiency_energy_kwh / annual_energy_kwh if annual_energy_kwh else 0.0
+    energy_verdict = first_failure_state(
+        (not condition_known, "pump_condition_unknown_assumed_worn"),
+        (efficiency <= 0.45, "pump_severely_worn_overhaul"),
+        (waste_share >= 0.25, "quarter_of_energy_wasted_on_wear"),
+        (test_hours == 0.0, "standby_never_tested"),
+        ok_state="pumping_energy_reasonable",
+    )
+    energy_result = state_result(
+        energy_verdict,
+        condition=condition,
+        efficiency_share=efficiency,
+        shaft_power_kw=round(shaft_power_kw, 3),
+        annual_energy_kwh=round(annual_energy_kwh, 1),
+        annual_cost_cents=round(annual_energy_kwh * tariff),
+        waste_share_vs_new=round(waste_share, 4),
+    )
+    return energy_result

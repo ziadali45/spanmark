@@ -42,3 +42,31 @@ def test_acceptable_and_failure_states() -> None:
 def test_pump_station_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(storage_minutes=-1.0)
+
+
+def test_pumping_energy_reasonable() -> None:
+    result = pump_station.pumping_energy_cost(
+        flow_m3_s=0.5,
+        lift_head_m=10.0,
+        condition="serviced",
+        running_hours_per_year=1_000.0,
+        tariff_cents_per_kwh=20,
+        standby_test_hours_per_year=52.0,
+    )
+    assert result["efficiency_share"] == 0.72
+    assert result["shaft_power_kw"] == 68.125
+    assert result["annual_energy_kwh"] == 71_667.5
+    assert result["state"] == "pumping_energy_reasonable"
+
+
+def test_pumping_energy_worn_waste() -> None:
+    result = pump_station.pumping_energy_cost(
+        flow_m3_s=0.5,
+        lift_head_m=10.0,
+        condition="severely_worn",
+        running_hours_per_year=1_000.0,
+        tariff_cents_per_kwh=20,
+        standby_test_hours_per_year=52.0,
+    )
+    assert result["waste_share_vs_new"] == 0.4615
+    assert result["state"] == "pump_severely_worn_overhaul"
