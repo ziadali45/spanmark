@@ -12,7 +12,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import require_count, require_positive, require_share, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_positive,
+    require_share,
+    state_result,
+)
 
 # Bulk density of the porous carbonate crust, kg/m3; far below
 # solid calcite because the bloom is mostly air.
@@ -78,14 +84,15 @@ def efflorescence_assessment(
     moisture = require_share(moisture_share, "moisture_share")
     load = deposit_load_g_m2(coverage_share=coverage_share, crust_thickness_mm=crust_thickness_mm)
     recurrence = days_to_visible(regrowth_g_m2_day=regrowth_g_m2_day)
-    if moisture >= ACTIVE_MOISTURE_SHARE and recurrence < 30.0:
-        verdict = "active_leak_find_source_before_washing"
-    elif load >= VISIBLE_LOAD_G_M2:
-        verdict = "wash_and_monitor_recurrence"
-    elif moisture >= ACTIVE_MOISTURE_SHARE:
-        verdict = "moisture_active_watch_face"
-    else:
-        verdict = "cosmetic_relic_leave_to_weather"
+    verdict = first_failure_state(
+        (
+            moisture >= ACTIVE_MOISTURE_SHARE and recurrence < 30.0,
+            "active_leak_find_source_before_washing",
+        ),
+        (load >= VISIBLE_LOAD_G_M2, "wash_and_monitor_recurrence"),
+        (moisture >= ACTIVE_MOISTURE_SHARE, "moisture_active_watch_face"),
+        ok_state="cosmetic_relic_leave_to_weather",
+    )
     return state_result(
         verdict,
         deposit_load_g_m2=load,
