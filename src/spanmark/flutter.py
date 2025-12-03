@@ -76,3 +76,68 @@ def flutter_assessment(
         design_wind_m_s=wind,
         margin_ratio=margin,
     )
+
+
+# Critical-speed gain by edge treatment: fairings streamline
+# the deck edge, slots and guide vanes bleed the pressure
+# difference that drives torsional oscillation.
+EDGE_TREATMENT_GAIN = {
+    "bluff_edge": 1.0,
+    "guide_vanes": 1.12,
+    "edge_fairings": 1.25,
+    "central_slot": 1.35,
+    "fairings_and_slot": 1.5,
+}
+
+
+def flutter_upgrade_assessment(
+    *,
+    torsional_hz: float,
+    heave_hz: float,
+    deck_width_m: float,
+    design_wind_m_s: float,
+    edge_treatment: str,
+    added_damping_share: float,
+    target_margin_ratio: float,
+) -> dict[str, Any]:
+    """Whether an edge treatment lifts flutter margin to target.
+
+    Stiffening a deck against flutter is dear; streamlining
+    its edge is not. The treatment gain applied to the
+    critical speed, with added damping credited modestly,
+    states whether fairings close the margin gap or the
+    structure itself must change.
+    """
+    ratio = frequency_ratio(torsional_hz=torsional_hz, heave_hz=heave_hz)
+    base_critical = critical_wind_speed_m_s(
+        torsional_hz=torsional_hz, deck_width_m=deck_width_m, ratio=ratio
+    )
+    wind = require_positive(design_wind_m_s, "design_wind_m_s", max_value=120.0)
+    damping = require_finite_range(added_damping_share, "added_damping_share", 0.0, 1.0)
+    target = require_positive(target_margin_ratio, "target_margin_ratio", max_value=10.0)
+    gain = EDGE_TREATMENT_GAIN.get(edge_treatment)
+    treatment_known = gain is not None
+    if gain is None:
+        gain = 1.0
+    upgraded_critical = base_critical * gain * (1.0 + 0.5 * damping)
+    base_margin = base_critical / wind if wind else 0.0
+    upgraded_margin = upgraded_critical / wind if wind else 0.0
+    required_gain = target / base_margin if base_margin > 0.0 else 999.0
+    upgrade_verdict = first_failure_state(
+        (not treatment_known, "edge_treatment_unknown_no_gain_credited"),
+        (upgraded_critical <= wind, "flutter_still_below_design_wind"),
+        (upgraded_margin < target, "upgrade_short_of_target_margin"),
+        (ratio < FREQUENCY_RATIO_MIN and gain < 1.25, "coupled_frequencies_need_more_than_vanes"),
+        ok_state="flutter_upgrade_reaches_target",
+    )
+    upgrade_result = state_result(
+        upgrade_verdict,
+        edge_treatment=edge_treatment,
+        treatment_gain=gain,
+        base_critical_wind_m_s=base_critical,
+        upgraded_critical_wind_m_s=round(upgraded_critical, 3),
+        base_margin_ratio=round(base_margin, 4),
+        upgraded_margin_ratio=round(upgraded_margin, 4),
+        required_gain_for_target=round(required_gain, 4),
+    )
+    return upgrade_result

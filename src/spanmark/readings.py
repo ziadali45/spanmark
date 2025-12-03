@@ -11,7 +11,12 @@ from __future__ import annotations
 import statistics
 from typing import Any
 
-from spanmark.validation import require_count, require_finite_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    state_result,
+)
 
 
 def validated_readings(
@@ -33,12 +38,11 @@ def reading_summary(readings: list[float]) -> dict[str, Any]:
     """
     mean = statistics.fmean(readings)
     spread = statistics.pstdev(readings)
-    if mean != 0 and spread >= abs(mean):
-        verdict = "spread_rivals_mean_two_conditions"
-    elif mean != 0 and spread >= abs(mean) * 0.5:
-        verdict = "spread_wide_check_extremes"
-    else:
-        verdict = "readings_consistent"
+    verdict = first_failure_state(
+        (mean != 0 and spread >= abs(mean), "spread_rivals_mean_two_conditions"),
+        (mean != 0 and spread >= abs(mean) * 0.5, "spread_wide_check_extremes"),
+        ok_state="readings_consistent",
+    )
     return state_result(
         verdict,
         readings=len(readings),
