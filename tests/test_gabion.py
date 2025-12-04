@@ -42,3 +42,32 @@ def test_acceptable_and_failure_states() -> None:
 def test_gabion_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(void_share=1.5)
+
+
+def test_mesh_life_adequate() -> None:
+    result = gabion.mesh_corrosion_life(
+        exposure_environment="riverine",
+        wire_diameter_mm=3.0,
+        corrosion_rate_mm_per_year=0.02,
+        age_years=10.0,
+        minimum_diameter_mm=1.5,
+        design_life_years=50.0,
+    )
+    assert result["coating_life_years"] == 25.0
+    assert result["current_diameter_mm"] == 3.0
+    assert result["remaining_years"] == 52.5
+    assert result["state"] == "mesh_life_adequate"
+
+
+def test_mesh_life_short_of_design() -> None:
+    result = gabion.mesh_corrosion_life(
+        exposure_environment="marine_splash",
+        wire_diameter_mm=3.0,
+        corrosion_rate_mm_per_year=0.05,
+        age_years=20.0,
+        minimum_diameter_mm=1.5,
+        design_life_years=50.0,
+    )
+    assert result["current_diameter_mm"] == 2.5
+    assert result["remaining_years"] == 10.0
+    assert result["state"] == "mesh_life_short_of_design_life"

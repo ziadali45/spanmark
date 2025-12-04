@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    first_failure_state,
     require_finite_range,
     require_positive,
     require_slab_thickness_mm,
@@ -73,16 +74,13 @@ def sawcut_assessment(
     hours = require_finite_range(hours_since_placing, "hours_since_placing", 0.0, 720.0)
     widest = max_spacing_m(slab_thickness_mm=slab_thickness_mm)
     needed = required_depth_mm(slab_thickness_mm=slab_thickness_mm)
-    if hours > 24.0:
-        verdict = "too_late_slab_may_have_cracked"
-    elif hours < 4.0:
-        verdict = "too_early_edges_will_ravel"
-    elif depth < needed:
-        verdict = "cut_too_shallow_to_activate"
-    elif spacing > widest:
-        verdict = "spacing_too_wide_for_thickness"
-    else:
-        verdict = "cut_plan_sound"
+    verdict = first_failure_state(
+        (hours > 24.0, "too_late_slab_may_have_cracked"),
+        (hours < 4.0, "too_early_edges_will_ravel"),
+        (depth < needed, "cut_too_shallow_to_activate"),
+        (spacing > widest, "spacing_too_wide_for_thickness"),
+        ok_state="cut_plan_sound",
+    )
     return state_result(
         verdict,
         max_spacing_m=widest,

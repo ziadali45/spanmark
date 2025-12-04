@@ -77,3 +77,70 @@ def gabion_assessment(
         overturning_factor=round(overturning, 4),
         bearing_pressure_kpa=round(pressure, 4),
     )
+
+
+# Wire coating life by environment, years before section
+# loss begins: the basket is only as durable as its mesh.
+COATING_LIFE_YEARS = {
+    "dry_inland": 50.0,
+    "wet_inland": 35.0,
+    "riverine": 25.0,
+    "marine_splash": 15.0,
+    "acidic_mine_water": 8.0,
+}
+
+
+def mesh_corrosion_life(
+    *,
+    exposure_environment: str,
+    wire_diameter_mm: float,
+    corrosion_rate_mm_per_year: float,
+    age_years: float,
+    minimum_diameter_mm: float,
+    design_life_years: float,
+) -> dict[str, Any]:
+    """Remaining mesh life before baskets lose their stone.
+
+    Gabion stone outlasts the wire that cages it: coating
+    life first, then section loss at the corrosion rate
+    until the wire is too thin to hold the fill. The
+    basket's remaining years against design life state
+    whether the wall is permanent works or temporary
+    works that forgot to leave.
+    """
+    diameter = require_positive(wire_diameter_mm, "wire_diameter_mm", max_value=20.0)
+    rate = require_finite_range(corrosion_rate_mm_per_year, "corrosion_rate_mm_per_year", 0.0, 5.0)
+    age = require_finite_range(age_years, "age_years", 0.0, 500.0)
+    minimum = require_positive(minimum_diameter_mm, "minimum_diameter_mm", max_value=20.0)
+    life = require_positive(design_life_years, "design_life_years", max_value=500.0)
+    coating_years = COATING_LIFE_YEARS.get(exposure_environment)
+    environment_known = coating_years is not None
+    if coating_years is None:
+        coating_years = COATING_LIFE_YEARS["riverine"]
+    exposed_years = max(age - coating_years, 0.0)
+    current_diameter = max(diameter - 2.0 * rate * exposed_years, 0.0)
+    section_loss_share = 1.0 - (current_diameter / diameter) ** 2 if diameter else 1.0
+    coating_remaining_years = max(coating_years - age, 0.0)
+    years_to_minimum = (
+        coating_remaining_years + max(current_diameter - minimum, 0.0) / (2.0 * rate)
+        if rate > 0.0
+        else 999.0
+    )
+    total_life_years = age + years_to_minimum
+    mesh_verdict = first_failure_state(
+        (not environment_known, "environment_unknown_riverine_assumed"),
+        (current_diameter <= minimum, "mesh_at_minimum_diameter_replace"),
+        (total_life_years < life, "mesh_life_short_of_design_life"),
+        (age > coating_years and section_loss_share >= 0.25, "coating_spent_section_loss_active"),
+        ok_state="mesh_life_adequate",
+    )
+    mesh_result = state_result(
+        mesh_verdict,
+        exposure_environment=exposure_environment,
+        coating_life_years=coating_years,
+        current_diameter_mm=round(current_diameter, 4),
+        section_loss_share=round(section_loss_share, 4),
+        remaining_years=round(years_to_minimum, 2),
+        total_mesh_life_years=round(total_life_years, 2),
+    )
+    return mesh_result
