@@ -680,6 +680,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("test-level-adequacy", crash_cushion.test_level_adequacy),
     ("pumping-energy-cost", pump_station.pumping_energy_cost),
     ("flutter-upgrade-assessment", flutter.flutter_upgrade_assessment),
+    ("mesh-corrosion-life", gabion.mesh_corrosion_life),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -709,6 +710,7 @@ _CHOICE_FIELDS = {
     "certified_level": tuple(name for name, _speed in crash_cushion.TEST_LEVEL_SPEED_KMH),
     "condition": tuple(pump_station.EFFICIENCY_BY_CONDITION),
     "edge_treatment": tuple(flutter.EDGE_TREATMENT_GAIN),
+    "exposure_environment": tuple(gabion.COATING_LIFE_YEARS),
 }
 
 

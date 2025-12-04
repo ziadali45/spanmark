@@ -129,16 +129,13 @@ def flood_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, An
     margins = [
         float(row["level_margin_m"]) for row in assessed if row["level_margin_m"] is not None
     ]
-    if not assessed:
-        verdict = "no_gauges"
-    elif alerting:
-        verdict = "flood_alert"
-    elif dark:
-        verdict = "unproven"
-    elif rising:
-        verdict = "watch"
-    else:
-        verdict = "clear"
+    verdict = first_failure_state(
+        (not assessed, "no_gauges"),
+        (bool(alerting), "flood_alert"),
+        (bool(dark), "unproven"),
+        (bool(rising), "watch"),
+        ok_state="clear",
+    )
     return state_result(
         verdict,
         bridge_id=bridge_id,
