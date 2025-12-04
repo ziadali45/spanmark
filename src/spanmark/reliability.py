@@ -125,12 +125,11 @@ def girder_line_survival(
     failure = require_share(line_failure_probability, "line_failure_probability")
     system_survival = _binomial_survival(total, required, failure)
     spare = total - required
-    if spare == 0:
-        state = "fracture_critical_no_spare_line"
-    elif spare == 1:
-        state = "one_spare_line_only"
-    else:
-        state = "load_path_redundancy_present"
+    state = first_failure_state(
+        (spare == 0, "fracture_critical_no_spare_line"),
+        (spare == 1, "one_spare_line_only"),
+        ok_state="load_path_redundancy_present",
+    )
     return state_result(
         state,
         girder_lines=total,
@@ -177,14 +176,12 @@ def inspection_interval(
     optimal_cost = annual_cost(optimal)
     current_cost = annual_cost(current)
     saving_share = (current_cost - optimal_cost) / current_cost if current_cost else 0.0
-    if optimal < 0.5:
-        state = "inspect_more_than_twice_a_year"
-    elif current > optimal * 1.5:
-        state = "current_interval_too_long"
-    elif current < optimal / 1.5:
-        state = "current_interval_wastefully_short"
-    else:
-        state = "current_interval_near_optimal"
+    state = first_failure_state(
+        (optimal < 0.5, "inspect_more_than_twice_a_year"),
+        (current > optimal * 1.5, "current_interval_too_long"),
+        (current < optimal / 1.5, "current_interval_wastefully_short"),
+        ok_state="current_interval_near_optimal",
+    )
     return state_result(
         state,
         optimal_interval_years=round(optimal, 3),
