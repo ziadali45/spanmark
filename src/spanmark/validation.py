@@ -553,16 +553,16 @@ def validation_profile(
     )
     rejected = by_range + by_format + by_missing
     rejection_share = rejected / total
-    if rejection_share >= 0.25:
-        verdict = "quarter_of_submissions_rejected"
-    elif by_range > by_format + by_missing and rejected:
-        verdict = "range_rules_fight_reality_check_bounds"
-    elif fields >= 40.0 and by_missing >= by_format:
-        verdict = "long_form_missing_fields_by_design"
-    elif by_format > by_range and rejected:
-        verdict = "format_friction_dominates"
-    else:
-        verdict = "validation_profile_ordinary"
+    verdict = first_failure_state(
+        (rejection_share >= 0.25, "quarter_of_submissions_rejected"),
+        (
+            by_range > by_format + by_missing and rejected > 0,
+            "range_rules_fight_reality_check_bounds",
+        ),
+        (fields >= 40.0 and by_missing >= by_format, "long_form_missing_fields_by_design"),
+        (by_format > by_range and rejected > 0, "format_friction_dominates"),
+        ok_state="validation_profile_ordinary",
+    )
     return state_result(
         verdict,
         rejection_share=round(rejection_share, 4),

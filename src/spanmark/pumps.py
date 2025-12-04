@@ -128,16 +128,13 @@ def station_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     sound = [row for row in assessed if row["state"] == "sound"]
     failed = [row for row in assessed if row["state"] in ("flow_below_rating", "vibration_high")]
     unproven = [row for row in assessed if row["state"] == "no_run_recorded"]
-    if not assessed:
-        verdict = "no_pumps"
-    elif sound and not failed:
-        verdict = "ready"
-    elif sound:
-        verdict = "degraded"
-    elif unproven and not failed:
-        verdict = "unproven"
-    else:
-        verdict = "not_ready"
+    verdict = first_failure_state(
+        (not assessed, "no_pumps"),
+        (bool(sound) and not failed, "ready"),
+        (bool(sound), "degraded"),
+        (bool(unproven) and not failed, "unproven"),
+        ok_state="not_ready",
+    )
     return state_result(
         verdict,
         bridge_id=bridge_id,
