@@ -296,14 +296,12 @@ def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     ]
     dark = [row for row in marks if row["state"] in ("lamp_dark", "range_short")]
     unread = [row["code"] for row in marks if row["state"] == "no_reading"]
-    if opening["verdict"] == "no_units" and not marks:
-        verdict = "not_applicable"
-    elif opening["verdict"] == "blocked" or dark:
-        verdict = "blocked"
-    elif opening["verdict"] == "unproven" or unread:
-        verdict = "unproven"
-    else:
-        verdict = "ready"
+    verdict = first_failure_state(
+        (opening["verdict"] == "no_units" and not marks, "not_applicable"),
+        (opening["verdict"] == "blocked" or bool(dark), "blocked"),
+        (opening["verdict"] == "unproven" or bool(unread), "unproven"),
+        ok_state="ready",
+    )
     return state_result(
         verdict,
         bridge_id=bridge_id,
