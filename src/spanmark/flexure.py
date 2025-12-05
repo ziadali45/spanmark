@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    lookup_table_value,
     require_concrete_strength_mpa,
     require_finite_range,
     require_positive,
@@ -124,10 +125,9 @@ def cfrp_strengthening(
         laminate_strength_mpa, "laminate_strength_mpa", max_value=5_000.0
     )
     required = require_positive(required_moment_knm, "required_moment_knm", max_value=1_000_000.0)
-    efficiency = SUBSTRATE_BOND_EFFICIENCY.get(substrate_condition)
-    substrate_known = efficiency is not None
-    if efficiency is None:
-        efficiency = SUBSTRATE_BOND_EFFICIENCY["microcracked"]
+    efficiency, substrate_known = lookup_table_value(
+        SUBSTRATE_BOND_EFFICIENCY, substrate_condition, "microcracked"
+    )
     depth = require_positive(effective_depth_mm, "effective_depth_mm", max_value=10_000.0)
     laminate_tension_n = laminate_area * laminate_strength * efficiency
     laminate_moment_knm = laminate_tension_n * depth * 0.95 / 1_000_000.0
