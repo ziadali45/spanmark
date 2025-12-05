@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    lookup_table_value,
     require_finite_range,
     require_positive,
     state_result,
@@ -110,10 +111,9 @@ def cutoff_wall_design(
     proposed_depth = require_finite_range(cutoff_depth_m, "cutoff_depth_m", 0.0, 200.0)
     target = require_positive(target_safety_factor, "target_safety_factor", max_value=20.0)
     critical = critical_gradient(void_ratio=void_ratio)
-    effectiveness = CUTOFF_FOUNDING_EFFECTIVENESS.get(founding_layer)
-    founding_known = effectiveness is not None
-    if effectiveness is None:
-        effectiveness = 0.45
+    effectiveness, founding_known = lookup_table_value(
+        CUTOFF_FOUNDING_EFFECTIVENESS, founding_layer, "loose_sand"
+    )
     required_exit_gradient = critical / target
     required_path_m = head / required_exit_gradient
     path_deficit_m = max(required_path_m - existing_path, 0.0)

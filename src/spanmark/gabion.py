@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    lookup_table_value,
     require_finite_range,
     require_positive,
     state_result,
@@ -113,10 +114,9 @@ def mesh_corrosion_life(
     age = require_finite_range(age_years, "age_years", 0.0, 500.0)
     minimum = require_positive(minimum_diameter_mm, "minimum_diameter_mm", max_value=20.0)
     life = require_positive(design_life_years, "design_life_years", max_value=500.0)
-    coating_years = COATING_LIFE_YEARS.get(exposure_environment)
-    environment_known = coating_years is not None
-    if coating_years is None:
-        coating_years = COATING_LIFE_YEARS["riverine"]
+    coating_years, environment_known = lookup_table_value(
+        COATING_LIFE_YEARS, exposure_environment, "riverine"
+    )
     exposed_years = max(age - coating_years, 0.0)
     current_diameter = max(diameter - 2.0 * rate * exposed_years, 0.0)
     section_loss_share = 1.0 - (current_diameter / diameter) ** 2 if diameter else 1.0
