@@ -221,14 +221,12 @@ def remaining_life_quantile(
     target_exponent = survived_exponent - math.log(1.0 - target)
     quantile_age = life * target_exponent ** (1.0 / beta)
     remaining = max(quantile_age - age, 0.0)
-    if beta > 1.5:
-        state = "wear_out_quantile_closing_fast"
-    elif beta < 0.8:
-        state = "survivor_quantile_stretching"
-    elif remaining < 5.0:
-        state = "target_probability_near"
-    else:
-        state = "quantile_beyond_planning_horizon"
+    state = first_failure_state(
+        (beta > 1.5, "wear_out_quantile_closing_fast"),
+        (beta < 0.8, "survivor_quantile_stretching"),
+        (remaining < 5.0, "target_probability_near"),
+        ok_state="quantile_beyond_planning_horizon",
+    )
     return state_result(
         state,
         remaining_years_to_target=round(remaining, 2),

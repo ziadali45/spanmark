@@ -84,14 +84,12 @@ def inspection_tour(points: list[tuple[float, float]]) -> dict[str, Any]:
     tour_order = _two_opt(greedy_order, points)
     tour_km = _tour_length_km(tour_order, points)
     saving_share = (register_km - tour_km) / register_km if register_km else 0.0
-    if saving_share >= 0.25:
-        state = "reordering_saves_a_quarter_of_driving"
-    elif saving_share >= 0.1:
-        state = "reordering_worth_doing"
-    elif saving_share > 0.0:
-        state = "register_order_nearly_optimal"
-    else:
-        state = "register_order_already_optimal"
+    state = first_failure_state(
+        (saving_share >= 0.25, "reordering_saves_a_quarter_of_driving"),
+        (saving_share >= 0.1, "reordering_worth_doing"),
+        (saving_share > 0.0, "register_order_nearly_optimal"),
+        ok_state="register_order_already_optimal",
+    )
     return state_result(
         state,
         visit_order=tour_order,

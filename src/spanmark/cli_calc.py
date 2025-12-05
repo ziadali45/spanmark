@@ -683,6 +683,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("mesh-corrosion-life", gabion.mesh_corrosion_life),
     ("socket-corrosion-life", hanger.socket_corrosion_life),
     ("treatment-life-extension", chloride.treatment_life_extension),
+    ("cfrp-strengthening", flexure.cfrp_strengthening),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -715,6 +716,7 @@ _CHOICE_FIELDS = {
     "exposure_environment": tuple(gabion.COATING_LIFE_YEARS),
     "protection_system": tuple(hanger.SOCKET_CORROSION_MM_PER_YEAR),
     "treatment": tuple(chloride.TREATMENT_MULTIPLIER),
+    "substrate_condition": tuple(flexure.SUBSTRATE_BOND_EFFICIENCY),
 }
 
 
