@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    lookup_table_value,
     require_design_life_years,
     require_finite_range,
     require_positive,
@@ -120,10 +121,7 @@ def treatment_life_extension(
     )
     area = require_positive(deck_area_m2, "deck_area_m2", max_value=1_000_000.0)
     life = require_design_life_years(design_life_years)
-    multiplier = TREATMENT_MULTIPLIER.get(treatment)
-    treatment_known = multiplier is not None
-    if multiplier is None:
-        multiplier = 1.0
+    multiplier, treatment_known = lookup_table_value(TREATMENT_MULTIPLIER, treatment, "none")
     base_remaining = max(base_years - age, 0.0)
     treated_remaining = base_remaining * multiplier
     years_bought = treated_remaining - base_remaining

@@ -519,6 +519,20 @@ def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable")
     return ok_state
 
 
+def lookup_table_value(table: dict[str, float], key: str, default_key: str) -> tuple[float, bool]:
+    """Table value for a named class, with a stated fallback.
+
+    Screening tables name conditions an inspector picks
+    from; an unrecognised name must not silently price as
+    the best case, so the caller states the fallback class
+    and learns whether the name was known at all.
+    """
+    value = table.get(key)
+    if value is None:
+        return table[default_key], False
+    return value, True
+
+
 def validation_profile(
     *,
     submissions: int,

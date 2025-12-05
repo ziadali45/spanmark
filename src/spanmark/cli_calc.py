@@ -684,6 +684,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("socket-corrosion-life", hanger.socket_corrosion_life),
     ("treatment-life-extension", chloride.treatment_life_extension),
     ("cfrp-strengthening", flexure.cfrp_strengthening),
+    ("stud-spacing-upgrade", stud_fatigue.stud_spacing_upgrade),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -717,6 +718,7 @@ _CHOICE_FIELDS = {
     "protection_system": tuple(hanger.SOCKET_CORROSION_MM_PER_YEAR),
     "treatment": tuple(chloride.TREATMENT_MULTIPLIER),
     "substrate_condition": tuple(flexure.SUBSTRATE_BOND_EFFICIENCY),
+    "arrangement": tuple(stud_fatigue.ARRANGEMENT_LIFE_FACTOR),
 }
 
 
