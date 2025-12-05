@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    lookup_table_value,
     require_finite_range,
     require_positive,
     state_result,
@@ -111,10 +112,7 @@ def pumping_energy_cost(
     test_hours = require_finite_range(
         standby_test_hours_per_year, "standby_test_hours_per_year", 0.0, 8_766.0
     )
-    efficiency = EFFICIENCY_BY_CONDITION.get(condition)
-    condition_known = efficiency is not None
-    if efficiency is None:
-        efficiency = EFFICIENCY_BY_CONDITION["worn"]
+    efficiency, condition_known = lookup_table_value(EFFICIENCY_BY_CONDITION, condition, "worn")
     hydraulic_power_kw = 9.81 * flow * head
     shaft_power_kw = hydraulic_power_kw / efficiency
     annual_energy_kwh = shaft_power_kw * (hours + test_hours)

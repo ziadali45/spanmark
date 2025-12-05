@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    lookup_table_value,
     require_count,
     require_finite_range,
     require_positive,
@@ -112,10 +113,9 @@ def socket_corrosion_life(
     age = require_finite_range(age_years, "age_years", 0.0, 500.0)
     ingress = require_share(water_ingress_share, "water_ingress_share")
     life = require_positive(design_life_years, "design_life_years", max_value=500.0)
-    base_rate = SOCKET_CORROSION_MM_PER_YEAR.get(protection_system)
-    system_known = base_rate is not None
-    if base_rate is None:
-        base_rate = SOCKET_CORROSION_MM_PER_YEAR["painted_only"]
+    base_rate, system_known = lookup_table_value(
+        SOCKET_CORROSION_MM_PER_YEAR, protection_system, "painted_only"
+    )
     effective_rate = base_rate * (0.25 + ingress)
     wall_lost_mm = effective_rate * age
     remaining_wall_mm = max(wall - wall_lost_mm, 0.0)

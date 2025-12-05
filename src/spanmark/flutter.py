@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    lookup_table_value,
     require_deck_width_m,
     require_finite_range,
     require_positive,
@@ -115,10 +116,7 @@ def flutter_upgrade_assessment(
     wind = require_positive(design_wind_m_s, "design_wind_m_s", max_value=120.0)
     damping = require_finite_range(added_damping_share, "added_damping_share", 0.0, 1.0)
     target = require_positive(target_margin_ratio, "target_margin_ratio", max_value=10.0)
-    gain = EDGE_TREATMENT_GAIN.get(edge_treatment)
-    treatment_known = gain is not None
-    if gain is None:
-        gain = 1.0
+    gain, treatment_known = lookup_table_value(EDGE_TREATMENT_GAIN, edge_treatment, "bluff_edge")
     upgraded_critical = base_critical * gain * (1.0 + 0.5 * damping)
     base_margin = base_critical / wind if wind else 0.0
     upgraded_margin = upgraded_critical / wind if wind else 0.0
