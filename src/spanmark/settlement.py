@@ -115,18 +115,17 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             rate_mm_year = moved_mm / years
         else:
             rate_mm_year = None
-        if settlement_mm > allowable:
-            state = "allowable_exceeded"
-        elif distortion > DISTORTION_LIMIT:
-            state = "distortion_alert"
-        elif rate_mm_year is not None and rate_mm_year > RAPID_RATE_MM_YEAR:
-            state = "rapid_settlement"
-        elif abs(tilt) > TILT_ALERT_MM_PER_M:
-            state = "tilting"
-        elif settlement_mm < -10.0:
-            state = "heaving"
-        else:
-            state = "stable"
+        state = first_failure_state(
+            (settlement_mm > allowable, "allowable_exceeded"),
+            (distortion > DISTORTION_LIMIT, "distortion_alert"),
+            (
+                rate_mm_year is not None and rate_mm_year > RAPID_RATE_MM_YEAR,
+                "rapid_settlement",
+            ),
+            (abs(tilt) > TILT_ALERT_MM_PER_M, "tilting"),
+            (settlement_mm < -10.0, "heaving"),
+            ok_state="stable",
+        )
     return registers.identity_result(
         row,
         "point_id",
