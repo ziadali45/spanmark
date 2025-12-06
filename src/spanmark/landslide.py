@@ -80,3 +80,67 @@ def landslide_assessment(
         deposit_depth_m=round(deposit_depth, 2),
         impact_pressure_kpa=pressure,
     )
+
+
+# Rainfall trigger by antecedent wetness class: millimetres
+# in 24 hours, and the 72-hour total that matters when the
+# slope is already holding water from the last storm.
+RAINFALL_TRIGGER_MM = (
+    ("dry", 90.0, 160.0),
+    ("moist", 65.0, 120.0),
+    ("wet", 45.0, 85.0),
+    ("saturated", 25.0, 50.0),
+)
+
+
+def rainfall_trigger_assessment(
+    *,
+    rain_24h_mm: float,
+    rain_72h_mm: float,
+    antecedent_wetness: str,
+    forecast_rain_mm: float,
+    slope_angle_deg: float,
+    road_below_share: float,
+) -> dict[str, Any]:
+    """Whether forecast rain crosses the slope's trigger.
+
+    Debris flows answer to rain on ground that is already
+    wet: the same storm that a dry slope shrugs off sends
+    a saturated one down. Observed totals against the
+    wetness class trigger, with forecast rain added,
+    state whether to close the approach before the slope
+    decides for itself.
+    """
+    rain_day = require_finite_range(rain_24h_mm, "rain_24h_mm", 0.0, 1_000.0)
+    rain_three = require_finite_range(rain_72h_mm, "rain_72h_mm", 0.0, 2_000.0)
+    forecast = require_finite_range(forecast_rain_mm, "forecast_rain_mm", 0.0, 1_000.0)
+    angle = require_finite_range(slope_angle_deg, "slope_angle_deg", 0.0, 90.0)
+    exposed = require_finite_range(road_below_share, "road_below_share", 0.0, 1.0)
+    trigger_day = 65.0
+    trigger_three = 120.0
+    wetness_known = False
+    for class_name, day_limit, three_limit in RAINFALL_TRIGGER_MM:
+        if antecedent_wetness == class_name:
+            trigger_day = day_limit
+            trigger_three = three_limit
+            wetness_known = True
+    day_ratio = (rain_day + forecast) / trigger_day
+    three_ratio = (rain_three + forecast) / trigger_three
+    governing_ratio = max(day_ratio, three_ratio)
+    rain_verdict = first_failure_state(
+        (not wetness_known, "wetness_class_unknown_moist_assumed"),
+        (governing_ratio >= 1.0 and exposed >= 0.5, "trigger_crossed_close_approach"),
+        (governing_ratio >= 1.0, "trigger_crossed_watch_slope"),
+        (governing_ratio >= 0.8 and angle >= 30.0, "near_trigger_steep_slope_alert"),
+        ok_state="rainfall_below_trigger",
+    )
+    rain_result = state_result(
+        rain_verdict,
+        antecedent_wetness=antecedent_wetness,
+        trigger_24h_mm=trigger_day,
+        trigger_72h_mm=trigger_three,
+        day_ratio=round(day_ratio, 4),
+        three_day_ratio=round(three_ratio, 4),
+        governing_ratio=round(governing_ratio, 4),
+    )
+    return rain_result

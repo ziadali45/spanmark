@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    classify_band,
     first_failure_state,
     require_finite_range,
     require_positive,
@@ -112,11 +113,7 @@ def lateral_spreading_displacement(
     slope_factor = 1.0 + slope / 2.0
     proximity_factor = 1.0 if distance <= 20.0 else max(20.0 / distance, 0.1)
     displacement_m = 0.08 * thickness * slope_factor * proximity_factor * acceleration * 4.0
-    band = "catastrophic_spreading"
-    for limit_m, name in SPREADING_BANDS:
-        if displacement_m <= limit_m:
-            band = name
-            break
+    band = classify_band(displacement_m, SPREADING_BANDS, "catastrophic_spreading")
     diameter_ratio = displacement_m / diameter
     state = first_failure_state(
         (diameter_ratio > 2.0, "spreading_shears_piles"),
