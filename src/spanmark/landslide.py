@@ -15,6 +15,7 @@ from typing import Any
 from spanmark.validation import (
     dynamic_pressure_kpa,
     first_failure_state,
+    lookup_named_row,
     require_finite_range,
     require_positive,
     runout_distance_m,
@@ -116,14 +117,9 @@ def rainfall_trigger_assessment(
     forecast = require_finite_range(forecast_rain_mm, "forecast_rain_mm", 0.0, 1_000.0)
     angle = require_finite_range(slope_angle_deg, "slope_angle_deg", 0.0, 90.0)
     exposed = require_finite_range(road_below_share, "road_below_share", 0.0, 1.0)
-    trigger_day = 65.0
-    trigger_three = 120.0
-    wetness_known = False
-    for class_name, day_limit, three_limit in RAINFALL_TRIGGER_MM:
-        if antecedent_wetness == class_name:
-            trigger_day = day_limit
-            trigger_three = three_limit
-            wetness_known = True
+    (_class_name, trigger_day, trigger_three), wetness_known = lookup_named_row(
+        RAINFALL_TRIGGER_MM, antecedent_wetness, 1
+    )
     day_ratio = (rain_day + forecast) / trigger_day
     three_ratio = (rain_three + forecast) / trigger_three
     governing_ratio = max(day_ratio, three_ratio)

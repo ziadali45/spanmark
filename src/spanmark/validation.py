@@ -12,7 +12,7 @@ import re
 from collections.abc import Collection
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Any, TypeVar
 
 from spanmark.errors import ValidationError
 
@@ -544,6 +544,22 @@ def classify_band(value: float, bands: tuple[tuple[float, str], ...], above_stat
         if value <= limit:
             return label
     return above_state
+
+
+RowT = TypeVar("RowT", bound=tuple[object, ...])
+
+
+def lookup_named_row(rows: tuple[RowT, ...], key: str, default_index: int) -> tuple[RowT, bool]:
+    """Named row from a screening table, with a stated fallback.
+
+    Tables of classes with several figures each are walked
+    by name in several screens; the walk and the unknown
+    flag live here once.
+    """
+    for row in rows:
+        if row[0] == key:
+            return row, True
+    return rows[default_index], False
 
 
 def validation_profile(

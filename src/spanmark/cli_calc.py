@@ -687,6 +687,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("stud-spacing-upgrade", stud_fatigue.stud_spacing_upgrade),
     ("winter-salt-budget", deicing.winter_salt_budget),
     ("rainfall-trigger-assessment", landslide.rainfall_trigger_assessment),
+    ("mix-carbon-assessment", concrete.mix_carbon_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -722,6 +723,7 @@ _CHOICE_FIELDS = {
     "substrate_condition": tuple(flexure.SUBSTRATE_BOND_EFFICIENCY),
     "arrangement": tuple(stud_fatigue.ARRANGEMENT_LIFE_FACTOR),
     "antecedent_wetness": tuple(name for name, _day, _three in landslide.RAINFALL_TRIGGER_MM),
+    "binder_type": tuple(name for name, _carbon, _share in concrete.BINDER_CARBON),
 }
 
 
