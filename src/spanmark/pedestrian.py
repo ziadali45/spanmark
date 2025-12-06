@@ -15,6 +15,7 @@ import math
 from typing import Any
 
 from spanmark.validation import (
+    classify_band,
     first_failure_state,
     require_count,
     require_deck_length_m,
@@ -173,11 +174,7 @@ def crowd_density_assessment(
     width = require_deck_width_m(deck_width_m)
     people = require_count(people_count, "people_count", max_count=1_000_000, min_count=0)
     density = people / (length * width)
-    state = "crush_risk"
-    for limit, label in DENSITY_CLASSES:
-        if density <= limit:
-            state = label
-            break
+    state = classify_band(density, DENSITY_CLASSES, "crush_risk")
     return state_result(
         state,
         deck_area_m2=round(length * width, 2),

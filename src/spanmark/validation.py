@@ -533,6 +533,19 @@ def lookup_table_value(table: dict[str, float], key: str, default_key: str) -> t
     return value, True
 
 
+def classify_band(value: float, bands: tuple[tuple[float, str], ...], above_state: str) -> str:
+    """First band whose limit the value stays within, else above.
+
+    Density classes, spreading bands, and comfort classes
+    are all ascending limits with names; the walk lives
+    here once so no screen invents its own boundary rule.
+    """
+    for limit, label in bands:
+        if value <= limit:
+            return label
+    return above_state
+
+
 def validation_profile(
     *,
     submissions: int,
