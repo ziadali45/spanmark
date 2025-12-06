@@ -685,6 +685,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("treatment-life-extension", chloride.treatment_life_extension),
     ("cfrp-strengthening", flexure.cfrp_strengthening),
     ("stud-spacing-upgrade", stud_fatigue.stud_spacing_upgrade),
+    ("winter-salt-budget", deicing.winter_salt_budget),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {

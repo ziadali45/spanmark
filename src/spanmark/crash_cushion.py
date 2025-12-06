@@ -16,6 +16,7 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
     kmh_to_m_s,
+    lookup_table_value,
     require_finite_range,
     require_positive,
     require_share,
@@ -110,13 +111,11 @@ def test_level_adequacy(
     heavy = require_share(heavy_vehicle_share, "heavy_vehicle_share")
     age = require_finite_range(years_since_installation, "years_since_installation", 0.0, 100.0)
     damaged = require_share(cartridges_damaged_share, "cartridges_damaged_share")
-    certified_speed = 0.0
-    level_known = False
-    for level_name, level_speed in TEST_LEVEL_SPEED_KMH:
-        if certified_level == level_name:
-            certified_speed = level_speed
-            level_known = True
-            break
+    certified_speed, level_known = lookup_table_value(
+        dict(TEST_LEVEL_SPEED_KMH), certified_level, "TL1"
+    )
+    if not level_known:
+        certified_speed = 0.0
     velocity = kmh_to_m_s(posted)
     required_stroke_m = velocity * velocity / (2.0 * DECELERATION_LIMIT_G * GRAVITY_M_S2)
     usable_stroke_m = stroke * (1.0 - damaged)
