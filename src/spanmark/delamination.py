@@ -15,6 +15,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    lookup_table_value,
     require_deck_area_m2,
     require_finite_range,
     state_result,
@@ -111,12 +112,9 @@ def delamination_growth_forecast(
     unit_cost = require_finite_range(
         float(patch_cost_cents_per_m2), "patch_cost_cents_per_m2", 0.0, 1e9
     )
-    detection = SURVEY_DETECTION_SHARE.get(survey_method)
-    if detection is None:
-        detection = 0.8
-        method_known = False
-    else:
-        method_known = True
+    detection, method_known = lookup_table_value(
+        SURVEY_DETECTION_SHARE, survey_method, "chain_drag"
+    )
     true_share_now = min(sounded_share / detection, 1.0)
     share_at_horizon = min(true_share_now * (1.0 + growth) ** years, 1.0)
     breakout_now_m2 = repair_area_m2(hollow_area_m2=true_share_now * deck_area_m2)
