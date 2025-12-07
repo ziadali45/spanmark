@@ -43,3 +43,30 @@ def test_acceptable_and_failure_states() -> None:
 def test_formwork_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(deflection_mm=-1.0)
+
+
+def test_formwork_reuse_economical() -> None:
+    result = formwork.formwork_reuse_economics(
+        face_material="steel_panel",
+        form_area_m2=200.0,
+        planned_uses=20,
+        pours_remaining=10,
+        repair_share_per_use=0.01,
+        purchase_cost_cents_per_m2=9_000,
+    )
+    assert result["face_life_uses"] == 100.0
+    assert result["total_uses"] == 30.0
+    assert result["life_share_used"] == 0.3
+    assert result["state"] == "formwork_reuse_economical"
+
+
+def test_formwork_face_exhausted() -> None:
+    result = formwork.formwork_reuse_economics(
+        face_material="timber_board",
+        form_area_m2=200.0,
+        planned_uses=4,
+        pours_remaining=10,
+        repair_share_per_use=0.01,
+        purchase_cost_cents_per_m2=9_000,
+    )
+    assert result["state"] == "face_life_exhausted_before_last_pour"

@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    band_value,
     first_failure_state,
     require_count,
     require_finite_range,
@@ -109,11 +110,7 @@ def creep_redistribution(
     stress = require_positive(steel_stress_mpa, "steel_stress_mpa", max_value=2_000.0)
     capacity = require_positive(steel_capacity_mpa, "steel_capacity_mpa", max_value=2_000.0)
     sustained = require_finite_range(sustained_share, "sustained_share", 0.0, 1.0)
-    creep_coefficient = CREEP_BY_LOADING_AGE[-1][1]
-    for age_limit_days, coefficient in CREEP_BY_LOADING_AGE:
-        if age <= age_limit_days:
-            creep_coefficient = coefficient
-            break
+    creep_coefficient = band_value(age, CREEP_BY_LOADING_AGE)
     long_term_ratio = MODULAR_RATIO * (1.0 + creep_coefficient * sustained)
     short_term_width = width / MODULAR_RATIO
     long_term_width = width / long_term_ratio

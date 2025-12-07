@@ -562,6 +562,19 @@ def lookup_named_row(rows: tuple[RowT, ...], key: str, default_index: int) -> tu
     return rows[default_index], False
 
 
+def band_value(value: float, bands: tuple[tuple[float, float], ...]) -> float:
+    """Figure for the first band limit the value stays within.
+
+    Creep coefficients by loading age and similar stepped
+    tables state a figure per limit; past the last limit
+    the last figure holds.
+    """
+    for limit, figure in bands:
+        if value <= limit:
+            return figure
+    return bands[-1][1]
+
+
 def validation_profile(
     *,
     submissions: int,

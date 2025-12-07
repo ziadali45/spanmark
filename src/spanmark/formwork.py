@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    lookup_named_row,
     require_finite_range,
     require_positive,
     state_result,
@@ -81,3 +82,67 @@ def formwork_assessment(
         pressure_kpa=pressure,
         tie_load_kn=load,
     )
+
+
+# Form face material: reuses before the face marks the
+# concrete, and hire-plus-repair cost per square metre
+# per use in cents.
+FACE_MATERIAL = (
+    ("steel_panel", 100.0, 450),
+    ("aluminium_panel", 80.0, 520),
+    ("plywood_film_faced", 15.0, 380),
+    ("timber_board", 6.0, 300),
+    ("plastic_panel", 40.0, 410),
+)
+
+
+def formwork_reuse_economics(
+    *,
+    face_material: str,
+    form_area_m2: float,
+    planned_uses: int,
+    pours_remaining: int,
+    repair_share_per_use: float,
+    purchase_cost_cents_per_m2: int,
+) -> dict[str, Any]:
+    """Whether the form face survives the pours remaining.
+
+    Formwork is bought once and judged every pour: face
+    life against planned uses, repair creeping up each
+    cycle, and cost per use against hire. The remaining
+    pours against face life state whether the last pier
+    gets a clean face or the marks of every previous one.
+    """
+    area = require_positive(form_area_m2, "form_area_m2", max_value=100_000.0)
+    uses = require_positive(float(planned_uses), "planned_uses", max_value=10_000.0)
+    pours = require_positive(float(pours_remaining), "pours_remaining", max_value=10_000.0)
+    repair = require_finite_range(repair_share_per_use, "repair_share_per_use", 0.0, 1.0)
+    purchase = require_positive(
+        float(purchase_cost_cents_per_m2), "purchase_cost_cents_per_m2", max_value=10_000_000.0
+    )
+    (_material_name, face_life, hire_rate_cents), material_known = lookup_named_row(
+        FACE_MATERIAL, face_material, 2
+    )
+    hire_rate = float(hire_rate_cents)
+    total_uses = uses + pours
+    life_share_used = total_uses / face_life
+    repair_cost_cents = area * purchase * repair * total_uses
+    owned_cost_per_use = (area * purchase + repair_cost_cents) / total_uses
+    hire_cost_total = area * hire_rate * total_uses
+    reuse_verdict = first_failure_state(
+        (not material_known, "face_material_unknown_plywood_assumed"),
+        (total_uses > face_life, "face_life_exhausted_before_last_pour"),
+        (life_share_used >= 0.85, "face_near_end_of_life_finish_risk"),
+        (owned_cost_per_use > hire_cost_total / total_uses, "owning_costs_more_than_hire"),
+        ok_state="formwork_reuse_economical",
+    )
+    reuse_result = state_result(
+        reuse_verdict,
+        face_material=face_material,
+        face_life_uses=face_life,
+        total_uses=total_uses,
+        life_share_used=round(life_share_used, 4),
+        owned_cost_per_use_cents=round(owned_cost_per_use, 2),
+        hire_cost_total_cents=round(hire_cost_total, 2),
+    )
+    return reuse_result
