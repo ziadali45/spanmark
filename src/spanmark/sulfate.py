@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    band_value,
     first_failure_state,
     require_choice,
     require_finite_range,
@@ -109,11 +110,7 @@ def sulfate_penetration_forecast(
     cover = require_positive(cover_mm, "cover_mm", max_value=300.0)
     age = require_finite_range(age_years, "age_years", 0.0, 500.0)
     life = require_positive(design_life_years, "design_life_years", max_value=500.0)
-    diffusion = DIFFUSION_BY_RATIO[-1][1]
-    for ratio_limit, coefficient in DIFFUSION_BY_RATIO:
-        if ratio <= ratio_limit:
-            diffusion = coefficient
-            break
+    diffusion = band_value(ratio, DIFFUSION_BY_RATIO)
     concentration_factor = min(sulfate_mg_l / 3_000.0, 3.0)
     front_now_mm = 1_000.0 * (2.0 * diffusion * concentration_factor * age) ** 0.5
     front_at_life_mm = 1_000.0 * (2.0 * diffusion * concentration_factor * life) ** 0.5
