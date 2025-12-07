@@ -35,3 +35,30 @@ def test_hail_assessment_states() -> None:
         storm_duration_min=10.0,
     )
     assert light["state"] == "hail_light"
+
+
+def test_hail_damage_repair_programme() -> None:
+    result = hail.hail_damage_estimate(
+        surface_type="asphalt_over_membrane",
+        stone_diameter_mm=50.0,
+        stones_per_m2=20.0,
+        deck_area_m2=2_000.0,
+        vulnerable_share=0.6,
+        inspection_cost_cents=50_000,
+    )
+    assert result["puncture_threshold_j"] == 8.0
+    assert result["damaged_area_m2"] == 1_200.0
+    assert result["state"] == "membrane_repair_programme_needed"
+
+
+def test_hail_damage_unlikely() -> None:
+    result = hail.hail_damage_estimate(
+        surface_type="concrete_overlay",
+        stone_diameter_mm=15.0,
+        stones_per_m2=20.0,
+        deck_area_m2=2_000.0,
+        vulnerable_share=0.6,
+        inspection_cost_cents=50_000,
+    )
+    assert result["damaged_area_m2"] == 0.0
+    assert result["state"] == "hail_damage_unlikely"
