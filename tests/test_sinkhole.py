@@ -45,3 +45,32 @@ def test_sinkhole_assessment_states() -> None:
     )
     assert growing["state"] == "dip_growing"
     assert growing["months_of_dip_growth"] == pytest.approx(7.5)
+
+
+def test_grout_treatment_estimate() -> None:
+    result = sinkhole.grout_treatment_estimate(
+        cavity_volume_m3=100.0,
+        cavity_fill="rubble_filled",
+        grout_cost_cents_per_m3=20_000,
+        drilling_metres=200.0,
+        drilling_cost_cents_per_m=5_000,
+        road_closure_days=2.0,
+        delay_cost_cents_per_day=100_000,
+    )
+    assert result["take_factor"] == 0.55
+    assert result["grout_volume_m3"] == 55.0
+    assert result["total_cost_cents"] == 2_300_000.0
+    assert result["state"] == "grout_treatment_estimate_sound"
+
+
+def test_grout_water_filled_washout() -> None:
+    result = sinkhole.grout_treatment_estimate(
+        cavity_volume_m3=100.0,
+        cavity_fill="water_filled",
+        grout_cost_cents_per_m3=20_000,
+        drilling_metres=200.0,
+        drilling_cost_cents_per_m=5_000,
+        road_closure_days=2.0,
+        delay_cost_cents_per_day=100_000,
+    )
+    assert result["state"] == "water_filled_cavity_grout_washout_risk"
