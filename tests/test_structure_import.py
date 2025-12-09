@@ -49,7 +49,7 @@ def _document() -> dict[str, Any]:
 def test_import_structure_creates_spans_and_elements(store: Store) -> None:
     bridge = make_bridge(store)
     result = transfer.import_structure(store, actor=ACTOR, document=_document())
-    assert result == {"spans": 1, "elements": 2}
+    assert result == {"state": "structure_imported", "spans": 1, "elements": 2}
     elements = structure.list_elements(store, bridge["id"])
     assert [row["kind"] for row in elements] == ["deck", "girder"]
 
