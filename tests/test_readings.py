@@ -11,6 +11,7 @@ from spanmark.errors import ValidationError
 def test_reading_summary_exact() -> None:
     summary = readings.reading_summary([10.0, 20.0, 30.0])
     assert summary == {
+        "state": "readings_consistent",
         "readings": 3,
         "mean": 20.0,
         "minimum": 10.0,
