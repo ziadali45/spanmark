@@ -50,3 +50,43 @@ def bearing_pressure_assessment(
         peak_pressure_kpa=peak,
         minimum_pressure_kpa=minimum,
     )
+
+
+def footing_settlement(
+    *,
+    contact_pressure_kpa: float,
+    soil_modulus_mpa: float,
+    compressible_layer_m: float,
+    allowable_settlement_mm: float,
+    differential_share: float,
+) -> dict[str, Any]:
+    """Settlement of a footing on a compressible layer.
+
+    Bearing capacity asks whether the soil fails; settlement
+    asks whether the bridge still lines up afterwards. The
+    layer compresses by pressure over modulus through its
+    thickness, and the differential share is what cracks
+    approach slabs and misaligns bearings, so both the total
+    and the uneven part are judged.
+    """
+    pressure = require_positive(contact_pressure_kpa, "contact_pressure_kpa", max_value=10_000.0)
+    modulus = require_positive(soil_modulus_mpa, "soil_modulus_mpa", max_value=10_000.0)
+    layer = require_positive(compressible_layer_m, "compressible_layer_m", max_value=200.0)
+    allowable = require_positive(
+        allowable_settlement_mm, "allowable_settlement_mm", max_value=10_000.0
+    )
+    share = require_finite_range(differential_share, "differential_share", 0.0, 1.0)
+    settlement_mm = pressure / 1_000.0 / modulus * layer * 1_000.0
+    differential_mm = settlement_mm * share
+    state = first_failure_state(
+        (settlement_mm > allowable, "settlement_beyond_allowable"),
+        (differential_mm > 25.0, "differential_settlement_cracks_approach"),
+        (settlement_mm > 0.8 * allowable, "settlement_margin_thin"),
+        ok_state="settlement_workable",
+    )
+    return state_result(
+        state,
+        settlement_mm=round(settlement_mm, 3),
+        differential_settlement_mm=round(differential_mm, 3),
+        settlement_utilisation=round(settlement_mm / allowable, 4),
+    )

@@ -228,10 +228,9 @@ def traffic_restriction_assessment(*, gust_speed_m_s: float) -> dict[str, Any]:
     of the hour it crossed in.
     """
     gust = require_finite_range(gust_speed_m_s, "gust_speed_m_s", 0.0, 100.0)
-    if gust >= CLOSE_ALL_M_S:
-        state = "close_all_traffic"
-    elif gust >= RESTRICT_HIGH_SIDED_M_S:
-        state = "restrict_high_sided"
-    else:
-        state = "open"
+    state = first_failure_state(
+        (gust >= CLOSE_ALL_M_S, "close_all_traffic"),
+        (gust >= RESTRICT_HIGH_SIDED_M_S, "restrict_high_sided"),
+        ok_state="open",
+    )
     return state_result(state, gust_speed_m_s=gust)

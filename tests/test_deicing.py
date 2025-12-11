@@ -40,3 +40,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_deicing_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(passes=0)
+
+
+def test_winter_salt_budget_covered() -> None:
+    result = deicing.winter_salt_budget(
+        deck_area_m2=5_000.0,
+        severity_factor=1.0,
+        residual_credit_share=0.0,
+        salt_stock_kg=6_000.0,
+        salt_price_cents_per_tonne=8_000,
+        storage_capacity_kg=4_000.0,
+    )
+    assert result["season_demand_kg"] == 5_855.0
+    assert result["peak_month_kg"] == 1_600.0
+    assert result["state"] == "winter_salt_budget_covered"
+
+
+def test_winter_salt_budget_short() -> None:
+    result = deicing.winter_salt_budget(
+        deck_area_m2=5_000.0,
+        severity_factor=2.0,
+        residual_credit_share=0.0,
+        salt_stock_kg=2_000.0,
+        salt_price_cents_per_tonne=8_000,
+        storage_capacity_kg=4_000.0,
+    )
+    assert result["state"] == "season_demand_exceeds_stock_and_storage"

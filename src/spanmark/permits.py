@@ -14,8 +14,10 @@ from spanmark import ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     optional_choice,
     require_below,
+    require_cents,
     require_choice,
     require_code,
     require_finite_range,
@@ -23,6 +25,7 @@ from spanmark.validation import (
     require_positive,
     require_text,
     require_window,
+    rows_with_state,
     state_result,
 )
 
@@ -104,14 +107,17 @@ def list_permits(
     store: Store, *, bridge_id: int | None = None, status: str | None = None
 ) -> list[dict[str, Any]]:
     optional_choice(status, "status", PERMIT_STATUSES)
-    return store.fetch_all(
-        """
-        SELECT p.*, b.code AS bridge_code FROM permits p
-        JOIN bridges b ON b.id = p.bridge_id
-        WHERE (? IS NULL OR p.bridge_id = ?) AND (? IS NULL OR p.status = ?)
-        ORDER BY p.valid_from, p.id
-        """,
-        (bridge_id, bridge_id, status, status),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT p.*, b.code AS bridge_code FROM permits p
+            JOIN bridges b ON b.id = p.bridge_id
+            WHERE (? IS NULL OR p.bridge_id = ?) AND (? IS NULL OR p.status = ?)
+            ORDER BY p.valid_from, p.id
+            """,
+            (bridge_id, bridge_id, status, status),
+        ),
+        lambda row: f"permit_{row['status']}",
     )
 
 
@@ -156,18 +162,108 @@ def permit_burden(
     excess_tonne_crossings = permits * excess
     headroom_share = excess / operating
     fee_coverage = fees / (permits * inspection) if permits and inspection else None
-    if permits >= 52 and headroom_share >= 0.1:
-        verdict = "permit_route_not_exception_rerate"
-    elif fee_coverage is not None and fee_coverage < 1.0:
-        verdict = "permit_fees_below_inspection_cost"
-    elif permits >= 26:
-        verdict = "permit_frequency_material"
-    else:
-        verdict = "permits_remain_exceptions"
+    verdict = first_failure_state(
+        (permits >= 52 and headroom_share >= 0.1, "permit_route_not_exception_rerate"),
+        (fee_coverage is not None and fee_coverage < 1.0, "permit_fees_below_inspection_cost"),
+        (permits >= 26, "permit_frequency_material"),
+        ok_state="permits_remain_exceptions",
+    )
     return state_result(
         verdict,
         excess_tonne_crossings=round(excess_tonne_crossings, 2),
         mean_headroom_share=round(headroom_share, 4),
         escorted_crossings=round(permits * escort, 2),
         fee_coverage_share=round(fee_coverage, 4) if fee_coverage is not None else None,
+    )
+
+
+def permit_compliance(
+    *,
+    permits_issued: int,
+    permits_with_route_deviation: int,
+    permits_crossed_expired: int,
+    permits_without_escort_required: int,
+    median_processing_days: float,
+) -> dict[str, Any]:
+    """Whether permitted crossings obey the permit.
+
+    A permit controls a crossing by route, timing, and
+    escort; a deviation on any of them means the heavy
+    vehicle crossed bridges nobody assessed for it.
+    Expired crossings are the clearest breach, because
+    the assessment behind the permit had a stated end.
+    Processing time matters in the opposite direction:
+    a permit office that takes months teaches hauliers
+    to cross first and apply never, so slow compliance
+    machinery manufactures the non-compliance it exists
+    to prevent.
+    """
+    issued = require_finite_range(float(permits_issued), "permits_issued", 1.0, 1_000_000.0)
+    deviated = require_finite_range(
+        float(permits_with_route_deviation), "permits_with_route_deviation", 0.0, 1_000_000.0
+    )
+    expired = require_finite_range(
+        float(permits_crossed_expired), "permits_crossed_expired", 0.0, 1_000_000.0
+    )
+    unescorted = require_finite_range(
+        float(permits_without_escort_required),
+        "permits_without_escort_required",
+        0.0,
+        1_000_000.0,
+    )
+    processing = require_finite_range(
+        median_processing_days, "median_processing_days", 0.0, 10_000.0
+    )
+    deviation_share = deviated / issued
+    verdict = first_failure_state(
+        (expired > 0, "crossings_made_on_expired_permits"),
+        (deviation_share >= 0.1, "route_deviation_common_unassessed_crossings"),
+        (unescorted > 0, "escorted_crossings_made_alone"),
+        (processing >= 60.0, "permit_office_slow_teaches_evasion"),
+        ok_state="permit_compliance_sound",
+    )
+    return state_result(
+        verdict,
+        route_deviation_share=round(deviation_share, 4),
+        expired_crossings=int(expired),
+        unescorted_crossings=int(unescorted),
+        median_processing_days=processing,
+    )
+
+
+def permit_fee_adequacy(
+    *,
+    fees_collected_cents: int,
+    assessment_cost_cents: int,
+    wear_cost_cents: int,
+    permits_issued: int,
+    fee_waived_share: float,
+) -> dict[str, Any]:
+    """Whether permit fees cover what permits cost.
+
+    Assessment engineering and accelerated wear are
+    the real price of an overweight crossing; a fee
+    below them subsidises heavy haulage from the
+    maintenance budget. Waived share states how
+    much of even that fee is forgone.
+    """
+    fees = require_cents(fees_collected_cents, "fees_collected_cents")
+    assessment = require_cents(assessment_cost_cents, "assessment_cost_cents")
+    wear = require_cents(wear_cost_cents, "wear_cost_cents")
+    issued = require_finite_range(float(permits_issued), "permits_issued", 0.0, 10_000_000.0)
+    waived = require_finite_range(fee_waived_share, "fee_waived_share", 0.0, 1.0)
+    cost = assessment + wear
+    coverage = fees / cost if cost else 0.0
+    verdict = first_failure_state(
+        (issued == 0, "no_permits_issued"),
+        (coverage < 0.5, "fees_cover_half_the_cost_subsidy"),
+        (waived >= 0.3, "third_of_fees_waived"),
+        (coverage >= 1.0, "fees_cover_assessment_and_wear"),
+        ok_state="fees_partially_cover_cost",
+    )
+    return state_result(
+        verdict,
+        fee_coverage_ratio=round(coverage, 4),
+        total_cost_cents=cost,
+        fee_waived_share=waived,
     )

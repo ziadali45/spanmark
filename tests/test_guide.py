@@ -64,3 +64,30 @@ def test_seismic_stop_states() -> None:
     assert _stop(bumper_stiffness_kn_mm=300.0)["state"] == "bumper_impact_exceeded"
     with pytest.raises(ValidationError):
         _stop(acceleration_g=3.0)
+
+
+def test_guide_clearance_serviceable() -> None:
+    result = guide.guide_wear_clearance(
+        installed_gap_mm=5.0,
+        wear_rate_mm_per_year=0.5,
+        years_in_service=10.0,
+        lateral_demand_mm=15.0,
+        replacement_gap_mm=40.0,
+    )
+    assert result["current_gap_mm"] == 10.0
+    assert result["wear_consumed_mm"] == 5.0
+    assert result["years_to_replacement"] == 60.0
+    assert result["state"] == "guide_clearance_serviceable"
+
+
+def test_guide_gap_at_replacement() -> None:
+    result = guide.guide_wear_clearance(
+        installed_gap_mm=5.0,
+        wear_rate_mm_per_year=2.0,
+        years_in_service=20.0,
+        lateral_demand_mm=15.0,
+        replacement_gap_mm=40.0,
+    )
+    assert result["current_gap_mm"] == 45.0
+    assert result["years_to_replacement"] == 0.0
+    assert result["state"] == "guide_gap_at_replacement_threshold"

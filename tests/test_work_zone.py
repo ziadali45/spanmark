@@ -43,3 +43,30 @@ def test_acceptable_and_failure_states() -> None:
 def test_work_zone_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(queue_length_m=-1.0)
+
+
+def test_closure_delay_manageable() -> None:
+    result = work_zone.closure_delay_estimate(
+        closure_type="one_lane_of_three",
+        traffic_vehicles_per_hour=2_000.0,
+        road_capacity_vehicles_per_hour=4_000.0,
+        closure_hours=6.0,
+        value_of_time_cents_per_vehicle_hour=1_500,
+        detour_extra_km=0.0,
+    )
+    assert result["remaining_capacity_vehicles_per_hour"] == 2_600.0
+    assert result["peak_queue_vehicles"] == 0.0
+    assert result["state"] == "closure_delay_manageable"
+
+
+def test_closure_delay_queue() -> None:
+    result = work_zone.closure_delay_estimate(
+        closure_type="one_lane_of_two",
+        traffic_vehicles_per_hour=2_000.0,
+        road_capacity_vehicles_per_hour=2_400.0,
+        closure_hours=6.0,
+        value_of_time_cents_per_vehicle_hour=1_500,
+        detour_extra_km=0.0,
+    )
+    assert result["peak_queue_vehicles"] == 5_520.0
+    assert result["state"] == "queue_spills_beyond_network"

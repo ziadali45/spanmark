@@ -65,3 +65,28 @@ def test_anchor_bolt_states() -> None:
     assert _bolts(bolt_capacity_kn=220.0)["state"] == "bolt_load_share_high"
     with pytest.raises(ValidationError):
         _bolts(bolt_count=0)
+
+
+def test_grout_bed_contact_sound() -> None:
+    result = plinth.grout_bed_contact(
+        nominal_pressure_mpa=8.0,
+        contact_share=0.9,
+        grout_strength_mpa=40.0,
+        largest_void_mm=20.0,
+        bearing_length_mm=400.0,
+    )
+    assert result["peak_pressure_mpa"] == 8.8889
+    assert result["largest_void_share"] == 0.05
+    assert result["state"] == "grout_bed_contact_sound"
+
+
+def test_grout_bed_incomplete_contact() -> None:
+    result = plinth.grout_bed_contact(
+        nominal_pressure_mpa=8.0,
+        contact_share=0.6,
+        grout_strength_mpa=40.0,
+        largest_void_mm=20.0,
+        bearing_length_mm=400.0,
+    )
+    assert result["peak_pressure_mpa"] == 13.3333
+    assert result["state"] == "bedding_contact_incomplete_rebed"

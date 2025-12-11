@@ -9,7 +9,9 @@ from spanmark.whole_life import (
     break_even_discount,
     carbon_priced_life,
     cost_sensitivity,
+    optimism_bias_check,
     option_comparison,
+    option_value_waiting,
     residual_value_credit,
     whole_life_cost,
 )
@@ -148,3 +150,28 @@ def test_residual_value_credit_undiscounted() -> None:
     assert result["residual_credit_cents"] == 50_000_000
     assert result["net_cost_after_credit_cents"] == 50_000_000
     assert result["state"] == "ranking_dominated_by_horizon_choice"
+
+
+def test_option_value_waiting_worth_decay() -> None:
+    result = option_value_waiting(
+        decision_cost_cents=100_000_000,
+        uncertainty_share=0.4,
+        years_until_information=1.0,
+        deterioration_cost_per_year_cents=5_000_000,
+        discount_pct=0.0,
+    )
+    assert result["information_value_cents"] == 40_000_000
+    assert result["net_waiting_value_cents"] == 35_000_000
+    assert result["state"] == "wait_for_information_worth_decay"
+
+
+def test_optimism_bias_check_unpriced() -> None:
+    result = optimism_bias_check(
+        forecast_cost_cents=100_000_000,
+        reference_class_overrun_share=0.4,
+        contingency_included_share=0.1,
+        forecast_benefit_share_of_cost=1.5,
+        reference_class_benefit_shortfall_share=0.2,
+    )
+    assert result["uplift_still_needed_share"] == 0.3
+    assert result["state"] == "contingency_below_reference_class_history"

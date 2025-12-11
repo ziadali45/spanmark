@@ -14,6 +14,7 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
+    require_cents,
     require_count,
     require_finite_range,
     require_positive,
@@ -339,14 +340,12 @@ def residual_value_credit(
     credit = _present_value(undiscounted_credit, horizon, rate)
     credit = min(credit, float(cost))
     credit_share = credit / cost if cost else 0.0
-    if remaining_share == 0.0:
-        verdict = "life_ends_inside_horizon_no_credit"
-    elif credit_share >= 0.3:
-        verdict = "ranking_dominated_by_horizon_choice"
-    elif credit_share >= 0.1:
-        verdict = "residual_credit_material"
-    else:
-        verdict = "residual_credit_minor"
+    verdict = first_failure_state(
+        (remaining_share == 0.0, "life_ends_inside_horizon_no_credit"),
+        (credit_share >= 0.3, "ranking_dominated_by_horizon_choice"),
+        (credit_share >= 0.1, "residual_credit_material"),
+        ok_state="residual_credit_minor",
+    )
     return state_result(
         verdict,
         remaining_life_share=round(remaining_share, 4),
@@ -354,4 +353,96 @@ def residual_value_credit(
         residual_credit_cents=round(credit),
         net_cost_after_credit_cents=round(cost - credit),
         credit_share_of_cost=round(credit_share, 4),
+    )
+
+
+def option_value_waiting(
+    *,
+    decision_cost_cents: int,
+    uncertainty_share: float,
+    years_until_information: float,
+    deterioration_cost_per_year_cents: int,
+    discount_pct: float,
+) -> dict[str, Any]:
+    """Whether waiting for better information is worth its decay.
+
+    Some decisions improve with a season of monitoring:
+    a crack gauge year, a traffic count, a trial repair.
+    Waiting buys information at the price of another
+    year of deterioration, and the trade is honest only
+    when both sides are priced. Uncertainty share states
+    how much of the decision cost is genuinely in doubt
+    — information cannot save money that was never at
+    risk — and discounting keeps the comparison in
+    present terms.
+    """
+    cost = require_cents(decision_cost_cents, "decision_cost_cents", allow_zero=False)
+    uncertainty = require_finite_range(uncertainty_share, "uncertainty_share", 0.0, 1.0)
+    years = require_finite_range(years_until_information, "years_until_information", 0.0, 50.0)
+    decay = require_cents(deterioration_cost_per_year_cents, "deterioration_cost_per_year_cents")
+    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 25.0) / 100.0
+    information_value = cost * uncertainty / (1.0 + discount) ** years
+    waiting_cost = decay * years
+    net = information_value - waiting_cost
+    verdict = first_failure_state(
+        (uncertainty < 0.05, "little_uncertainty_waiting_buys_nothing"),
+        (net > 0 and years <= 2.0, "wait_for_information_worth_decay"),
+        (net > 0, "information_valuable_but_slow"),
+        ok_state="decide_now_decay_exceeds_information",
+    )
+    return state_result(
+        verdict,
+        information_value_cents=round(information_value),
+        waiting_cost_cents=round(waiting_cost),
+        net_waiting_value_cents=round(net),
+    )
+
+
+def optimism_bias_check(
+    *,
+    forecast_cost_cents: int,
+    reference_class_overrun_share: float,
+    contingency_included_share: float,
+    forecast_benefit_share_of_cost: float,
+    reference_class_benefit_shortfall_share: float,
+) -> dict[str, Any]:
+    """Whether an appraisal prices its own optimism.
+
+    Reference classes state what similar projects
+    actually cost against forecast; an appraisal
+    whose contingency is below the class overrun
+    has assumed it will beat history without saying
+    why. Benefit shortfall applies the same honesty
+    to the other side of the ledger.
+    """
+    cost = require_cents(forecast_cost_cents, "forecast_cost_cents", allow_zero=False)
+    overrun = require_finite_range(
+        reference_class_overrun_share, "reference_class_overrun_share", 0.0, 10.0
+    )
+    contingency = require_finite_range(
+        contingency_included_share, "contingency_included_share", 0.0, 10.0
+    )
+    benefit = require_finite_range(
+        forecast_benefit_share_of_cost, "forecast_benefit_share_of_cost", 0.0, 100.0
+    )
+    shortfall = require_finite_range(
+        reference_class_benefit_shortfall_share,
+        "reference_class_benefit_shortfall_share",
+        0.0,
+        1.0,
+    )
+    uplift_needed = max(overrun - contingency, 0.0)
+    adjusted_benefit = benefit * (1.0 - shortfall)
+    adjusted_cost_share = 1.0 + uplift_needed
+    verdict = first_failure_state(
+        (uplift_needed >= 0.2, "contingency_below_reference_class_history"),
+        (adjusted_benefit < adjusted_cost_share, "benefits_below_cost_after_honesty"),
+        (contingency >= overrun, "optimism_priced_at_reference_class"),
+        ok_state="optimism_partially_priced",
+    )
+    return state_result(
+        verdict,
+        forecast_cost_cents=cost,
+        uplift_still_needed_share=round(uplift_needed, 4),
+        adjusted_benefit_share=round(adjusted_benefit, 4),
     )

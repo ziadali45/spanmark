@@ -8,6 +8,7 @@ from spanmark.errors import NotFoundError, StateError
 from spanmark.store import Store, utc_now
 from spanmark.transitions import require_transition
 from spanmark.validation import (
+    first_failure_state,
     optional_choice,
     require_choice,
     require_code,
@@ -15,6 +16,7 @@ from spanmark.validation import (
     require_int_range,
     require_positive,
     require_text,
+    rows_with_state,
     state_result,
 )
 
@@ -93,15 +95,18 @@ def list_bridges(
         # Escape LIKE wildcards so a search for "50%" cannot match everything.
         escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{escaped}%"
-    return store.fetch_all(
-        """
-        SELECT * FROM bridges
-        WHERE (? IS NULL OR status = ?)
-          AND (? IS NULL OR name LIKE ? ESCAPE '\\' OR code LIKE ? ESCAPE '\\'
-               OR route LIKE ? ESCAPE '\\')
-        ORDER BY code
-        """,
-        (status, status, pattern, pattern, pattern, pattern),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT * FROM bridges
+            WHERE (? IS NULL OR status = ?)
+              AND (? IS NULL OR name LIKE ? ESCAPE '\\' OR code LIKE ? ESCAPE '\\'
+                   OR route LIKE ? ESCAPE '\\')
+            ORDER BY code
+            """,
+            (status, status, pattern, pattern, pattern, pattern),
+        ),
+        lambda row: f"bridge_{row['status']}",
     )
 
 
@@ -153,14 +158,12 @@ def record_completeness(
     drawings = require_finite_range(drawings_held_share, "drawings_held_share", 0.0, 1.0)
     rating = require_int_range(load_rating_current, "load_rating_current", 0, 1)
     score = 0.3 * elements + 0.2 * spans + 0.2 * inspections + 0.15 * drawings + 0.15 * rating
-    if rating == 0:
-        verdict = "no_current_load_rating_on_record"
-    elif score >= 0.9:
-        verdict = "record_complete_for_decisions"
-    elif score >= 0.7:
-        verdict = "record_usable_with_gaps_named"
-    else:
-        verdict = "record_too_thin_to_rely_on"
+    verdict = first_failure_state(
+        (rating == 0, "no_current_load_rating_on_record"),
+        (score >= 0.9, "record_complete_for_decisions"),
+        (score >= 0.7, "record_usable_with_gaps_named"),
+        ok_state="record_too_thin_to_rely_on",
+    )
     return state_result(
         verdict,
         completeness_score=round(score, 4),
@@ -174,4 +177,98 @@ def record_completeness(
             ),
             key=lambda part: part[1],
         )[0],
+    )
+
+
+def status_dwell(
+    *,
+    bridges_restricted: int,
+    bridges_closed: int,
+    median_restricted_days: float,
+    median_closed_days: float,
+    restrictions_without_review_date: int,
+) -> dict[str, Any]:
+    """How long bridges live under restriction or closure.
+
+    A restriction is meant to be a bridge's temporary
+    state while repair is arranged; when the median
+    restricted bridge has been restricted for years,
+    restriction has become the management strategy and
+    the repair programme is fictional. Closed bridges
+    dwell differently: a long-closed bridge with no
+    replacement decision is blight with a fence around
+    it. Restrictions without a review date outrank the
+    medians, because a restriction nobody is scheduled
+    to reconsider will outlive everyone who imposed it.
+    """
+    restricted = require_finite_range(
+        float(bridges_restricted), "bridges_restricted", 0.0, 1_000_000.0
+    )
+    closed = require_finite_range(float(bridges_closed), "bridges_closed", 0.0, 1_000_000.0)
+    restricted_days = require_finite_range(
+        median_restricted_days, "median_restricted_days", 0.0, 100_000.0
+    )
+    closed_days = require_finite_range(median_closed_days, "median_closed_days", 0.0, 100_000.0)
+    unreviewed = require_finite_range(
+        float(restrictions_without_review_date),
+        "restrictions_without_review_date",
+        0.0,
+        1_000_000.0,
+    )
+    verdict = first_failure_state(
+        (
+            restricted > 0 and unreviewed / restricted >= 0.5,
+            "restrictions_without_review_dates",
+        ),
+        (restricted_days >= 1_095.0, "restriction_has_become_the_strategy"),
+        (closed_days >= 1_825.0 and closed > 0, "closed_bridges_awaiting_a_decision"),
+        (restricted_days <= 180.0, "restrictions_turning_over"),
+        ok_state="status_dwell_watch",
+    )
+    return state_result(
+        verdict,
+        bridges_restricted=int(restricted),
+        bridges_closed=int(closed),
+        median_restricted_days=restricted_days,
+        median_closed_days=closed_days,
+    )
+
+
+def inventory_currency(
+    *,
+    bridges_total: int,
+    bridges_verified_last_cycle: int,
+    median_years_since_verification: float,
+    fields_changed_share: float,
+    bridges_not_found_share: float,
+) -> dict[str, Any]:
+    """Whether the inventory still describes the ground.
+
+    Verification coverage and age state currency;
+    changed fields state drift rate; not-found
+    bridges state whether the register invents
+    structures the ground has lost.
+    """
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    verified = require_finite_range(
+        float(bridges_verified_last_cycle), "bridges_verified_last_cycle", 0.0, 1_000_000.0
+    )
+    median = require_finite_range(
+        median_years_since_verification, "median_years_since_verification", 0.0, 1_000.0
+    )
+    changed = require_finite_range(fields_changed_share, "fields_changed_share", 0.0, 1.0)
+    missing = require_finite_range(bridges_not_found_share, "bridges_not_found_share", 0.0, 1.0)
+    coverage = verified / total
+    verdict = first_failure_state(
+        (missing >= 0.02, "register_invents_bridges_ground_lost"),
+        (median >= 10.0, "median_bridge_unverified_a_decade"),
+        (coverage < 0.5, "half_the_inventory_unverified"),
+        (changed >= 0.3, "inventory_drifts_fast_verify_often"),
+        ok_state="inventory_current",
+    )
+    return state_result(
+        verdict,
+        verification_coverage_share=round(coverage, 4),
+        median_years_since_verification=median,
+        bridges_not_found_share=missing,
     )

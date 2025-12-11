@@ -15,19 +15,30 @@ from typing import Any
 from spanmark import bridges
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from spanmark.validation import require_finite_range, require_int_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_int_range,
+    state_result,
+)
 
 BRIDGE_COLUMNS = bridges.BRIDGE_FIELDS
 
 
-def bridges_to_csv(store: Store) -> str:
-    rows = bridges.list_bridges(store)
+def _to_csv(rows: list[dict[str, Any]], columns: list[str]) -> str:
+    """Rows as CSV with stable column order, for diffing exports."""
     buffer = io.StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=list(BRIDGE_COLUMNS), lineterminator="\n")
+    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
     writer.writeheader()
     for row in rows:
-        writer.writerow({column: row[column] for column in BRIDGE_COLUMNS})
+        writer.writerow(
+            {column: ("" if row[column] is None else row[column]) for column in columns}
+        )
     return buffer.getvalue()
+
+
+def bridges_to_csv(store: Store) -> str:
+    return _to_csv(bridges.list_bridges(store), list(BRIDGE_COLUMNS))
 
 
 def defects_to_csv(store: Store) -> str:
@@ -43,22 +54,8 @@ def defects_to_csv(store: Store) -> str:
         ORDER BY d.severity, d.id
         """
     )
-    columns = [
-        "id",
-        "bridge_code",
-        "element_kind",
-        "category",
-        "severity",
-        "status",
-        "discovered_on",
-        "estimated_cost_cents",
-    ]
-    buffer = io.StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
-    writer.writeheader()
-    for row in rows:
-        writer.writerow(row)
-    return buffer.getvalue()
+    columns = ["id", "bridge_code", "element_kind", "category", "severity", "status"]
+    return _to_csv(rows, [*columns, "discovered_on", "estimated_cost_cents"])
 
 
 def _parse_number(value: str, field: str, line: int) -> float:
@@ -127,14 +124,7 @@ def work_orders_to_csv(store: Store) -> str:
         "planned_start",
         "completed_on",
     ]
-    buffer = io.StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
-    writer.writeheader()
-    for row in rows:
-        writer.writerow(
-            {column: ("" if row[column] is None else row[column]) for column in columns}
-        )
-    return buffer.getvalue()
+    return _to_csv(rows, columns)
 
 
 def import_readiness(
@@ -170,21 +160,55 @@ def import_readiness(
     duplicates = require_int_range(duplicate_codes, "duplicate_codes", 0, 10_000_000)
     columns = require_finite_range(columns_recognised_share, "columns_recognised_share", 0.0, 1.0)
     units = require_int_range(units_declared, "units_declared", 0, 1)
-    if duplicates > 0:
-        verdict = "duplicate_codes_resolve_before_import"
-    elif units == 0:
-        verdict = "units_undeclared_confirm_before_import"
-    elif columns < 0.8:
-        verdict = "columns_unrecognised_map_first"
-    elif valid >= 0.95:
-        verdict = "import_ready_after_row_repairs"
-    elif valid >= 0.7:
-        verdict = "import_repairable_with_effort"
-    else:
-        verdict = "file_not_worth_repairing"
+    verdict = first_failure_state(
+        (duplicates > 0, "duplicate_codes_resolve_before_import"),
+        (units == 0, "units_undeclared_confirm_before_import"),
+        (columns < 0.8, "columns_unrecognised_map_first"),
+        (valid >= 0.95, "import_ready_after_row_repairs"),
+        (valid >= 0.7, "import_repairable_with_effort"),
+        ok_state="file_not_worth_repairing",
+    )
     return state_result(
         verdict,
         rows_offered=offered,
         rows_needing_repair=round(offered * (1.0 - valid)),
         duplicate_codes=duplicates,
+    )
+
+
+def export_fidelity(
+    *,
+    rows_exported: int,
+    rows_in_register: int,
+    columns_exported_share: float,
+    round_trip_loss_share: float,
+    encoding_errors: int,
+) -> dict[str, Any]:
+    """Whether an export carries the register or a shadow.
+
+    Row coverage and column coverage state what
+    left; round-trip loss states what re-import
+    would silently drop; encoding errors state
+    whose names the file mangles. An export that
+    loses a fifth on return is a summary, not a
+    transfer.
+    """
+    exported = require_finite_range(float(rows_exported), "rows_exported", 0.0, 100_000_000.0)
+    register = require_finite_range(float(rows_in_register), "rows_in_register", 1.0, 100_000_000.0)
+    columns = require_finite_range(columns_exported_share, "columns_exported_share", 0.0, 1.0)
+    loss = require_finite_range(round_trip_loss_share, "round_trip_loss_share", 0.0, 1.0)
+    errors = require_finite_range(float(encoding_errors), "encoding_errors", 0.0, 10_000_000.0)
+    coverage = exported / register
+    verdict = first_failure_state(
+        (loss >= 0.2, "round_trip_loses_a_fifth_summary_not_transfer"),
+        (coverage < 0.9, "export_omits_tenth_of_register"),
+        (errors > 0, "encoding_mangles_names"),
+        (columns < 0.8, "columns_left_behind"),
+        ok_state="export_faithful",
+    )
+    return state_result(
+        verdict,
+        row_coverage_share=round(coverage, 4),
+        columns_exported_share=columns,
+        round_trip_loss_share=loss,
     )

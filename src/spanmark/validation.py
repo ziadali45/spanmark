@@ -12,7 +12,7 @@ import re
 from collections.abc import Collection
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Any, TypeVar
 
 from spanmark.errors import ValidationError
 
@@ -494,6 +494,18 @@ def state_result(state: str, **fields: Any) -> dict[str, Any]:
     return {**fields, "state": state}
 
 
+def rows_with_state(rows: list[dict[str, Any]], state_for: Any) -> list[dict[str, Any]]:
+    """Attach each row's verdict state, one shape for every list.
+
+    List endpoints across the registers each attach a state
+    derived from the row; the loop and the merge live here so
+    a register states only its vocabulary.
+    """
+    for row in rows:
+        row.update(state_result(state_for(row)))
+    return rows
+
+
 def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:
     """First failing check's state, else the ok state.
 
@@ -505,3 +517,111 @@ def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable")
         if failed:
             return state
     return ok_state
+
+
+def lookup_table_value(table: dict[str, float], key: str, default_key: str) -> tuple[float, bool]:
+    """Table value for a named class, with a stated fallback.
+
+    Screening tables name conditions an inspector picks
+    from; an unrecognised name must not silently price as
+    the best case, so the caller states the fallback class
+    and learns whether the name was known at all.
+    """
+    value = table.get(key)
+    if value is None:
+        return table[default_key], False
+    return value, True
+
+
+def classify_band(value: float, bands: tuple[tuple[float, str], ...], above_state: str) -> str:
+    """First band whose limit the value stays within, else above.
+
+    Density classes, spreading bands, and comfort classes
+    are all ascending limits with names; the walk lives
+    here once so no screen invents its own boundary rule.
+    """
+    for limit, label in bands:
+        if value <= limit:
+            return label
+    return above_state
+
+
+RowT = TypeVar("RowT", bound=tuple[object, ...])
+
+
+def lookup_named_row(rows: tuple[RowT, ...], key: str, default_index: int) -> tuple[RowT, bool]:
+    """Named row from a screening table, with a stated fallback.
+
+    Tables of classes with several figures each are walked
+    by name in several screens; the walk and the unknown
+    flag live here once.
+    """
+    for row in rows:
+        if row[0] == key:
+            return row, True
+    return rows[default_index], False
+
+
+def band_value(value: float, bands: tuple[tuple[float, float], ...]) -> float:
+    """Figure for the first band limit the value stays within.
+
+    Creep coefficients by loading age and similar stepped
+    tables state a figure per limit; past the last limit
+    the last figure holds.
+    """
+    for limit, figure in bands:
+        if value <= limit:
+            return figure
+    return bands[-1][1]
+
+
+def validation_profile(
+    *,
+    submissions: int,
+    rejected_for_range: int,
+    rejected_for_format: int,
+    rejected_for_missing: int,
+    median_fields_per_submission: float,
+) -> dict[str, Any]:
+    """Which validation failures dominate, and what they mean.
+
+    Range rejections mean users enter values the domain
+    forbids — or the domain forbids values reality
+    produces, and the two need telling apart before
+    either is fixed. Format rejections are interface
+    friction; missing-field rejections on long forms
+    are form design failing, not users failing.
+    Submission length states whether the form asks
+    for a record or an essay.
+    """
+    total = require_finite_range(float(submissions), "submissions", 1.0, 100_000_000.0)
+    by_range = require_finite_range(
+        float(rejected_for_range), "rejected_for_range", 0.0, 100_000_000.0
+    )
+    by_format = require_finite_range(
+        float(rejected_for_format), "rejected_for_format", 0.0, 100_000_000.0
+    )
+    by_missing = require_finite_range(
+        float(rejected_for_missing), "rejected_for_missing", 0.0, 100_000_000.0
+    )
+    fields = require_finite_range(
+        median_fields_per_submission, "median_fields_per_submission", 0.0, 10_000.0
+    )
+    rejected = by_range + by_format + by_missing
+    rejection_share = rejected / total
+    verdict = first_failure_state(
+        (rejection_share >= 0.25, "quarter_of_submissions_rejected"),
+        (
+            by_range > by_format + by_missing and rejected > 0,
+            "range_rules_fight_reality_check_bounds",
+        ),
+        (fields >= 40.0 and by_missing >= by_format, "long_form_missing_fields_by_design"),
+        (by_format > by_range and rejected > 0, "format_friction_dominates"),
+        ok_state="validation_profile_ordinary",
+    )
+    return state_result(
+        verdict,
+        rejection_share=round(rejection_share, 4),
+        rejected_total=int(rejected),
+        median_fields_per_submission=fields,
+    )

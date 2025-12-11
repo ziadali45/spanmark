@@ -174,3 +174,39 @@ def test_variance_credibility_real_bias() -> None:
     )
     assert result["standard_error_pct"] == 2.0
     assert result["state"] == "variance_bias_is_real_adjust_estimates"
+
+
+def test_league_table_honesty_measures_luck() -> None:
+    result = performance.league_table_honesty(
+        contractors_ranked=20,
+        contractors_with_few_orders=5,
+        score_spread_points=30.0,
+        rank_changes_last_year_share=0.8,
+        orders_per_contractor_median=12.0,
+    )
+    assert result["few_order_share"] == 0.25
+    assert result["state"] == "league_table_measures_luck"
+
+
+def test_target_gaming_risk_gap() -> None:
+    result = performance.target_gaming_risk(
+        measures_total=10,
+        measures_tied_to_pay_share=0.6,
+        measures_improving_share=0.9,
+        outcomes_improving_share=0.3,
+        measure_definitions_changed_last_year=1,
+    )
+    assert result["measure_outcome_gap_share"] == 0.6
+    assert result["state"] == "measures_improve_outcomes_do_not_gaming"
+
+
+def test_export_fidelity_round_trip() -> None:
+    result = csv_transfer.export_fidelity(
+        rows_exported=1_000,
+        rows_in_register=1_000,
+        columns_exported_share=1.0,
+        round_trip_loss_share=0.25,
+        encoding_errors=0,
+    )
+    assert result["row_coverage_share"] == 1.0
+    assert result["state"] == "round_trip_loses_a_fifth_summary_not_transfer"

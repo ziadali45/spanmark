@@ -11,6 +11,7 @@ from spanmark import budgets, inspections, ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     life_due_on,
     parse_date,
     require_cents,
@@ -74,14 +75,12 @@ def spend_projection(
     uncommitted = allocated - spent - committed
     months_remaining = 12.0 * (1.0 - elapsed / 100.0)
     monthly = round(uncommitted / months_remaining) if months_remaining else 0
-    if projected > allocated * 1.05:
-        verdict = "overspend_projected_at_current_pace"
-    elif uncommitted < 0:
-        verdict = "commitments_already_exceed_allocation"
-    elif projected < allocated * 0.8:
-        verdict = "underspend_projected_at_current_pace"
-    else:
-        verdict = "spending_on_pace_for_allocation"
+    verdict = first_failure_state(
+        (projected > allocated * 1.05, "overspend_projected_at_current_pace"),
+        (uncommitted < 0, "commitments_already_exceed_allocation"),
+        (projected < allocated * 0.8, "underspend_projected_at_current_pace"),
+        ok_state="spending_on_pace_for_allocation",
+    )
     return state_result(
         verdict,
         utilisation_pct=round(utilisation_pct, 2),
@@ -179,7 +178,7 @@ def costed_by_year(
     for item in items:
         year = str(item[due_key])[:4]
         by_year[year] = by_year.get(year, 0) + int(item[cents_key])
-    return sum(int(item[cents_key]) for item in items), dict(sorted(by_year.items()))
+    return sum(by_year.values()), dict(sorted(by_year.items()))
 
 
 def programme_summary(
@@ -346,14 +345,12 @@ def programme_smoothness(
     mean_year = total / years if years else 0.0
     spike_ratio = peak / mean_year if mean_year else 0.0
     excess_over_budget = max(0, peak - budget)
-    if peak > budget:
-        verdict = "peak_year_exceeds_annual_budget"
-    elif spike_ratio >= 2.0:
-        verdict = "renewal_spike_needs_smoothing"
-    elif spike_ratio >= 1.5:
-        verdict = "renewal_demand_uneven"
-    else:
-        verdict = "renewal_demand_smooth"
+    verdict = first_failure_state(
+        (peak > budget, "peak_year_exceeds_annual_budget"),
+        (spike_ratio >= 2.0, "renewal_spike_needs_smoothing"),
+        (spike_ratio >= 1.5, "renewal_demand_uneven"),
+        ok_state="renewal_demand_smooth",
+    )
     return state_result(
         verdict,
         mean_year_cents=round(mean_year),
@@ -399,19 +396,113 @@ def calendar_collision(
     )
     window = require_count(window_days, "window_days", max_count=3_650)
     density = planned / window if window else 0.0
-    if detour > 0:
-        verdict = "detour_route_itself_closed_reschedule"
-    elif same_route > 0:
-        verdict = "same_route_closures_overlap"
-    elif overlaps >= 5:
-        verdict = "closure_calendar_piled_up"
-    elif overlaps > 0:
-        verdict = "closures_overlap_manageable"
-    else:
-        verdict = "closure_calendar_clear"
+    verdict = first_failure_state(
+        (detour > 0, "detour_route_itself_closed_reschedule"),
+        (same_route > 0, "same_route_closures_overlap"),
+        (overlaps >= 5, "closure_calendar_piled_up"),
+        (overlaps > 0, "closures_overlap_manageable"),
+        ok_state="closure_calendar_clear",
+    )
     return state_result(
         verdict,
         closures_planned=planned,
         overlapping_pairs=overlaps,
         closures_per_week=round(density * 7.0, 2),
+    )
+
+
+def programme_credibility(
+    *,
+    programme_years: int,
+    years_funded_share: float,
+    projects_with_design_share: float,
+    projects_slipped_last_year_share: float,
+    contingency_share: float,
+) -> dict[str, Any]:
+    """Whether a multi-year programme is a plan or a wish.
+
+    A programme whose later years are unfunded is a
+    first year with appendices, and contractors price
+    that uncertainty into every bid. Design maturity
+    states whether the projects in the programme are
+    buildable or merely named; last year's slippage
+    states the programme's demonstrated relationship
+    with its own dates. Contingency below the slippage
+    rate is the arithmetic signature of a programme
+    that will be re-announced rather than delivered.
+    """
+    years = require_finite_range(float(programme_years), "programme_years", 1.0, 100.0)
+    funded = require_finite_range(years_funded_share, "years_funded_share", 0.0, 1.0)
+    designed = require_finite_range(
+        projects_with_design_share, "projects_with_design_share", 0.0, 1.0
+    )
+    slipped = require_finite_range(
+        projects_slipped_last_year_share, "projects_slipped_last_year_share", 0.0, 1.0
+    )
+    contingency = require_finite_range(contingency_share, "contingency_share", 0.0, 1.0)
+    verdict = first_failure_state(
+        (funded < 0.5 and years >= 3, "later_years_unfunded_wish_not_plan"),
+        (designed < 0.4, "projects_named_not_designed"),
+        (
+            slipped >= 0.4 and contingency < slipped / 2.0,
+            "contingency_below_demonstrated_slippage",
+        ),
+        (funded >= 0.9 and designed >= 0.8, "programme_credible"),
+        ok_state="programme_partially_credible",
+    )
+    return state_result(
+        verdict,
+        programme_years=int(years),
+        years_funded_share=funded,
+        projects_with_design_share=designed,
+        slipped_share=slipped,
+    )
+
+
+def plan_dependency_risk(
+    *,
+    projects_total: int,
+    projects_with_predecessors: int,
+    longest_dependency_chain: int,
+    critical_path_slack_days: float,
+    shared_resource_projects: int,
+) -> dict[str, Any]:
+    """Whether a programme is a plan or a pile of projects.
+
+    Dependencies convert individual slippage into
+    programme slippage. Chain length states how many
+    projects must all go right in sequence; slack on
+    the critical path states the forgiveness left;
+    shared-resource projects state the contention no
+    dependency arrow draws — the same crew promised
+    to three sites in one month.
+    """
+    total = require_finite_range(float(projects_total), "projects_total", 1.0, 1_000_000.0)
+    with_predecessors = require_finite_range(
+        float(projects_with_predecessors), "projects_with_predecessors", 0.0, 1_000_000.0
+    )
+    chain = require_finite_range(
+        float(longest_dependency_chain), "longest_dependency_chain", 0.0, 100_000.0
+    )
+    slack = require_finite_range(
+        critical_path_slack_days, "critical_path_slack_days", 0.0, 100_000.0
+    )
+    shared = require_finite_range(
+        float(shared_resource_projects), "shared_resource_projects", 0.0, 1_000_000.0
+    )
+    dependent_share = with_predecessors / total
+    shared_share = shared / total
+    verdict = first_failure_state(
+        (chain >= 5 and slack < 30.0, "long_chain_no_slack_one_slip_moves_all"),
+        (shared_share >= 0.5, "shared_resources_promised_many_times"),
+        (dependent_share >= 0.8, "programme_tightly_coupled"),
+        (chain <= 1, "projects_independent_slippage_local"),
+        ok_state="dependency_risk_ordinary",
+    )
+    return state_result(
+        verdict,
+        dependent_share=round(dependent_share, 4),
+        longest_chain=int(chain),
+        critical_path_slack_days=slack,
+        shared_resource_share=round(shared_share, 4),
     )

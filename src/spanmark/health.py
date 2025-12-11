@@ -9,7 +9,12 @@ from spanmark import __version__
 from spanmark.errors import EnvironmentError_
 from spanmark.schema import MIGRATIONS
 from spanmark.store import Store
-from spanmark.validation import require_finite_range, require_int_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_int_range,
+    state_result,
+)
 
 
 def health_check(store: Store) -> dict[str, Any]:
@@ -81,18 +86,109 @@ def database_growth(
     audit_share = require_finite_range(audit_share_of_database, "audit_share_of_database", 0.0, 1.0)
     count = require_int_range(bridges, "bridges", 0, 10_000_000)
     years_left = free / growth if growth else None
-    if years_left is not None and years_left < 2.0:
-        verdict = "disk_exhausted_within_two_years"
-    elif audit_share >= 0.6:
-        verdict = "audit_trail_dominates_database"
-    elif years_left is not None and years_left < 5.0:
-        verdict = "storage_planning_due"
-    else:
-        verdict = "database_growth_comfortable"
+    verdict = first_failure_state(
+        (years_left is not None and years_left < 2.0, "disk_exhausted_within_two_years"),
+        (audit_share >= 0.6, "audit_trail_dominates_database"),
+        (years_left is not None and years_left < 5.0, "storage_planning_due"),
+        ok_state="database_growth_comfortable",
+    )
     return state_result(
         verdict,
         database_mb=size,
         years_of_disk_left=round(years_left, 2) if years_left is not None else None,
         mb_per_bridge=round(size / count, 3) if count else None,
         audit_share=audit_share,
+    )
+
+
+def migration_posture(
+    *,
+    migrations_applied: int,
+    migrations_expected: int,
+    days_since_last_migration: float,
+    backup_before_migration_share: float,
+    downgrade_tested_share: float,
+) -> dict[str, Any]:
+    """Whether schema change is controlled or improvised.
+
+    A register whose applied migrations lag the code is
+    running against a schema its queries do not expect,
+    and the failures arrive as missing columns in
+    production rather than errors in testing. Backup
+    before migration states whether a bad migration is
+    recoverable or a data-loss event; downgrade testing
+    states whether rollback is a plan or a hope. Long
+    quiet periods cut both ways: stability, or a schema
+    nobody dares touch because the last change hurt.
+    """
+    applied = require_finite_range(float(migrations_applied), "migrations_applied", 0.0, 100_000.0)
+    expected = require_finite_range(
+        float(migrations_expected), "migrations_expected", 0.0, 100_000.0
+    )
+    quiet = require_finite_range(
+        days_since_last_migration, "days_since_last_migration", 0.0, 100_000.0
+    )
+    backup = require_finite_range(
+        backup_before_migration_share, "backup_before_migration_share", 0.0, 1.0
+    )
+    downgrade = require_finite_range(downgrade_tested_share, "downgrade_tested_share", 0.0, 1.0)
+    lag = int(expected - applied)
+    verdict = first_failure_state(
+        (lag > 0, "schema_behind_code_migrations_pending"),
+        (backup < 0.9, "migrations_run_without_backup"),
+        (downgrade < 0.5, "rollback_untested_hope_not_plan"),
+        (quiet >= 730.0, "schema_untouched_two_years"),
+        ok_state="migration_posture_controlled",
+    )
+    return state_result(
+        verdict,
+        migrations_applied=int(applied),
+        migrations_pending=lag,
+        backup_before_migration_share=backup,
+        downgrade_tested_share=downgrade,
+    )
+
+
+def backup_cadence(
+    *,
+    backups_taken: int,
+    backups_verified_by_restore: int,
+    hours_since_last_backup: float,
+    recovery_point_objective_hours: float,
+    backup_locations: int,
+) -> dict[str, Any]:
+    """Whether backups exist in the sense that matters.
+
+    A backup never restored is a hope with a filename.
+    Cadence states the recovery point actually achieved
+    against the objective promised; verified share
+    states how many backups proved they can come back;
+    location count states whether one fire, flood, or
+    compromised account takes the register and its
+    copies together. The three fail independently and
+    each has ended a register somewhere.
+    """
+    taken = require_finite_range(float(backups_taken), "backups_taken", 0.0, 1_000_000.0)
+    verified = require_finite_range(
+        float(backups_verified_by_restore), "backups_verified_by_restore", 0.0, 1_000_000.0
+    )
+    age = require_finite_range(hours_since_last_backup, "hours_since_last_backup", 0.0, 1_000_000.0)
+    objective = require_finite_range(
+        recovery_point_objective_hours, "recovery_point_objective_hours", 0.1, 100_000.0
+    )
+    locations = require_finite_range(float(backup_locations), "backup_locations", 0.0, 10_000.0)
+    verified_share = verified / taken if taken else 0.0
+    verdict = first_failure_state(
+        (taken == 0, "no_backups_at_all"),
+        (age > objective * 2.0, "recovery_point_double_objective"),
+        (verified == 0, "backups_never_restored_hope_only"),
+        (locations < 2, "backups_share_fate_with_register"),
+        (verified_share < 0.5, "most_backups_unverified"),
+        ok_state="backup_cadence_sound",
+    )
+    return state_result(
+        verdict,
+        verified_share=round(verified_share, 4),
+        hours_since_last_backup=age,
+        recovery_point_objective_hours=objective,
     )

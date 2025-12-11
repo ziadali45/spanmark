@@ -114,3 +114,53 @@ def test_closure_burden_equivalent_days() -> None:
     assert result["burden_share_of_period"] == 0.1918
     assert result["vehicle_days_displaced"] == 700_000
     assert result["state"] == "closure_burden_material"
+
+
+def test_budget_burn_spending_ahead_of_work() -> None:
+    result = budgets.budget_burn_profile(
+        allocated_cents=100_000_000,
+        committed_cents=80_000_000,
+        spent_cents=60_000_000,
+        year_elapsed_share=0.5,
+        work_completed_share=0.3,
+    )
+    assert result["committed_share"] == 0.8
+    assert result["pipeline_cents"] == 20_000_000
+    assert result["state"] == "spending_ahead_of_work_done"
+
+
+def test_diversion_capacity_over_capacity() -> None:
+    result = closures.diversion_capacity(
+        diverted_vehicles_per_day=12_000.0,
+        diversion_capacity_vehicles_per_day=10_000.0,
+        diversion_extra_km=8.0,
+        diversion_extra_minutes=15.0,
+        emergency_route_uses_diversion=0,
+    )
+    assert result["diversion_utilisation"] == 1.2
+    assert result["extra_vehicle_km_per_day"] == 96_000.0
+    assert result["state"] == "diversion_over_capacity"
+
+
+def test_budget_flexibility_no_room() -> None:
+    result = budgets.budget_flexibility(
+        allocated_cents=100_000_000,
+        committed_cents=97_000_000,
+        contingency_cents=0,
+        categories=6,
+        largest_category_share=0.4,
+    )
+    assert result["uncommitted_share"] == 0.03
+    assert result["state"] == "no_room_for_surprise"
+
+
+def test_closure_notice_short() -> None:
+    result = closures.closure_notice_adequacy(
+        notice_days_given=3.0,
+        closure_days=30.0,
+        freight_share_of_traffic=0.1,
+        alternative_routes=2,
+        notice_channels_used=3,
+    )
+    assert result["notice_to_duration_ratio"] == 0.1
+    assert result["state"] == "long_closure_short_notice"

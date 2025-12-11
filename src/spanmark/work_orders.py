@@ -14,6 +14,7 @@ from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.transitions import require_transition
 from spanmark.validation import (
+    first_failure_state,
     optional_choice,
     parse_date,
     require_cents,
@@ -21,6 +22,7 @@ from spanmark.validation import (
     require_code,
     require_finite_range,
     require_text,
+    rows_with_state,
     state_result,
 )
 
@@ -197,21 +199,24 @@ def list_work_orders(
 ) -> list[dict[str, Any]]:
     optional_choice(status, "status", WORK_STATUSES)
     optional_choice(priority, "priority", PRIORITIES)
-    return store.fetch_all(
-        """
-        SELECT w.*, b.code AS bridge_code, c.code AS contractor_code
-        FROM work_orders w
-        JOIN bridges b ON b.id = w.bridge_id
-        LEFT JOIN contractors c ON c.id = w.contractor_id
-        WHERE (? IS NULL OR w.bridge_id = ?)
-          AND (? IS NULL OR w.status = ?)
-          AND (? IS NULL OR w.priority = ?)
-        ORDER BY CASE w.priority
-                   WHEN 'emergency' THEN 0 WHEN 'high' THEN 1
-                   WHEN 'normal' THEN 2 ELSE 3 END,
-                 w.planned_start, w.id
-        """,
-        (bridge_id, bridge_id, status, status, priority, priority),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT w.*, b.code AS bridge_code, c.code AS contractor_code
+            FROM work_orders w
+            JOIN bridges b ON b.id = w.bridge_id
+            LEFT JOIN contractors c ON c.id = w.contractor_id
+            WHERE (? IS NULL OR w.bridge_id = ?)
+              AND (? IS NULL OR w.status = ?)
+              AND (? IS NULL OR w.priority = ?)
+            ORDER BY CASE w.priority
+                       WHEN 'emergency' THEN 0 WHEN 'high' THEN 1
+                       WHEN 'normal' THEN 2 ELSE 3 END,
+                     w.planned_start, w.id
+            """,
+            (bridge_id, bridge_id, status, status, priority, priority),
+        ),
+        lambda row: f"work_order_{row['status']}",
     )
 
 
@@ -247,14 +252,12 @@ def estimate_maturity(
     maturity = 0.4 * scope + 0.35 * quantities + 0.25 * rates
     implied_contingency = 0.5 * (1.0 - maturity)
     contingency_gap = implied_contingency - contingency
-    if maturity >= 0.85:
-        verdict = "estimate_mature_for_approval"
-    elif contingency_gap > 0.1:
-        verdict = "contingency_thin_for_estimate_maturity"
-    elif maturity >= 0.6:
-        verdict = "estimate_approvable_with_contingency"
-    else:
-        verdict = "estimate_too_immature_to_approve"
+    verdict = first_failure_state(
+        (maturity >= 0.85, "estimate_mature_for_approval"),
+        (contingency_gap > 0.1, "contingency_thin_for_estimate_maturity"),
+        (maturity >= 0.6, "estimate_approvable_with_contingency"),
+        ok_state="estimate_too_immature_to_approve",
+    )
     return state_result(
         verdict,
         maturity_score=round(maturity, 4),
@@ -262,4 +265,50 @@ def estimate_maturity(
         contingency_share=contingency,
         contingency_gap_share=round(contingency_gap, 4),
         approval_ceiling_cents=round(estimate * (1.0 + contingency)),
+    )
+
+
+def estimate_accuracy(
+    *,
+    orders_completed: int,
+    mean_estimate_error_share: float,
+    mean_absolute_error_share: float,
+    share_within_ten_percent: float,
+    largest_overrun_share: float,
+) -> dict[str, Any]:
+    """Whether estimates predict outturn or merely open bidding.
+
+    Estimate accuracy separates bias from scatter the
+    same way forecast skill does, because the remedies
+    differ: biased estimates need a correction factor
+    applied at approval, scattered estimates need wider
+    contingency and better scoping. The largest overrun
+    states the tail that contingency must survive, and
+    a programme whose typical order lands within ten
+    percent while one order doubles is not accurate —
+    it is usually accurate, which budgets experience as
+    the same thing until the double lands.
+    """
+    completed = require_finite_range(float(orders_completed), "orders_completed", 1.0, 1_000_000.0)
+    bias = require_finite_range(mean_estimate_error_share, "mean_estimate_error_share", -10.0, 10.0)
+    absolute = require_finite_range(
+        mean_absolute_error_share, "mean_absolute_error_share", 0.0, 10.0
+    )
+    within = require_finite_range(share_within_ten_percent, "share_within_ten_percent", 0.0, 1.0)
+    largest = require_finite_range(largest_overrun_share, "largest_overrun_share", -10.0, 100.0)
+    bias_ratio = abs(bias) / absolute if absolute else 0.0
+    verdict = first_failure_state(
+        (completed < 20, "too_few_completed_orders_to_judge"),
+        (bias_ratio >= 0.8 and bias > 0, "estimates_systematically_low_apply_factor"),
+        (largest >= 1.0 and within >= 0.8, "usually_accurate_with_a_doubling_tail"),
+        (within >= 0.8, "estimates_predict_outturn"),
+        (within < 0.5, "estimates_do_not_predict_outturn"),
+        ok_state="estimate_accuracy_partial",
+    )
+    return state_result(
+        verdict,
+        bias_ratio=round(bias_ratio, 4),
+        mean_estimate_error_share=bias,
+        share_within_ten_percent=within,
+        largest_overrun_share=largest,
     )

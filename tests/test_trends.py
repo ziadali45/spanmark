@@ -370,3 +370,27 @@ def test_trend_coverage_minority_fitted() -> None:
     )
     assert result["fitted_share"] == 0.4
     assert result["state"] == "minority_of_fleet_fitted"
+
+
+def test_trend_agreement_splitting_cohorts() -> None:
+    result = trends.trend_agreement(
+        components_fitted=100,
+        components_worsening=40,
+        components_improving=35,
+        median_slope_per_year=-0.1,
+        slope_spread_per_year=2.0,
+    )
+    assert result["worsening_share"] == 0.4
+    assert result["state"] == "fleet_splitting_into_cohorts"
+
+
+def test_trend_break_reversed() -> None:
+    result = trends.trend_break_detection(
+        observations=24,
+        slope_before_per_year=-0.5,
+        slope_after_per_year=0.3,
+        years_since_break=2.0,
+        intervention_at_break_share=0.0,
+    )
+    assert result["slope_change_per_year"] == 0.8
+    assert result["state"] == "trend_reversed_without_intervention_find_cause"

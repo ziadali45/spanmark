@@ -18,6 +18,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    state_result,
 )
 
 # Anchor capacity floor per line for rope access work,
@@ -60,7 +61,7 @@ def rope_access_assessment(
         (load > edge, "edge_load_exceeded"),
         (rescue > limit, "rescue_time_excessive"),
     )
-    return {"edge_load_kn": load, "state": state}
+    return state_result(state, edge_load_kn=load)
 
 
 def clearance_assessment(
@@ -93,4 +94,4 @@ def clearance_assessment(
         (swing > obstruction, "swing_strike_expected"),
         (required / clearance > 0.85, "clearance_margin_low"),
     )
-    return {"required_clearance_m": round(required, 4), "state": state}
+    return state_result(state, required_clearance_m=round(required, 4))

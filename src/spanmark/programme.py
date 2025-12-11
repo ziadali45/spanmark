@@ -14,6 +14,7 @@ from typing import Any
 from spanmark import inspections
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_actor,
     require_choice,
@@ -48,8 +49,13 @@ def due_bridges(store: Store, *, kind: str, as_of: str) -> list[dict[str, Any]]:
     day = parse_date(as_of, "as_of").isoformat()
     rows = store.fetch_all(_DUE_SQL, (kind, kind, day))
     for row in rows:
-        row["kind"] = kind
-        row["never_inspected"] = row["last_completed_on"] is None
+        row.update(
+            state_result(
+                "never_inspected" if row["last_completed_on"] is None else "inspection_due",
+                kind=kind,
+                never_inspected=row["last_completed_on"] is None,
+            )
+        )
     return rows
 
 
@@ -132,14 +138,12 @@ def inspector_capacity(
     total_capacity = inspectors * weeks * capacity_each_week
     shortfall = due - total_capacity
     utilisation = due / total_capacity if total_capacity else 0.0
-    if shortfall > 0.0:
-        verdict = "due_list_exceeds_inspector_capacity"
-    elif utilisation >= 0.9:
-        verdict = "programme_consumes_all_capacity"
-    elif utilisation >= 0.6:
-        verdict = "programme_fits_with_slack"
-    else:
-        verdict = "capacity_well_ahead_of_due_list"
+    verdict = first_failure_state(
+        (shortfall > 0.0, "due_list_exceeds_inspector_capacity"),
+        (utilisation >= 0.9, "programme_consumes_all_capacity"),
+        (utilisation >= 0.6, "programme_fits_with_slack"),
+        ok_state="capacity_well_ahead_of_due_list",
+    )
     return state_result(
         verdict,
         capacity_inspections=round(total_capacity, 1),
@@ -147,4 +151,107 @@ def inspector_capacity(
         inspector_weeks_needed=round(due / capacity_each_week, 2),
         inspector_weeks_available=round(inspectors * weeks, 2),
         utilisation_share=round(utilisation, 4),
+    )
+
+
+def inspector_succession(
+    *,
+    inspectors_total: int,
+    inspectors_over_sixty: int,
+    inspectors_under_five_years_experience: int,
+    bridges_per_inspector: float,
+    training_pipeline_per_year: int,
+) -> dict[str, Any]:
+    """Whether inspection capacity survives its own retirements.
+
+    Inspection judgement is tacit: the experienced
+    inspector hears the hollow note the checklist
+    cannot name. A workforce concentrated over sixty
+    with a thin training pipeline loses that judgement
+    in a cliff, not a slope, and bridges per inspector
+    states how much network each remaining pair of eyes
+    must cover. Junior share cuts the other way — a
+    workforce mostly under five years has energy
+    without calibration, and its condition scores drift
+    until paired inspections anchor them.
+    """
+    total = require_finite_range(float(inspectors_total), "inspectors_total", 1.0, 100_000.0)
+    older = require_finite_range(
+        float(inspectors_over_sixty), "inspectors_over_sixty", 0.0, 100_000.0
+    )
+    junior = require_finite_range(
+        float(inspectors_under_five_years_experience),
+        "inspectors_under_five_years_experience",
+        0.0,
+        100_000.0,
+    )
+    load = require_finite_range(bridges_per_inspector, "bridges_per_inspector", 0.0, 100_000.0)
+    pipeline = require_finite_range(
+        float(training_pipeline_per_year), "training_pipeline_per_year", 0.0, 100_000.0
+    )
+    older_share = older / total
+    junior_share = junior / total
+    replacement_years = older / pipeline if pipeline else None
+    verdict = first_failure_state(
+        (
+            older_share >= 0.4 and (replacement_years is None or replacement_years > 5.0),
+            "retirement_cliff_without_pipeline",
+        ),
+        (junior_share >= 0.6, "workforce_junior_calibration_risk"),
+        (load >= 100.0, "bridges_per_inspector_unwatchable"),
+        (older_share >= 0.3, "succession_planning_due"),
+        ok_state="inspector_succession_sound",
+    )
+    return state_result(
+        verdict,
+        over_sixty_share=round(older_share, 4),
+        junior_share=round(junior_share, 4),
+        replacement_years=round(replacement_years, 2) if replacement_years else None,
+        bridges_per_inspector=load,
+    )
+
+
+def inspection_seasonality(
+    *,
+    inspections_by_quarter_peak_share: float,
+    weather_lost_days_per_year: float,
+    daylight_limited_months: int,
+    backlog_cleared_in_summer_share: float,
+    overtime_hours_share: float,
+) -> dict[str, Any]:
+    """Whether the inspection year fits the seasons it lives in.
+
+    Inspections bunch into fair weather and long
+    days; a programme planned evenly across quarters
+    that reality delivers in one is a summer crunch
+    with winter paperwork. Weather-lost days state
+    the contingency the calendar needs; overtime
+    share states whether the crunch is staffed or
+    merely suffered.
+    """
+    peak = require_finite_range(
+        inspections_by_quarter_peak_share, "inspections_by_quarter_peak_share", 0.0, 1.0
+    )
+    weather = require_finite_range(
+        weather_lost_days_per_year, "weather_lost_days_per_year", 0.0, 366.0
+    )
+    daylight = require_finite_range(
+        float(daylight_limited_months), "daylight_limited_months", 0.0, 12.0
+    )
+    summer = require_finite_range(
+        backlog_cleared_in_summer_share, "backlog_cleared_in_summer_share", 0.0, 1.0
+    )
+    overtime = require_finite_range(overtime_hours_share, "overtime_hours_share", 0.0, 1.0)
+    verdict = first_failure_state(
+        (peak >= 0.5 and overtime >= 0.2, "summer_crunch_staffed_by_overtime"),
+        (weather >= 30.0, "month_a_year_lost_to_weather"),
+        (peak >= 0.5, "half_the_year_in_one_quarter"),
+        (summer >= 0.8, "backlog_waits_for_summer"),
+        ok_state="inspection_seasonality_managed",
+    )
+    return state_result(
+        verdict,
+        peak_quarter_share=peak,
+        weather_lost_days_per_year=weather,
+        daylight_limited_months=int(daylight),
     )

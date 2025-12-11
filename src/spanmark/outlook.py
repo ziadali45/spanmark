@@ -7,6 +7,7 @@ from typing import Any
 from spanmark import inspection_cost, renewal
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_finite_range,
     require_int_range,
@@ -49,10 +50,9 @@ def budget_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
     committed_cents = _row_int(committed, "committed_cents")
     backlog_cents = _row_int(backlog, "backlog_cents")
     remaining = allocated - committed_cents
+    covered = remaining >= backlog_cents
     return state_result(
-        "backlog_covered_by_remaining_budget"
-        if remaining >= backlog_cents
-        else "backlog_exceeds_remaining_budget",
+        "backlog_covered_by_remaining_budget" if covered else "backlog_exceeds_remaining_budget",
         fiscal_year=fiscal_year,
         allocated_cents=allocated,
         committed_cents=committed_cents,
@@ -60,7 +60,7 @@ def budget_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
         remaining_cents=remaining,
         backlog_cents=backlog_cents,
         open_defects=_row_int(backlog, "open_defects"),
-        backlog_covered=remaining >= backlog_cents,
+        backlog_covered=covered,
         budgets=budgets,
     )
 
@@ -95,6 +95,25 @@ def _backlog_inputs(
     return backlog, committed, growth
 
 
+def _walk_backlog(
+    backlog: float, growth: float, horizon: int, available_for_year: Any
+) -> tuple[int | None, float, float, float]:
+    """Year-by-year backlog walk shared by flat and ramped funding."""
+    cleared_in = 0 if backlog == 0.0 else None
+    cumulative_available = 0.0
+    peak_backlog = backlog
+    for year in range(1, horizon + 1):
+        if cleared_in is not None:
+            break
+        available = available_for_year(year)
+        cumulative_available += available
+        backlog = backlog * (1.0 + growth) - available
+        peak_backlog = max(peak_backlog, backlog)
+        if backlog <= 0.0:
+            cleared_in = year
+    return cleared_in, cumulative_available, peak_backlog, backlog
+
+
 def funding_gap_projection(
     *,
     backlog_cents: int,
@@ -124,7 +143,13 @@ def funding_gap_projection(
         if cleared_in is not None:
             break
         backlog = backlog * (1.0 + growth) - available
-        years.append({"year": year, "backlog_cents": round(max(backlog, 0.0))})
+        years.append(
+            state_result(
+                "backlog_cleared_this_year" if backlog <= 0.0 else "backlog_remaining",
+                year=year,
+                backlog_cents=round(max(backlog, 0.0)),
+            )
+        )
         if backlog <= 0.0:
             cleared_in = year
     return state_result(
@@ -165,14 +190,12 @@ def required_budget(
     available = grown / payment_weight if payment_weight else 0.0
     required = available / (1.0 - committed)
     uplift = (required - current) / current if current else 0.0
-    if backlog == 0.0:
-        verdict = "no_backlog_to_clear"
-    elif required <= current:
-        verdict = "current_budget_clears_in_target"
-    elif uplift <= 0.25:
-        verdict = "modest_uplift_clears_in_target"
-    else:
-        verdict = "major_uplift_needed_for_target"
+    verdict = first_failure_state(
+        (backlog == 0.0, "no_backlog_to_clear"),
+        (required <= current, "current_budget_clears_in_target"),
+        (uplift <= 0.25, "modest_uplift_clears_in_target"),
+        ok_state="major_uplift_needed_for_target",
+    )
     return state_result(
         verdict,
         required_available_cents=round(available),
@@ -208,26 +231,19 @@ def funding_ramp(
     budget = float(require_cents(starting_budget_cents, "starting_budget_cents"))
     ramp = require_finite_range(budget_ramp_pct, "budget_ramp_pct", -50.0, 100.0) / 100.0
     horizon = require_int_range(horizon_years, "horizon_years", 1, 50)
-    cleared_in = 0 if backlog == 0.0 else None
-    cumulative_available = 0.0
-    peak_backlog = backlog
-    for year in range(1, horizon + 1):
-        if cleared_in is not None:
-            break
-        available = budget * (1.0 + ramp) ** (year - 1) * (1.0 - committed)
-        cumulative_available += available
-        backlog = backlog * (1.0 + growth) - available
-        peak_backlog = max(peak_backlog, backlog)
-        if backlog <= 0.0:
-            cleared_in = year
-    if cleared_in == 0:
-        verdict = "no_backlog_to_clear"
-    elif cleared_in is not None:
-        verdict = "ramp_clears_backlog"
-    elif ramp > growth:
-        verdict = "ramp_catching_up_beyond_horizon"
-    else:
-        verdict = "ramp_never_catches_backlog"
+
+    def available_for(year: int) -> float:
+        return budget * (1.0 + ramp) ** (year - 1) * (1.0 - committed)
+
+    cleared_in, cumulative_available, peak_backlog, backlog = _walk_backlog(
+        backlog, growth, horizon, available_for
+    )
+    verdict = first_failure_state(
+        (cleared_in == 0, "no_backlog_to_clear"),
+        (cleared_in is not None, "ramp_clears_backlog"),
+        (ramp > growth, "ramp_catching_up_beyond_horizon"),
+        ok_state="ramp_never_catches_backlog",
+    )
     return state_result(
         verdict,
         cleared_in_years=cleared_in,
@@ -268,14 +284,12 @@ def commitment_profile(
     total_committed = next_year + year_after + later
     free_next_year = budget - next_year
     backlog_coverage = free_next_year / backlog if backlog else None
-    if next_year > budget:
-        verdict = "next_year_overcommitted"
-    elif later > budget:
-        verdict = "later_years_borrowed_against"
-    elif backlog and free_next_year < backlog:
-        verdict = "free_budget_cannot_cover_backlog"
-    else:
-        verdict = "commitments_leave_real_choice"
+    verdict = first_failure_state(
+        (next_year > budget, "next_year_overcommitted"),
+        (later > budget, "later_years_borrowed_against"),
+        (bool(backlog) and free_next_year < backlog, "free_budget_cannot_cover_backlog"),
+        ok_state="commitments_leave_real_choice",
+    )
     return state_result(
         verdict,
         total_committed_cents=total_committed,
@@ -284,4 +298,93 @@ def commitment_profile(
         year_after_committed_share=round(year_after / budget, 4),
         free_next_year_cents=free_next_year,
         backlog_coverage_share=round(backlog_coverage, 4) if backlog_coverage else None,
+    )
+
+
+def funding_stability(
+    *,
+    annual_budget_cents: int,
+    budget_variation_share: float,
+    years_of_flat_budget: int,
+    inflation_pct_per_year: float,
+    backlog_growth_share_per_year: float,
+) -> dict[str, Any]:
+    """Whether funding is stable in the terms that matter.
+
+    A flat cash budget under inflation is a falling
+    real budget, and a falling real budget against a
+    growing backlog is a network being managed into
+    decline by arithmetic nobody voted for. Variation
+    states the planning problem separately: a budget
+    that swings by a third year to year cannot let
+    multi-year contracts honestly, whatever its average.
+    Real-terms change per year combines the two so the
+    verdict names the direction, not just the noise.
+    """
+    budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
+    variation = require_finite_range(budget_variation_share, "budget_variation_share", 0.0, 10.0)
+    flat = require_finite_range(float(years_of_flat_budget), "years_of_flat_budget", 0.0, 100.0)
+    inflation = require_finite_range(inflation_pct_per_year, "inflation_pct_per_year", -10.0, 100.0)
+    backlog_growth = require_finite_range(
+        backlog_growth_share_per_year, "backlog_growth_share_per_year", -1.0, 10.0
+    )
+    real_change = -inflation / 100.0 if flat > 0 else 0.0
+    verdict = first_failure_state(
+        (variation >= 0.33, "budget_swings_prevent_multi_year_contracts"),
+        (
+            flat >= 3 and inflation >= 3.0 and backlog_growth > 0,
+            "flat_cash_falling_real_growing_backlog",
+        ),
+        (real_change <= -0.05, "real_budget_falling_fast"),
+        (backlog_growth >= 0.1, "backlog_outgrowing_funding"),
+        ok_state="funding_stable_in_real_terms",
+    )
+    return state_result(
+        verdict,
+        annual_budget_cents=budget,
+        real_change_share_per_year=round(real_change, 4),
+        budget_variation_share=variation,
+        backlog_growth_share_per_year=backlog_growth,
+    )
+
+
+def outlook_scenario_spread(
+    *,
+    optimistic_backlog_cents: int,
+    central_backlog_cents: int,
+    pessimistic_backlog_cents: int,
+    annual_budget_cents: int,
+    scenarios_with_probabilities: int,
+) -> dict[str, Any]:
+    """Whether scenario planning states a spread or a wish.
+
+    Three scenarios whose backlogs differ by two
+    percent are one scenario wearing three hats.
+    The spread against budget states how many years
+    of funding separate the futures; probabilities
+    stated or not states whether anyone will own
+    which future they planned for. A pessimistic
+    case below the central case is a labelling
+    error that planning will faithfully execute.
+    """
+    optimistic = require_cents(optimistic_backlog_cents, "optimistic_backlog_cents")
+    central = require_cents(central_backlog_cents, "central_backlog_cents")
+    pessimistic = require_cents(pessimistic_backlog_cents, "pessimistic_backlog_cents")
+    budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
+    probabilities = require_finite_range(
+        float(scenarios_with_probabilities), "scenarios_with_probabilities", 0.0, 100.0
+    )
+    spread_years = (pessimistic - optimistic) / budget
+    verdict = first_failure_state(
+        (not optimistic <= central <= pessimistic, "scenarios_mislabelled_not_ordered"),
+        (spread_years < 0.5, "scenarios_one_future_three_hats"),
+        (probabilities == 0, "scenarios_without_probabilities_unowned"),
+        (spread_years >= 5.0, "futures_five_budget_years_apart"),
+        ok_state="scenario_spread_honest",
+    )
+    return state_result(
+        verdict,
+        spread_budget_years=round(spread_years, 2),
+        central_backlog_years=round(central / budget, 2),
+        scenarios_with_probabilities=int(probabilities),
     )

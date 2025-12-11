@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_cents,
     require_count,
@@ -38,14 +39,16 @@ def defect_score(
     age_points = min(AGE_POINTS_CAP, age_days // DAYS_PER_AGE_POINT)
     criticality_points = 20 if element_kind in CRITICAL_KINDS else 0
     status_points = STATUS_POINTS.get(bridge_status, 0)
-    return {
-        "score": severity_points + age_points + criticality_points + status_points,
-        "severity_points": severity_points,
-        "age_points": age_points,
-        "age_days": age_days,
-        "criticality_points": criticality_points,
-        "status_points": status_points,
-    }
+    score = severity_points + age_points + criticality_points + status_points
+    return state_result(
+        "defect_urgent" if score >= 100 else "defect_ranked",
+        score=score,
+        severity_points=severity_points,
+        age_points=age_points,
+        age_days=age_days,
+        criticality_points=criticality_points,
+        status_points=status_points,
+    )
 
 
 def ranked_defects(store: Store, *, as_of: str, limit: int = 50) -> list[dict[str, Any]]:
@@ -171,14 +174,12 @@ def bundle_saving(
     bundled = mobilisation + round(count * repair * (1.0 + coordination))
     saving = separate - bundled
     saving_share = saving / separate if separate else 0.0
-    if count == 1:
-        verdict = "single_defect_nothing_to_bundle"
-    elif saving_share >= 0.2:
-        verdict = "bundle_the_visit"
-    elif saving > 0:
-        verdict = "bundling_saves_a_little"
-    else:
-        verdict = "coordination_eats_the_saving"
+    verdict = first_failure_state(
+        (count == 1, "single_defect_nothing_to_bundle"),
+        (saving_share >= 0.2, "bundle_the_visit"),
+        (saving > 0, "bundling_saves_a_little"),
+        ok_state="coordination_eats_the_saving",
+    )
     return state_result(
         verdict,
         defect_count=count,
@@ -215,12 +216,11 @@ def score_ageing_outlook(
     age_points_now = min(AGE_POINTS_CAP, age // DAYS_PER_AGE_POINT)
     age_points_later = min(AGE_POINTS_CAP, (age + horizon) // DAYS_PER_AGE_POINT)
     days_to_cap = max(AGE_POINTS_CAP * DAYS_PER_AGE_POINT - age, 0)
-    if age_points_now >= AGE_POINTS_CAP:
-        verdict = "age_points_already_capped"
-    elif days_to_cap <= horizon:
-        verdict = "age_points_cap_within_horizon"
-    else:
-        verdict = "score_still_ageing_at_horizon"
+    verdict = first_failure_state(
+        (age_points_now >= AGE_POINTS_CAP, "age_points_already_capped"),
+        (days_to_cap <= horizon, "age_points_cap_within_horizon"),
+        ok_state="score_still_ageing_at_horizon",
+    )
     return state_result(
         verdict,
         score_now=fixed_points + age_points_now,
@@ -302,14 +302,12 @@ def score_composition(
     dominant_driver = max(parts, key=lambda name: parts[name])
     dominant_share = parts[dominant_driver] / total_score if total_score else 0.0
     margin_to_cutoff = total_score - cutoff
-    if total_score <= 0:
-        verdict = "score_has_no_positive_driver"
-    elif dominant_share >= 0.6:
-        verdict = f"score_dominated_by_{dominant_driver}"
-    elif margin_to_cutoff >= 0:
-        verdict = "above_cutoff_mixed_drivers"
-    else:
-        verdict = "below_cutoff_mixed_drivers"
+    verdict = first_failure_state(
+        (total_score <= 0, "score_has_no_positive_driver"),
+        (dominant_share >= 0.6, f"score_dominated_by_{dominant_driver}"),
+        (margin_to_cutoff >= 0, "above_cutoff_mixed_drivers"),
+        ok_state="below_cutoff_mixed_drivers",
+    )
     return state_result(
         verdict,
         total_score=total_score,
@@ -320,4 +318,58 @@ def score_composition(
             name: round(points / total_score, 4) if total_score else 0.0
             for name, points in parts.items()
         },
+    )
+
+
+def cutoff_sensitivity(
+    *,
+    defects_above_cutoff: int,
+    defects_within_ten_points: int,
+    budget_cents: int,
+    cost_above_cutoff_cents: int,
+    cost_within_band_cents: int,
+) -> dict[str, Any]:
+    """How much the funded set depends on where the line sits.
+
+    A cutoff converts a ranking into a programme, and
+    the defects just below it are usually
+    indistinguishable from the ones just above. Where
+    the band within ten points holds as many defects
+    as the funded set, the cutoff is doing real
+    rationing and small scoring changes — an inspector
+    a grade harsher, a month of ageing — move work in
+    and out of the year. Where the band is nearly
+    empty, the ranking has a natural break and the
+    cutoff is merely naming it. The cost of the band
+    against the budget states what buying the argument
+    away would take: sometimes the honest answer to a
+    cutoff dispute is that including the whole band
+    costs less than the meeting about it.
+    """
+    above = require_count(
+        defects_above_cutoff, "defects_above_cutoff", max_count=1_000_000, min_count=0
+    )
+    band = require_count(
+        defects_within_ten_points, "defects_within_ten_points", max_count=1_000_000, min_count=0
+    )
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    above_cost = require_cents(cost_above_cutoff_cents, "cost_above_cutoff_cents")
+    band_cost = require_cents(cost_within_band_cents, "cost_within_band_cents")
+    band_ratio = band / above if above else 0.0
+    verdict = first_failure_state(
+        (above == 0, "nothing_above_cutoff"),
+        (
+            band_cost <= budget - above_cost and band > 0,
+            "whole_band_affordable_include_it",
+        ),
+        (band_ratio >= 1.0, "cutoff_rations_among_equals"),
+        (band_ratio >= 0.5, "cutoff_band_material"),
+        ok_state="ranking_has_natural_break",
+    )
+    return state_result(
+        verdict,
+        defects_above_cutoff=above,
+        defects_in_band=band,
+        band_to_funded_ratio=round(band_ratio, 4),
+        band_cost_share_of_budget=round(band_cost / budget, 4),
     )

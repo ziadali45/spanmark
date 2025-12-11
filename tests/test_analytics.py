@@ -262,3 +262,41 @@ def test_count_reliability_stale_against_growth() -> None:
     )
     assert result["traffic_drift_share"] == 0.3439
     assert result["state"] == "count_stale_against_growth_recount"
+
+
+def test_latency_profile_median_flatters_tail() -> None:
+    result = analytics.latency_profile(
+        median_days=20.0,
+        p90_days=200.0,
+        target_days=30.0,
+        share_over_target=0.3,
+        oldest_open_days=250.0,
+    )
+    assert result["tail_to_median_ratio"] == 10.0
+    assert result["state"] == "median_flatters_a_long_tail"
+
+
+def test_heavy_vehicle_burden_overloading() -> None:
+    result = traffic.heavy_vehicle_burden(
+        trucks_per_day=2_000.0,
+        vehicles_per_day=10_000.0,
+        mean_truck_axles=4.5,
+        overloaded_share=0.15,
+        design_esals_per_day=1_000.0,
+        actual_esals_per_day=2_500.0,
+    )
+    assert result["truck_share"] == 0.2
+    assert result["design_consumption_ratio"] == 2.5
+    assert result["state"] == "overloading_consuming_fatigue_life_enforce"
+
+
+def test_traffic_growth_risk_saturation() -> None:
+    result = traffic.traffic_growth_risk(
+        current_vehicles_per_day=40_000.0,
+        annual_growth_share=0.03,
+        capacity_vehicles_per_day=50_000.0,
+        freight_growth_share=0.03,
+        years_to_capacity_planned=20.0,
+    )
+    assert result["years_to_capacity"] == 7.55
+    assert result["state"] == "saturation_before_planned_date"

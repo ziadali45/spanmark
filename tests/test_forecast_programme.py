@@ -234,3 +234,55 @@ def test_inspector_capacity_counts_report_days() -> None:
     assert result["shortfall_inspections"] == 15.0
     assert result["inspector_weeks_needed"] == 32.0
     assert result["state"] == "due_list_exceeds_inspector_capacity"
+
+
+def test_forecast_skill_systematically_optimistic() -> None:
+    result = forecast.forecast_skill(
+        forecasts_made=40,
+        forecasts_within_tolerance=18,
+        mean_error_points=4.5,
+        mean_absolute_error_points=5.0,
+        horizon_years=10.0,
+    )
+    assert result["within_tolerance_share"] == 0.45
+    assert result["bias_ratio"] == 0.9
+    assert result["state"] == "forecasts_systematically_optimistic"
+
+
+def test_inspector_succession_retirement_cliff() -> None:
+    result = programme.inspector_succession(
+        inspectors_total=20,
+        inspectors_over_sixty=10,
+        inspectors_under_five_years_experience=4,
+        bridges_per_inspector=40.0,
+        training_pipeline_per_year=1,
+    )
+    assert result["over_sixty_share"] == 0.5
+    assert result["replacement_years"] == 10.0
+    assert result["state"] == "retirement_cliff_without_pipeline"
+
+
+def test_forecast_horizon_unfunded() -> None:
+    result = forecast.forecast_horizon_honesty(
+        horizon_years=30.0,
+        inspection_interval_years=6.0,
+        deterioration_rate_uncertainty_share=0.2,
+        treatments_assumed=10,
+        treatments_funded_share=0.2,
+    )
+    assert result["inspection_intervals_spanned"] == 5.0
+    assert result["state"] == "forecast_assumes_unfunded_treatments"
+
+
+def test_inspection_seasonality_crunch() -> None:
+    from spanmark import programme
+
+    result = programme.inspection_seasonality(
+        inspections_by_quarter_peak_share=0.55,
+        weather_lost_days_per_year=12.0,
+        daylight_limited_months=3,
+        backlog_cleared_in_summer_share=0.6,
+        overtime_hours_share=0.25,
+    )
+    assert result["peak_quarter_share"] == 0.55
+    assert result["state"] == "summer_crunch_staffed_by_overtime"

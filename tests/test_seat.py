@@ -80,3 +80,29 @@ def test_extender_failure_states() -> None:
     )
     with pytest.raises(ValidationError):
         _extender(existing_seat_mm=0.0)
+
+
+def test_bearing_seat_pressure_workable() -> None:
+    result = seat.bearing_seat_pressure(
+        reaction_kn=800.0,
+        bearing_length_mm=400.0,
+        bearing_width_mm=300.0,
+        eccentricity_mm=25.0,
+        pressure_limit_mpa=15.0,
+    )
+    assert result["mean_pressure_mpa"] == 6.6667
+    assert result["peak_pressure_mpa"] == 9.1667
+    assert result["peak_utilisation"] == 0.6111
+    assert result["state"] == "seat_pressure_workable"
+
+
+def test_bearing_seat_outside_middle_third() -> None:
+    result = seat.bearing_seat_pressure(
+        reaction_kn=800.0,
+        bearing_length_mm=400.0,
+        bearing_width_mm=300.0,
+        eccentricity_mm=100.0,
+        pressure_limit_mpa=20.0,
+    )
+    assert result["peak_pressure_mpa"] == 16.6667
+    assert result["state"] == "reaction_outside_middle_third"

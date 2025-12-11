@@ -86,3 +86,27 @@ def test_retrofit_benefit_expected_loss() -> None:
     assert result["expected_avoided_loss_cents"] == 60_000_000
     assert result["benefit_cost_ratio"] == 2.0
     assert result["state"] == "expected_benefit_covers_cost"
+
+
+def test_post_event_readiness_priority_slow() -> None:
+    result = response.post_event_readiness(
+        bridges_in_hazard_zone=200,
+        bridges_with_post_event_plan=180,
+        inspection_teams_available=2,
+        bridges_per_team_per_day=5.0,
+        priority_routes_bridges=50,
+    )
+    assert result["days_to_clear_priority"] == 5.0
+    assert result["state"] == "priority_routes_uncleared_after_three_days"
+
+
+def test_exercise_realism_unclosed() -> None:
+    result = response.exercise_realism(
+        exercises_last_five_years=5,
+        live_exercise_share=0.4,
+        scenarios_beyond_design_share=0.2,
+        findings_closed_share=0.3,
+        mutual_aid_agreements=2,
+    )
+    assert result["findings_closed_share"] == 0.3
+    assert result["state"] == "exercise_findings_unclosed_theatre"

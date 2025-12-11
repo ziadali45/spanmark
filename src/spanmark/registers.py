@@ -504,14 +504,17 @@ def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[s
     shape in each register, so they are built once here and each
     module adds only its own measured state.
     """
-    return {
-        id_key: int(row["id"]),
-        "bridge_id": int(row["bridge_id"]),
-        "bridge_code": row["bridge_code"],
-        "code": row["code"],
-        type_key: row[type_key],
-        "condition": int(row["condition"]),
-    }
+    return state_result(
+        "component_poor_condition" if int(row["condition"]) <= 2 else "component_identified",
+        **{
+            id_key: int(row["id"]),
+            "bridge_id": int(row["bridge_id"]),
+            "bridge_code": row["bridge_code"],
+            "code": row["code"],
+            type_key: row[type_key],
+            "condition": int(row["condition"]),
+        },
+    )
 
 
 def attention_on(
@@ -597,9 +600,11 @@ def life_fields(age_years: float, design_life_years: int) -> dict[str, Any]:
     installation day; the rounding and the subtraction are the
     same judgement in each, so they are made once here.
     """
+    remaining = round(design_life_years - age_years, 2)
     return {
+        "life_state": "design_life_exceeded" if remaining < 0 else "within_design_life",
         "age_years": round(age_years, 2),
-        "remaining_life_years": round(design_life_years - age_years, 2),
+        "remaining_life_years": remaining,
     }
 
 
@@ -616,20 +621,20 @@ def assessed_fields(
     same thing in each register; the measured values between
     them are the register's own judgement and arrive as a dict.
     """
-    fields: dict[str, Any] = {"location": row["location"]}
-    fields.update(measured)
-    fields.update(life_fields(age_years, design_life_years))
-    fields["reading_on"] = row["reading_on"]
-    return state_result(state, **fields)
+    return state_result(
+        state,
+        location=row["location"],
+        **measured,
+        **life_fields(age_years, design_life_years),
+        reading_on=row["reading_on"],
+    )
 
 
 def identity_result(
     row: dict[str, Any], id_key: str, type_key: str, measured: dict[str, Any]
 ) -> dict[str, Any]:
     """Identity block plus the register's own measured fields."""
-    assessed = assessed_identity(row, id_key, type_key)
-    assessed.update(measured)
-    return assessed
+    return {**assessed_identity(row, id_key, type_key), **measured}
 
 
 def assessed_result(
@@ -647,8 +652,12 @@ def assessed_result(
     state those values earn; assembling identity and frame
     around them is one judgement, made here once.
     """
-    measured_fields = assessed_fields(row, age_years, design_life_years, state, measured)
-    return identity_result(row, id_key, type_key, measured_fields)
+    return identity_result(
+        row,
+        id_key,
+        type_key,
+        assessed_fields(row, age_years, design_life_years, state, measured),
+    )
 
 
 def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
@@ -689,6 +698,16 @@ def fleet_verdicts(
 
 def verdict_codes(rows: list[dict[str, Any]], verdict: str) -> list[str]:
     return [str(row["bridge_code"]) for row in rows if row["verdict"] == verdict]
+
+
+def code_state_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Code and state of each assessed row, for readiness lists.
+
+    Readiness views name the units behind a verdict by
+    code and state alone; building that pair once keeps
+    every register's warning list the same shape.
+    """
+    return [{"code": row["code"], "state": row["state"]} for row in rows]
 
 
 def fleet_verdict_summary(

@@ -11,7 +11,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-CEILING_PCT = 18.9
+CEILING_PCT = 18.85
 BLOCK = 6
 
 

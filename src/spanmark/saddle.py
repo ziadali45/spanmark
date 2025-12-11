@@ -97,3 +97,40 @@ def deviator_assessment(
     return state_result(
         state, radial_force_kn=round(radial, 4), radius_ratio=round(radius_ratio, 4)
     )
+
+
+def strand_bending_at_saddle(
+    *,
+    wire_diameter_mm: float,
+    saddle_radius_mm: float,
+    tensile_stress_mpa: float,
+    wire_strength_mpa: float,
+    elastic_modulus_gpa: float,
+) -> dict[str, Any]:
+    """Combined tensile and bending stress in a wire over a saddle.
+
+    A wire bent over the saddle carries its tensile stress
+    plus a bending stress set by wire diameter over saddle
+    radius. Tight saddles tax the outer wires exactly
+    where contact pressure also peaks, so the sum — not
+    the catalogue tensile stress — is what the wire feels.
+    """
+    diameter = require_positive(wire_diameter_mm, "wire_diameter_mm", max_value=100.0)
+    radius = require_positive(saddle_radius_mm, "saddle_radius_mm", max_value=100_000.0)
+    tensile = require_finite_range(tensile_stress_mpa, "tensile_stress_mpa", 0.0, 3_000.0)
+    strength = require_positive(wire_strength_mpa, "wire_strength_mpa", max_value=3_000.0)
+    modulus = require_positive(elastic_modulus_gpa, "elastic_modulus_gpa", max_value=500.0)
+    bending = modulus * 1_000.0 * diameter / (2.0 * radius)
+    combined = tensile + bending
+    state = first_failure_state(
+        (combined > strength, "combined_stress_beyond_wire_strength"),
+        (bending > 0.25 * strength, "saddle_radius_taxes_wires"),
+        (combined > 0.85 * strength, "combined_stress_margin_thin"),
+        ok_state="strand_bending_workable",
+    )
+    return state_result(
+        state,
+        bending_stress_mpa=round(bending, 3),
+        combined_stress_mpa=round(combined, 3),
+        utilisation=round(combined / strength, 4),
+    )

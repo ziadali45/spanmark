@@ -29,3 +29,29 @@ def test_assessment_states() -> None:
 def test_validation() -> None:
     with pytest.raises(ValidationError):
         vortex.critical_wind_m_s(natural_hz=0.0, diameter_m=0.15)
+
+
+def test_scruton_amplitude_workable() -> None:
+    result = vortex.scruton_amplitude(
+        mass_per_length_kg_m=50.0,
+        log_decrement=0.02,
+        diameter_m=0.2,
+        air_density_kg_m3=1.25,
+        allowable_amplitude_share=0.1,
+    )
+    assert result["scruton_number"] == 20.0
+    assert result["amplitude_share_of_diameter"] == 0.05
+    assert result["amplitude_mm"] == 10.0
+    assert result["state"] == "lock_in_amplitude_workable"
+
+
+def test_scruton_amplitude_beyond_allowable() -> None:
+    result = vortex.scruton_amplitude(
+        mass_per_length_kg_m=10.0,
+        log_decrement=0.005,
+        diameter_m=0.2,
+        air_density_kg_m3=1.25,
+        allowable_amplitude_share=0.1,
+    )
+    assert result["scruton_number"] == 1.0
+    assert result["state"] == "lock_in_amplitude_beyond_allowable"

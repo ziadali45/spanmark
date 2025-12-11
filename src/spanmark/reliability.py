@@ -95,9 +95,8 @@ def redundancy_benefit(
 
 def _binomial_survival(total: int, required: int, failure: float) -> float:
     """Probability at least the required count of lines survive."""
-    survival = 1.0 - failure
     return sum(
-        math.comb(total, sound) * survival**sound * failure ** (total - sound)
+        math.comb(total, sound) * (1.0 - failure) ** sound * failure ** (total - sound)
         for sound in range(required, total + 1)
     )
 
@@ -126,12 +125,11 @@ def girder_line_survival(
     failure = require_share(line_failure_probability, "line_failure_probability")
     system_survival = _binomial_survival(total, required, failure)
     spare = total - required
-    if spare == 0:
-        state = "fracture_critical_no_spare_line"
-    elif spare == 1:
-        state = "one_spare_line_only"
-    else:
-        state = "load_path_redundancy_present"
+    state = first_failure_state(
+        (spare == 0, "fracture_critical_no_spare_line"),
+        (spare == 1, "one_spare_line_only"),
+        ok_state="load_path_redundancy_present",
+    )
     return state_result(
         state,
         girder_lines=total,
@@ -178,14 +176,12 @@ def inspection_interval(
     optimal_cost = annual_cost(optimal)
     current_cost = annual_cost(current)
     saving_share = (current_cost - optimal_cost) / current_cost if current_cost else 0.0
-    if optimal < 0.5:
-        state = "inspect_more_than_twice_a_year"
-    elif current > optimal * 1.5:
-        state = "current_interval_too_long"
-    elif current < optimal / 1.5:
-        state = "current_interval_wastefully_short"
-    else:
-        state = "current_interval_near_optimal"
+    state = first_failure_state(
+        (optimal < 0.5, "inspect_more_than_twice_a_year"),
+        (current > optimal * 1.5, "current_interval_too_long"),
+        (current < optimal / 1.5, "current_interval_wastefully_short"),
+        ok_state="current_interval_near_optimal",
+    )
     return state_result(
         state,
         optimal_interval_years=round(optimal, 3),
@@ -225,17 +221,61 @@ def remaining_life_quantile(
     target_exponent = survived_exponent - math.log(1.0 - target)
     quantile_age = life * target_exponent ** (1.0 / beta)
     remaining = max(quantile_age - age, 0.0)
-    if beta > 1.5:
-        state = "wear_out_quantile_closing_fast"
-    elif beta < 0.8:
-        state = "survivor_quantile_stretching"
-    elif remaining < 5.0:
-        state = "target_probability_near"
-    else:
-        state = "quantile_beyond_planning_horizon"
+    state = first_failure_state(
+        (beta > 1.5, "wear_out_quantile_closing_fast"),
+        (beta < 0.8, "survivor_quantile_stretching"),
+        (remaining < 5.0, "target_probability_near"),
+        ok_state="quantile_beyond_planning_horizon",
+    )
     return state_result(
         state,
         remaining_years_to_target=round(remaining, 2),
         age_at_target_years=round(quantile_age, 2),
         target_failure_probability=target,
+    )
+
+
+def common_cause_exposure(
+    *,
+    redundant_elements: int,
+    shared_environment_share: float,
+    shared_material_batch_share: float,
+    inspection_method_same_share: float,
+    independent_failure_probability: float,
+) -> dict[str, Any]:
+    """Whether redundancy survives common-cause failure.
+
+    Parallel elements that share environment,
+    material batch, and inspection blind spots fail
+    together in the ways that matter. The beta
+    factor — the share of failure probability that
+    is common — states how much of the redundancy
+    arithmetic survives contact with reality.
+    """
+    elements = require_finite_range(float(redundant_elements), "redundant_elements", 1.0, 100_000.0)
+    environment = require_finite_range(
+        shared_environment_share, "shared_environment_share", 0.0, 1.0
+    )
+    batch = require_finite_range(
+        shared_material_batch_share, "shared_material_batch_share", 0.0, 1.0
+    )
+    method = require_finite_range(
+        inspection_method_same_share, "inspection_method_same_share", 0.0, 1.0
+    )
+    probability = require_finite_range(
+        independent_failure_probability, "independent_failure_probability", 0.0, 1.0
+    )
+    beta = min(1.0, 0.5 * environment + 0.3 * batch + 0.2 * method)
+    system_failure = beta * probability + (1.0 - beta) * probability**elements
+    verdict = first_failure_state(
+        (beta >= 0.5, "redundancy_mostly_common_cause"),
+        (environment >= 0.8, "shared_environment_defeats_redundancy"),
+        (beta <= 0.1, "redundancy_genuinely_independent"),
+        ok_state="common_cause_material_but_partial",
+    )
+    return state_result(
+        verdict,
+        beta_factor=round(beta, 4),
+        system_failure_probability=round(system_failure, 6),
+        redundant_elements=int(elements),
     )

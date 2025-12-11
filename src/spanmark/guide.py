@@ -101,3 +101,42 @@ def seismic_stop_assessment(
         seismic_force_kn=round(seismic_force, 4),
         impact_force_kn=round(impact, 4),
     )
+
+
+def guide_wear_clearance(
+    *,
+    installed_gap_mm: float,
+    wear_rate_mm_per_year: float,
+    years_in_service: float,
+    lateral_demand_mm: float,
+    replacement_gap_mm: float,
+) -> dict[str, Any]:
+    """Guide gap grown by wear against lateral demand.
+
+    Guides wear every time wind or traffic leans the deck
+    on them, and the gap they were shimmed to grows into
+    travel the deck takes as impact. Screening today's
+    gap — installed plus wear — against lateral demand
+    and the replacement threshold states when shimming
+    stops being maintenance and becomes delay.
+    """
+    installed = require_finite_range(installed_gap_mm, "installed_gap_mm", 0.0, 1_000.0)
+    wear = require_finite_range(wear_rate_mm_per_year, "wear_rate_mm_per_year", 0.0, 100.0)
+    years = require_finite_range(years_in_service, "years_in_service", 0.0, 200.0)
+    demand = require_finite_range(lateral_demand_mm, "lateral_demand_mm", 0.0, 5_000.0)
+    replacement = require_positive(replacement_gap_mm, "replacement_gap_mm", max_value=1_000.0)
+    current_gap = installed + wear * years
+    years_to_replacement = max(replacement - current_gap, 0.0) / wear if wear > 0.0 else 999.0
+    state = first_failure_state(
+        (current_gap >= replacement, "guide_gap_at_replacement_threshold"),
+        (demand > current_gap + GAP_LIMIT_MM, "lateral_travel_beyond_guide_control"),
+        (current_gap > GAP_LIMIT_MM, "guide_gap_excessive_impact_loading"),
+        (years_to_replacement < 5.0, "guide_replacement_within_five_years"),
+        ok_state="guide_clearance_serviceable",
+    )
+    return state_result(
+        state,
+        current_gap_mm=round(current_gap, 3),
+        wear_consumed_mm=round(wear * years, 3),
+        years_to_replacement=round(years_to_replacement, 2),
+    )

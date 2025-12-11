@@ -38,3 +38,41 @@ def test_validation() -> None:
             span_m=60.0,
             modulus_gpa=35.0,
         )
+
+
+def test_bearing_rotation_workable() -> None:
+    result = thermal_gradient.bearing_rotation_demand(
+        gradient_c=15.0,
+        depth_m=1.5,
+        span_m=40.0,
+        bearing_rotation_capacity_mrad=5.0,
+        live_load_rotation_mrad=1.0,
+    )
+    assert result["thermal_rotation_mrad"] == 2.4
+    assert result["total_rotation_mrad"] == 3.4
+    assert result["rotation_utilisation"] == 0.68
+    assert result["state"] == "bearing_rotation_workable"
+
+
+def test_bearing_rotation_beyond_capacity() -> None:
+    result = thermal_gradient.bearing_rotation_demand(
+        gradient_c=25.0,
+        depth_m=1.0,
+        span_m=60.0,
+        bearing_rotation_capacity_mrad=5.0,
+        live_load_rotation_mrad=2.0,
+    )
+    assert result["thermal_rotation_mrad"] == 9.0
+    assert result["total_rotation_mrad"] == 11.0
+    assert result["state"] == "bearing_rotation_beyond_capacity"
+
+
+def test_bearing_rotation_validation() -> None:
+    with pytest.raises(ValidationError):
+        thermal_gradient.bearing_rotation_demand(
+            gradient_c=15.0,
+            depth_m=0.0,
+            span_m=40.0,
+            bearing_rotation_capacity_mrad=5.0,
+            live_load_rotation_mrad=1.0,
+        )

@@ -13,7 +13,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    classify_band,
     first_failure_state,
+    require_finite_range,
     require_positive,
     require_share,
     state_result,
@@ -71,4 +73,60 @@ def liquefaction_assessment(
         cyclic_stress_ratio=demand,
         factor_of_safety=round(factor, 4),
         layer_depth_m=depth,
+    )
+
+
+# Lateral spreading severity by predicted displacement, metres:
+# the band names the consequence for approach fills and piles.
+SPREADING_BANDS = (
+    (0.05, "negligible_spreading"),
+    (0.3, "minor_spreading_cracking"),
+    (1.0, "major_spreading_pile_bending"),
+    (3.0, "severe_spreading_span_at_risk"),
+)
+
+
+def lateral_spreading_displacement(
+    *,
+    liquefied_thickness_m: float,
+    ground_slope_pct: float,
+    distance_to_free_face_m: float,
+    peak_acceleration_g: float,
+    pile_diameter_m: float,
+) -> dict[str, Any]:
+    """Predicted lateral spreading displacement toward a free face.
+
+    Triggering is only half the question; the approach
+    fill then moves toward the river by an amount set by
+    liquefied thickness, slope, and how close the free
+    face stands. Displacement against pile diameter
+    states whether piles bend through it or are sheared
+    by the ground they were meant to stand in.
+    """
+    thickness = require_positive(liquefied_thickness_m, "liquefied_thickness_m", max_value=100.0)
+    slope = require_finite_range(ground_slope_pct, "ground_slope_pct", 0.0, 50.0)
+    distance = require_positive(
+        distance_to_free_face_m, "distance_to_free_face_m", max_value=10_000.0
+    )
+    acceleration = require_positive(peak_acceleration_g, "peak_acceleration_g", max_value=2.0)
+    diameter = require_positive(pile_diameter_m, "pile_diameter_m", max_value=10.0)
+    slope_factor = 1.0 + slope / 2.0
+    proximity_factor = 1.0 if distance <= 20.0 else max(20.0 / distance, 0.1)
+    displacement_m = 0.08 * thickness * slope_factor * proximity_factor * acceleration * 4.0
+    band = classify_band(displacement_m, SPREADING_BANDS, "catastrophic_spreading")
+    diameter_ratio = displacement_m / diameter
+    state = first_failure_state(
+        (diameter_ratio > 2.0, "spreading_shears_piles"),
+        (displacement_m > 1.0, "spreading_major_mitigation_required"),
+        (diameter_ratio > 0.5, "spreading_bends_piles_check_moment"),
+        (displacement_m > 0.3, "spreading_minor_cracking_expected"),
+        ok_state="spreading_negligible",
+    )
+    return state_result(
+        state,
+        predicted_displacement_m=round(displacement_m, 4),
+        spreading_band=band,
+        displacement_to_diameter_ratio=round(diameter_ratio, 4),
+        slope_factor=round(slope_factor, 4),
+        proximity_factor=round(proximity_factor, 4),
     )

@@ -12,7 +12,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_deck_area_m2, require_finite_range, require_positive
+from spanmark.validation import (
+    first_failure_state,
+    require_deck_area_m2,
+    require_finite_range,
+    require_positive,
+    state_result,
+)
 
 # Mortar density for polymer-modified patch material, kg/m3.
 PATCH_DENSITY_KG_M3 = 2100.0
@@ -82,18 +88,16 @@ def spalling_assessment(
     )
     consumed = cover_consumed_share(spall_depth_mm=spall_depth_mm, cover_mm=cover_mm)
     deck_share = round(area / deck, 4)
-    if consumed >= 1.0:
-        verdict = "bars_exposed_treat_before_patch"
-    elif deck_share >= RESURFACE_SHARE:
-        verdict = "resurface_instead_of_patching"
-    elif consumed >= 0.75:
-        verdict = "patch_before_cover_is_gone"
-    else:
-        verdict = "routine_patch"
-    return {
-        "deck_share": deck_share,
-        "cover_consumed_share": consumed,
-        "repair_volume_m3": volume,
-        "patch_mass_kg": patch_mass_kg(volume_m3=volume),
-        "state": verdict,
-    }
+    verdict = first_failure_state(
+        (consumed >= 1.0, "bars_exposed_treat_before_patch"),
+        (deck_share >= RESURFACE_SHARE, "resurface_instead_of_patching"),
+        (consumed >= 0.75, "patch_before_cover_is_gone"),
+        ok_state="routine_patch",
+    )
+    return state_result(
+        verdict,
+        deck_share=deck_share,
+        cover_consumed_share=consumed,
+        repair_volume_m3=volume,
+        patch_mass_kg=patch_mass_kg(volume_m3=volume),
+    )

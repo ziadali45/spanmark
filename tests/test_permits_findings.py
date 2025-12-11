@@ -177,3 +177,51 @@ def test_inspector_agreement_bias_without_severe() -> None:
     assert result["exact_agreement_share"] == 0.6
     assert result["within_one_share"] == 0.95
     assert result["state"] == "inspector_bias_calibrate"
+
+
+def test_permit_compliance_expired_crossings() -> None:
+    result = permits.permit_compliance(
+        permits_issued=100,
+        permits_with_route_deviation=3,
+        permits_crossed_expired=2,
+        permits_without_escort_required=0,
+        median_processing_days=14.0,
+    )
+    assert result["route_deviation_share"] == 0.03
+    assert result["state"] == "crossings_made_on_expired_permits"
+
+
+def test_finding_closure_rate_accumulating() -> None:
+    result = findings.finding_closure_rate(
+        findings_raised=200,
+        findings_closed=80,
+        findings_amended=10,
+        median_days_open=120.0,
+        severe_findings_open=0,
+    )
+    assert result["closure_share"] == 0.4
+    assert result["state"] == "findings_accumulating_faster_than_closure"
+
+
+def test_permit_fee_adequacy_subsidy() -> None:
+    result = permits.permit_fee_adequacy(
+        fees_collected_cents=3_000_000,
+        assessment_cost_cents=4_000_000,
+        wear_cost_cents=6_000_000,
+        permits_issued=100,
+        fee_waived_share=0.1,
+    )
+    assert result["fee_coverage_ratio"] == 0.3
+    assert result["state"] == "fees_cover_half_the_cost_subsidy"
+
+
+def test_finding_evidence_unlocated() -> None:
+    result = findings.finding_evidence_quality(
+        findings_total=500,
+        findings_with_photos_share=0.8,
+        findings_with_measurements_share=0.6,
+        findings_with_location_share=0.4,
+        findings_disputed_share=0.1,
+    )
+    assert result["evidence_share"] == 0.6
+    assert result["state"] == "half_the_findings_cannot_be_found_again"

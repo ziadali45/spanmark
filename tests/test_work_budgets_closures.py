@@ -255,3 +255,44 @@ def test_transition_table_health_unknown_target() -> None:
     assert result["unknown_targets"] == ["archived"]
     assert result["terminal_states"] == ["done"]
     assert result["state"] == "transition_targets_not_states"
+
+
+def test_estimate_accuracy_systematically_low() -> None:
+    result = work_orders.estimate_accuracy(
+        orders_completed=60,
+        mean_estimate_error_share=0.18,
+        mean_absolute_error_share=0.2,
+        share_within_ten_percent=0.4,
+        largest_overrun_share=0.6,
+    )
+    assert result["bias_ratio"] == 0.9
+    assert result["state"] == "estimates_systematically_low_apply_factor"
+
+
+def test_transition_usage_rejected_moves() -> None:
+    from spanmark import transitions
+
+    result = transitions.transition_usage(
+        transitions_taken=1_000,
+        transitions_defined=12,
+        transitions_never_taken=2,
+        rejected_transition_attempts=150,
+        median_days_in_state=30.0,
+    )
+    assert result["rejected_attempt_share"] == 0.15
+    assert result["state"] == "users_need_moves_table_forbids"
+
+
+def test_error_profile_environment() -> None:
+    from spanmark import observability
+
+    result = observability.error_profile(
+        commands_run=1_000,
+        validation_errors=20,
+        not_found_errors=5,
+        conflict_errors=2,
+        state_errors=3,
+        environment_errors=15,
+    )
+    assert result["dominant_error"] == "validation"
+    assert result["state"] == "environment_errors_operations_failure"

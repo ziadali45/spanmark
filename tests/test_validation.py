@@ -64,3 +64,17 @@ def test_require_positive_rejects_zero_and_nan() -> None:
         require_positive(0, "x")
     with pytest.raises(ValidationError):
         require_positive(float("nan"), "x")
+
+
+def test_validation_profile_range_dominates() -> None:
+    from spanmark.validation import validation_profile
+
+    result = validation_profile(
+        submissions=1_000,
+        rejected_for_range=80,
+        rejected_for_format=10,
+        rejected_for_missing=10,
+        median_fields_per_submission=12.0,
+    )
+    assert result["rejection_share"] == 0.1
+    assert result["state"] == "range_rules_fight_reality_check_bounds"

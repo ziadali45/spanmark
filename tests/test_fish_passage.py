@@ -41,3 +41,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_fish_passage_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(outlet_drop_m=-0.1)
+
+
+def test_swim_transit_workable() -> None:
+    result = fish_passage.swim_endurance_transit(
+        barrel_velocity_m_s=1.0,
+        burst_speed_m_s=2.0,
+        sustained_speed_m_s=1.2,
+        barrel_length_m=30.0,
+        burst_endurance_s=60.0,
+    )
+    assert result["burst_ground_speed_m_s"] == 1.0
+    assert result["transit_time_s"] == 30.0
+    assert result["endurance_share_used"] == 0.5
+    assert result["state"] == "swim_transit_workable"
+
+
+def test_swim_transit_beyond_endurance() -> None:
+    result = fish_passage.swim_endurance_transit(
+        barrel_velocity_m_s=1.5,
+        burst_speed_m_s=2.0,
+        sustained_speed_m_s=1.2,
+        barrel_length_m=30.0,
+        burst_endurance_s=30.0,
+    )
+    assert result["transit_time_s"] == 60.0
+    assert result["state"] == "barrel_longer_than_burst_endurance"

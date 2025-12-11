@@ -11,7 +11,12 @@ from __future__ import annotations
 import statistics
 from typing import Any
 
-from spanmark.validation import require_count, require_finite_range
+from spanmark.validation import (
+    first_failure_state,
+    require_count,
+    require_finite_range,
+    state_result,
+)
 
 
 def validated_readings(
@@ -23,11 +28,26 @@ def validated_readings(
 
 
 def reading_summary(readings: list[float]) -> dict[str, Any]:
-    """Count, mean, extremes, and spread of a validated set."""
-    return {
-        "readings": len(readings),
-        "mean": round(statistics.fmean(readings), 2),
-        "minimum": round(min(readings), 2),
-        "maximum": round(max(readings), 2),
-        "std_dev": round(statistics.pstdev(readings), 2),
-    }
+    """Count, mean, extremes, and spread of a validated set.
+
+    The verdict names the spread relative to the mean:
+    a set whose standard deviation rivals its mean is
+    not one population measured noisily but two
+    conditions averaged together, and quoting its mean
+    as the survey result misleads whoever acts on it.
+    """
+    mean = statistics.fmean(readings)
+    spread = statistics.pstdev(readings)
+    verdict = first_failure_state(
+        (mean != 0 and spread >= abs(mean), "spread_rivals_mean_two_conditions"),
+        (mean != 0 and spread >= abs(mean) * 0.5, "spread_wide_check_extremes"),
+        ok_state="readings_consistent",
+    )
+    return state_result(
+        verdict,
+        readings=len(readings),
+        mean=round(mean, 2),
+        minimum=round(min(readings), 2),
+        maximum=round(max(readings), 2),
+        std_dev=round(spread, 2),
+    )

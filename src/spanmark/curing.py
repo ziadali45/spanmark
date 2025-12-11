@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
@@ -81,14 +82,12 @@ def curing_assessment(
         wind_speed_kmh=wind_speed_kmh,
     )
     shortfall = curing_shortfall_days(required_days=required_days, elapsed_days=elapsed_days)
-    if rate >= CRACKING_EVAPORATION_KG_M2_H:
-        verdict = "plastic_shrinkage_risk_fog_and_cover_now"
-    elif rate >= CAUTION_EVAPORATION_KG_M2_H:
-        verdict = "apply_compound_with_the_screed"
-    elif shortfall > 0:
-        verdict = "curing_still_owed"
-    else:
-        verdict = "curing_complete"
+    verdict = first_failure_state(
+        (rate >= CRACKING_EVAPORATION_KG_M2_H, "plastic_shrinkage_risk_fog_and_cover_now"),
+        (rate >= CAUTION_EVAPORATION_KG_M2_H, "apply_compound_with_the_screed"),
+        (shortfall > 0, "curing_still_owed"),
+        ok_state="curing_complete",
+    )
     return state_result(
         verdict,
         evaporation_rate_kg_m2_h=rate,

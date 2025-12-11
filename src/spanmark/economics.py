@@ -16,7 +16,13 @@ from typing import Any
 from spanmark import reports
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import require_cents, require_count, require_finite_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_cents,
+    require_count,
+    require_finite_range,
+    state_result,
+)
 
 # Planning unit rates, cents per square metre of deck area.
 UNIT_RATES_CENTS: dict[str, int] = {
@@ -70,8 +76,9 @@ def _spans_by_bridge(
     return spans
 
 
-def _sum_field(values: list[dict[str, Any]], field: str) -> int:
-    return sum(int(row[field]) for row in values)
+def _sum_fields(values: list[dict[str, Any]], *fields: str) -> dict[str, int]:
+    """Network totals for several value fields in one pass."""
+    return {field: sum(int(row[field]) for row in values) for field in fields}
 
 
 def bridge_values(store: Store, bridge_ids: list[int] | None) -> list[dict[str, Any]]:
@@ -112,9 +119,7 @@ def network_value(store: Store) -> dict[str, Any]:
     return state_result(
         "network_valued" if values else "no_bridges_to_value",
         bridges=len(values),
-        replacement_cents=_sum_field(values, "replacement_cents"),
-        depreciated_cents=_sum_field(values, "depreciated_cents"),
-        annual_maintenance_cents=_sum_field(values, "annual_maintenance_cents"),
+        **_sum_fields(values, "replacement_cents", "depreciated_cents", "annual_maintenance_cents"),
     )
 
 
@@ -159,18 +164,17 @@ def maintenance_adequacy(
     required = round(replacement * ANNUAL_MAINTENANCE_PCT / 100.0)
     surplus = budget - required
     adequacy = budget / required if required else 0.0
-    if surplus < 0:
-        verdict = "budget_below_steady_state_upkeep"
-        years_to_clear: float | None = None
-    elif backlog == 0:
-        verdict = "upkeep_funded_no_backlog"
+    years_to_clear: float | None = None
+    if backlog == 0 and surplus >= 0:
         years_to_clear = 0.0
-    elif surplus == 0:
-        verdict = "upkeep_funded_backlog_never_clears"
-        years_to_clear = None
-    else:
-        verdict = "surplus_retires_backlog"
+    elif surplus > 0:
         years_to_clear = round(backlog / surplus, 2)
+    verdict = first_failure_state(
+        (surplus < 0, "budget_below_steady_state_upkeep"),
+        (backlog == 0, "upkeep_funded_no_backlog"),
+        (surplus == 0, "upkeep_funded_backlog_never_clears"),
+        ok_state="surplus_retires_backlog",
+    )
     return state_result(
         verdict,
         required_annual_cents=required,
@@ -221,14 +225,12 @@ def renewal_sinking_fund(
         else current_deposit * ((1.0 + discount) ** years - 1.0) / discount
     )
     coverage = accumulated_at_current / inflated_bill if inflated_bill else 0.0
-    if coverage >= 1.0:
-        verdict = "fund_on_track_for_renewal"
-    elif coverage >= 0.75:
-        verdict = "fund_close_but_short"
-    elif inflation > discount:
-        verdict = "inflation_outruns_the_fund"
-    else:
-        verdict = "fund_well_short_of_renewal"
+    verdict = first_failure_state(
+        (coverage >= 1.0, "fund_on_track_for_renewal"),
+        (coverage >= 0.75, "fund_close_but_short"),
+        (inflation > discount, "inflation_outruns_the_fund"),
+        ok_state="fund_well_short_of_renewal",
+    )
     return state_result(
         verdict,
         inflated_renewal_cents=round(inflated_bill),
@@ -267,16 +269,13 @@ def depreciation_gap(
     gap = depreciated - straight_line
     gap_share = gap / replacement
     implied_age = life * (1.0 - depreciated / replacement)
-    if gap_share <= -0.15:
-        verdict = "condition_well_behind_the_books"
-    elif gap_share < -0.05:
-        verdict = "condition_behind_the_books"
-    elif gap_share >= 0.15:
-        verdict = "condition_well_ahead_of_the_books"
-    elif gap_share > 0.05:
-        verdict = "condition_ahead_of_the_books"
-    else:
-        verdict = "condition_matches_straight_line"
+    verdict = first_failure_state(
+        (gap_share <= -0.15, "condition_well_behind_the_books"),
+        (gap_share < -0.05, "condition_behind_the_books"),
+        (gap_share >= 0.15, "condition_well_ahead_of_the_books"),
+        (gap_share > 0.05, "condition_ahead_of_the_books"),
+        ok_state="condition_matches_straight_line",
+    )
     return state_result(
         verdict,
         straight_line_cents=straight_line,
@@ -321,18 +320,108 @@ def unit_rate_sensitivity(
     budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
     value = area * rate
     band = value * uncertainty
-    if default_share >= 0.3:
-        verdict = "third_of_network_at_default_rate"
-    elif band > budget:
-        verdict = "rate_uncertainty_wider_than_annual_budget"
-    elif uncertainty >= 0.25:
-        verdict = "unit_rate_poorly_known"
-    else:
-        verdict = "valuation_rate_sound"
+    verdict = first_failure_state(
+        (default_share >= 0.3, "third_of_network_at_default_rate"),
+        (band > budget, "rate_uncertainty_wider_than_annual_budget"),
+        (uncertainty >= 0.25, "unit_rate_poorly_known"),
+        ok_state="valuation_rate_sound",
+    )
     return state_result(
         verdict,
         replacement_cents=round(value),
         uncertainty_band_cents=round(band),
         band_share_of_budget=round(band / budget, 4),
         default_rate_share=default_share,
+    )
+
+
+def deferral_cost(
+    *,
+    repair_now_cents: int,
+    deterioration_rate_pct_per_year: float,
+    deferral_years: float,
+    discount_rate_pct: float,
+    interim_inspection_cents_per_year: int,
+) -> dict[str, Any]:
+    """Price a deferral honestly against repairing now.
+
+    Deferral is usually presented as saving the repair
+    cost for a few years, but the defect keeps growing
+    at its deterioration rate, interim inspections must
+    watch it, and the eventual repair is bigger than
+    the one postponed. Discounting credits the deferral
+    fairly for money kept longer; what remains after
+    that credit is the true price of waiting. Where the
+    deferred cost in present terms exceeds repairing
+    now, the deferral is borrowing from the structure
+    at a rate no treasury would accept, and the
+    register should say so in numbers.
+    """
+    now = require_cents(repair_now_cents, "repair_now_cents", allow_zero=False)
+    growth = require_finite_range(
+        deterioration_rate_pct_per_year, "deterioration_rate_pct_per_year", 0.0, 100.0
+    )
+    years = require_finite_range(deferral_years, "deferral_years", 0.0, 100.0)
+    discount = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0)
+    interim = require_cents(interim_inspection_cents_per_year, "interim_inspection_cents_per_year")
+    future_repair = now * (1.0 + growth / 100.0) ** years
+    present_future = future_repair / (1.0 + discount / 100.0) ** years
+    present_interim = sum(
+        interim / (1.0 + discount / 100.0) ** year for year in range(1, int(years) + 1)
+    )
+    deferred_present = present_future + present_interim
+    premium_share = deferred_present / now - 1.0
+    verdict = first_failure_state(
+        (years == 0, "no_deferral_priced"),
+        (premium_share >= 0.25, "deferral_costs_a_quarter_more"),
+        (premium_share > 0, "deferral_costs_more_than_repair"),
+        (premium_share >= -0.05, "deferral_roughly_neutral"),
+        ok_state="deferral_genuinely_cheaper",
+    )
+    return state_result(
+        verdict,
+        repair_now_cents=now,
+        future_repair_cents=round(future_repair),
+        deferred_present_cents=round(deferred_present),
+        deferral_premium_share=round(premium_share, 4),
+    )
+
+
+def discount_rate_sensitivity(
+    *,
+    net_present_cents_at_base: int,
+    net_present_cents_at_high: int,
+    net_present_cents_at_low: int,
+    base_discount_rate_pct: float,
+    horizon_years: float,
+) -> dict[str, Any]:
+    """Whether the discount rate chooses the answer.
+
+    Long-horizon bridge economics invert on the
+    discount rate: at high rates the future is
+    nearly free to ignore, at low rates it
+    dominates. When the sign of net present value
+    flips across the stated band, the decision is
+    a values choice wearing arithmetic, and the
+    appraisal should say so.
+    """
+    base = require_cents(abs(net_present_cents_at_base), "net_present_cents_at_base")
+    high = net_present_cents_at_high
+    low = net_present_cents_at_low
+    rate = require_finite_range(base_discount_rate_pct, "base_discount_rate_pct", 0.0, 100.0)
+    horizon = require_finite_range(horizon_years, "horizon_years", 0.0, 1_000.0)
+    spread = abs(low - high)
+    spread_share = spread / base if base else 0.0
+    sign_flip = (high < 0 < low) or (low < 0 < high)
+    verdict = first_failure_state(
+        (sign_flip, "discount_rate_chooses_the_answer"),
+        (spread_share >= 1.0, "value_doubles_across_rate_band"),
+        (horizon >= 50.0 and rate >= 5.0, "high_rate_erases_long_horizon"),
+        ok_state="value_robust_to_discount_rate",
+    )
+    return state_result(
+        verdict,
+        spread_cents=spread,
+        spread_share_of_base=round(spread_share, 4),
+        base_discount_rate_pct=rate,
     )

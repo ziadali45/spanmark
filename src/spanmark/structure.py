@@ -13,10 +13,12 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
+    rows_with_state,
     state_result,
 )
 
@@ -78,7 +80,10 @@ def add_span(
 
 def list_spans(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     store.require_row("bridges", bridge_id)
-    return store.rows("spans", "number", "bridge_id = ?", (bridge_id,))
+    return rows_with_state(
+        store.rows("spans", "number", "bridge_id = ?", (bridge_id,)),
+        lambda row: "span_recorded",
+    )
 
 
 def _check_condition_quantities(
@@ -145,14 +150,17 @@ def update_element_condition(
 
 def list_elements(store: Store, bridge_id: int) -> list[dict[str, Any]]:
     store.require_row("bridges", bridge_id)
-    return store.fetch_all(
-        """
-        SELECT e.*, s.number AS span_number
-        FROM elements e JOIN spans s ON s.id = e.span_id
-        WHERE s.bridge_id = ?
-        ORDER BY s.number, e.kind
-        """,
-        (bridge_id,),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT e.*, s.number AS span_number
+            FROM elements e JOIN spans s ON s.id = e.span_id
+            WHERE s.bridge_id = ?
+            ORDER BY s.number, e.kind
+            """,
+            (bridge_id,),
+        ),
+        lambda row: f"element_{row['kind']}",
     )
 
 
@@ -184,16 +192,13 @@ def condition_state_balance(
     total = good + fair + poor + severe
     tail_growth = severe - previous
     weighted_index = 100.0 * (good + 0.75 * fair + 0.4 * poor)
-    if abs(total - 1.0) > 0.02:
-        verdict = "condition_shares_do_not_sum"
-    elif tail_growth >= 0.05:
-        verdict = "severe_tail_growing_fast"
-    elif severe >= 0.15:
-        verdict = "severe_tail_large_but_stable"
-    elif poor + severe >= 0.3:
-        verdict = "element_mostly_poor_or_worse"
-    else:
-        verdict = "condition_balance_sound"
+    verdict = first_failure_state(
+        (abs(total - 1.0) > 0.02, "condition_shares_do_not_sum"),
+        (tail_growth >= 0.05, "severe_tail_growing_fast"),
+        (severe >= 0.15, "severe_tail_large_but_stable"),
+        (poor + severe >= 0.3, "element_mostly_poor_or_worse"),
+        ok_state="condition_balance_sound",
+    )
     return state_result(
         verdict,
         shares_total=round(total, 4),
@@ -201,4 +206,100 @@ def condition_state_balance(
         severe_tail_share=severe,
         severe_tail_growth=round(tail_growth, 4),
         good_body_share=good,
+    )
+
+
+def element_coverage(
+    *,
+    bridges_total: int,
+    bridges_with_elements: int,
+    elements_total: int,
+    elements_never_inspected_share: float,
+    spans_without_elements: int,
+    spans_total: int,
+) -> dict[str, Any]:
+    """Whether the element register covers the structures.
+
+    Condition reporting divides by the elements on
+    record, so a bridge with no elements contributes
+    nothing and looks like nothing — neither healthy
+    nor failed, simply absent from every average.
+    Coverage therefore states the denominator's honesty
+    before any index built on it: bridges and spans
+    with no elements are blind spots, and elements
+    never inspected are inventory, not evidence. A
+    network index computed over half the stock is a
+    statement about the recorded half, and presenting
+    it as the network's condition is the quietest form
+    of misreporting available.
+    """
+    bridges = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    with_elements = require_finite_range(
+        float(bridges_with_elements), "bridges_with_elements", 0.0, 1_000_000.0
+    )
+    elements = require_finite_range(float(elements_total), "elements_total", 0.0, 10_000_000.0)
+    never = require_finite_range(
+        elements_never_inspected_share, "elements_never_inspected_share", 0.0, 1.0
+    )
+    bare_spans = require_finite_range(
+        float(spans_without_elements), "spans_without_elements", 0.0, 1_000_000.0
+    )
+    spans = require_finite_range(float(spans_total), "spans_total", 1.0, 1_000_000.0)
+    bridge_coverage = with_elements / bridges
+    bare_share = bare_spans / spans
+    verdict = first_failure_state(
+        (bridge_coverage < 0.7, "third_of_bridges_have_no_elements"),
+        (never >= 0.3, "elements_recorded_but_never_inspected"),
+        (bare_share >= 0.2, "spans_without_elements_blind_spots"),
+        (bridge_coverage >= 0.95 and never < 0.1, "element_coverage_sound"),
+        ok_state="element_coverage_partial",
+    )
+    return state_result(
+        verdict,
+        bridge_coverage_share=round(bridge_coverage, 4),
+        elements_per_bridge=round(elements / bridges, 2),
+        bare_span_share=round(bare_share, 4),
+        never_inspected_share=never,
+    )
+
+
+def element_granularity(
+    *,
+    elements_total: int,
+    elements_with_quantity_share: float,
+    median_elements_per_span: float,
+    elements_merged_share: float,
+    condition_states_recorded_share: float,
+) -> dict[str, Any]:
+    """Whether elements are recorded at actionable grain.
+
+    One element per span hides which bearing failed;
+    a hundred elements per span buries inspectors
+    in bookkeeping. Quantity and condition-state
+    shares state whether the grain carries the
+    measurements decisions need.
+    """
+    total = require_finite_range(float(elements_total), "elements_total", 1.0, 10_000_000.0)
+    quantity = require_finite_range(
+        elements_with_quantity_share, "elements_with_quantity_share", 0.0, 1.0
+    )
+    median = require_finite_range(
+        median_elements_per_span, "median_elements_per_span", 0.0, 100_000.0
+    )
+    merged = require_finite_range(elements_merged_share, "elements_merged_share", 0.0, 1.0)
+    states = require_finite_range(
+        condition_states_recorded_share, "condition_states_recorded_share", 0.0, 1.0
+    )
+    verdict = first_failure_state(
+        (median <= 1.0, "one_element_per_span_failures_hidden"),
+        (quantity < 0.5, "half_the_elements_unquantified"),
+        (states < 0.5, "condition_states_missing_forecast_blind"),
+        (median >= 50.0, "grain_so_fine_bookkeeping_dominates"),
+        ok_state="element_granularity_actionable",
+    )
+    return state_result(
+        verdict,
+        elements_total=int(total),
+        median_elements_per_span=median,
+        merged_share=merged,
     )

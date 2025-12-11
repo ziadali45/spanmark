@@ -16,6 +16,8 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
     kmh_to_m_s,
+    lookup_table_value,
+    require_finite_range,
     require_positive,
     require_share,
     state_result,
@@ -75,3 +77,63 @@ def crash_cushion_assessment(
         kinetic_energy_kj=energy,
         average_deceleration_g=deceleration,
     )
+
+
+# Crash test levels by impact speed, kilometres per hour:
+# the level a cushion is certified to is the speed at
+# which its ride-down was actually demonstrated.
+TEST_LEVEL_SPEED_KMH = (
+    ("TL1", 50.0),
+    ("TL2", 70.0),
+    ("TL3", 100.0),
+)
+
+
+def test_level_adequacy(
+    *,
+    posted_speed_kmh: float,
+    certified_level: str,
+    stroke_m: float,
+    heavy_vehicle_share: float,
+    years_since_installation: float,
+    cartridges_damaged_share: float,
+) -> dict[str, Any]:
+    """Certified test level against the speed traffic actually travels.
+
+    A cushion certified below the posted speed is a
+    promise tested at a gentler impact than the road
+    delivers, and damaged cartridges spend stroke that
+    the next impact needed. Required stroke for the
+    deceleration ceiling states the geometry honestly.
+    """
+    posted = require_positive(posted_speed_kmh, "posted_speed_kmh", max_value=200.0)
+    stroke = require_positive(stroke_m, "stroke_m", max_value=50.0)
+    heavy = require_share(heavy_vehicle_share, "heavy_vehicle_share")
+    age = require_finite_range(years_since_installation, "years_since_installation", 0.0, 100.0)
+    damaged = require_share(cartridges_damaged_share, "cartridges_damaged_share")
+    certified_speed, level_known = lookup_table_value(
+        dict(TEST_LEVEL_SPEED_KMH), certified_level, "TL1"
+    )
+    if not level_known:
+        certified_speed = 0.0
+    velocity = kmh_to_m_s(posted)
+    required_stroke_m = velocity * velocity / (2.0 * DECELERATION_LIMIT_G * GRAVITY_M_S2)
+    usable_stroke_m = stroke * (1.0 - damaged)
+    energy_ratio_at_posted = (posted / certified_speed) ** 2 if certified_speed else 999.0
+    cushion_verdict = first_failure_state(
+        (not level_known, "certified_level_unknown"),
+        (certified_speed < posted, "cushion_underrated_for_posted_speed"),
+        (usable_stroke_m < required_stroke_m, "usable_stroke_below_ride_down_need"),
+        (damaged >= 0.25, "cartridge_damage_spends_stroke"),
+        (age >= 15.0 and heavy >= 0.2, "ageing_cushion_heavy_traffic_review"),
+        ok_state="cushion_test_level_adequate",
+    )
+    cushion_result = state_result(
+        cushion_verdict,
+        certified_level=certified_level,
+        certified_speed_kmh=certified_speed,
+        energy_ratio_posted_to_certified=round(energy_ratio_at_posted, 4),
+        required_stroke_m=round(required_stroke_m, 3),
+        usable_stroke_m=round(usable_stroke_m, 3),
+    )
+    return cushion_result

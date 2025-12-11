@@ -115,4 +115,4 @@ def grouted_assessment(
         (spacing > 10.0, "joint_spacing_excessive"),
         (area > 500.0 and drainage < 0.5, "large_panel_undrained"),
     )
-    return {"net_uplift_kpa": round(net, 4), "state": state}
+    return state_result(state, net_uplift_kpa=round(net, 4))
