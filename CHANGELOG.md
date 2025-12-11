@@ -5,6 +5,38 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.12.0] - 2025-01-27
+
+### Added
+
+- Screening calculations with exact-value tests and `calc`
+  leaves: ponding, sediment, freeze-thaw, oxide jacking,
+  bearing pressure, wind uplift, earth pressure, rain-wind,
+  thermal gradient, modal mass, approach slab, parapet,
+  shrinkage, ratcheting, crane tie, drivability, geotextile,
+  peer benchmark, transition taper, two-way slab, bearing
+  seat, grout bed, saddle strand, apron, anode life, guide
+  wear, buffeting, catch ditch, ballast, alkali-silica,
+  sliding balance, axle spectrum, pile group, restrainer,
+  hanger redistribution, vortex, anchorage socket, arch
+  spread, fish passage, crack growth, lateral spreading,
+  rating sensitivity, creep redistribution, delamination
+  growth, cutoff wall, sulfate penetration, crash cushion,
+  pumping energy, flutter upgrade, mesh corrosion, socket
+  corrosion, chloride treatment, CFRP strengthening, stud
+  spacing, winter salt, rainfall trigger, mix carbon,
+  formwork reuse, hail damage, grout treatment, and closure
+  delay.
+- Shared screening spine: table lookup with stated fallback,
+  named-row lookup, band classification, and band values in
+  the validation module, replacing repeated per-module walks.
+
+### Fixed
+
+- Life fields no longer shadow the assessment state when
+  unpacked into register assessments.
+- Duplication ceiling tightened to 18.85%.
+
 ## [0.11.0] - 2024-12-28
 
 ### Added
