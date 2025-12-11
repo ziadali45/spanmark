@@ -253,3 +253,39 @@ def test_issue_ageing_oldest_issue() -> None:
     assert result["net_change_last_period"] == -2
     assert result["oldest_issue_years"] == 4.0
     assert result["state"] == "quality_issue_over_three_years_old"
+
+
+def test_cutoff_sensitivity_band_affordable() -> None:
+    result = prioritisation.cutoff_sensitivity(
+        defects_above_cutoff=20,
+        defects_within_ten_points=15,
+        budget_cents=100_000_000,
+        cost_above_cutoff_cents=80_000_000,
+        cost_within_band_cents=15_000_000,
+    )
+    assert result["band_to_funded_ratio"] == 0.75
+    assert result["state"] == "whole_band_affordable_include_it"
+
+
+def test_duplicate_record_risk_split_histories() -> None:
+    result = quality.duplicate_record_risk(
+        bridges_total=200,
+        bridges_sharing_name_route=12,
+        bridges_within_100m=8,
+        codes_reused_after_retirement=0,
+        merged_records_last_year=0,
+    )
+    assert result["suspect_duplicate_share"] == 0.06
+    assert result["state"] == "duplicate_bridges_likely_split_histories"
+
+
+def test_data_freshness_stale() -> None:
+    result = quality.data_freshness_profile(
+        records_total=1_000,
+        records_updated_last_year=300,
+        median_record_age_years=6.0,
+        fields_with_source_share=0.8,
+        automated_feed_share=0.2,
+    )
+    assert result["updated_last_year_share"] == 0.3
+    assert result["state"] == "median_record_half_decade_old"

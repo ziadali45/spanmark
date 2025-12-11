@@ -75,3 +75,28 @@ def test_workload_concentration_half_the_programme() -> None:
     assert result["committed_share"] == 0.6
     assert result["open_order_share"] == 0.6
     assert result["state"] == "half_the_programme_on_one_contractor"
+
+
+def test_contractor_capacity_crews_overcommitted() -> None:
+    result = contractors.contractor_capacity(
+        crews_available=10,
+        crews_committed=12,
+        concurrent_sites=9,
+        supervisor_span_sites=4.5,
+        overdue_orders=2,
+        open_orders=20,
+    )
+    assert result["crew_utilisation"] == 1.2
+    assert result["state"] == "crews_overcommitted_beyond_roster"
+
+
+def test_contractor_dependence_single() -> None:
+    result = contractors.contractor_dependence(
+        largest_contractor_share_of_spend=0.7,
+        active_contractors=2,
+        framework_years_remaining=3.0,
+        rework_rate_share=0.02,
+        payment_days_median=30.0,
+    )
+    assert result["largest_spend_share"] == 0.7
+    assert result["state"] == "single_contractor_no_alternative"

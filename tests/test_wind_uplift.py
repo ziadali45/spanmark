@@ -38,3 +38,38 @@ def test_validation() -> None:
             dead_weight_kn=5_000.0,
             restraint_capacity_kn=1_000.0,
         )
+
+
+def test_hold_down_spacing_workable() -> None:
+    result = wind_uplift.hold_down_spacing(
+        uplift_kn_per_m=10.0,
+        hold_down_capacity_kn=100.0,
+        deck_length_m=120.0,
+        safety_factor=1.5,
+    )
+    assert result["max_spacing_m"] == 6.6667
+    assert result["hold_down_count"] == 19
+    assert result["total_capacity_kn"] == 1_900.0
+    assert result["factored_uplift_kn"] == 1_800.0
+    assert result["state"] == "hold_down_spacing_workable"
+
+
+def test_hold_downs_too_dense() -> None:
+    result = wind_uplift.hold_down_spacing(
+        uplift_kn_per_m=40.0,
+        hold_down_capacity_kn=100.0,
+        deck_length_m=120.0,
+        safety_factor=1.5,
+    )
+    assert result["max_spacing_m"] == 1.6667
+    assert result["state"] == "hold_downs_too_dense_to_build"
+
+
+def test_hold_down_spacing_validation() -> None:
+    with pytest.raises(ValidationError):
+        wind_uplift.hold_down_spacing(
+            uplift_kn_per_m=10.0,
+            hold_down_capacity_kn=100.0,
+            deck_length_m=120.0,
+            safety_factor=0.5,
+        )

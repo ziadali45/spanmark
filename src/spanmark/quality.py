@@ -13,10 +13,12 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_count,
     require_finite_range,
     require_share,
+    rows_with_state,
     state_result,
 )
 
@@ -136,7 +138,10 @@ def components_without_readings(store: Store) -> list[dict[str, Any]]:
         f"(SELECT 1 FROM {readings} r WHERE r.{foreign_key} = c.id)"
         for register, table, readings, foreign_key in _READING_REGISTERS
     ]
-    return store.fetch_all(" UNION ALL ".join(branches) + " ORDER BY 4, 1, 3")
+    return rows_with_state(
+        store.fetch_all(" UNION ALL ".join(branches) + " ORDER BY 4, 1, 3"),
+        lambda row: "component_never_measured",
+    )
 
 
 def stale_component_readings(store: Store, *, as_of: str, days: int = 730) -> list[dict[str, Any]]:
@@ -213,14 +218,12 @@ def completeness_score(
     usable = complete - 0.5 * stale
     penalty = incomplete * critical_share
     score = max(0.0, (usable - penalty) / total)
-    if score >= 0.95:
-        verdict = "register_trustworthy"
-    elif score >= 0.85:
-        verdict = "register_usable_with_gaps"
-    elif score >= 0.7:
-        verdict = "register_gaps_distort_planning"
-    else:
-        verdict = "register_not_fit_for_planning"
+    verdict = first_failure_state(
+        (score >= 0.95, "register_trustworthy"),
+        (score >= 0.85, "register_usable_with_gaps"),
+        (score >= 0.7, "register_gaps_distort_planning"),
+        ok_state="register_not_fit_for_planning",
+    )
     return state_result(
         verdict,
         completeness_score=round(score, 4),
@@ -266,20 +269,106 @@ def issue_ageing(
     )
     oldest = require_finite_range(oldest_issue_days, "oldest_issue_days", 0.0, 100_000.0)
     net = opened - closed
-    if oldest >= 1_095.0:
-        verdict = "quality_issue_over_three_years_old"
-    elif net > 0 and median_age > 365.0:
-        verdict = "quality_debt_growing_and_ageing"
-    elif net > 0:
-        verdict = "quality_issues_arriving_faster_than_closed"
-    elif open_count == 0:
-        verdict = "no_open_quality_issues"
-    else:
-        verdict = "quality_debt_shrinking"
+    verdict = first_failure_state(
+        (oldest >= 1_095.0, "quality_issue_over_three_years_old"),
+        (net > 0 and median_age > 365.0, "quality_debt_growing_and_ageing"),
+        (net > 0, "quality_issues_arriving_faster_than_closed"),
+        (open_count == 0, "no_open_quality_issues"),
+        ok_state="quality_debt_shrinking",
+    )
     return state_result(
         verdict,
         issues_open=open_count,
         net_change_last_period=net,
         median_age_years=round(median_age / 365.0, 2),
         oldest_issue_years=round(oldest / 365.0, 2),
+    )
+
+
+def duplicate_record_risk(
+    *,
+    bridges_total: int,
+    bridges_sharing_name_route: int,
+    bridges_within_100m: int,
+    codes_reused_after_retirement: int,
+    merged_records_last_year: int,
+) -> dict[str, Any]:
+    """Whether the register counts some bridges twice.
+
+    Duplicate records split a bridge's history between
+    two identities, so neither shows the full defect
+    record and both look healthier than the structure
+    is. Same name on the same route and near-identical
+    coordinates are the usual fingerprints; reused
+    codes after retirement corrupt history joins
+    instead. Merges last year state whether anyone is
+    cleaning up, because duplicates found but never
+    merged are a known error carried in every total.
+    """
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    sharing = require_finite_range(
+        float(bridges_sharing_name_route), "bridges_sharing_name_route", 0.0, 1_000_000.0
+    )
+    near = require_finite_range(float(bridges_within_100m), "bridges_within_100m", 0.0, 1_000_000.0)
+    reused = require_finite_range(
+        float(codes_reused_after_retirement), "codes_reused_after_retirement", 0.0, 1_000_000.0
+    )
+    merged = require_finite_range(
+        float(merged_records_last_year), "merged_records_last_year", 0.0, 1_000_000.0
+    )
+    suspect_share = max(sharing, near) / total
+    verdict = first_failure_state(
+        (reused > 0, "codes_reused_history_joins_corrupt"),
+        (suspect_share >= 0.05, "duplicate_bridges_likely_split_histories"),
+        (suspect_share > 0 and merged == 0, "suspected_duplicates_never_merged"),
+        (merged > 0, "duplicates_being_merged"),
+        ok_state="no_duplicate_signals",
+    )
+    return state_result(
+        verdict,
+        suspect_duplicate_share=round(suspect_share, 4),
+        codes_reused=int(reused),
+        merged_records_last_year=int(merged),
+    )
+
+
+def data_freshness_profile(
+    *,
+    records_total: int,
+    records_updated_last_year: int,
+    median_record_age_years: float,
+    fields_with_source_share: float,
+    automated_feed_share: float,
+) -> dict[str, Any]:
+    """How current the register's picture of itself is.
+
+    A register updated in bursts before audits is a
+    photograph album, not a monitor. Updated share
+    and median age state currency; sourced fields
+    state whether values can be checked; automated
+    feeds state whether freshness survives staff
+    turnover.
+    """
+    total = require_finite_range(float(records_total), "records_total", 1.0, 100_000_000.0)
+    updated = require_finite_range(
+        float(records_updated_last_year), "records_updated_last_year", 0.0, 100_000_000.0
+    )
+    median_age = require_finite_range(
+        median_record_age_years, "median_record_age_years", 0.0, 1_000.0
+    )
+    sourced = require_finite_range(fields_with_source_share, "fields_with_source_share", 0.0, 1.0)
+    automated = require_finite_range(automated_feed_share, "automated_feed_share", 0.0, 1.0)
+    updated_share = updated / total
+    verdict = first_failure_state(
+        (median_age >= 5.0, "median_record_half_decade_old"),
+        (updated_share < 0.1, "register_barely_updated"),
+        (sourced < 0.5, "half_the_fields_unsourced"),
+        (automated >= 0.5, "freshness_automated_and_sourced"),
+        ok_state="data_freshness_ordinary",
+    )
+    return state_result(
+        verdict,
+        updated_last_year_share=round(updated_share, 4),
+        median_record_age_years=median_age,
+        fields_with_source_share=sourced,
     )

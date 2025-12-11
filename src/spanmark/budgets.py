@@ -12,6 +12,7 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
@@ -69,9 +70,15 @@ def budget_utilisation(store: Store, *, fiscal_year: int | None = None) -> list[
     rows = store.fetch_all(_UTILISATION_SQL, (fiscal_year, fiscal_year, None, None))
     for row in rows:
         allocated = int(row["allocated_cents"])
-        used = int(row["committed_cents"]) + int(row["spent_cents"])
-        row["remaining_cents"] = _remaining(row)
-        row["utilisation_pct"] = round(100.0 * used / allocated, 2) if allocated else 0.0
+        remaining = _remaining(row)
+        pct = round(100.0 * (allocated - remaining) / allocated, 2) if allocated else 0.0
+        row.update(
+            state_result(
+                "budget_exhausted" if remaining <= 0 else "budget_has_room",
+                remaining_cents=remaining,
+                utilisation_pct=pct,
+            )
+        )
     return rows
 
 
@@ -117,16 +124,16 @@ def virement_assessment(
     floor_cents = round(allocated * floor_share)
     movable = max(0, donor_remaining - floor_cents)
     coverage = transfer / shortfall if shortfall else None
-    if transfer > donor_remaining:
-        verdict = "transfer_exceeds_donor_headroom"
-    elif transfer > movable:
-        verdict = "transfer_breaches_donor_floor"
-    elif coverage is not None and coverage < 0.5:
-        verdict = "transfer_too_small_to_rescue_recipient"
-    elif coverage is not None and coverage > 1.5:
-        verdict = "transfer_exceeds_recipient_need"
-    else:
-        verdict = "virement_sound"
+    verdict = first_failure_state(
+        (transfer > donor_remaining, "transfer_exceeds_donor_headroom"),
+        (transfer > movable, "transfer_breaches_donor_floor"),
+        (
+            coverage is not None and coverage < 0.5,
+            "transfer_too_small_to_rescue_recipient",
+        ),
+        (coverage is not None and coverage > 1.5, "transfer_exceeds_recipient_need"),
+        ok_state="virement_sound",
+    )
     return state_result(
         verdict,
         donor_remaining_cents=donor_remaining,
@@ -134,4 +141,91 @@ def virement_assessment(
         movable_cents=movable,
         transfer_cents=transfer,
         recipient_coverage_share=round(coverage, 4) if coverage is not None else None,
+    )
+
+
+def budget_burn_profile(
+    *,
+    allocated_cents: int,
+    committed_cents: int,
+    spent_cents: int,
+    year_elapsed_share: float,
+    work_completed_share: float,
+) -> dict[str, Any]:
+    """Whether a budget is burning at the speed of the work.
+
+    Commitment ahead of the calendar is normal in a
+    programme that lets contracts early; spending ahead
+    of work completed is not, because it means paying
+    for progress that has not happened or discovering
+    that the work costs more than its estimate. The
+    three shares separate those stories: committed
+    against elapsed time states procurement pace, spent
+    against completed states cost honesty, and the gap
+    between committed and spent is the pipeline of work
+    already promised but not yet paid for — the number
+    that decides whether a late-year freeze bites.
+    """
+    allocated = require_cents(allocated_cents, "allocated_cents", allow_zero=False)
+    committed = require_cents(committed_cents, "committed_cents")
+    spent = require_cents(spent_cents, "spent_cents")
+    elapsed = require_finite_range(year_elapsed_share, "year_elapsed_share", 0.0, 1.0)
+    completed = require_finite_range(work_completed_share, "work_completed_share", 0.0, 1.0)
+    committed_share = committed / allocated
+    spent_share = spent / allocated
+    verdict = first_failure_state(
+        (spent > committed, "spending_beyond_commitment"),
+        (spent_share > completed + 0.15, "spending_ahead_of_work_done"),
+        (committed_share < elapsed - 0.3, "commitment_lagging_the_year"),
+        (
+            committed_share >= 0.95 and elapsed < 0.5,
+            "budget_committed_early_no_flexibility",
+        ),
+        ok_state="budget_burn_aligned",
+    )
+    return state_result(
+        verdict,
+        committed_share=round(committed_share, 4),
+        spent_share=round(spent_share, 4),
+        pipeline_cents=committed - spent,
+        year_elapsed_share=elapsed,
+    )
+
+
+def budget_flexibility(
+    *,
+    allocated_cents: int,
+    committed_cents: int,
+    contingency_cents: int,
+    categories: int,
+    largest_category_share: float,
+) -> dict[str, Any]:
+    """How much room a budget has to absorb surprise.
+
+    Uncommitted share is the room; contingency is the
+    room set aside on purpose; category concentration
+    states whether one line's overrun eats the rest.
+    A budget fully committed by spring with no
+    contingency has decided that nothing unexpected
+    will happen to bridges this year.
+    """
+    allocated = require_cents(allocated_cents, "allocated_cents", allow_zero=False)
+    committed = require_cents(committed_cents, "committed_cents")
+    contingency = require_cents(contingency_cents, "contingency_cents")
+    category_count = require_finite_range(float(categories), "categories", 0.0, 10_000.0)
+    largest = require_finite_range(largest_category_share, "largest_category_share", 0.0, 1.0)
+    uncommitted_share = (allocated - committed) / allocated
+    contingency_share = contingency / allocated
+    verdict = first_failure_state(
+        (committed > allocated, "budget_overcommitted"),
+        (uncommitted_share < 0.05 and contingency == 0, "no_room_for_surprise"),
+        (largest >= 0.7, "one_category_eats_the_budget"),
+        (contingency_share >= 0.1, "contingency_honestly_provided"),
+        ok_state="budget_flexibility_ordinary",
+    )
+    return state_result(
+        verdict,
+        uncommitted_share=round(uncommitted_share, 4),
+        contingency_share=round(contingency_share, 4),
+        categories=int(category_count),
     )

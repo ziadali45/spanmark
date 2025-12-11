@@ -9,6 +9,7 @@ the hammer is a tool or a demolition device.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.validation import (
@@ -67,3 +68,38 @@ def drivability_assessment(
         (driven < length, "pile_not_at_depth"),
     )
     return state_result(state, blow_count_per_m=blows)
+
+
+def pile_setup_capacity(
+    *,
+    initial_capacity_kn: float,
+    setup_factor_per_log_cycle: float,
+    days_since_driving: float,
+    required_capacity_kn: float,
+) -> dict[str, Any]:
+    """Capacity a pile gains as the soil sets up after driving.
+
+    End-of-driving resistance understates a pile in clay:
+    pore pressures dissipate and capacity grows with the
+    logarithm of time. Screening states the setup capacity
+    at the stated age against what the design requires, so
+    a restrike test is scheduled when it can prove the
+    gain rather than merely repeat the driving record.
+    """
+    initial = require_positive(initial_capacity_kn, "initial_capacity_kn", max_value=100_000.0)
+    setup = require_finite_range(setup_factor_per_log_cycle, "setup_factor_per_log_cycle", 0.0, 2.0)
+    days = require_positive(days_since_driving, "days_since_driving", max_value=36_500.0)
+    required = require_positive(required_capacity_kn, "required_capacity_kn", max_value=100_000.0)
+    capacity = initial * (1.0 + setup * math.log10(days)) if days > 1.0 else initial
+    state = first_failure_state(
+        (capacity < required, "setup_capacity_still_short"),
+        (days < 7.0 and capacity < 1.2 * required, "restrike_too_early_to_prove_setup"),
+        (capacity < 1.1 * required, "setup_margin_thin"),
+        ok_state="setup_capacity_adequate",
+    )
+    return state_result(
+        state,
+        setup_capacity_kn=round(capacity, 3),
+        capacity_gain_share=round(capacity / initial - 1.0, 4),
+        capacity_to_required_ratio=round(capacity / required, 4),
+    )

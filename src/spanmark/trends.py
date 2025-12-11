@@ -286,21 +286,17 @@ def _series_points(
         )
         for row in rows
     ]
-    if register == "cable":
-        cable = store.require_row("stay_cables", component_id)
-        threshold = float(cable["design_tension_kn"]) * 1.10
-    if register == "lighting":
-        # Lamps dim toward the illuminance their stretch requires,
-        # which is stated per unit, so the falling average-lux
-        # series aims at that unit's own required value.
-        unit = store.require_row("lighting_units", component_id)
-        threshold = float(unit["required_lux"])
-    if register == "dehumidification":
-        # Humidity creeps up as plant capacity fades; the series
-        # aims at the target stated for that protected space, so a
-        # crossing date is when the space stops being held dry.
-        system = store.require_row("dehumidification_systems", component_id)
-        threshold = float(system["target_rh_pct"])
+    # Some thresholds live on the component row itself: cable
+    # tension aims above design, lamps dim toward their required
+    # lux, humidity creeps toward the space's target.
+    own_threshold = {
+        "cable": ("stay_cables", "design_tension_kn", 1.10),
+        "lighting": ("lighting_units", "required_lux", 1.0),
+        "dehumidification": ("dehumidification_systems", "target_rh_pct", 1.0),
+    }.get(register)
+    if own_threshold is not None:
+        table, field, factor = own_threshold
+        threshold = float(store.require_row(table, component_id)[field]) * factor
     return points, threshold
 
 
@@ -363,13 +359,13 @@ def _trend_result(
     span_days = (points[-1][0] - points[0][0]).days if len(points) > 1 else 0
     if len(points) < MIN_READINGS or span_days < MIN_SPAN_DAYS:
         result.update(
-            {
-                "state": "insufficient_data",
-                "slope_per_year": None,
-                "rmse": None,
-                "r_squared": None,
-                "crossing_on": None,
-            }
+            state_result(
+                "insufficient_data",
+                slope_per_year=None,
+                rmse=None,
+                r_squared=None,
+                crossing_on=None,
+            )
         )
         return result
     origin = points[0][0]
@@ -389,7 +385,7 @@ def _trend_result(
     )
     moving_toward = (slope > 0 and latest_fit < threshold) or (slope < 0 and latest_fit > threshold)
     if already_past:
-        result.update({"state": "threshold_reached", "crossing_on": result["latest_on"]})
+        result.update(state_result("threshold_reached", crossing_on=result["latest_on"]))
     elif moving_toward:
         days_to_cross = (threshold - intercept) / slope
         crossing = origin + timedelta(days=math.ceil(days_to_cross))
@@ -398,15 +394,15 @@ def _trend_result(
         # fit from reading as a precise date.
         window_days = math.ceil(rmse / abs(slope)) if slope else 0
         result.update(
-            {
-                "state": "approaching",
-                "crossing_on": crossing.isoformat(),
-                "crossing_earliest_on": (crossing - timedelta(days=window_days)).isoformat(),
-                "crossing_latest_on": (crossing + timedelta(days=window_days)).isoformat(),
-            }
+            state_result(
+                "approaching",
+                crossing_on=crossing.isoformat(),
+                crossing_earliest_on=(crossing - timedelta(days=window_days)).isoformat(),
+                crossing_latest_on=(crossing + timedelta(days=window_days)).isoformat(),
+            )
         )
     else:
-        result.update({"state": "stable_or_improving", "crossing_on": None})
+        result.update(state_result("stable_or_improving", crossing_on=None))
     return result
 
 
@@ -589,20 +585,113 @@ def trend_coverage(
     years = require_finite_range(median_series_years, "median_series_years", 0.0, 200.0)
     registers = require_finite_range(registers_covered_share, "registers_covered_share", 0.0, 1.0)
     fitted_share = fitted / total
-    if registers < 0.7:
-        verdict = "whole_registers_dark_to_trends"
-    elif fitted_share < 0.5:
-        verdict = "minority_of_fleet_fitted"
-    elif years < 2.0:
-        verdict = "series_too_short_for_slopes"
-    elif fitted_share >= 0.85:
-        verdict = "trend_coverage_sound"
-    else:
-        verdict = "trend_coverage_partial"
+    verdict = first_failure_state(
+        (registers < 0.7, "whole_registers_dark_to_trends"),
+        (fitted_share < 0.5, "minority_of_fleet_fitted"),
+        (years < 2.0, "series_too_short_for_slopes"),
+        (fitted_share >= 0.85, "trend_coverage_sound"),
+        ok_state="trend_coverage_partial",
+    )
     return state_result(
         verdict,
         fitted_share=round(fitted_share, 4),
         median_readings=readings,
         median_series_years=years,
         registers_covered_share=registers,
+    )
+
+
+def trend_agreement(
+    *,
+    components_fitted: int,
+    components_worsening: int,
+    components_improving: int,
+    median_slope_per_year: float,
+    slope_spread_per_year: float,
+) -> dict[str, Any]:
+    """Whether fitted trends tell one fleet story or many.
+
+    A median slope near zero can mean a stable fleet
+    or half the fleet collapsing while the other half
+    recovers, and the two demand opposite programmes.
+    The worsening and improving shares separate them,
+    and the spread of slopes says whether the median
+    represents anyone: a wide spread around a benign
+    median is a fleet splitting into cohorts, usually
+    by age or exposure, and the cohort split is the
+    finding. Agreement in the worsening direction is
+    the one case where a fleet-wide treatment programme
+    is honestly justified by trends alone.
+    """
+    fitted = require_finite_range(float(components_fitted), "components_fitted", 1.0, 1_000_000.0)
+    worsening = require_finite_range(
+        float(components_worsening), "components_worsening", 0.0, 1_000_000.0
+    )
+    improving = require_finite_range(
+        float(components_improving), "components_improving", 0.0, 1_000_000.0
+    )
+    median = require_finite_range(median_slope_per_year, "median_slope_per_year", -1_000.0, 1_000.0)
+    spread = require_finite_range(slope_spread_per_year, "slope_spread_per_year", 0.0, 1_000.0)
+    worsening_share = worsening / fitted
+    improving_share = improving / fitted
+    verdict = first_failure_state(
+        (worsening_share >= 0.7, "fleet_worsening_together"),
+        (
+            worsening_share >= 0.3 and improving_share >= 0.3,
+            "fleet_splitting_into_cohorts",
+        ),
+        (spread >= abs(median) * 4.0 and spread > 0, "median_represents_nobody"),
+        (improving_share >= 0.6, "fleet_improving_together"),
+        ok_state="fleet_mostly_stable",
+    )
+    return state_result(
+        verdict,
+        worsening_share=round(worsening_share, 4),
+        improving_share=round(improving_share, 4),
+        median_slope_per_year=median,
+        slope_spread_per_year=spread,
+    )
+
+
+def trend_break_detection(
+    *,
+    observations: int,
+    slope_before_per_year: float,
+    slope_after_per_year: float,
+    years_since_break: float,
+    intervention_at_break_share: float,
+) -> dict[str, Any]:
+    """Whether a trend broke, and whether anything explains it.
+
+    A slope change after an intervention is the
+    intervention working or failing; the same break
+    with no intervention is the asset changing
+    behaviour, which demands a cause. Years since
+    the break state whether the new slope is
+    measured or extrapolated from two points.
+    """
+    count = require_finite_range(float(observations), "observations", 0.0, 10_000_000.0)
+    before = require_finite_range(slope_before_per_year, "slope_before_per_year", -1_000.0, 1_000.0)
+    after = require_finite_range(slope_after_per_year, "slope_after_per_year", -1_000.0, 1_000.0)
+    years = require_finite_range(years_since_break, "years_since_break", 0.0, 1_000.0)
+    intervention = require_finite_range(
+        intervention_at_break_share, "intervention_at_break_share", 0.0, 1.0
+    )
+    change = after - before
+    reversed_sign = (before < 0 < after) or (after < 0 < before)
+    verdict = first_failure_state(
+        (count < 6, "too_few_observations_to_call_a_break"),
+        (
+            reversed_sign and intervention < 0.5,
+            "trend_reversed_without_intervention_find_cause",
+        ),
+        (reversed_sign, "intervention_reversed_the_trend"),
+        (abs(change) >= abs(before) and before != 0, "slope_doubled_after_break"),
+        ok_state="no_material_trend_break",
+    )
+    return state_result(
+        verdict,
+        slope_change_per_year=round(change, 4),
+        years_since_break=years,
+        observations=int(count),
     )

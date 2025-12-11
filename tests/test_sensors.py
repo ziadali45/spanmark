@@ -135,3 +135,15 @@ def test_battery_life_duty_cycle() -> None:
         sample_seconds_per_hour=36.0,
     )
     assert life == pytest.approx(100.0, abs=0.5)
+
+
+def test_sensor_fleet_health_dark_third() -> None:
+    result = sensors.sensor_fleet_health(
+        sensors_total=100,
+        sensors_reporting=60,
+        sensors_drifting=5,
+        median_battery_days_left=200.0,
+        calibration_overdue_share=0.1,
+    )
+    assert result["reporting_share"] == 0.6
+    assert result["state"] == "third_of_fleet_dark"

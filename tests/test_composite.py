@@ -29,3 +29,29 @@ def test_stud_spacing_assessment() -> None:
         spacing_m=1.0,
     )
     assert wide["state"] == "studs_overloaded"
+
+
+def test_creep_redistribution_workable() -> None:
+    result = composite.creep_redistribution(
+        deck_width_mm=3_000.0,
+        age_at_loading_days=90.0,
+        steel_stress_mpa=200.0,
+        steel_capacity_mpa=355.0,
+        sustained_share=0.6,
+    )
+    assert result["creep_coefficient"] == 1.5
+    assert result["long_term_modular_ratio"] == 11.4
+    assert result["migrated_steel_stress_mpa"] == 256.842
+    assert result["state"] == "creep_redistribution_workable"
+
+
+def test_creep_migration_overstresses_steel() -> None:
+    result = composite.creep_redistribution(
+        deck_width_mm=3_000.0,
+        age_at_loading_days=7.0,
+        steel_stress_mpa=300.0,
+        steel_capacity_mpa=355.0,
+        sustained_share=0.9,
+    )
+    assert result["creep_coefficient"] == 2.6
+    assert result["state"] == "creep_migration_overstresses_steel"

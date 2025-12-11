@@ -12,6 +12,7 @@ from typing import Any
 from spanmark import forecast
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_cents,
     require_count,
     require_finite_range,
@@ -79,17 +80,18 @@ def renewal_candidates(
         rate = RENEWAL_RATES_CENTS.get(str(element["kind"]), DEFAULT_RENEWAL_CENTS)
         severe_quantity = float(projected["cs3"]) + float(projected["cs4"])
         candidates.append(
-            {
-                "element_id": element["id"],
-                "bridge_code": element["bridge_code"],
-                "span_number": element["span_number"],
-                "kind": element["kind"],
-                "unit": element["unit"],
-                "current_cs4_pct": current_pct,
-                "forecast_cs4_pct": forecast_cs4_pct,
-                "horizon_years": horizon_years,
-                "estimated_cents": round(severe_quantity * rate),
-            }
+            state_result(
+                "renewal_candidate",
+                element_id=element["id"],
+                bridge_code=element["bridge_code"],
+                span_number=element["span_number"],
+                kind=element["kind"],
+                unit=element["unit"],
+                current_cs4_pct=current_pct,
+                forecast_cs4_pct=forecast_cs4_pct,
+                horizon_years=horizon_years,
+                estimated_cents=round(severe_quantity * rate),
+            )
         )
     candidates.sort(key=lambda row: (-float(row["forecast_cs4_pct"]), str(row["bridge_code"])))
     return candidates
@@ -101,8 +103,9 @@ def renewal_programme(
     candidates = renewal_candidates(store, horizon_years=horizon_years, threshold_pct=threshold_pct)
     by_bridge: dict[str, int] = {}
     for row in candidates:
-        code = str(row["bridge_code"])
-        by_bridge[code] = by_bridge.get(code, 0) + int(row["estimated_cents"])
+        by_bridge[str(row["bridge_code"])] = by_bridge.get(str(row["bridge_code"]), 0) + int(
+            row["estimated_cents"]
+        )
     return state_result(
         "renewal_candidates_found" if candidates else "no_renewal_candidates_in_horizon",
         horizon_years=horizon_years,
@@ -145,14 +148,12 @@ def deferral_cost(
     deferred_nominal = deferred_quantity * deferred_rate
     deferred_present = deferred_nominal / (1.0 + discount) ** years
     change_share = (deferred_present - cost_now) / cost_now if cost_now else 0.0
-    if years == 0:
-        verdict = "renewing_now_no_deferral"
-    elif change_share > 0.05:
-        verdict = "deferral_costs_more_than_it_saves"
-    elif change_share < -0.05:
-        verdict = "deferral_saves_in_present_value"
-    else:
-        verdict = "deferral_roughly_neutral"
+    verdict = first_failure_state(
+        (years == 0, "renewing_now_no_deferral"),
+        (change_share > 0.05, "deferral_costs_more_than_it_saves"),
+        (change_share < -0.05, "deferral_saves_in_present_value"),
+        ok_state="deferral_roughly_neutral",
+    )
     return state_result(
         verdict,
         cost_now_cents=round(cost_now),
@@ -203,12 +204,11 @@ def partial_renewal_economics(
         patch_rate_cents_per_unit / patch_years
     )
     visits_per_full_life = full_years / patch_years
-    if severe >= break_even_share:
-        verdict = "full_renewal_cheaper_per_year"
-    elif severe >= 0.8 * break_even_share:
-        verdict = "patching_near_break_even"
-    else:
-        verdict = "patching_cheaper_per_year"
+    verdict = first_failure_state(
+        (severe >= break_even_share, "full_renewal_cheaper_per_year"),
+        (severe >= 0.8 * break_even_share, "patching_near_break_even"),
+        ok_state="patching_cheaper_per_year",
+    )
     return state_result(
         verdict,
         patch_cost_cents=round(patch_cost),
@@ -217,4 +217,90 @@ def partial_renewal_economics(
         full_annual_cents=round(full_annual),
         break_even_severe_share=round(break_even_share, 4),
         patch_visits_per_full_life=round(visits_per_full_life, 2),
+    )
+
+
+def renewal_bunching(
+    *,
+    renewals_due_next_five_years_cents: int,
+    renewals_due_years_six_to_ten_cents: int,
+    annual_budget_cents: int,
+    largest_single_renewal_cents: int,
+    bridges_due_same_year_max: int,
+) -> dict[str, Any]:
+    """Whether renewals arrive as a wave the budget cannot ride.
+
+    Renewal need bunches because construction bunched:
+    bridges built in one decade expire in one decade.
+    Five-year need against five years of budget states
+    whether the wave is fundable at all; the largest
+    single renewal states whether one structure can
+    consume a year alone; same-year count states the
+    delivery problem behind the money, because crews
+    and closures bunch with the bill. Smoothing a wave
+    means renewing some bridges early, which looks
+    wasteful bridge by bridge and is the only honest
+    response network by network.
+    """
+    near = require_cents(renewals_due_next_five_years_cents, "renewals_due_next_five_years_cents")
+    far = require_cents(renewals_due_years_six_to_ten_cents, "renewals_due_years_six_to_ten_cents")
+    budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
+    largest = require_cents(largest_single_renewal_cents, "largest_single_renewal_cents")
+    same_year = require_finite_range(
+        float(bridges_due_same_year_max), "bridges_due_same_year_max", 0.0, 1_000_000.0
+    )
+    near_years = near / budget
+    verdict = first_failure_state(
+        (near > budget * 5, "five_year_wave_exceeds_five_budgets"),
+        (largest > budget, "single_renewal_exceeds_annual_budget"),
+        (near_years >= 3.0, "renewal_wave_material_smooth_early"),
+        (far > near * 2 and near > 0, "wave_building_beyond_horizon"),
+        ok_state="renewals_arrive_evenly",
+    )
+    return state_result(
+        verdict,
+        near_wave_years_of_budget=round(near_years, 2),
+        largest_renewal_share_of_budget=round(largest / budget, 4),
+        bridges_due_same_year_max=int(same_year),
+    )
+
+
+def renewal_timing_value(
+    *,
+    renew_now_cents: int,
+    renew_later_cents: int,
+    years_deferred: float,
+    interim_maintenance_cents_per_year: int,
+    risk_cost_cents_per_year: int,
+) -> dict[str, Any]:
+    """Whether deferring renewal saves or merely postpones.
+
+    Later renewal is cheaper only if the discount
+    on the capital beats interim maintenance plus
+    the risk carried meanwhile. Pricing all three
+    states whether deferral is economics or
+    procrastination with a spreadsheet.
+    """
+    now = require_cents(renew_now_cents, "renew_now_cents", allow_zero=False)
+    later = require_cents(renew_later_cents, "renew_later_cents")
+    years = require_finite_range(years_deferred, "years_deferred", 0.0, 100.0)
+    interim = require_cents(
+        interim_maintenance_cents_per_year, "interim_maintenance_cents_per_year"
+    )
+    risk = require_cents(risk_cost_cents_per_year, "risk_cost_cents_per_year")
+    carrying = (interim + risk) * years
+    deferred_total = later + carrying
+    saving = now - deferred_total
+    verdict = first_failure_state(
+        (years == 0, "no_deferral_priced"),
+        (saving < 0 and risk > interim, "deferral_carries_risk_not_saving"),
+        (saving < 0, "deferral_costs_more_than_renewing"),
+        (saving >= now * 0.1, "deferral_genuinely_saves"),
+        ok_state="deferral_roughly_neutral",
+    )
+    return state_result(
+        verdict,
+        carrying_cost_cents=round(carrying),
+        deferred_total_cents=round(deferred_total),
+        saving_cents=round(saving),
     )

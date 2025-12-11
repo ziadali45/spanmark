@@ -19,7 +19,12 @@ import jsonschema
 from spanmark import bridges, structure
 from spanmark.errors import EnvironmentError_, SpanError, ValidationError
 from spanmark.store import TABLES, Store
-from spanmark.validation import require_finite_range, require_int_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_finite_range,
+    require_int_range,
+    state_result,
+)
 
 EXPORT_TABLES = (
     "bridges",
@@ -63,12 +68,10 @@ BRIDGE_IMPORT_SCHEMA: dict[str, Any] = {
 
 
 def export_json(store: Store) -> dict[str, Any]:
-    document: dict[str, Any] = {}
-    for table in EXPORT_TABLES:
-        if table not in TABLES:
-            raise ValidationError(f"unknown table: {table}")
-        document[table] = store.rows(table, "id")
-    return document
+    unknown = [table for table in EXPORT_TABLES if table not in TABLES]
+    if unknown:
+        raise ValidationError(f"unknown table: {unknown[0]}")
+    return {table: store.rows(table, "id") for table in EXPORT_TABLES}
 
 
 def import_bridges(store: Store, *, actor: str, document: dict[str, Any]) -> int:
@@ -214,7 +217,7 @@ def import_structure(store: Store, *, actor: str, document: dict[str, Any]) -> d
                     elements_created += 1
             except SpanError as exc:
                 raise type(exc)(f"spans[{span_index}]: {exc}") from None
-    return {"spans": spans_created, "elements": elements_created}
+    return state_result("structure_imported", spans=spans_created, elements=elements_created)
 
 
 def verify_backup(path: str | Path) -> dict[str, Any]:
@@ -244,18 +247,15 @@ def verify_backup(path: str | Path) -> dict[str, Any]:
         raise EnvironmentError_(f"backup verification failed: {exc}") from exc
     finally:
         conn.close()
-    return {
-        "path": str(target),
-        "integrity": integrity[0] if integrity else "unknown",
-        "missing_tables": missing,
-        "counts": counts,
-        "ok": bool(integrity and integrity[0] == "ok" and not missing),
-        "state": (
-            "backup_verified"
-            if integrity and integrity[0] == "ok" and not missing
-            else "backup_unusable"
-        ),
-    }
+    verified = bool(integrity and integrity[0] == "ok" and not missing)
+    return state_result(
+        "backup_verified" if verified else "backup_unusable",
+        path=str(target),
+        integrity=integrity[0] if integrity else "unknown",
+        missing_tables=missing,
+        counts=counts,
+        ok=verified,
+    )
 
 
 def backup_posture(
@@ -292,19 +292,58 @@ def backup_posture(
     offsite = require_int_range(offsite_copies, "offsite_copies", 0, 1_000)
     mutations = require_finite_range(mutations_per_day, "mutations_per_day", 0.0, 1_000_000.0)
     exposed = mutations * hours / 24.0
-    if retained == 0:
-        verdict = "no_backups_retained"
-    elif offsite == 0:
-        verdict = "backups_share_the_building_risk"
-    elif tested > 90.0:
-        verdict = "restore_never_recently_tested"
-    elif exposed > 500.0:
-        verdict = "backup_interval_exposes_too_much_work"
-    else:
-        verdict = "backup_posture_sound"
+    verdict = first_failure_state(
+        (retained == 0, "no_backups_retained"),
+        (offsite == 0, "backups_share_the_building_risk"),
+        (tested > 90.0, "restore_never_recently_tested"),
+        (exposed > 500.0, "backup_interval_exposes_too_much_work"),
+        ok_state="backup_posture_sound",
+    )
     return state_result(
         verdict,
         mutations_exposed=round(exposed, 2),
         backups_retained=retained,
         offsite_copies=offsite,
+    )
+
+
+def migration_rehearsal(
+    *,
+    rehearsals_run: int,
+    production_rows: int,
+    rehearsal_rows: int,
+    rehearsal_duration_hours: float,
+    cutover_window_hours: float,
+) -> dict[str, Any]:
+    """Whether a data migration has been rehearsed at scale.
+
+    A rehearsal on a tenth of the rows proves the
+    script, not the cutover. Row coverage states
+    scale honesty; duration against window states
+    whether the real migration fits the night it
+    is promised.
+    """
+    rehearsals = require_finite_range(float(rehearsals_run), "rehearsals_run", 0.0, 100_000.0)
+    production = require_finite_range(
+        float(production_rows), "production_rows", 1.0, 1_000_000_000.0
+    )
+    rehearsal = require_finite_range(float(rehearsal_rows), "rehearsal_rows", 0.0, 1_000_000_000.0)
+    duration = require_finite_range(
+        rehearsal_duration_hours, "rehearsal_duration_hours", 0.0, 100_000.0
+    )
+    window = require_finite_range(cutover_window_hours, "cutover_window_hours", 0.0, 100_000.0)
+    coverage = rehearsal / production
+    projected = duration / coverage if coverage else 0.0
+    verdict = first_failure_state(
+        (rehearsals == 0, "migration_never_rehearsed"),
+        (coverage < 0.5, "rehearsal_at_fraction_of_scale"),
+        (projected > window, "projected_cutover_exceeds_window"),
+        (rehearsals >= 2 and coverage >= 0.9, "migration_rehearsed_at_scale"),
+        ok_state="migration_partially_rehearsed",
+    )
+    return state_result(
+        verdict,
+        rehearsal_coverage_share=round(coverage, 4),
+        projected_duration_hours=round(projected, 2),
+        cutover_window_hours=window,
     )

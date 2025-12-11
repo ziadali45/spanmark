@@ -7,6 +7,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     optional_choice,
     parse_date,
     require_cents,
@@ -14,6 +15,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_text,
+    rows_with_state,
     state_result,
 )
 
@@ -95,20 +97,23 @@ def list_defects(
     optional_choice(status, "status", DEFECT_STATUSES)
     if max_severity is not None:
         require_int_range(max_severity, "max_severity", 1, 4)
-    return store.fetch_all(
-        """
-        SELECT d.*, e.kind AS element_kind, s.number AS span_number,
-               b.code AS bridge_code
-        FROM defects d
-        JOIN elements e ON e.id = d.element_id
-        JOIN spans s ON s.id = e.span_id
-        JOIN bridges b ON b.id = s.bridge_id
-        WHERE (? IS NULL OR b.id = ?)
-          AND (? IS NULL OR d.status = ?)
-          AND (? IS NULL OR d.severity <= ?)
-        ORDER BY d.severity, d.discovered_on, d.id
-        """,
-        (bridge_id, bridge_id, status, status, max_severity, max_severity),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT d.*, e.kind AS element_kind, s.number AS span_number,
+                   b.code AS bridge_code
+            FROM defects d
+            JOIN elements e ON e.id = d.element_id
+            JOIN spans s ON s.id = e.span_id
+            JOIN bridges b ON b.id = s.bridge_id
+            WHERE (? IS NULL OR b.id = ?)
+              AND (? IS NULL OR d.status = ?)
+              AND (? IS NULL OR d.severity <= ?)
+            ORDER BY d.severity, d.discovered_on, d.id
+            """,
+            (bridge_id, bridge_id, status, status, max_severity, max_severity),
+        ),
+        lambda row: f"defect_{row['status']}",
     )
 
 
@@ -144,20 +149,109 @@ def recurrence_risk(
     residual_rate = historical_rate * (1.0 - addressed)
     expected_returns = residual_rate * horizon
     expected_cost = expected_returns * repair_cost
-    if occurrences < 2:
-        verdict = "no_recurrence_history_yet"
-    elif addressed >= 0.9:
-        verdict = "root_cause_addressed_cycle_broken"
-    elif expected_returns >= 2.0:
-        verdict = "recurrence_cycle_will_continue"
-    elif expected_returns >= 0.5:
-        verdict = "recurrence_likely_within_horizon"
-    else:
-        verdict = "recurrence_unlikely_within_horizon"
+    verdict = first_failure_state(
+        (occurrences < 2, "no_recurrence_history_yet"),
+        (addressed >= 0.9, "root_cause_addressed_cycle_broken"),
+        (expected_returns >= 2.0, "recurrence_cycle_will_continue"),
+        (expected_returns >= 0.5, "recurrence_likely_within_horizon"),
+        ok_state="recurrence_unlikely_within_horizon",
+    )
     return state_result(
         verdict,
         historical_rate_per_year=round(historical_rate, 4),
         residual_rate_per_year=round(residual_rate, 4),
         expected_returns_in_horizon=round(expected_returns, 3),
         expected_recurrence_cost_cents=round(expected_cost),
+    )
+
+
+def defect_ageing_profile(
+    *,
+    open_defects: int,
+    defects_over_year_old: int,
+    defects_over_five_years_old: int,
+    severe_open_defects: int,
+    median_age_days: float,
+) -> dict[str, Any]:
+    """Whether the open-defect backlog is work or archaeology.
+
+    A backlog whose median age is measured in years is
+    not a queue awaiting crews; it is a record of
+    decisions not taken, and its oldest entries have
+    usually been overtaken by the deterioration they
+    described. Severe defects ageing alongside trivial
+    ones state the sharpest failure, because severity
+    exists precisely to jump the queue. The shares over
+    one and five years separate a busy season's backlog
+    from a structural one: the first clears when crews
+    arrive, the second clears only when someone admits
+    the work will never be done as scoped and re-scopes
+    or closes it honestly.
+    """
+    total = require_finite_range(float(open_defects), "open_defects", 1.0, 1_000_000.0)
+    over_year = require_finite_range(
+        float(defects_over_year_old), "defects_over_year_old", 0.0, 1_000_000.0
+    )
+    over_five = require_finite_range(
+        float(defects_over_five_years_old), "defects_over_five_years_old", 0.0, 1_000_000.0
+    )
+    severe = require_finite_range(
+        float(severe_open_defects), "severe_open_defects", 0.0, 1_000_000.0
+    )
+    median = require_finite_range(median_age_days, "median_age_days", 0.0, 100_000.0)
+    over_year_share = over_year / total
+    over_five_share = over_five / total
+    verdict = first_failure_state(
+        (severe > 0 and median >= 365.0, "severe_defects_ageing_with_the_rest"),
+        (over_five_share >= 0.2, "backlog_is_archaeology_rescope_or_close"),
+        (over_year_share >= 0.5, "majority_of_backlog_over_a_year"),
+        (median <= 90.0, "backlog_turning_over"),
+        ok_state="backlog_ageing_watch",
+    )
+    return state_result(
+        verdict,
+        over_year_share=round(over_year_share, 4),
+        over_five_years_share=round(over_five_share, 4),
+        severe_open_defects=int(severe),
+        median_age_days=median,
+    )
+
+
+def defect_triage_quality(
+    *,
+    defects_reported: int,
+    defects_confirmed: int,
+    median_triage_days: float,
+    severity_upgraded_share: float,
+    duplicates_share: float,
+) -> dict[str, Any]:
+    """Whether defect triage sorts signal from noise.
+
+    Confirmation rate states reporter calibration;
+    upgrade share states whether initial severity
+    understates; duplicates state whether the
+    register already knew. Slow triage with high
+    upgrades means severe defects wait in the
+    ordinary queue wearing ordinary labels.
+    """
+    reported = require_finite_range(float(defects_reported), "defects_reported", 1.0, 10_000_000.0)
+    confirmed = require_finite_range(
+        float(defects_confirmed), "defects_confirmed", 0.0, 10_000_000.0
+    )
+    triage = require_finite_range(median_triage_days, "median_triage_days", 0.0, 100_000.0)
+    upgraded = require_finite_range(severity_upgraded_share, "severity_upgraded_share", 0.0, 1.0)
+    duplicates = require_finite_range(duplicates_share, "duplicates_share", 0.0, 1.0)
+    confirmation_share = confirmed / reported
+    verdict = first_failure_state(
+        (upgraded >= 0.2 and triage >= 30.0, "severe_defects_wait_in_ordinary_queue"),
+        (confirmation_share < 0.5, "half_of_reports_not_defects"),
+        (duplicates >= 0.2, "register_rediscovers_known_defects"),
+        (triage >= 90.0, "triage_quarter_behind_reporting"),
+        ok_state="defect_triage_sound",
+    )
+    return state_result(
+        verdict,
+        confirmation_share=round(confirmation_share, 4),
+        median_triage_days=triage,
+        severity_upgraded_share=upgraded,
     )

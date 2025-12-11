@@ -232,3 +232,55 @@ def test_unit_rate_sensitivity_band_wider_than_budget() -> None:
     assert result["uncertainty_band_cents"] == 500_000_000
     assert result["band_share_of_budget"] == 1.25
     assert result["state"] == "rate_uncertainty_wider_than_annual_budget"
+
+
+def test_deferral_cost_growth_outruns_discount() -> None:
+    # Ten percent growth against no discount for five years:
+    # 100M * 1.1^5 = 161.051M, a 61 percent premium.
+    result = economics.deferral_cost(
+        repair_now_cents=100_000_000,
+        deterioration_rate_pct_per_year=10.0,
+        deferral_years=5.0,
+        discount_rate_pct=0.0,
+        interim_inspection_cents_per_year=0,
+    )
+    assert result["future_repair_cents"] == 161_051_000
+    assert result["deferral_premium_share"] == 0.6105
+    assert result["state"] == "deferral_costs_a_quarter_more"
+
+
+def test_risk_register_age_high_risk_no_plans() -> None:
+    result = risk.risk_register_age(
+        bridges_scored=180,
+        bridges_total=200,
+        median_score_age_days=90.0,
+        scores_before_last_inspection_share=0.1,
+        high_risk_bridges=20,
+        high_risk_with_plan_share=0.3,
+    )
+    assert result["scored_coverage_share"] == 0.9
+    assert result["state"] == "high_risk_bridges_without_plans"
+
+
+def test_risk_appetite_gap_unreported() -> None:
+    result = risk.risk_appetite_gap(
+        bridges_above_tolerable_risk=20,
+        bridges_total=200,
+        years_above_tolerance_median=4.0,
+        funded_risk_reduction_share=0.2,
+        tolerance_breaches_reported_share=0.3,
+    )
+    assert result["above_tolerance_share"] == 0.1
+    assert result["state"] == "tolerance_breaches_unreported"
+
+
+def test_discount_rate_sign_flip() -> None:
+    result = economics.discount_rate_sensitivity(
+        net_present_cents_at_base=10_000_000,
+        net_present_cents_at_high=-5_000_000,
+        net_present_cents_at_low=20_000_000,
+        base_discount_rate_pct=3.5,
+        horizon_years=60.0,
+    )
+    assert result["spread_cents"] == 25_000_000
+    assert result["state"] == "discount_rate_chooses_the_answer"

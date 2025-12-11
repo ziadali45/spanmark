@@ -62,3 +62,51 @@ def test_demo_fidelity_pristine_demo_teaches_nothing() -> None:
     )
     assert result["fidelity_score"] == 0.195
     assert result["state"] == "demo_cannot_produce_a_red_verdict"
+
+
+def test_audit_retention_too_short() -> None:
+    result = audit_report.audit_retention(
+        audit_rows=50_000,
+        oldest_audit_years=3.0,
+        retention_years_required=10.0,
+        mutations_last_year=20_000,
+        storage_mb=40.0,
+    )
+    assert result["implied_years_kept"] == 2.5
+    assert result["state"] == "audit_retention_shorter_than_required"
+
+
+def test_seed_safety_mixed_with_real_data() -> None:
+    result = demo.seed_safety(
+        existing_bridges=50,
+        existing_mutations=1_000,
+        demo_actor_share=0.5,
+        days_since_seed=10.0,
+        demo_rows_deleted_share=0.0,
+    )
+    assert result["existing_bridges"] == 50
+    assert result["state"] == "demo_mixed_with_real_data_restore_only"
+
+
+def test_audit_actor_concentration_shared() -> None:
+    result = audit_report.audit_actor_concentration(
+        actors_total=20,
+        mutations_last_year=5_000,
+        largest_actor_share=0.3,
+        shared_account_share=0.4,
+        dormant_actors_with_access=2,
+    )
+    assert result["shared_account_share"] == 0.4
+    assert result["state"] == "shared_accounts_dissolve_attribution"
+
+
+def test_demo_coverage_minority() -> None:
+    result = demo.demo_coverage(
+        workflows_total=20,
+        workflows_exercised_by_demo=6,
+        registers_seeded=20,
+        registers_total=26,
+        edge_cases_seeded=3,
+    )
+    assert result["workflow_coverage_share"] == 0.3
+    assert result["state"] == "demo_exercises_minority_of_workflows"

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
+    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
@@ -225,17 +227,115 @@ def count_reliability(
     method_score = 1.0 if automatic else 0.5
     seasonal_score = 1.0 if seasonal or duration >= 30.0 else 0.6
     score = 0.4 * age_score + 0.25 * duration_score + 0.2 * method_score + 0.15 * seasonal_score
-    if score >= 0.85:
-        verdict = "count_reliable_for_exposure"
-    elif drift_share >= 0.25:
-        verdict = "count_stale_against_growth_recount"
-    elif score >= 0.6:
-        verdict = "count_usable_with_caution"
-    else:
-        verdict = "count_too_weak_recount"
+    verdict = first_failure_state(
+        (score >= 0.85, "count_reliable_for_exposure"),
+        (drift_share >= 0.25, "count_stale_against_growth_recount"),
+        (score >= 0.6, "count_usable_with_caution"),
+        ok_state="count_too_weak_recount",
+    )
     return state_result(
         verdict,
         reliability_score=round(score, 4),
         traffic_drift_share=round(drift_share, 4),
         count_age_years=age,
+    )
+
+
+def heavy_vehicle_burden(
+    *,
+    trucks_per_day: float,
+    vehicles_per_day: float,
+    mean_truck_axles: float,
+    overloaded_share: float,
+    design_esals_per_day: float,
+    actual_esals_per_day: float,
+) -> dict[str, Any]:
+    """Whether heavy traffic is consuming the bridge as designed.
+
+    Damage grows with the fourth power of axle load,
+    so a small overloaded share does most of the harm
+    and truck counts alone understate it. Comparing
+    actual equivalent axles against the design figure
+    states the consumption rate directly: a bridge
+    carrying twice its design ESALs is spending its
+    fatigue life at double speed whatever its condition
+    score says today. The overloaded share then says
+    whether enforcement or strengthening is the honest
+    remedy — a design exceedance caused by illegal
+    loads is an enforcement failure wearing an
+    engineering costume.
+    """
+    trucks = require_finite_range(trucks_per_day, "trucks_per_day", 0.0, 1_000_000.0)
+    vehicles = require_finite_range(vehicles_per_day, "vehicles_per_day", 1.0, 10_000_000.0)
+    axles = require_finite_range(mean_truck_axles, "mean_truck_axles", 0.0, 20.0)
+    overloaded = require_finite_range(overloaded_share, "overloaded_share", 0.0, 1.0)
+    design = require_finite_range(design_esals_per_day, "design_esals_per_day", 1.0, 10_000_000.0)
+    actual = require_finite_range(actual_esals_per_day, "actual_esals_per_day", 0.0, 10_000_000.0)
+    consumption = actual / design
+    truck_share = trucks / vehicles
+    verdict = first_failure_state(
+        (
+            consumption >= 2.0 and overloaded >= 0.1,
+            "overloading_consuming_fatigue_life_enforce",
+        ),
+        (consumption >= 2.0, "design_traffic_doubled_strengthen_or_reassess"),
+        (consumption >= 1.25, "heavy_traffic_above_design"),
+        (overloaded >= 0.2, "overload_share_high_despite_design_headroom"),
+        ok_state="heavy_traffic_within_design",
+    )
+    return state_result(
+        verdict,
+        truck_share=round(truck_share, 4),
+        mean_truck_axles=axles,
+        design_consumption_ratio=round(consumption, 4),
+        overloaded_share=overloaded,
+    )
+
+
+def traffic_growth_risk(
+    *,
+    current_vehicles_per_day: float,
+    annual_growth_share: float,
+    capacity_vehicles_per_day: float,
+    freight_growth_share: float,
+    years_to_capacity_planned: float,
+) -> dict[str, Any]:
+    """When growth consumes the capacity the bridge carries.
+
+    Compounding growth against fixed capacity
+    states the saturation year; freight growth
+    above total growth states the fatigue clock
+    running faster than the congestion clock.
+    Planned years state whether anyone has priced
+    the date.
+    """
+    current = require_finite_range(
+        current_vehicles_per_day, "current_vehicles_per_day", 1.0, 10_000_000.0
+    )
+    growth = require_finite_range(annual_growth_share, "annual_growth_share", -0.5, 1.0)
+    capacity = require_finite_range(
+        capacity_vehicles_per_day, "capacity_vehicles_per_day", 1.0, 10_000_000.0
+    )
+    freight = require_finite_range(freight_growth_share, "freight_growth_share", -0.5, 1.0)
+    planned = require_finite_range(
+        years_to_capacity_planned, "years_to_capacity_planned", 0.0, 1_000.0
+    )
+    if growth > 0 and capacity > current:
+        years = math.log(capacity / current) / math.log(1.0 + growth)
+    elif capacity <= current:
+        years = 0.0
+    else:
+        years = 999.0
+    verdict = first_failure_state(
+        (years == 0.0, "already_at_capacity"),
+        (freight >= growth * 2.0 and freight > 0, "freight_outgrowing_traffic_fatigue_first"),
+        (years < planned, "saturation_before_planned_date"),
+        (years <= 10.0, "capacity_consumed_within_decade"),
+        ok_state="growth_within_capacity",
+    )
+    return state_result(
+        verdict,
+        years_to_capacity=round(years, 2),
+        utilisation_share=round(current / capacity, 4),
+        freight_growth_share=freight,
     )

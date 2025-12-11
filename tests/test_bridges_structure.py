@@ -178,3 +178,53 @@ def test_condition_state_balance_growing_tail() -> None:
     assert result["weighted_condition_index"] == 80.75
     assert result["severe_tail_growth"] == 0.07
     assert result["state"] == "severe_tail_growing_fast"
+
+
+def test_status_dwell_restriction_as_strategy() -> None:
+    result = bridges.status_dwell(
+        bridges_restricted=20,
+        bridges_closed=2,
+        median_restricted_days=1_500.0,
+        median_closed_days=400.0,
+        restrictions_without_review_date=2,
+    )
+    assert result["bridges_restricted"] == 20
+    assert result["state"] == "restriction_has_become_the_strategy"
+
+
+def test_element_coverage_blind_spots() -> None:
+    result = structure.element_coverage(
+        bridges_total=100,
+        bridges_with_elements=60,
+        elements_total=900,
+        elements_never_inspected_share=0.1,
+        spans_without_elements=30,
+        spans_total=120,
+    )
+    assert result["bridge_coverage_share"] == 0.6
+    assert result["elements_per_bridge"] == 9.0
+    assert result["state"] == "third_of_bridges_have_no_elements"
+
+
+def test_inventory_currency_missing() -> None:
+    result = bridges.inventory_currency(
+        bridges_total=500,
+        bridges_verified_last_cycle=400,
+        median_years_since_verification=3.0,
+        fields_changed_share=0.1,
+        bridges_not_found_share=0.04,
+    )
+    assert result["verification_coverage_share"] == 0.8
+    assert result["state"] == "register_invents_bridges_ground_lost"
+
+
+def test_element_granularity_coarse() -> None:
+    result = structure.element_granularity(
+        elements_total=500,
+        elements_with_quantity_share=0.9,
+        median_elements_per_span=1.0,
+        elements_merged_share=0.2,
+        condition_states_recorded_share=0.9,
+    )
+    assert result["median_elements_per_span"] == 1.0
+    assert result["state"] == "one_element_per_span_failures_hidden"

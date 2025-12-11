@@ -210,3 +210,53 @@ def test_partial_renewal_break_even() -> None:
     assert result["patch_annual_cents"] == 360_000
     assert result["full_annual_cents"] == 300_000
     assert result["state"] == "full_renewal_cheaper_per_year"
+
+
+def test_schedule_slack_weather_overruns() -> None:
+    result = scheduling.schedule_slack(
+        project_days=28.0,
+        window_days=30.0,
+        critical_share=0.4,
+        weather_lost_days_expected=4.0,
+        float_days_total=60.0,
+        tasks=20,
+    )
+    assert result["margin_days"] == 2.0
+    assert result["float_per_task_days"] == 3.0
+    assert result["state"] == "weather_alone_overruns_window"
+
+
+def test_renewal_bunching_wave_exceeds_budgets() -> None:
+    result = renewal.renewal_bunching(
+        renewals_due_next_five_years_cents=600_000_000,
+        renewals_due_years_six_to_ten_cents=200_000_000,
+        annual_budget_cents=100_000_000,
+        largest_single_renewal_cents=50_000_000,
+        bridges_due_same_year_max=12,
+    )
+    assert result["near_wave_years_of_budget"] == 6.0
+    assert result["state"] == "five_year_wave_exceeds_five_budgets"
+
+
+def test_schedule_adherence_estimation() -> None:
+    result = scheduling.schedule_adherence(
+        tasks_planned=100,
+        tasks_started_on_time=90,
+        tasks_finished_on_time=40,
+        median_slip_days=14.0,
+        rescheduled_share=0.2,
+    )
+    assert result["finished_on_time_share"] == 0.4
+    assert result["state"] == "estimation_fails_finishes_late"
+
+
+def test_renewal_timing_deferral_risk() -> None:
+    result = renewal.renewal_timing_value(
+        renew_now_cents=100_000_000,
+        renew_later_cents=95_000_000,
+        years_deferred=5.0,
+        interim_maintenance_cents_per_year=1_000_000,
+        risk_cost_cents_per_year=3_000_000,
+    )
+    assert result["saving_cents"] == -15_000_000
+    assert result["state"] == "deferral_carries_risk_not_saving"

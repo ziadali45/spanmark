@@ -63,3 +63,40 @@ def crane_tie_assessment(
         (force / capacity > TIE_SHARE_LIMIT, "tie_force_share_high"),
     )
     return state_result(state, tie_force_kn=force)
+
+
+def anchor_group_load(
+    *,
+    tie_force_kn: float,
+    anchors_in_group: int,
+    eccentricity_share: float,
+    anchor_capacity_kn: float,
+    proof_tested_share: float,
+) -> dict[str, Any]:
+    """Load on the most-loaded anchor of a crane tie group.
+
+    A tie force shared evenly is a drawing assumption;
+    eccentricity from collar geometry loads the outer
+    anchors first. Screening states the peak anchor load
+    against capacity and whether proof testing covered
+    enough of the group to trust the sharing at all.
+    """
+    force = require_positive(tie_force_kn, "tie_force_kn", max_value=100_000.0)
+    anchors = require_positive(float(anchors_in_group), "anchors_in_group", max_value=1_000.0)
+    eccentricity = require_share(eccentricity_share, "eccentricity_share")
+    capacity = require_positive(anchor_capacity_kn, "anchor_capacity_kn", max_value=100_000.0)
+    proof = require_share(proof_tested_share, "proof_tested_share")
+    mean_load = force / anchors
+    peak_load = mean_load * (1.0 + eccentricity)
+    state = first_failure_state(
+        (peak_load > capacity, "peak_anchor_beyond_capacity"),
+        (proof < 0.25, "anchor_group_barely_proof_tested"),
+        (peak_load > 0.85 * capacity, "peak_anchor_margin_thin"),
+        ok_state="anchor_group_load_workable",
+    )
+    return state_result(
+        state,
+        mean_anchor_load_kn=round(mean_load, 3),
+        peak_anchor_load_kn=round(peak_load, 3),
+        peak_utilisation=round(peak_load / capacity, 4),
+    )

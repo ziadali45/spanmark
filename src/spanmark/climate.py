@@ -295,3 +295,114 @@ def sea_level_freeboard(
             round(years_to_exhaust, 1) if years_to_exhaust is not None else None
         ),
     )
+
+
+def design_storm_currency(
+    *,
+    design_return_period_years: float,
+    years_since_hydrology_updated: float,
+    observed_exceedances_last_decade: int,
+    rainfall_intensity_change_pct: float,
+    bridges_in_floodplain_share: float,
+) -> dict[str, Any]:
+    """Whether design storms still describe the weather.
+
+    A hundred-year storm that has arrived three times
+    in a decade is not unlucky; the hydrology is out
+    of date. Observed exceedances against the design
+    return period state that directly, and years since
+    the hydrology was updated state how long the
+    register has been designing for a climate that
+    left. Floodplain share sizes the exposure: stale
+    hydrology on a network mostly out of the floodplain
+    is a paper problem, on a floodplain network it is
+    scour and overtopping waiting for a date.
+    """
+    period = require_finite_range(
+        design_return_period_years, "design_return_period_years", 1.0, 100_000.0
+    )
+    stale = require_finite_range(
+        years_since_hydrology_updated, "years_since_hydrology_updated", 0.0, 200.0
+    )
+    exceedances = require_finite_range(
+        float(observed_exceedances_last_decade), "observed_exceedances_last_decade", 0.0, 1_000.0
+    )
+    intensity = require_finite_range(
+        rainfall_intensity_change_pct, "rainfall_intensity_change_pct", -100.0, 1_000.0
+    )
+    floodplain = require_finite_range(
+        bridges_in_floodplain_share, "bridges_in_floodplain_share", 0.0, 1.0
+    )
+    expected = 10.0 / period
+    ratio = exceedances / expected if expected else 0.0
+    verdict = first_failure_state(
+        (
+            exceedances >= 3 and ratio >= 3.0,
+            "design_storm_arriving_repeatedly_hydrology_stale",
+        ),
+        (
+            stale >= 20.0 and floodplain >= 0.3,
+            "hydrology_two_decades_old_on_floodplain_network",
+        ),
+        (intensity >= 15.0, "rainfall_intensity_outgrown_design"),
+        (stale >= 10.0, "hydrology_update_due"),
+        ok_state="design_storm_current",
+    )
+    return state_result(
+        verdict,
+        expected_exceedances_per_decade=round(expected, 4),
+        exceedance_ratio=round(ratio, 2),
+        years_since_hydrology_updated=stale,
+    )
+
+
+def compound_event_exposure(
+    *,
+    flood_return_years: float,
+    storm_surge_return_years: float,
+    correlation_share: float,
+    bridges_exposed_to_both_share: float,
+    design_assumes_independence_share: float,
+) -> dict[str, Any]:
+    """Joint probability when flood and surge arrive together.
+
+    Design that multiplies independent probabilities
+    understates the joint event wherever the same
+    storm drives river and coast. Correlation
+    interpolates between independence and the
+    single-driver case; exposed share states how
+    much of the network lives where both can reach.
+    """
+    flood = require_finite_range(flood_return_years, "flood_return_years", 1.0, 100_000.0)
+    surge = require_finite_range(
+        storm_surge_return_years, "storm_surge_return_years", 1.0, 100_000.0
+    )
+    correlation = require_finite_range(correlation_share, "correlation_share", 0.0, 1.0)
+    exposed = require_finite_range(
+        bridges_exposed_to_both_share, "bridges_exposed_to_both_share", 0.0, 1.0
+    )
+    assumes = require_finite_range(
+        design_assumes_independence_share, "design_assumes_independence_share", 0.0, 1.0
+    )
+    independent = 1.0 / (flood * surge)
+    single_driver = 1.0 / max(flood, surge)
+    joint = independent + correlation * (single_driver - independent)
+    joint_return = 1.0 / joint if joint else 0.0
+    verdict = first_failure_state(
+        (correlation >= 0.5 and assumes >= 0.5, "design_independence_assumption_false"),
+        (
+            exposed >= 0.3 and correlation >= 0.3,
+            "compound_events_reach_third_of_network",
+        ),
+        (
+            joint_return < min(flood, surge),
+            "joint_event_more_frequent_than_either_alone",
+        ),
+        ok_state="compound_exposure_ordinary",
+    )
+    return state_result(
+        verdict,
+        joint_annual_probability=round(joint, 6),
+        joint_return_years=round(joint_return, 1),
+        exposed_to_both_share=exposed,
+    )

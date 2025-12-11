@@ -110,8 +110,20 @@ def test_replacement_wave_groups_cohorts_by_decade(store: Store) -> None:
     assert wave["already_past_planning_life"]["bridges"] == 0
     assert wave["beyond_horizon"] == 1
     assert wave["wave"] == [
-        {"decade": 2030, "bridges": 1, "deck_area_m2": 280.0, "lane_km": 0.04},
-        {"decade": 2050, "bridges": 1, "deck_area_m2": 540.0, "lane_km": 0.12},
+        {
+            "decade": 2030,
+            "bridges": 1,
+            "deck_area_m2": 280.0,
+            "lane_km": 0.04,
+            "state": "wave_bucket_populated",
+        },
+        {
+            "decade": 2050,
+            "bridges": 1,
+            "deck_area_m2": 540.0,
+            "lane_km": 0.12,
+            "state": "wave_bucket_populated",
+        },
     ]
     assert wave["peak_decade"] == 2050
     with pytest.raises(ValidationError):
@@ -193,3 +205,51 @@ def test_calendar_collision_detour_closed() -> None:
     )
     assert result["closures_per_week"] == 3.5
     assert result["state"] == "detour_route_itself_closed_reschedule"
+
+
+def test_owner_concentration_dominant_owner_lags() -> None:
+    result = portfolio.owner_concentration(
+        largest_owner_share=0.7,
+        owners_total=8,
+        bridges_without_owner_share=0.01,
+        largest_owner_mean_health=60.0,
+        network_mean_health=72.0,
+    )
+    assert result["health_gap_points"] == -12.0
+    assert result["state"] == "dominant_owner_lags_network"
+
+
+def test_programme_credibility_unfunded_years() -> None:
+    result = planning.programme_credibility(
+        programme_years=5,
+        years_funded_share=0.4,
+        projects_with_design_share=0.7,
+        projects_slipped_last_year_share=0.2,
+        contingency_share=0.1,
+    )
+    assert result["programme_years"] == 5
+    assert result["state"] == "later_years_unfunded_wish_not_plan"
+
+
+def test_plan_dependency_risk_long_chain() -> None:
+    result = planning.plan_dependency_risk(
+        projects_total=20,
+        projects_with_predecessors=12,
+        longest_dependency_chain=6,
+        critical_path_slack_days=10.0,
+        shared_resource_projects=4,
+    )
+    assert result["dependent_share"] == 0.6
+    assert result["state"] == "long_chain_no_slack_one_slip_moves_all"
+
+
+def test_portfolio_diversity_lockstep() -> None:
+    result = portfolio.portfolio_diversity(
+        structure_types=3,
+        largest_type_share=0.85,
+        materials=2,
+        largest_material_share=0.9,
+        median_age_years=55.0,
+    )
+    assert result["structure_types"] == 3
+    assert result["state"] == "one_type_one_material_lockstep_stock"

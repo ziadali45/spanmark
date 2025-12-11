@@ -92,3 +92,28 @@ def test_allocation_regret_greedy_leaves_value() -> None:
     assert result["regret_value"] == 200
     assert result["regret_share"] == 0.2
     assert result["state"] == "greedy_leaves_material_value"
+
+
+def test_candidate_pool_health_uncosted() -> None:
+    result = allocation.candidate_pool_health(
+        candidates=50,
+        candidates_costed=30,
+        candidates_with_defect_link=45,
+        stale_estimate_share=0.1,
+        budget_cents=100_000_000,
+        pool_cost_cents=200_000_000,
+    )
+    assert result["costed_share"] == 0.6
+    assert result["state"] == "pool_uncosted_optimisation_premature"
+
+
+def test_allocation_fairness_tilt() -> None:
+    result = allocation.allocation_fairness(
+        regions_total=10,
+        regions_funded=9,
+        largest_region_share=0.5,
+        need_share_of_largest_region=0.25,
+        smallest_region_funded_share=0.02,
+    )
+    assert result["largest_region_tilt_share"] == 0.25
+    assert result["state"] == "largest_region_funded_beyond_need"

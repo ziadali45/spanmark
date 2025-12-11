@@ -31,3 +31,28 @@ def test_anchorage_states() -> None:
         concrete_strength_mpa=40.0,
     )
     assert over["state"] == "bearing_overstressed"
+
+
+def test_socket_fatigue_life_ample() -> None:
+    result = anchorage.socket_fatigue_life(
+        stress_range_mpa=100.0,
+        reference_range_mpa=100.0,
+        reference_cycles=2_000_000.0,
+        cycles_per_day=50.0,
+        sn_exponent=3.0,
+    )
+    assert result["allowable_cycles"] == 2_000_000
+    assert result["fatigue_life_years"] == 109.51
+    assert result["state"] == "socket_fatigue_life_ample"
+
+
+def test_socket_fatigue_life_short() -> None:
+    result = anchorage.socket_fatigue_life(
+        stress_range_mpa=200.0,
+        reference_range_mpa=100.0,
+        reference_cycles=2_000_000.0,
+        cycles_per_day=50.0,
+        sn_exponent=3.0,
+    )
+    assert result["allowable_cycles"] == 250_000
+    assert result["state"] == "socket_fatigue_life_short"

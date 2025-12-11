@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    first_failure_state,
     require_finite_range,
     require_positive,
     state_result,
@@ -64,3 +65,41 @@ def impact_factor(*, step_mm: float, speed_kmh: float) -> float:
     step = require_finite_range(step_mm, "step_mm", 0.0, 500.0)
     speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 200.0)
     return round(1.0 + 0.01 * step * speed / 50.0, 4)
+
+
+def transition_taper_length(
+    *,
+    differential_settlement_mm: float,
+    allowable_gradient_pct: float,
+    existing_taper_m: float,
+    speed_kmh: float,
+) -> dict[str, Any]:
+    """Taper length that spreads a settlement step into a rideable grade.
+
+    Wedge patching fails when it is too short: the same
+    settlement spread over half the length is twice the
+    gradient and the bump returns with a new address. The
+    required taper is settlement divided by the gradient
+    traffic can accept, judged against the taper actually
+    built, with speed tightening what acceptable means.
+    """
+    settlement = require_finite_range(
+        differential_settlement_mm, "differential_settlement_mm", 0.0, 5_000.0
+    )
+    gradient = require_positive(allowable_gradient_pct, "allowable_gradient_pct", max_value=10.0)
+    existing = require_positive(existing_taper_m, "existing_taper_m", max_value=1_000.0)
+    speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 200.0)
+    required_m = settlement / 1_000.0 / (gradient / 100.0)
+    actual_gradient_pct = settlement / (existing * 1_000.0) * 100.0
+    state = first_failure_state(
+        (existing < required_m, "taper_too_short_bump_will_return"),
+        (speed >= 80.0 and actual_gradient_pct > 0.8 * gradient, "taper_marginal_at_speed"),
+        (existing < 1.2 * required_m, "taper_margin_thin"),
+        ok_state="taper_length_adequate",
+    )
+    return state_result(
+        state,
+        required_taper_m=round(required_m, 3),
+        actual_gradient_pct=round(actual_gradient_pct, 4),
+        taper_ratio=round(existing / required_m, 4) if required_m else 999.0,
+    )

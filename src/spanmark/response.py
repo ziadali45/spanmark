@@ -227,14 +227,12 @@ def retrofit_benefit(
     event_probability = 1.0 - (1.0 - probability) ** horizon
     avoided = event_probability * (damage_before - damage_after) * replacement_cents
     ratio = avoided / retrofit_cost_cents if retrofit_cost_cents else 0.0
-    if damage_after >= damage_before:
-        verdict = "retrofit_does_not_reduce_damage"
-    elif ratio >= 1.0:
-        verdict = "expected_benefit_covers_cost"
-    elif ratio >= 0.5:
-        verdict = "benefit_partial_life_safety_case"
-    else:
-        verdict = "expected_benefit_well_below_cost"
+    verdict = first_failure_state(
+        (damage_after >= damage_before, "retrofit_does_not_reduce_damage"),
+        (ratio >= 1.0, "expected_benefit_covers_cost"),
+        (ratio >= 0.5, "benefit_partial_life_safety_case"),
+        ok_state="expected_benefit_well_below_cost",
+    )
     return state_result(
         verdict,
         damage_share_before=round(damage_before, 4),
@@ -242,4 +240,105 @@ def retrofit_benefit(
         event_probability_in_horizon=round(event_probability, 4),
         expected_avoided_loss_cents=round(avoided),
         benefit_cost_ratio=round(ratio, 4),
+    )
+
+
+def post_event_readiness(
+    *,
+    bridges_in_hazard_zone: int,
+    bridges_with_post_event_plan: int,
+    inspection_teams_available: int,
+    bridges_per_team_per_day: float,
+    priority_routes_bridges: int,
+) -> dict[str, Any]:
+    """Whether the network can be assessed after an earthquake.
+
+    The hours after an event decide whether damaged
+    bridges carry rescue traffic or collapse under it,
+    and the binding constraint is inspection throughput:
+    bridges divided by teams and rate states the days
+    until the network is known. Priority-route bridges
+    come first, so their clearance time is the number
+    emergency planning actually needs. Plans without
+    teams are paper; teams without plans inspect in
+    the order they happen to arrive.
+    """
+    zone = require_finite_range(
+        float(bridges_in_hazard_zone), "bridges_in_hazard_zone", 1.0, 1_000_000.0
+    )
+    planned = require_finite_range(
+        float(bridges_with_post_event_plan), "bridges_with_post_event_plan", 0.0, 1_000_000.0
+    )
+    teams = require_finite_range(
+        float(inspection_teams_available), "inspection_teams_available", 0.0, 100_000.0
+    )
+    rate = require_finite_range(bridges_per_team_per_day, "bridges_per_team_per_day", 0.0, 1_000.0)
+    priority = require_finite_range(
+        float(priority_routes_bridges), "priority_routes_bridges", 0.0, 1_000_000.0
+    )
+    daily = teams * rate
+    days_all = zone / daily if daily else None
+    days_priority = priority / daily if daily else None
+    plan_share = planned / zone
+    verdict = first_failure_state(
+        (daily == 0, "no_inspection_teams_for_event"),
+        (
+            days_priority is not None and days_priority > 3.0,
+            "priority_routes_uncleared_after_three_days",
+        ),
+        (plan_share < 0.5, "most_hazard_bridges_without_plan"),
+        (
+            days_all is not None and days_all > 30.0,
+            "full_network_assessment_over_a_month",
+        ),
+        ok_state="post_event_readiness_sound",
+    )
+    return state_result(
+        verdict,
+        plan_coverage_share=round(plan_share, 4),
+        days_to_clear_priority=round(days_priority, 2) if days_priority is not None else None,
+        days_to_assess_all=round(days_all, 2) if days_all is not None else None,
+    )
+
+
+def exercise_realism(
+    *,
+    exercises_last_five_years: int,
+    live_exercise_share: float,
+    scenarios_beyond_design_share: float,
+    findings_closed_share: float,
+    mutual_aid_agreements: int,
+) -> dict[str, Any]:
+    """Whether emergency exercises rehearse reality or theatre.
+
+    Tabletop exercises with design scenarios and
+    unclosed findings rehearse the meeting, not
+    the event. Live share, beyond-design share,
+    and findings closure state whether the next
+    real event will be the first honest test.
+    """
+    exercises = require_finite_range(
+        float(exercises_last_five_years), "exercises_last_five_years", 0.0, 100_000.0
+    )
+    live = require_finite_range(live_exercise_share, "live_exercise_share", 0.0, 1.0)
+    beyond = require_finite_range(
+        scenarios_beyond_design_share, "scenarios_beyond_design_share", 0.0, 1.0
+    )
+    closed = require_finite_range(findings_closed_share, "findings_closed_share", 0.0, 1.0)
+    aid = require_finite_range(
+        float(mutual_aid_agreements), "mutual_aid_agreements", 0.0, 100_000.0
+    )
+    verdict = first_failure_state(
+        (exercises == 0, "no_exercises_event_will_be_first_test"),
+        (closed < 0.5, "exercise_findings_unclosed_theatre"),
+        (live == 0, "tabletop_only_never_live"),
+        (beyond == 0, "scenarios_never_beyond_design"),
+        ok_state="exercises_rehearse_reality",
+    )
+    return state_result(
+        verdict,
+        exercises_last_five_years=int(exercises),
+        live_exercise_share=live,
+        findings_closed_share=closed,
+        mutual_aid_agreements=int(aid),
     )

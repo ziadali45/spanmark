@@ -19,6 +19,7 @@ from spanmark import reports
 from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_count,
     require_finite_range,
@@ -49,6 +50,11 @@ ORDER BY b.code
 """
 
 
+def _band(score: float) -> str:
+    """Risk band for a score; thresholds stated once."""
+    return "high" if score >= HIGH_BAND_SCORE else "medium" if score >= MEDIUM_BAND_SCORE else "low"
+
+
 def _score(row: dict[str, Any], health_index: float, day: date) -> dict[str, Any]:
     health_points = round(100.0 - health_index, 2)
     trucks = row["trucks_per_day"]
@@ -58,11 +64,9 @@ def _score(row: dict[str, Any], health_index: float, day: date) -> dict[str, Any
     rating_points = 20.0 if expires is None or parse_date(str(expires), "expires_on") < day else 0.0
     age = day.year - int(row["year_built"])
     age_points = min(15.0, max(0, age - 50) * 0.5)
-    score = round(
-        health_points + traffic_points + overdue_points + rating_points + age_points,
-        2,
-    )
-    band = "high" if score >= 80 else "medium" if score >= 45 else "low"
+    parts = (health_points, traffic_points, overdue_points, rating_points, age_points)
+    score = round(sum(parts), 2)
+    band = _band(score)
     return state_result(
         f"risk_band_{band}",
         bridge_id=int(row["bridge_id"]),
@@ -109,9 +113,7 @@ def risk_ranking(store: Store, *, as_of: str, limit: int = 50) -> list[dict[str,
 
 def risk_bands(store: Store, *, as_of: str) -> dict[str, Any]:
     ranked = risk_rows(store, as_of=as_of, bridge_ids=None)
-    bands = {"high": 0, "medium": 0, "low": 0}
-    for row in ranked:
-        bands[str(row["band"])] += 1
+    bands = {band: sum(row["band"] == band for row in ranked) for band in ("high", "medium", "low")}
     return state_result(
         "high_band_bridges_present" if bands["high"] else "no_high_band_bridges",
         as_of=as_of,
@@ -151,12 +153,11 @@ def exposure_concentration(
     total_weighted = sum(weighted.values())
     high_share = weighted["high"] / total_weighted if total_weighted else 0.0
     herfindahl = sum((area / total_area) ** 2 for area in areas.values())
-    if high_share >= 0.5:
-        verdict = "exposure_concentrated_in_high_band"
-    elif herfindahl >= 0.5:
-        verdict = "single_band_dominates_area"
-    else:
-        verdict = "exposure_spread_across_bands"
+    verdict = first_failure_state(
+        (high_share >= 0.5, "exposure_concentrated_in_high_band"),
+        (herfindahl >= 0.5, "single_band_dominates_area"),
+        ok_state="exposure_spread_across_bands",
+    )
     return state_result(
         verdict,
         total_area_m2=round(total_area, 1),
@@ -204,14 +205,15 @@ def band_crossing_outlook(
         if crossing_year is None and stepped >= HIGH_BAND_SCORE:
             crossing_year = year
     final_score = score + drift * horizon + (step if 0 <= expiry <= horizon else 0.0)
-    if crossing_year == 0:
-        verdict = "already_high_band"
-    elif crossing_year is not None and crossing_year != drift_only_year:
-        verdict = "rating_step_forces_crossing"
-    elif crossing_year is not None:
-        verdict = "drift_crosses_within_horizon"
-    else:
-        verdict = "stays_below_high_band"
+    verdict = first_failure_state(
+        (crossing_year == 0, "already_high_band"),
+        (
+            crossing_year is not None and crossing_year != drift_only_year,
+            "rating_step_forces_crossing",
+        ),
+        (crossing_year is not None, "drift_crosses_within_horizon"),
+        ok_state="stays_below_high_band",
+    )
     return state_result(
         verdict,
         score_at_horizon=round(final_score, 2),
@@ -256,14 +258,12 @@ def tail_risk_share(
     worst_share_of_tail = worst / decile_sum if decile_sum else 0.0
     decile_mean = decile_sum / decile_count if decile_count else 0.0
     stock_mean = total_sum / stock if stock else 0.0
-    if tail_share >= 0.5:
-        verdict = "risk_concentrated_in_worst_decile"
-    elif worst_share_of_tail >= 0.5:
-        verdict = "single_bridge_dominates_the_tail"
-    elif tail_share >= 0.3:
-        verdict = "tail_carries_material_share"
-    else:
-        verdict = "risk_spread_across_stock"
+    verdict = first_failure_state(
+        (tail_share >= 0.5, "risk_concentrated_in_worst_decile"),
+        (worst_share_of_tail >= 0.5, "single_bridge_dominates_the_tail"),
+        (tail_share >= 0.3, "tail_carries_material_share"),
+        ok_state="risk_spread_across_stock",
+    )
     return state_result(
         verdict,
         tail_share_of_score=round(tail_share, 4),
@@ -310,20 +310,17 @@ def score_stability(
     stable = health + traffic + age
     paperwork = overdue + rating
     stable_share = stable / score if score else 0.0
-    if score >= 80.0:
-        band_floor, next_band = 80.0, "high"
-    elif score >= 45.0:
-        band_floor, next_band = 45.0, "medium"
-    else:
-        band_floor, next_band = 0.0, "low"
-    if paperwork and score - paperwork < band_floor:
-        verdict = "band_held_by_paperwork_points"
-    elif stable_share >= 0.8:
-        verdict = "score_mostly_structural"
-    elif paperwork >= stable:
-        verdict = "score_mostly_administrative"
-    else:
-        verdict = "score_mixed_stable_and_paperwork"
+    next_band = _band(score)
+    band_floor = {"high": HIGH_BAND_SCORE, "medium": MEDIUM_BAND_SCORE, "low": 0.0}[next_band]
+    verdict = first_failure_state(
+        (
+            bool(paperwork) and score - paperwork < band_floor,
+            "band_held_by_paperwork_points",
+        ),
+        (stable_share >= 0.8, "score_mostly_structural"),
+        (paperwork >= stable, "score_mostly_administrative"),
+        ok_state="score_mixed_stable_and_paperwork",
+    )
     return state_result(
         verdict,
         band=next_band,
@@ -331,4 +328,101 @@ def score_stability(
         paperwork_points=round(paperwork, 2),
         stable_share=round(stable_share, 4),
         score_after_paperwork=round(score - paperwork, 2),
+    )
+
+
+def risk_register_age(
+    *,
+    bridges_scored: int,
+    bridges_total: int,
+    median_score_age_days: float,
+    scores_before_last_inspection_share: float,
+    high_risk_bridges: int,
+    high_risk_with_plan_share: float,
+) -> dict[str, Any]:
+    """Whether risk scores are current enough to rank by.
+
+    A risk score computed before the last inspection
+    ranks bridges by what they were, and a programme
+    built on stale scores spends on yesterday's dangers
+    while today's queue unranked. Coverage states how
+    much of the network the ranking even sees; plan
+    coverage for high-risk bridges states whether the
+    ranking changed anything, because a risk register
+    whose top entries have no plan is a list of worries,
+    not a management tool.
+    """
+    scored = require_finite_range(float(bridges_scored), "bridges_scored", 0.0, 1_000_000.0)
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    median = require_finite_range(median_score_age_days, "median_score_age_days", 0.0, 100_000.0)
+    stale = require_finite_range(
+        scores_before_last_inspection_share, "scores_before_last_inspection_share", 0.0, 1.0
+    )
+    high = require_finite_range(float(high_risk_bridges), "high_risk_bridges", 0.0, 1_000_000.0)
+    planned = require_finite_range(high_risk_with_plan_share, "high_risk_with_plan_share", 0.0, 1.0)
+    coverage = scored / total
+    verdict = first_failure_state(
+        (high > 0 and planned < 0.5, "high_risk_bridges_without_plans"),
+        (stale >= 0.4, "scores_predate_last_inspection"),
+        (coverage < 0.8, "fifth_of_network_unscored"),
+        (median > 365.0, "median_score_over_a_year_old"),
+        ok_state="risk_register_current",
+    )
+    return state_result(
+        verdict,
+        scored_coverage_share=round(coverage, 4),
+        median_score_age_days=median,
+        stale_score_share=stale,
+        high_risk_with_plan_share=planned,
+    )
+
+
+def risk_appetite_gap(
+    *,
+    bridges_above_tolerable_risk: int,
+    bridges_total: int,
+    years_above_tolerance_median: float,
+    funded_risk_reduction_share: float,
+    tolerance_breaches_reported_share: float,
+) -> dict[str, Any]:
+    """Distance between stated risk appetite and lived risk.
+
+    Every owner states a tolerable risk; the register
+    states how many bridges sit above it, for how
+    long, and whether the reduction is funded. A
+    tolerance breached for years without funding is
+    not a tolerance but a decoration, and breaches
+    unreported to the board mean the decoration is
+    also a secret. The gap, not the appetite
+    statement, is the governance fact.
+    """
+    above = require_finite_range(
+        float(bridges_above_tolerable_risk), "bridges_above_tolerable_risk", 0.0, 1_000_000.0
+    )
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    years = require_finite_range(
+        years_above_tolerance_median, "years_above_tolerance_median", 0.0, 1_000.0
+    )
+    funded = require_finite_range(
+        funded_risk_reduction_share, "funded_risk_reduction_share", 0.0, 1.0
+    )
+    reported = require_finite_range(
+        tolerance_breaches_reported_share, "tolerance_breaches_reported_share", 0.0, 1.0
+    )
+    above_share = above / total
+    verdict = first_failure_state(
+        (above > 0 and reported < 0.5, "tolerance_breaches_unreported"),
+        (
+            above > 0 and years >= 3.0 and funded < 0.5,
+            "tolerance_decoration_unfunded_breach",
+        ),
+        (above_share >= 0.1, "tenth_of_network_above_tolerance"),
+        (above == 0, "network_within_stated_appetite"),
+        ok_state="breaches_funded_and_reported",
+    )
+    return state_result(
+        verdict,
+        above_tolerance_share=round(above_share, 4),
+        median_years_above=years,
+        funded_reduction_share=funded,
     )

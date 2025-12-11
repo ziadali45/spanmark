@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
+    first_failure_state,
     require_finite_range,
     require_positive,
     state_result,
@@ -49,16 +50,54 @@ def fence_assessment(
     height = require_positive(fence_height_m, "fence_height_m", max_value=20.0)
     bounce = require_finite_range(bounce_height_m, "bounce_height_m", 0.0, 50.0)
     energy = block_energy_kj(block_mass_kg=block_mass_kg, fall_height_m=fall_height_m)
-    if energy > capacity:
-        state = "fence_energy_exceeded"
-    elif bounce > height:
-        state = "fence_overtopped"
-    elif energy > 0.8 * capacity:
-        state = "fence_margin_low"
-    else:
-        state = "acceptable"
+    state = first_failure_state(
+        (energy > capacity, "fence_energy_exceeded"),
+        (bounce > height, "fence_overtopped"),
+        (energy > 0.8 * capacity, "fence_margin_low"),
+        ok_state="acceptable",
+    )
     return state_result(
         state,
         block_energy_kj=energy,
         impact_velocity_m_s=impact_velocity_m_s(fall_height_m=fall_height_m),
+    )
+
+
+def catch_ditch_capacity(
+    *,
+    ditch_width_m: float,
+    ditch_depth_m: float,
+    ditch_length_m: float,
+    block_volume_m3: float,
+    events_per_year: float,
+    cleanout_interval_years: float,
+) -> dict[str, Any]:
+    """Catch ditch storage against the debris it must swallow.
+
+    A ditch protects only while it has room: each event
+    fills it, and a full ditch is a ramp that launches
+    the next block onto the deck. Storage against fill
+    rate states the cleanout interval the slope actually
+    imposes, not the one the programme assumes.
+    """
+    width = require_positive(ditch_width_m, "ditch_width_m", max_value=50.0)
+    depth = require_positive(ditch_depth_m, "ditch_depth_m", max_value=20.0)
+    length = require_positive(ditch_length_m, "ditch_length_m", max_value=100_000.0)
+    block = require_positive(block_volume_m3, "block_volume_m3", max_value=1_000.0)
+    events = require_finite_range(events_per_year, "events_per_year", 0.0, 10_000.0)
+    interval = require_positive(cleanout_interval_years, "cleanout_interval_years", max_value=100.0)
+    storage_m3 = 0.5 * width * depth * length
+    fill_per_year = block * events
+    years_to_fill = storage_m3 / fill_per_year if fill_per_year else 999.0
+    state = first_failure_state(
+        (years_to_fill < interval, "ditch_fills_before_cleanout_ramp_risk"),
+        (block > storage_m3, "single_block_exceeds_ditch_storage"),
+        (years_to_fill < 2.0 * interval, "ditch_cleanout_margin_thin"),
+        ok_state="catch_ditch_capacity_ample",
+    )
+    return state_result(
+        state,
+        storage_m3=round(storage_m3, 3),
+        fill_m3_per_year=round(fill_per_year, 3),
+        years_to_fill=round(years_to_fill, 3),
     )

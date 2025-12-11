@@ -65,3 +65,47 @@ def pile_group_assessment(
         group_capacity_kn=group_capacity,
         extreme_pile_kn=extreme,
     )
+
+
+def group_settlement(
+    *,
+    group_width_m: float,
+    pile_diameter_m: float,
+    single_pile_settlement_mm: float,
+    allowable_settlement_mm: float,
+    differential_share: float,
+) -> dict[str, Any]:
+    """Group settlement scaled from the single-pile test.
+
+    A load test proves one pile; the group settles more
+    because stress bulbs overlap and the loaded zone
+    reaches deeper, weaker ground. Scaling single-pile
+    settlement by the square root of group width over
+    pile diameter states that penalty, and the
+    differential share states what the structure feels.
+    """
+    width = require_positive(group_width_m, "group_width_m", max_value=200.0)
+    diameter = require_positive(pile_diameter_m, "pile_diameter_m", max_value=10.0)
+    single = require_positive(
+        single_pile_settlement_mm, "single_pile_settlement_mm", max_value=1_000.0
+    )
+    allowable = require_positive(
+        allowable_settlement_mm, "allowable_settlement_mm", max_value=1_000.0
+    )
+    differential = require_finite_range(differential_share, "differential_share", 0.0, 1.0)
+    ratio = math.sqrt(width / diameter)
+    group_mm = single * ratio
+    differential_mm = group_mm * differential
+    state = first_failure_state(
+        (group_mm > allowable, "group_settlement_beyond_allowable"),
+        (differential_mm > 0.5 * allowable, "differential_settlement_governs"),
+        (group_mm > 0.85 * allowable, "group_settlement_margin_thin"),
+        ok_state="group_settlement_workable",
+    )
+    return state_result(
+        state,
+        settlement_ratio=round(ratio, 4),
+        group_settlement_mm=round(group_mm, 3),
+        differential_settlement_mm=round(differential_mm, 3),
+        utilisation=round(group_mm / allowable, 4),
+    )

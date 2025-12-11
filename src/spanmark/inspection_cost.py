@@ -13,7 +13,13 @@ from typing import Any
 
 from spanmark.inspections import INSPECTION_KINDS
 from spanmark.store import Store
-from spanmark.validation import require_choice, require_finite_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    require_cents,
+    require_choice,
+    require_finite_range,
+    state_result,
+)
 
 # Base cost in cents plus cents per metre of bridge length.
 BASE_CENTS: dict[str, int] = {
@@ -34,17 +40,15 @@ PER_METRE_CENTS: dict[str, int] = {
 
 def _estimate(bridge: dict[str, Any], kind: str) -> dict[str, Any]:
     length = float(bridge["length_m"])
-    base = BASE_CENTS[kind]
-    per_metre = PER_METRE_CENTS[kind]
     return state_result(
         "inspection_cost_estimated",
         bridge_id=int(bridge["id"]),
         bridge_code=bridge["code"],
         kind=kind,
         length_m=length,
-        base_cents=base,
-        per_metre_cents=per_metre,
-        estimated_cents=round(base + per_metre * length),
+        base_cents=BASE_CENTS[kind],
+        per_metre_cents=PER_METRE_CENTS[kind],
+        estimated_cents=round(BASE_CENTS[kind] + PER_METRE_CENTS[kind] * length),
     )
 
 
@@ -96,19 +100,102 @@ def rate_card_age(
     )
     ratio = require_finite_range(actual_to_estimated_ratio, "actual_to_estimated_ratio", 0.0, 10.0)
     priced = require_finite_range(kinds_priced_share, "kinds_priced_share", 0.0, 1.0)
-    if ratio >= 1.25:
-        verdict = "market_prices_above_rate_card"
-    elif years >= 5.0:
-        verdict = "rate_card_unreviewed_five_years"
-    elif priced < 1.0:
-        verdict = "some_inspection_kinds_unpriced"
-    elif inflation >= 0.15:
-        verdict = "inflation_has_moved_the_card"
-    else:
-        verdict = "rate_card_current"
+    verdict = first_failure_state(
+        (ratio >= 1.25, "market_prices_above_rate_card"),
+        (years >= 5.0, "rate_card_unreviewed_five_years"),
+        (priced < 1.0, "some_inspection_kinds_unpriced"),
+        (inflation >= 0.15, "inflation_has_moved_the_card"),
+        ok_state="rate_card_current",
+    )
     return state_result(
         verdict,
         years_since_review=years,
         implied_uplift_share=round(max(ratio - 1.0, inflation), 4),
         actual_to_estimated_ratio=ratio,
+    )
+
+
+def access_cost_share(
+    *,
+    inspection_cost_cents: int,
+    access_cost_cents: int,
+    traffic_management_cents: int,
+    findings_value_cents: int,
+    repeat_access_share: float,
+) -> dict[str, Any]:
+    """How much of an inspection budget buys access, not inspection.
+
+    On many bridges the inspector is the cheap part:
+    rope access, underbridge units, lane closures, and
+    traffic management dominate the bill. When access
+    and traffic costs exceed the inspection itself,
+    bundling work into one access visit — inspection,
+    minor repair, sensor swap — saves more than any
+    rate negotiation. Repeat access share states how
+    often the same access is bought again within a
+    year, which is the bundling opportunity measured
+    rather than asserted.
+    """
+    inspection = require_cents(inspection_cost_cents, "inspection_cost_cents", allow_zero=False)
+    access = require_cents(access_cost_cents, "access_cost_cents")
+    traffic = require_cents(traffic_management_cents, "traffic_management_cents")
+    findings = require_cents(findings_value_cents, "findings_value_cents")
+    repeat = require_finite_range(repeat_access_share, "repeat_access_share", 0.0, 1.0)
+    total = inspection + access + traffic
+    access_share = (access + traffic) / total
+    verdict = first_failure_state(
+        (repeat >= 0.4 and access_share >= 0.5, "repeat_access_bundling_opportunity"),
+        (access_share >= 0.7, "budget_buys_access_not_inspection"),
+        (findings > 0 and total > findings * 3, "inspection_cost_dwarfs_findings_value"),
+        (access_share >= 0.5, "access_dominates_inspection_cost"),
+        ok_state="inspection_cost_balanced",
+    )
+    return state_result(
+        verdict,
+        access_and_traffic_share=round(access_share, 4),
+        total_cost_cents=total,
+        repeat_access_share=repeat,
+    )
+
+
+def inspection_value_ratio(
+    *,
+    inspection_spend_cents: int,
+    defects_found_value_cents: int,
+    failures_avoided_value_cents: int,
+    bridges_inspected: int,
+    bridges_total: int,
+) -> dict[str, Any]:
+    """What inspection spend buys in found and avoided loss.
+
+    Inspection budgets defend themselves by defects
+    found, but the value is failures that did not
+    happen. Found value against spend states the
+    visible return; avoided value states the
+    invisible one; coverage states whether the
+    ratio describes the network or its easiest
+    bridges.
+    """
+    spend = require_cents(inspection_spend_cents, "inspection_spend_cents", allow_zero=False)
+    found = require_cents(defects_found_value_cents, "defects_found_value_cents")
+    avoided = require_cents(failures_avoided_value_cents, "failures_avoided_value_cents")
+    inspected = require_finite_range(
+        float(bridges_inspected), "bridges_inspected", 0.0, 1_000_000.0
+    )
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    coverage = inspected / total
+    total_value = found + avoided
+    ratio = total_value / spend
+    verdict = first_failure_state(
+        (coverage < 0.5, "value_ratio_describes_half_the_network"),
+        (ratio < 1.0, "inspection_spend_exceeds_stated_value"),
+        (avoided > found * 5, "value_mostly_invisible_failures_avoided"),
+        (ratio >= 5.0, "inspection_pays_many_times_over"),
+        ok_state="inspection_value_positive",
+    )
+    return state_result(
+        verdict,
+        value_to_spend_ratio=round(ratio, 2),
+        coverage_share=round(coverage, 4),
+        total_value_cents=total_value,
     )

@@ -100,3 +100,51 @@ def test_digest_burden_repeating_items() -> None:
     )
     assert result["repeat_share"] == 0.8
     assert result["state"] == "digest_repeating_unactioned_items"
+
+
+def test_migration_posture_schema_behind() -> None:
+    result = health.migration_posture(
+        migrations_applied=40,
+        migrations_expected=43,
+        days_since_last_migration=10.0,
+        backup_before_migration_share=1.0,
+        downgrade_tested_share=0.8,
+    )
+    assert result["migrations_pending"] == 3
+    assert result["state"] == "schema_behind_code_migrations_pending"
+
+
+def test_alert_escalation_critical_unacked() -> None:
+    result = notifications.alert_escalation(
+        alerts_sent=50,
+        alerts_acknowledged=45,
+        median_ack_hours=2.0,
+        alerts_escalated=5,
+        critical_alerts_unacked=1,
+    )
+    assert result["acknowledgement_share"] == 0.9
+    assert result["state"] == "critical_alerts_unacknowledged"
+
+
+def test_backup_cadence_never_restored() -> None:
+    result = health.backup_cadence(
+        backups_taken=30,
+        backups_verified_by_restore=0,
+        hours_since_last_backup=12.0,
+        recovery_point_objective_hours=24.0,
+        backup_locations=2,
+    )
+    assert result["verified_share"] == 0.0
+    assert result["state"] == "backups_never_restored_hope_only"
+
+
+def test_alert_signal_quality_muted() -> None:
+    result = notifications.alert_signal_quality(
+        alerts_sent=1_000,
+        alerts_actioned=300,
+        alerts_false_positive=400,
+        median_alerts_per_person_week=20.0,
+        alerts_muted_share=0.4,
+    )
+    assert result["actioned_share"] == 0.3
+    assert result["state"] == "recipients_muting_the_alerts"

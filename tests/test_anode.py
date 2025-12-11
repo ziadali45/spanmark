@@ -44,3 +44,31 @@ def test_acceptable_and_failure_states() -> None:
 def test_anode_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(anode_count=0)
+
+
+def test_anode_remaining_life_ample() -> None:
+    result = anode.anode_remaining_life(
+        installed_mass_kg=1_000.0,
+        consumed_share=0.4,
+        current_demand_a=5.0,
+        capacity_ah_kg=2_500.0,
+        utilisation=0.85,
+        inspection_interval_years=10.0,
+    )
+    assert result["remaining_mass_kg"] == 600.0
+    assert result["usable_charge_ah"] == 1_275_000.0
+    assert result["remaining_life_years"] == 29.09
+    assert result["state"] == "anode_life_ample"
+
+
+def test_anode_protection_expires_unseen() -> None:
+    result = anode.anode_remaining_life(
+        installed_mass_kg=200.0,
+        consumed_share=0.4,
+        current_demand_a=5.0,
+        capacity_ah_kg=2_500.0,
+        utilisation=0.85,
+        inspection_interval_years=10.0,
+    )
+    assert result["remaining_life_years"] == 5.818
+    assert result["state"] == "protection_expires_before_next_inspection"

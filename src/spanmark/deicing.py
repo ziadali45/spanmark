@@ -79,3 +79,71 @@ def deicing_assessment(
         salt_required_kg=required,
         effective_rate_g_m2=round(effective_rate, 4),
     )
+
+
+# Expected frost nights by month for a temperate deck
+# climate; bridge decks frost first, so their season
+# starts earlier and ends later than the road's.
+FROST_NIGHTS_BY_MONTH = (
+    ("october", 3.0, 12.0),
+    ("november", 8.0, 15.0),
+    ("december", 14.0, 18.0),
+    ("january", 16.0, 20.0),
+    ("february", 13.0, 19.0),
+    ("march", 9.0, 16.0),
+    ("april", 4.0, 13.0),
+)
+
+
+def winter_salt_budget(
+    *,
+    deck_area_m2: float,
+    severity_factor: float,
+    residual_credit_share: float,
+    salt_stock_kg: float,
+    salt_price_cents_per_tonne: int,
+    storage_capacity_kg: float,
+) -> dict[str, Any]:
+    """Season salt demand against stock and storage.
+
+    Each frost night is a treatment at the month's spread
+    rate, discounted by residual salt still working from
+    the last run. The season total against stock on hand
+    and barn capacity states whether winter is a logistics
+    plan or a January surprise.
+    """
+    area = require_deck_area_m2(deck_area_m2)
+    severity = require_finite_range(severity_factor, "severity_factor", 0.1, 3.0)
+    residual = require_share(residual_credit_share, "residual_credit_share")
+    stock = require_positive(salt_stock_kg, "salt_stock_kg", max_value=100_000_000.0)
+    price = require_positive(
+        float(salt_price_cents_per_tonne), "salt_price_cents_per_tonne", max_value=10_000_000.0
+    )
+    capacity = require_positive(storage_capacity_kg, "storage_capacity_kg", max_value=100_000_000.0)
+    monthly_kg: dict[str, float] = {}
+    season_kg = 0.0
+    peak_month_kg = 0.0
+    for month_name, frost_nights, spread_rate in FROST_NIGHTS_BY_MONTH:
+        month_demand = area * spread_rate * frost_nights * severity / 1_000.0
+        month_demand *= 1.0 - residual
+        monthly_kg[month_name] = round(month_demand, 2)
+        season_kg += month_demand
+        peak_month_kg = max(peak_month_kg, month_demand)
+    deliveries_needed = season_kg / capacity if capacity else 999.0
+    season_cost_cents = season_kg / 1_000.0 * price
+    budget_verdict = first_failure_state(
+        (season_kg > stock + capacity, "season_demand_exceeds_stock_and_storage"),
+        (peak_month_kg > capacity, "peak_month_exceeds_storage"),
+        (season_kg > stock * 2.0, "stock_covers_under_half_the_season"),
+        (severity >= 1.5 and residual < 0.1, "severe_season_no_residual_credit"),
+        ok_state="winter_salt_budget_covered",
+    )
+    budget_result = state_result(
+        budget_verdict,
+        monthly_demand_kg=monthly_kg,
+        season_demand_kg=round(season_kg, 2),
+        peak_month_kg=round(peak_month_kg, 2),
+        deliveries_needed=round(deliveries_needed, 3),
+        season_cost_cents=round(season_cost_cents, 2),
+    )
+    return budget_result

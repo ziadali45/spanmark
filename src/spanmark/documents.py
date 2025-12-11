@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_count,
     require_text,
     require_window,
+    rows_with_state,
 )
 
 DOCUMENT_KINDS = (
@@ -76,14 +77,17 @@ def list_documents(
     store: Store, *, bridge_id: int | None = None, kind: str | None = None
 ) -> list[dict[str, Any]]:
     optional_choice(kind, "kind", DOCUMENT_KINDS)
-    return store.fetch_all(
-        """
-        SELECT d.*, b.code AS bridge_code FROM documents d
-        JOIN bridges b ON b.id = d.bridge_id
-        WHERE (? IS NULL OR d.bridge_id = ?) AND (? IS NULL OR d.kind = ?)
-        ORDER BY d.issued_on DESC, d.id DESC
-        """,
-        (bridge_id, bridge_id, kind, kind),
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT d.*, b.code AS bridge_code FROM documents d
+            JOIN bridges b ON b.id = d.bridge_id
+            WHERE (? IS NULL OR d.bridge_id = ?) AND (? IS NULL OR d.kind = ?)
+            ORDER BY d.issued_on DESC, d.id DESC
+            """,
+            (bridge_id, bridge_id, kind, kind),
+        ),
+        lambda row: f"document_{row['kind']}",
     )
 
 

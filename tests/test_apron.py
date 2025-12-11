@@ -62,3 +62,30 @@ def test_filter_layer_states() -> None:
     assert _filter(filter_thickness_mm=300.0)["state"] == "filter_thickness_insufficient"
     with pytest.raises(ValidationError):
         _filter(base_d85_mm=0.0)
+
+
+def test_launched_apron_holding() -> None:
+    result = apron.launched_thickness(
+        apron_volume_m3_per_m=5.0,
+        observed_scour_depth_m=2.0,
+        design_scour_depth_m=2.5,
+        minimum_thickness_m=0.8,
+        stone_loss_share=0.0,
+    )
+    assert result["slope_length_m"] == 4.4721
+    assert result["launched_thickness_m"] == 1.118
+    assert result["scour_to_design_ratio"] == 0.8
+    assert result["state"] == "launched_apron_holding"
+
+
+def test_launched_stone_too_thin() -> None:
+    result = apron.launched_thickness(
+        apron_volume_m3_per_m=5.0,
+        observed_scour_depth_m=2.0,
+        design_scour_depth_m=2.5,
+        minimum_thickness_m=0.8,
+        stone_loss_share=0.5,
+    )
+    assert result["remaining_volume_m3_per_m"] == 2.5
+    assert result["launched_thickness_m"] == 0.559
+    assert result["state"] == "launched_stone_too_thin_toe_bare"

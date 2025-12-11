@@ -10,7 +10,13 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import percent_change, require_count, require_finite_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    percent_change,
+    require_count,
+    require_finite_range,
+    state_result,
+)
 
 
 def _performance_fields(row: dict[str, Any]) -> dict[str, Any]:
@@ -64,7 +70,7 @@ def contractor_performance(store: Store) -> list[dict[str, Any]]:
 
 
 def inspector_workload(store: Store) -> list[dict[str, Any]]:
-    return store.fetch_all(
+    rows = store.fetch_all(
         """
         SELECT inspector,
                COUNT(*) AS inspections,
@@ -77,6 +83,13 @@ def inspector_workload(store: Store) -> list[dict[str, Any]]:
         ORDER BY open_count DESC, inspector
         """
     )
+    for row in rows:
+        row.update(
+            state_result(
+                "inspector_overloaded" if int(row["open_count"] or 0) >= 20 else "inspector_loaded"
+            )
+        )
+    return rows
 
 
 def bridge_cost_history(store: Store, bridge_id: int) -> dict[str, Any]:
@@ -108,12 +121,14 @@ def bridge_cost_history(store: Store, bridge_id: int) -> dict[str, Any]:
         """,
         (bridge_id,),
     )
-    result: dict[str, Any] = {"bridge_id": bridge_id, "bridge_code": bridge["code"]}
-    if totals is not None:
-        result.update({key: (value if value is not None else 0) for key, value in totals.items()})
-    result["by_year"] = by_year
-    result["state"] = "cost_history_recorded" if by_year else "no_completed_work_recorded"
-    return result
+    totals = totals or {}
+    return state_result(
+        "cost_history_recorded" if by_year else "no_completed_work_recorded",
+        bridge_id=bridge_id,
+        bridge_code=bridge["code"],
+        **{key: value or 0 for key, value in totals.items()},
+        by_year=by_year,
+    )
 
 
 def contractor_scorecard(
@@ -143,14 +158,12 @@ def contractor_scorecard(
     raw = 0.5 * on_time + 0.35 * variance_score + 0.15 * completion_score
     shrink = completed / (completed + 5.0) if completed else 0.0
     score = 50.0 + shrink * (raw - 50.0)
-    if completed < 5:
-        verdict = "insufficient_history_to_rank"
-    elif score >= 75.0:
-        verdict = "strong_contractor"
-    elif score >= 60.0:
-        verdict = "adequate_contractor"
-    else:
-        verdict = "contractor_needs_watching"
+    verdict = first_failure_state(
+        (completed < 5, "insufficient_history_to_rank"),
+        (score >= 75.0, "strong_contractor"),
+        (score >= 60.0, "adequate_contractor"),
+        ok_state="contractor_needs_watching",
+    )
     return state_result(
         verdict,
         completed_orders=completed,
@@ -200,14 +213,12 @@ def capacity_headroom(
     headroom_days = usable_capacity - committed_days
     shortfall_days = programme_days - headroom_days
     utilisation = committed_days / usable_capacity if usable_capacity else 0.0
-    if shortfall_days > 0.0:
-        verdict = "programme_exceeds_crew_capacity"
-    elif utilisation >= 0.9:
-        verdict = "capacity_committed_to_the_reserve"
-    elif headroom_days >= programme_days * 2.0:
-        verdict = "ample_capacity_headroom"
-    else:
-        verdict = "programme_fits_with_headroom"
+    verdict = first_failure_state(
+        (shortfall_days > 0.0, "programme_exceeds_crew_capacity"),
+        (utilisation >= 0.9, "capacity_committed_to_the_reserve"),
+        (headroom_days >= programme_days * 2.0, "ample_capacity_headroom"),
+        ok_state="programme_fits_with_headroom",
+    )
     return state_result(
         verdict,
         gross_capacity_crew_days=round(gross_capacity, 1),
@@ -251,20 +262,108 @@ def variance_credibility(
     largest = require_finite_range(largest_order_share, "largest_order_share", 0.0, 1.0)
     dated = require_finite_range(dated_share, "dated_share", 0.0, 1.0)
     standard_error = spread / completed**0.5 if completed else None
-    if completed < 5:
-        verdict = "too_few_orders_to_judge_variance"
-    elif largest >= 0.5:
-        verdict = "variance_is_one_large_order"
-    elif dated < 0.5:
-        verdict = "on_time_figure_covers_minority"
-    elif standard_error is not None and abs(mean) > 2.0 * standard_error:
-        verdict = "variance_bias_is_real_adjust_estimates"
-    else:
-        verdict = "variance_within_noise"
+    verdict = first_failure_state(
+        (completed < 5, "too_few_orders_to_judge_variance"),
+        (largest >= 0.5, "variance_is_one_large_order"),
+        (dated < 0.5, "on_time_figure_covers_minority"),
+        (
+            standard_error is not None and abs(mean) > 2.0 * standard_error,
+            "variance_bias_is_real_adjust_estimates",
+        ),
+        ok_state="variance_within_noise",
+    )
     return state_result(
         verdict,
         completed_orders=completed,
         mean_variance_pct=mean,
         standard_error_pct=round(standard_error, 3) if standard_error is not None else None,
         largest_order_share=largest,
+    )
+
+
+def league_table_honesty(
+    *,
+    contractors_ranked: int,
+    contractors_with_few_orders: int,
+    score_spread_points: float,
+    rank_changes_last_year_share: float,
+    orders_per_contractor_median: float,
+) -> dict[str, Any]:
+    """Whether a contractor league table ranks signal or noise.
+
+    Ranking contractors on a handful of orders each
+    produces a table that reshuffles yearly while
+    looking precise, and procurement decisions follow
+    the shuffle. Few-order share states how much of the
+    table rests on thin evidence; score spread states
+    whether the ranking separates anyone; rank churn
+    is the empirical verdict — a table whose order
+    mostly changes each year was measuring luck.
+    """
+    ranked = require_finite_range(float(contractors_ranked), "contractors_ranked", 1.0, 100_000.0)
+    few = require_finite_range(
+        float(contractors_with_few_orders), "contractors_with_few_orders", 0.0, 100_000.0
+    )
+    spread = require_finite_range(score_spread_points, "score_spread_points", 0.0, 1_000.0)
+    churn = require_finite_range(
+        rank_changes_last_year_share, "rank_changes_last_year_share", 0.0, 1.0
+    )
+    median = require_finite_range(
+        orders_per_contractor_median, "orders_per_contractor_median", 0.0, 1_000_000.0
+    )
+    few_share = few / ranked
+    verdict = first_failure_state(
+        (churn >= 0.7, "league_table_measures_luck"),
+        (few_share >= 0.5, "half_the_table_rests_on_few_orders"),
+        (spread < 5.0, "scores_do_not_separate_contractors"),
+        (median >= 20.0, "league_table_ranks_signal"),
+        ok_state="league_table_thin_but_usable",
+    )
+    return state_result(
+        verdict,
+        few_order_share=round(few_share, 4),
+        score_spread_points=spread,
+        rank_churn_share=churn,
+    )
+
+
+def target_gaming_risk(
+    *,
+    measures_total: int,
+    measures_tied_to_pay_share: float,
+    measures_improving_share: float,
+    outcomes_improving_share: float,
+    measure_definitions_changed_last_year: int,
+) -> dict[str, Any]:
+    """Whether performance measures invite gaming.
+
+    Measures tied to pay improve whether or not
+    outcomes do. The gap between measure improvement
+    and outcome improvement states the gaming;
+    definition changes state whether the ruler
+    itself moves when results disappoint.
+    """
+    total = require_finite_range(float(measures_total), "measures_total", 1.0, 100_000.0)
+    tied = require_finite_range(measures_tied_to_pay_share, "measures_tied_to_pay_share", 0.0, 1.0)
+    improving = require_finite_range(measures_improving_share, "measures_improving_share", 0.0, 1.0)
+    outcomes = require_finite_range(outcomes_improving_share, "outcomes_improving_share", 0.0, 1.0)
+    changed = require_finite_range(
+        float(measure_definitions_changed_last_year),
+        "measure_definitions_changed_last_year",
+        0.0,
+        100_000.0,
+    )
+    gap = improving - outcomes
+    verdict = first_failure_state(
+        (gap >= 0.4 and tied >= 0.5, "measures_improve_outcomes_do_not_gaming"),
+        (changed >= total / 2.0, "ruler_moves_when_results_disappoint"),
+        (tied >= 0.8, "every_measure_tied_to_pay"),
+        (abs(gap) <= 0.1, "measures_track_outcomes"),
+        ok_state="gaming_risk_ordinary",
+    )
+    return state_result(
+        verdict,
+        measure_outcome_gap_share=round(gap, 4),
+        measures_tied_to_pay_share=tied,
+        definitions_changed=int(changed),
     )

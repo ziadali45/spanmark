@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import StateError
-from spanmark.validation import state_result
+from spanmark.validation import first_failure_state, require_finite_range, state_result
 
 
 def require_transition(
@@ -48,14 +48,12 @@ def transition_table_health(table: dict[str, tuple[str, ...]]) -> dict[str, Any]
     unreachable = sorted(states - targets - {next(iter(table))} if table else states)
     terminal = sorted(state for state, moves in table.items() if not moves)
     self_moves = sorted(state for state, moves in table.items() if state in moves)
-    if unknown_targets:
-        verdict = "transition_targets_not_states"
-    elif unreachable:
-        verdict = "unreachable_states_in_table"
-    elif self_moves:
-        verdict = "self_transitions_present_confirm_intent"
-    else:
-        verdict = "transition_table_sound"
+    verdict = first_failure_state(
+        (bool(unknown_targets), "transition_targets_not_states"),
+        (bool(unreachable), "unreachable_states_in_table"),
+        (bool(self_moves), "self_transitions_present_confirm_intent"),
+        ok_state="transition_table_sound",
+    )
     return state_result(
         verdict,
         states=len(states),
@@ -63,4 +61,51 @@ def transition_table_health(table: dict[str, tuple[str, ...]]) -> dict[str, Any]
         unreachable_states=unreachable,
         terminal_states=terminal,
         self_transitions=self_moves,
+    )
+
+
+def transition_usage(
+    *,
+    transitions_taken: int,
+    transitions_defined: int,
+    transitions_never_taken: int,
+    rejected_transition_attempts: int,
+    median_days_in_state: float,
+) -> dict[str, Any]:
+    """Whether a lifecycle table matches how work actually moves.
+
+    Defined transitions nobody takes are either dead
+    paths or missing features users route around;
+    rejected attempts state the opposite — moves users
+    need that the table forbids, which surface as
+    workarounds and duplicate records. Median days in
+    state states where work waits, because a lifecycle
+    whose middle state holds items for a year is a
+    queue wearing a workflow's clothes.
+    """
+    taken = require_finite_range(float(transitions_taken), "transitions_taken", 0.0, 100_000_000.0)
+    defined = require_finite_range(
+        float(transitions_defined), "transitions_defined", 1.0, 100_000.0
+    )
+    never = require_finite_range(
+        float(transitions_never_taken), "transitions_never_taken", 0.0, 100_000.0
+    )
+    rejected = require_finite_range(
+        float(rejected_transition_attempts), "rejected_transition_attempts", 0.0, 100_000_000.0
+    )
+    median = require_finite_range(median_days_in_state, "median_days_in_state", 0.0, 100_000.0)
+    never_share = never / defined
+    rejected_share = rejected / taken if taken else 0.0
+    verdict = first_failure_state(
+        (rejected_share >= 0.1, "users_need_moves_table_forbids"),
+        (never_share >= 0.5, "half_the_table_is_dead_paths"),
+        (median >= 365.0, "middle_state_holds_work_a_year"),
+        (never_share == 0.0, "every_transition_earns_its_place"),
+        ok_state="transition_usage_ordinary",
+    )
+    return state_result(
+        verdict,
+        never_taken_share=round(never_share, 4),
+        rejected_attempt_share=round(rejected_share, 4),
+        median_days_in_state=median,
     )

@@ -39,3 +39,29 @@ def test_landslide_assessment_states() -> None:
     )
     assert clear["state"] == "slope_clear_of_road"
     assert clear["runout_margin_m"] == pytest.approx(250.0)
+
+
+def test_rainfall_trigger_crossed() -> None:
+    result = landslide.rainfall_trigger_assessment(
+        rain_24h_mm=30.0,
+        rain_72h_mm=40.0,
+        antecedent_wetness="saturated",
+        forecast_rain_mm=10.0,
+        slope_angle_deg=35.0,
+        road_below_share=0.8,
+    )
+    assert result["trigger_24h_mm"] == 25.0
+    assert result["day_ratio"] == 1.6
+    assert result["state"] == "trigger_crossed_close_approach"
+
+
+def test_rainfall_below_trigger() -> None:
+    result = landslide.rainfall_trigger_assessment(
+        rain_24h_mm=10.0,
+        rain_72h_mm=20.0,
+        antecedent_wetness="dry",
+        forecast_rain_mm=5.0,
+        slope_angle_deg=20.0,
+        road_below_share=0.8,
+    )
+    assert result["state"] == "rainfall_below_trigger"

@@ -59,3 +59,15 @@ def test_cover_survey_adequate_margin() -> None:
     assert result["chloride_margin_mm"] == 28.0
     assert result["cover_shortfall_mm"] == 0.0
     assert result["state"] == "cover_adequate"
+
+
+def test_ndt_coverage_uncalibrated() -> None:
+    result = ndt.ndt_coverage(
+        elements_total=100,
+        elements_tested=60,
+        methods_used=2,
+        destructive_cores_taken=0,
+        readings_per_element_median=20.0,
+    )
+    assert result["tested_coverage_share"] == 0.6
+    assert result["state"] == "ndt_uncalibrated_no_cores"

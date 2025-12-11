@@ -209,3 +209,76 @@ def test_recurrence_risk_untouched_cause() -> None:
     assert result["expected_returns_in_horizon"] == 4.0
     assert result["expected_recurrence_cost_cents"] == 20_000_000
     assert result["state"] == "recurrence_cycle_will_continue"
+
+
+def test_defect_ageing_profile_archaeology() -> None:
+    result = defects.defect_ageing_profile(
+        open_defects=100,
+        defects_over_year_old=60,
+        defects_over_five_years_old=25,
+        severe_open_defects=0,
+        median_age_days=500.0,
+    )
+    assert result["over_five_years_share"] == 0.25
+    assert result["state"] == "backlog_is_archaeology_rescope_or_close"
+
+
+def test_inspection_yield_repeat_findings() -> None:
+    result = inspections.inspection_yield(
+        inspections_completed=200,
+        inspections_with_new_severe_defect=10,
+        inspections_with_no_findings=80,
+        repeat_defect_share=0.45,
+        median_days_to_report=30.0,
+    )
+    assert result["severe_finding_share"] == 0.05
+    assert result["state"] == "inspections_documenting_not_triggering"
+
+
+def test_rating_currency_never_rated() -> None:
+    result = ratings.rating_currency(
+        bridges_total=200,
+        bridges_with_current_rating=150,
+        bridges_rating_over_ten_years=30,
+        bridges_never_rated=20,
+        posted_bridges=10,
+    )
+    assert result["current_rating_share"] == 0.75
+    assert result["never_rated_share"] == 0.1
+    assert result["state"] == "tenth_of_network_never_rated"
+
+
+def test_defect_triage_quality_slow_upgrades() -> None:
+    result = defects.defect_triage_quality(
+        defects_reported=200,
+        defects_confirmed=180,
+        median_triage_days=45.0,
+        severity_upgraded_share=0.25,
+        duplicates_share=0.05,
+    )
+    assert result["confirmation_share"] == 0.9
+    assert result["state"] == "severe_defects_wait_in_ordinary_queue"
+
+
+def test_inspection_consistency_coin_flip() -> None:
+    result = inspections.inspection_consistency(
+        bridges_double_inspected=50,
+        condition_score_spread_points=12.0,
+        severe_agreement_share=0.55,
+        inspector_pairs=8,
+        years_since_calibration=2.0,
+    )
+    assert result["severe_agreement_share"] == 0.55
+    assert result["state"] == "severe_agreement_near_coin_flip"
+
+
+def test_rating_margin_permits_over() -> None:
+    result = ratings.rating_margin_distribution(
+        bridges_rated=200,
+        bridges_within_ten_percent_of_limit=40,
+        median_rating_factor=1.2,
+        bridges_below_one_share=0.05,
+        permit_loads_over_rating_share=0.08,
+    )
+    assert result["near_limit_share"] == 0.2
+    assert result["state"] == "permits_routinely_over_rating"

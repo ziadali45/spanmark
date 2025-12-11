@@ -9,6 +9,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
@@ -111,10 +112,8 @@ def _leg_km(first: tuple[float, float], second: tuple[float, float]) -> float:
 
 def _tour_legs(home: tuple[float, float], order: list[tuple[str, float, float]]) -> list[float]:
     """Every leg of the day, depot out and depot back included."""
-    legs = [_leg_km(home, (order[0][1], order[0][2]))]
-    legs.extend(_leg_km((a[1], a[2]), (b[1], b[2])) for a, b in pairwise(order))
-    legs.append(_leg_km((order[-1][1], order[-1][2]), home))
-    return legs
+    points = [home, *((stop[1], stop[2]) for stop in order), home]
+    return [_leg_km(a, b) for a, b in pairwise(points)]
 
 
 def crew_day_route(
@@ -203,14 +202,12 @@ def crew_day_capacity(
     total_minutes = work_minutes + travel_minutes + breaks
     slack = shift - total_minutes
     utilisation = total_minutes / shift if shift else 0.0
-    if slack < 0:
-        verdict = "day_overruns_the_shift"
-    elif utilisation >= 0.9:
-        verdict = "day_fits_with_no_contingency"
-    elif utilisation >= 0.6:
-        verdict = "day_well_loaded"
-    else:
-        verdict = "day_underloaded_add_visits"
+    verdict = first_failure_state(
+        (slack < 0, "day_overruns_the_shift"),
+        (utilisation >= 0.9, "day_fits_with_no_contingency"),
+        (utilisation >= 0.6, "day_well_loaded"),
+        ok_state="day_underloaded_add_visits",
+    )
     return state_result(
         verdict,
         visits=stops,
@@ -305,4 +302,100 @@ def critical_path(
         critical_tasks=critical,
         critical_share=round(len(critical) / len(rows), 4),
         schedule=rows,
+    )
+
+
+def schedule_slack(
+    *,
+    project_days: float,
+    window_days: float,
+    critical_share: float,
+    weather_lost_days_expected: float,
+    float_days_total: float,
+    tasks: int,
+) -> dict[str, Any]:
+    """Whether a programme fits its window with weather included.
+
+    A critical path that exactly fills the closure
+    window is a plan to overrun, because the window
+    contains weather, breakdowns, and the delivery that
+    arrives a day late, none of which appear as tasks.
+    Slack therefore compares the window margin against
+    expected weather loss first — the one delay class
+    that can be estimated from records — and then asks
+    how much of the programme is critical, because a
+    schedule where most tasks have no float converts
+    every local delay into a project delay, while one
+    with float distributed through it absorbs trouble
+    where it happens. Total float per task states that
+    absorption in days a planner can argue with.
+    """
+    project = require_finite_range(project_days, "project_days", 0.0, 10_000.0)
+    window = require_finite_range(window_days, "window_days", 0.0, 10_000.0)
+    critical = require_finite_range(critical_share, "critical_share", 0.0, 1.0)
+    weather = require_finite_range(
+        weather_lost_days_expected, "weather_lost_days_expected", 0.0, 1_000.0
+    )
+    float_total = require_finite_range(float_days_total, "float_days_total", 0.0, 100_000.0)
+    count = require_finite_range(float(tasks), "tasks", 1.0, 1_000_000.0)
+    margin = window - project
+    verdict = first_failure_state(
+        (margin < 0, "programme_exceeds_window"),
+        (margin < weather, "weather_alone_overruns_window"),
+        (critical >= 0.7, "most_tasks_critical_no_absorption"),
+        (margin >= weather * 2.0, "schedule_slack_healthy"),
+        ok_state="schedule_slack_thin",
+    )
+    return state_result(
+        verdict,
+        margin_days=round(margin, 2),
+        weather_lost_days_expected=weather,
+        float_per_task_days=round(float_total / count, 2),
+        critical_share=critical,
+    )
+
+
+def schedule_adherence(
+    *,
+    tasks_planned: int,
+    tasks_started_on_time: int,
+    tasks_finished_on_time: int,
+    median_slip_days: float,
+    rescheduled_share: float,
+) -> dict[str, Any]:
+    """Whether the schedule predicts or merely decorates.
+
+    Start adherence and finish adherence fail for
+    different reasons: late starts are readiness,
+    late finishes are estimation. Median slip
+    states the typical miss; rescheduled share
+    states how often the plan is rewritten instead
+    of met.
+    """
+    planned = require_finite_range(float(tasks_planned), "tasks_planned", 1.0, 10_000_000.0)
+    started = require_finite_range(
+        float(tasks_started_on_time), "tasks_started_on_time", 0.0, 10_000_000.0
+    )
+    finished = require_finite_range(
+        float(tasks_finished_on_time), "tasks_finished_on_time", 0.0, 10_000_000.0
+    )
+    slip = require_finite_range(median_slip_days, "median_slip_days", 0.0, 100_000.0)
+    rescheduled = require_finite_range(rescheduled_share, "rescheduled_share", 0.0, 1.0)
+    start_share = started / planned
+    finish_share = finished / planned
+    verdict = first_failure_state(
+        (rescheduled >= 0.5, "plan_rewritten_more_than_met"),
+        (start_share < 0.5, "readiness_fails_starts_late"),
+        (
+            finish_share < 0.5 and start_share >= 0.8,
+            "estimation_fails_finishes_late",
+        ),
+        (finish_share >= 0.9, "schedule_predicts_well"),
+        ok_state="schedule_adherence_partial",
+    )
+    return state_result(
+        verdict,
+        started_on_time_share=round(start_share, 4),
+        finished_on_time_share=round(finish_share, 4),
+        median_slip_days=slip,
     )

@@ -122,3 +122,42 @@ def extender_assessment(
         (drop > 50.0, "drop_height_excessive"),
     )
     return state_result(state, total_seat_mm=round(total, 4), impact_load_kn=round(impact, 4))
+
+
+def bearing_seat_pressure(
+    *,
+    reaction_kn: float,
+    bearing_length_mm: float,
+    bearing_width_mm: float,
+    eccentricity_mm: float,
+    pressure_limit_mpa: float,
+) -> dict[str, Any]:
+    """Peak pressure under a girder bearing on its seat.
+
+    Mean pressure flatters an eccentric reaction: the
+    load lands toward one edge as the girder rotates, and
+    peak pressure rises by the six-e-over-length factor
+    long before the mean looks alarming. Screening the
+    peak names the seats that spall at the edge while
+    their average still passes.
+    """
+    reaction = require_positive(reaction_kn, "reaction_kn", max_value=1_000_000.0)
+    length = require_positive(bearing_length_mm, "bearing_length_mm", max_value=5_000.0)
+    width = require_positive(bearing_width_mm, "bearing_width_mm", max_value=5_000.0)
+    eccentricity = require_finite_range(eccentricity_mm, "eccentricity_mm", 0.0, 5_000.0)
+    limit = require_positive(pressure_limit_mpa, "pressure_limit_mpa", max_value=1_000.0)
+    mean_mpa = reaction * 1_000.0 / (length * width)
+    peak_mpa = mean_mpa * (1.0 + 6.0 * eccentricity / length)
+    state = first_failure_state(
+        (eccentricity >= length / 2.0, "reaction_outside_bearing_length"),
+        (peak_mpa > limit, "seat_peak_pressure_exceeded"),
+        (eccentricity > length / 6.0, "reaction_outside_middle_third"),
+        (peak_mpa > 0.85 * limit, "seat_pressure_margin_thin"),
+        ok_state="seat_pressure_workable",
+    )
+    return state_result(
+        state,
+        mean_pressure_mpa=round(mean_mpa, 4),
+        peak_pressure_mpa=round(peak_mpa, 4),
+        peak_utilisation=round(peak_mpa / limit, 4),
+    )

@@ -9,11 +9,13 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     median,
     percent_change,
     require_cents,
     require_count,
     require_finite_range,
+    require_positive,
     state_result,
 )
 
@@ -120,14 +122,12 @@ def contingency_allowance(
     )
     raw_pct = mean + CONTINGENCY_Z[confidence] * spread
     allowance_pct = max(raw_pct, 0.0)
-    if completed < 8:
-        verdict = "too_few_completed_orders_to_price"
-    elif raw_pct <= 0.0:
-        verdict = "estimates_run_cold_no_allowance"
-    elif allowance_pct >= 25.0:
-        verdict = "allowance_signals_estimate_problem"
-    else:
-        verdict = "allowance_from_estimate_history"
+    verdict = first_failure_state(
+        (completed < 8, "too_few_completed_orders_to_price"),
+        (raw_pct <= 0.0, "estimates_run_cold_no_allowance"),
+        (allowance_pct >= 25.0, "allowance_signals_estimate_problem"),
+        ok_state="allowance_from_estimate_history",
+    )
     return state_result(
         verdict,
         base_estimate_cents=base,
@@ -161,18 +161,17 @@ def defect_queue_outlook(
         target_open_defects, "target_open_defects", max_count=1_000_000, min_count=0
     )
     net_per_month = arrivals - closures
+    months: float | None = None
     if open_count <= target:
-        months: float | None = 0.0
-        verdict = "already_at_or_below_target"
+        months = 0.0
     elif net_per_month < 0.0:
         months = round((open_count - target) / -net_per_month, 2)
-        verdict = "queue_shrinking_toward_target"
-    elif net_per_month == 0.0:
-        months = None
-        verdict = "queue_treading_water"
-    else:
-        months = None
-        verdict = "queue_growing_away_from_target"
+    verdict = first_failure_state(
+        (open_count <= target, "already_at_or_below_target"),
+        (net_per_month < 0.0, "queue_shrinking_toward_target"),
+        (net_per_month == 0.0, "queue_treading_water"),
+        ok_state="queue_growing_away_from_target",
+    )
     return state_result(
         verdict,
         net_change_per_month=round(net_per_month, 2),
@@ -230,20 +229,20 @@ def condition_transitions(store: Store, bridge_id: int) -> dict[str, Any]:
     for before in sorted(exits, reverse=True):
         destinations = exits[before]
         total = sum(destinations.values())
+        worsened = sum(count for grade, count in destinations.items() if grade < before)
         matrix.append(
-            {
-                "from_condition": before,
-                "inspections": total,
-                "held_share": _share(destinations.get(before, 0), total),
-                "worsened_share": _share(
-                    sum(count for grade, count in destinations.items() if grade < before), total
-                ),
-                "worst_drop": before - min(destinations),
-                "to": [
+            state_result(
+                "grade_holds" if destinations.get(before, 0) == total else "grade_moves",
+                from_condition=before,
+                inspections=total,
+                held_share=_share(destinations.get(before, 0), total),
+                worsened_share=_share(worsened, total),
+                worst_drop=before - min(destinations),
+                to=[
                     {"condition": grade, "count": destinations[grade]}
                     for grade in sorted(destinations, reverse=True)
                 ],
-            }
+            )
         )
     return state_result(
         "transitions_observed" if len(grades) > 1 else "single_inspection_no_transition",
@@ -325,14 +324,15 @@ def inspection_latency(store: Store) -> dict[str, Any]:
     for kind, kind_rows in sorted(_grouped(rows, "kind").items()):
         values = sorted(int(row["late_days"]) for row in kind_rows)
         kinds.append(
-            {
-                "kind": kind,
-                "completed": len(values),
-                "on_time": sum(1 for value in values if value <= 0),
-                "median_late_days": round(median(values), 1),
-                "worst_late_days": values[-1],
-                "mean_late_days": round(sum(values) / len(values), 1),
-            }
+            state_result(
+                "kind_mostly_on_time" if median(values) <= 0 else "kind_runs_late",
+                kind=kind,
+                completed=len(values),
+                on_time=sum(1 for value in values if value <= 0),
+                median_late_days=round(median(values), 1),
+                worst_late_days=values[-1],
+                mean_late_days=round(sum(values) / len(values), 1),
+            )
         )
     on_time = sum(1 for row in rows if int(row["late_days"]) <= 0)
     on_time_share = _share(on_time, len(rows))
@@ -369,13 +369,14 @@ def defect_severity_mix(store: Store) -> dict[str, Any]:
     total_defects = sum(int(row["defects"]) for row in rows)
     total_cents = sum(int(row["estimated_cents"]) for row in rows)
     bands = [
-        {
-            "severity": int(row["severity"]),
-            "defects": int(row["defects"]),
-            "share": _share(int(row["defects"]), total_defects) or 0.0,
-            "estimated_cents": int(row["estimated_cents"]),
-            "oldest_on": row["oldest_on"],
-        }
+        state_result(
+            "severe_band" if int(row["severity"]) >= 4 else "lower_band",
+            severity=int(row["severity"]),
+            defects=int(row["defects"]),
+            share=_share(int(row["defects"]), total_defects) or 0.0,
+            estimated_cents=int(row["estimated_cents"]),
+            oldest_on=row["oldest_on"],
+        )
         for row in rows
     ]
     severe = sum(int(row["defects"]) for row in rows if int(row["severity"]) >= 4)
@@ -417,14 +418,15 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
         planned = sum(pair[0] for pair in pairs)
         actual = sum(pair[1] for pair in pairs)
         priorities.append(
-            {
-                "priority": priority,
-                "completed": len(pairs),
-                "planned_days": planned,
-                "actual_days": actual,
-                "overrun_share": _share(actual - planned, planned),
-                "finished_early": sum(1 for pair in pairs if pair[1] < pair[0]),
-            }
+            state_result(
+                "priority_overruns_window" if actual > planned else "priority_within_window",
+                priority=priority,
+                completed=len(pairs),
+                planned_days=planned,
+                actual_days=actual,
+                overrun_share=_share(actual - planned, planned),
+                finished_early=sum(1 for pair in pairs if pair[1] < pair[0]),
+            )
         )
     return state_result(
         "cycle_time_measured" if rows else "no_completed_work_to_measure",
@@ -464,12 +466,11 @@ def detection_sample_size(
         required = math.ceil(math.log(1.0 - confidence) / math.log(1.0 - prevalence))
     inspected = min(required, available)
     achieved = 1.0 - (1.0 - prevalence) ** inspected
-    if required > available:
-        verdict = "census_required_sample_exceeds_population"
-    elif required >= available * 0.8:
-        verdict = "sample_nearly_a_census"
-    else:
-        verdict = "sample_sized_for_prevalence"
+    verdict = first_failure_state(
+        (required > available, "census_required_sample_exceeds_population"),
+        (required >= available * 0.8, "sample_nearly_a_census"),
+        ok_state="sample_sized_for_prevalence",
+    )
     return state_result(
         verdict,
         required_sample=required,
@@ -477,4 +478,47 @@ def detection_sample_size(
         inspected_share=round(inspected / available, 4),
         achieved_confidence_share=round(achieved, 4),
         miss_probability_share=round(1.0 - achieved, 4),
+    )
+
+
+def latency_profile(
+    *,
+    median_days: float,
+    p90_days: float,
+    target_days: float,
+    share_over_target: float,
+    oldest_open_days: float,
+) -> dict[str, Any]:
+    """Judge a queue by its tail, not its median.
+
+    Median latency flatters every queue: half the work
+    is always faster than it, however bad the rest gets.
+    The ninetieth percentile and the oldest open item
+    are where neglect lives, because the items that wait
+    longest are usually the ones nobody wants — the
+    awkward defect, the disputed invoice, the bridge
+    with no owner. A queue whose median meets target
+    while its tail runs multiples past it is not meeting
+    target; it is meeting the easy half of target.
+    """
+    median = require_finite_range(median_days, "median_days", 0.0, 10_000.0)
+    p90 = require_finite_range(p90_days, "p90_days", 0.0, 10_000.0)
+    target = require_positive(target_days, "target_days", max_value=10_000.0)
+    over = require_finite_range(share_over_target, "share_over_target", 0.0, 1.0)
+    oldest = require_finite_range(oldest_open_days, "oldest_open_days", 0.0, 100_000.0)
+    tail_ratio = p90 / median if median > 0 else 0.0
+    verdict = first_failure_state(
+        (oldest >= target * 10.0, "oldest_item_abandoned"),
+        (median <= target and p90 >= target * 3.0, "median_flatters_a_long_tail"),
+        (over >= 0.5, "majority_over_target"),
+        (p90 <= target, "latency_within_target"),
+        ok_state="latency_tail_over_target",
+    )
+    return state_result(
+        verdict,
+        median_days=median,
+        p90_days=p90,
+        tail_to_median_ratio=round(tail_ratio, 4),
+        share_over_target=over,
+        oldest_open_days=oldest,
     )

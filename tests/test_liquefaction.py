@@ -42,3 +42,29 @@ def test_acceptable_and_failure_states() -> None:
 def test_liquefaction_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(fines_share=1.5)
+
+
+def test_lateral_spreading_minor() -> None:
+    result = liquefaction.lateral_spreading_displacement(
+        liquefied_thickness_m=3.0,
+        ground_slope_pct=1.0,
+        distance_to_free_face_m=10.0,
+        peak_acceleration_g=0.25,
+        pile_diameter_m=1.0,
+    )
+    assert result["predicted_displacement_m"] == 0.36
+    assert result["spreading_band"] == "major_spreading_pile_bending"
+    assert result["state"] == "spreading_minor_cracking_expected"
+
+
+def test_lateral_spreading_shears_piles() -> None:
+    result = liquefaction.lateral_spreading_displacement(
+        liquefied_thickness_m=8.0,
+        ground_slope_pct=4.0,
+        distance_to_free_face_m=10.0,
+        peak_acceleration_g=0.4,
+        pile_diameter_m=0.6,
+    )
+    assert result["predicted_displacement_m"] == 3.072
+    assert result["spreading_band"] == "catastrophic_spreading"
+    assert result["state"] == "spreading_shears_piles"

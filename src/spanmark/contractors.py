@@ -13,6 +13,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_active,
     require_cents,
@@ -20,6 +21,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_text,
+    rows_with_state,
     state_result,
 )
 
@@ -44,7 +46,10 @@ def create_contractor(
 
 
 def list_contractors(store: Store, *, active_only: bool = False) -> list[dict[str, Any]]:
-    return store.rows("contractors", "code", "(? = 0 OR active = 1)", (1 if active_only else 0,))
+    return rows_with_state(
+        store.rows("contractors", "code", "(? = 0 OR active = 1)", (1 if active_only else 0,)),
+        lambda row: "contractor_active" if row["active"] else "contractor_inactive",
+    )
 
 
 def set_contractor_active(
@@ -103,18 +108,104 @@ def workload_concentration(
     )
     money_share = committed / network
     order_share = orders / network_orders
-    if insurance < 3.0:
-        verdict = "insurance_expiring_under_committed_work"
-    elif money_share >= 0.5:
-        verdict = "half_the_programme_on_one_contractor"
-    elif money_share >= 0.3:
-        verdict = "contractor_concentration_material"
-    else:
-        verdict = "workload_spread_across_contractors"
+    verdict = first_failure_state(
+        (insurance < 3.0, "insurance_expiring_under_committed_work"),
+        (money_share >= 0.5, "half_the_programme_on_one_contractor"),
+        (money_share >= 0.3, "contractor_concentration_material"),
+        ok_state="workload_spread_across_contractors",
+    )
     return state_result(
         verdict,
         committed_share=round(money_share, 4),
         open_order_share=round(order_share, 4),
         committed_cents=committed,
         insurance_months_remaining=insurance,
+    )
+
+
+def contractor_capacity(
+    *,
+    crews_available: int,
+    crews_committed: int,
+    concurrent_sites: int,
+    supervisor_span_sites: float,
+    overdue_orders: int,
+    open_orders: int,
+) -> dict[str, Any]:
+    """Whether a contractor can take more work honestly.
+
+    Winning work beyond crew capacity converts directly
+    into overdue orders and thin supervision, and the
+    register sees it first as slippage spread across
+    every site rather than failure at one. Crew
+    commitment states the hard limit; sites per
+    supervisor states the soft one that actually governs
+    quality; the overdue share is the evidence of which
+    limit has already been crossed. A contractor with
+    crews free but every supervisor stretched is not
+    spare capacity — it is dilution waiting for a
+    signature.
+    """
+    available = require_finite_range(float(crews_available), "crews_available", 1.0, 100_000.0)
+    committed = require_finite_range(float(crews_committed), "crews_committed", 0.0, 100_000.0)
+    sites = require_finite_range(float(concurrent_sites), "concurrent_sites", 0.0, 100_000.0)
+    span = require_finite_range(supervisor_span_sites, "supervisor_span_sites", 0.0, 1_000.0)
+    overdue = require_finite_range(float(overdue_orders), "overdue_orders", 0.0, 1_000_000.0)
+    open_count = require_finite_range(float(open_orders), "open_orders", 0.0, 1_000_000.0)
+    crew_utilisation = committed / available
+    overdue_share = overdue / open_count if open_count else 0.0
+    verdict = first_failure_state(
+        (crew_utilisation > 1.0, "crews_overcommitted_beyond_roster"),
+        (overdue_share >= 0.3, "overdue_share_shows_capacity_crossed"),
+        (span >= 6.0, "supervision_stretched_thin"),
+        (crew_utilisation >= 0.9, "crews_full_no_room_for_urgent_work"),
+        ok_state="contractor_has_honest_capacity",
+    )
+    return state_result(
+        verdict,
+        crew_utilisation=round(crew_utilisation, 4),
+        overdue_share=round(overdue_share, 4),
+        concurrent_sites=int(sites),
+        supervisor_span_sites=span,
+    )
+
+
+def contractor_dependence(
+    *,
+    largest_contractor_share_of_spend: float,
+    active_contractors: int,
+    framework_years_remaining: float,
+    rework_rate_share: float,
+    payment_days_median: float,
+) -> dict[str, Any]:
+    """How dependent the network is on one contractor.
+
+    Spend concentration states the leverage; active
+    count states the alternative; framework years
+    state how long the dependence is contracted;
+    rework states what the dependence costs in
+    quality; payment days state whether the owner
+    is a customer worth keeping.
+    """
+    largest = require_finite_range(
+        largest_contractor_share_of_spend, "largest_contractor_share_of_spend", 0.0, 1.0
+    )
+    active = require_finite_range(float(active_contractors), "active_contractors", 0.0, 100_000.0)
+    framework = require_finite_range(
+        framework_years_remaining, "framework_years_remaining", 0.0, 100.0
+    )
+    rework = require_finite_range(rework_rate_share, "rework_rate_share", 0.0, 1.0)
+    payment = require_finite_range(payment_days_median, "payment_days_median", 0.0, 10_000.0)
+    verdict = first_failure_state(
+        (largest >= 0.6 and active <= 2, "single_contractor_no_alternative"),
+        (rework >= 0.1, "rework_rate_prices_the_dependence"),
+        (payment >= 90.0, "slow_payment_erodes_market"),
+        (framework >= 5.0 and largest >= 0.5, "dependence_locked_in_for_years"),
+        ok_state="contractor_market_healthy",
+    )
+    return state_result(
+        verdict,
+        largest_spend_share=largest,
+        active_contractors=int(active),
+        framework_years_remaining=framework,
     )

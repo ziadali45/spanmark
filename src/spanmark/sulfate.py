@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
+    band_value,
     first_failure_state,
     require_choice,
     require_finite_range,
@@ -74,3 +75,63 @@ def sulfate_assessment(
         max_water_cement=MAX_WATER_CEMENT[exposure],
         cover_mm=cover,
     )
+
+
+# Sulfate diffusion coefficient by water-cement ratio band,
+# square metres per year, screening values for buried concrete.
+DIFFUSION_BY_RATIO = (
+    (0.40, 2.0e-6),
+    (0.45, 4.0e-6),
+    (0.50, 8.0e-6),
+    (0.55, 1.6e-5),
+    (0.65, 4.0e-5),
+)
+
+
+def sulfate_penetration_forecast(
+    *,
+    sulfate_mg_l: float,
+    water_cement_ratio: float,
+    cover_mm: float,
+    age_years: float,
+    design_life_years: float,
+) -> dict[str, Any]:
+    """Depth the sulfate front reaches against the cover provided.
+
+    Attack advances as a diffusion front, depth growing
+    with the square root of time and faster through
+    permeable concrete. Front depth against cover states
+    when reaction reaches the reinforcement zone, and the
+    exposure class states whether the ground justifies
+    the worry.
+    """
+    exposure = exposure_class(sulfate_mg_l=sulfate_mg_l)
+    ratio = require_finite_range(water_cement_ratio, "water_cement_ratio", 0.2, 1.0)
+    cover = require_positive(cover_mm, "cover_mm", max_value=300.0)
+    age = require_finite_range(age_years, "age_years", 0.0, 500.0)
+    life = require_positive(design_life_years, "design_life_years", max_value=500.0)
+    diffusion = band_value(ratio, DIFFUSION_BY_RATIO)
+    concentration_factor = min(sulfate_mg_l / 3_000.0, 3.0)
+    front_now_mm = 1_000.0 * (2.0 * diffusion * concentration_factor * age) ** 0.5
+    front_at_life_mm = 1_000.0 * (2.0 * diffusion * concentration_factor * life) ** 0.5
+    years_to_cover = (
+        (cover / 1_000.0) ** 2 / (2.0 * diffusion * concentration_factor)
+        if concentration_factor > 0.0
+        else 9999.0
+    )
+    penetration_verdict = first_failure_state(
+        (front_now_mm >= cover, "sulfate_front_at_reinforcement"),
+        (front_at_life_mm >= cover, "front_reaches_cover_in_design_life"),
+        (exposure in ("severe", "extreme") and ratio > 0.5, "permeable_concrete_severe_ground"),
+        (front_at_life_mm >= 0.7 * cover, "front_approaching_cover"),
+        ok_state="sulfate_front_contained",
+    )
+    penetration_result = state_result(
+        penetration_verdict,
+        exposure_class=exposure,
+        diffusion_m2_per_year=diffusion,
+        front_depth_now_mm=round(front_now_mm, 3),
+        front_depth_at_design_life_mm=round(front_at_life_mm, 3),
+        years_until_front_reaches_cover=round(years_to_cover, 1),
+    )
+    return penetration_result

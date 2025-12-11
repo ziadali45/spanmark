@@ -50,12 +50,14 @@ def _candidates(store: Store, bridge_id: int | None) -> list[dict[str, Any]]:
     return rows
 
 
-def _candidate_fields(priority: str, severity: int, estimated_cents: int) -> dict[str, int]:
+def _candidate_fields(priority: str, severity: int, estimated_cents: int) -> dict[str, Any]:
     """Priority value and rounded-up budget units for one candidate."""
-    return {
-        "value": PRIORITY_WEIGHT[priority] + severity * 25,
-        "units": max(1, -(-estimated_cents // UNIT_CENTS)),
-    }
+    value = PRIORITY_WEIGHT[priority] + severity * 25
+    return state_result(
+        "candidate_severe" if severity >= 4 else "candidate_ranked",
+        value=value,
+        units=max(1, -(-estimated_cents // UNIT_CENTS)),
+    )
 
 
 def _knapsack(candidates: list[dict[str, Any]], capacity: int) -> tuple[list[int], int]:
@@ -72,9 +74,8 @@ def _knapsack(candidates: list[dict[str, Any]], capacity: int) -> tuple[list[int
         value = int(item["value"])
         previous, current = best[i - 1], best[i]
         for cap in range(capacity + 1):
-            current[cap] = previous[cap]
-            if units <= cap and previous[cap - units] + value > current[cap]:
-                current[cap] = previous[cap - units] + value
+            take = previous[cap - units] + value if units <= cap else 0
+            current[cap] = max(previous[cap], take)
     chosen: list[int] = []
     cap = capacity
     for i in range(len(candidates), 0, -1):
@@ -124,14 +125,15 @@ def allocate_budget(
 
 def _selected_item(item: dict[str, Any]) -> dict[str, Any]:
     """The public shape of one selected candidate."""
-    return {
-        "work_order_id": item["id"],
-        "code": item["code"],
-        "bridge_id": item["bridge_id"],
-        "priority": item["priority"],
-        "estimated_cents": item["estimated_cents"],
-        "value": item["value"],
-    }
+    return state_result(
+        "selected_for_programme",
+        work_order_id=item["id"],
+        code=item["code"],
+        bridge_id=item["bridge_id"],
+        priority=item["priority"],
+        estimated_cents=item["estimated_cents"],
+        value=item["value"],
+    )
 
 
 def allocation_efficiency(
@@ -204,14 +206,12 @@ def marginal_budget_value(
     )
     gained = enlarged - current
     rate = gained / (increment / 100_000_000.0)
-    if gained <= 0:
-        verdict = "increment_buys_no_value"
-    elif previous_rate and rate < 0.25 * previous_rate:
-        verdict = "marginal_value_collapsed"
-    elif previous_rate and rate < 0.6 * previous_rate:
-        verdict = "marginal_value_fading"
-    else:
-        verdict = "increment_still_buys_real_work"
+    verdict = first_failure_state(
+        (gained <= 0, "increment_buys_no_value"),
+        (bool(previous_rate) and rate < 0.25 * previous_rate, "marginal_value_collapsed"),
+        (bool(previous_rate) and rate < 0.6 * previous_rate, "marginal_value_fading"),
+        ok_state="increment_still_buys_real_work",
+    )
     return state_result(
         verdict,
         value_gained=gained,
@@ -254,18 +254,109 @@ def allocation_regret(
     count = require_finite_range(float(candidates), "candidates", 0.0, 1_000_000.0)
     regret = optimal - greedy
     regret_share = regret / optimal if optimal else 0.0
-    if regret <= 0:
-        verdict = "greedy_matches_optimum_here"
-    elif regret_share >= 0.15:
-        verdict = "greedy_leaves_material_value"
-    elif greedy_spent < optimal_spent and regret_share < 0.05:
-        verdict = "greedy_defensible_simplification"
-    else:
-        verdict = "exact_programme_earns_its_keep"
+    verdict = first_failure_state(
+        (regret <= 0, "greedy_matches_optimum_here"),
+        (regret_share >= 0.15, "greedy_leaves_material_value"),
+        (
+            greedy_spent < optimal_spent and regret_share < 0.05,
+            "greedy_defensible_simplification",
+        ),
+        ok_state="exact_programme_earns_its_keep",
+    )
     return state_result(
         verdict,
         regret_value=regret,
         regret_share=round(regret_share, 4),
         spend_difference_cents=optimal_spent - greedy_spent,
         candidates=int(count),
+    )
+
+
+def candidate_pool_health(
+    *,
+    candidates: int,
+    candidates_costed: int,
+    candidates_with_defect_link: int,
+    stale_estimate_share: float,
+    budget_cents: int,
+    pool_cost_cents: int,
+) -> dict[str, Any]:
+    """Whether the candidate pool deserves an exact programme.
+
+    Optimising over a pool of uncosted, unlinked, or
+    stale-estimated work orders produces an exact
+    answer to the wrong question, and its precision
+    lends the pool a credibility it has not earned.
+    Costing coverage comes first, because an uncosted
+    candidate is invisible to the budget; defect linkage
+    next, because value without a defect behind it is
+    assertion; estimate age after that. Only a pool
+    that passes those checks, and exceeds the budget
+    enough for choice to matter, earns the exact
+    programme over a ranked list.
+    """
+    total = require_finite_range(float(candidates), "candidates", 1.0, 1_000_000.0)
+    costed = require_finite_range(float(candidates_costed), "candidates_costed", 0.0, 1_000_000.0)
+    linked = require_finite_range(
+        float(candidates_with_defect_link), "candidates_with_defect_link", 0.0, 1_000_000.0
+    )
+    stale = require_finite_range(stale_estimate_share, "stale_estimate_share", 0.0, 1.0)
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    pool = require_cents(pool_cost_cents, "pool_cost_cents")
+    costed_share = costed / total
+    linked_share = linked / total
+    verdict = first_failure_state(
+        (costed_share < 0.9, "pool_uncosted_optimisation_premature"),
+        (linked_share < 0.7, "pool_value_unlinked_to_defects"),
+        (stale >= 0.4, "pool_estimates_stale_reprice_first"),
+        (pool <= budget, "pool_fits_budget_no_choice_needed"),
+        ok_state="pool_ready_for_exact_programme",
+    )
+    return state_result(
+        verdict,
+        costed_share=round(costed_share, 4),
+        defect_linked_share=round(linked_share, 4),
+        pool_to_budget_ratio=round(pool / budget, 4),
+    )
+
+
+def allocation_fairness(
+    *,
+    regions_total: int,
+    regions_funded: int,
+    largest_region_share: float,
+    need_share_of_largest_region: float,
+    smallest_region_funded_share: float,
+) -> dict[str, Any]:
+    """Whether allocation follows need or political weight.
+
+    Funded share against need share for the largest
+    region states the tilt; unfunded regions state
+    who the programme never reaches; the smallest
+    region's funded share states whether fairness
+    is a floor or a slogan.
+    """
+    regions = require_finite_range(float(regions_total), "regions_total", 1.0, 100_000.0)
+    funded = require_finite_range(float(regions_funded), "regions_funded", 0.0, 100_000.0)
+    largest = require_finite_range(largest_region_share, "largest_region_share", 0.0, 1.0)
+    need = require_finite_range(
+        need_share_of_largest_region, "need_share_of_largest_region", 0.0, 1.0
+    )
+    smallest = require_finite_range(
+        smallest_region_funded_share, "smallest_region_funded_share", 0.0, 1.0
+    )
+    funded_share = funded / regions
+    tilt = largest - need
+    verdict = first_failure_state(
+        (tilt >= 0.2, "largest_region_funded_beyond_need"),
+        (funded_share < 0.5, "half_the_regions_unreached"),
+        (smallest == 0.0, "smallest_region_never_funded"),
+        (abs(tilt) <= 0.05, "allocation_follows_need"),
+        ok_state="allocation_tilted_but_broad",
+    )
+    return state_result(
+        verdict,
+        regions_funded_share=round(funded_share, 4),
+        largest_region_tilt_share=round(tilt, 4),
+        smallest_region_funded_share=smallest,
     )

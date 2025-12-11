@@ -15,7 +15,14 @@ from typing import Any
 
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
-from spanmark.validation import parse_date, require_count, require_finite_range, state_result
+from spanmark.validation import (
+    first_failure_state,
+    parse_date,
+    require_count,
+    require_finite_range,
+    rows_with_state,
+    state_result,
+)
 
 
 def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -55,14 +62,9 @@ def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
     summary: dict[str, Any] = {}
     for part in (bridges, defects, overdue, work):
         if part is not None:
-            summary.update(
-                {key: (value if value is not None else 0) for key, value in part.items()}
-            )
-    summary["as_of"] = day
-    summary["state"] = (
-        "closed_bridges_present" if summary.get("closed_count") else "no_closed_bridges"
-    )
-    return summary
+            summary.update({key: value or 0 for key, value in part.items()})
+    verdict = "closed_bridges_present" if summary.get("closed_count") else "no_closed_bridges"
+    return state_result(verdict, as_of=day, **summary)
 
 
 def condition_by_element_kind(store: Store) -> list[dict[str, Any]]:
@@ -151,8 +153,9 @@ def _health_from_signals(row: dict[str, Any]) -> dict[str, Any]:
     condition = int(row["condition"]) if row["condition"] is not None else None
     condition_cost = (7 - condition) * 4 if condition is not None and condition < 7 else 0
     health = max(0.0, round(100.0 - deterioration - defect_cost - condition_cost, 2))
+    band = "health_poor" if health < 50.0 else "health_fair" if health < 75.0 else "health_sound"
     return state_result(
-        "health_poor" if health < 50.0 else "health_fair" if health < 75.0 else "health_sound",
+        band,
         bridge_id=int(row["bridge_id"]),
         bridge_code=row["bridge_code"],
         status=row["status"],
@@ -184,9 +187,12 @@ def audit_trail(
     store: Store, *, entity: str | None = None, limit: int = 100
 ) -> list[dict[str, Any]]:
     limit = require_count(limit, "limit", max_count=1000)
-    return store.fetch_all(
-        "SELECT * FROM audit_log WHERE (? IS NULL OR entity = ?) ORDER BY id DESC LIMIT ?",
-        (entity, entity, limit),
+    return rows_with_state(
+        store.fetch_all(
+            "SELECT * FROM audit_log WHERE (? IS NULL OR entity = ?) ORDER BY id DESC LIMIT ?",
+            (entity, entity, limit),
+        ),
+        lambda row: f"audit_{row['action']}",
     )
 
 
@@ -222,14 +228,12 @@ def health_decomposition(
     health_index = max(0.0, 100.0 - total_deduction)
     dominant = max(parts, key=lambda name: parts[name])
     dominant_share = parts[dominant] / total_deduction if total_deduction else 0.0
-    if total_deduction == 0.0:
-        verdict = "health_at_ceiling_no_deductions"
-    elif dominant_share >= 0.6:
-        verdict = f"health_dragged_by_{dominant}"
-    elif health_index < 50.0:
-        verdict = "health_low_from_mixed_signals"
-    else:
-        verdict = "health_deductions_mixed"
+    verdict = first_failure_state(
+        (total_deduction == 0.0, "health_at_ceiling_no_deductions"),
+        (dominant_share >= 0.6, f"health_dragged_by_{dominant}"),
+        (health_index < 50.0, "health_low_from_mixed_signals"),
+        ok_state="health_deductions_mixed",
+    )
     return state_result(
         verdict,
         health_index=round(health_index, 2),
@@ -278,20 +282,111 @@ def report_freshness(
         1.0,
     )
     unpriced = require_finite_range(defects_unpriced_share, "defects_unpriced_share", 0.0, 1.0)
-    if uninspected >= 0.25:
-        verdict = "quarter_of_network_uninspected_recently"
-    elif median > 730.0:
-        verdict = "report_evidence_older_than_cycle"
-    elif unpriced >= 0.3:
-        verdict = "backlog_money_mostly_unpriced"
-    elif oldest > 1_825.0:
-        verdict = "oldest_signals_over_five_years"
-    else:
-        verdict = "report_evidence_fresh"
+    verdict = first_failure_state(
+        (uninspected >= 0.25, "quarter_of_network_uninspected_recently"),
+        (median > 730.0, "report_evidence_older_than_cycle"),
+        (unpriced >= 0.3, "backlog_money_mostly_unpriced"),
+        (oldest > 1_825.0, "oldest_signals_over_five_years"),
+        ok_state="report_evidence_fresh",
+    )
     return state_result(
         verdict,
         oldest_signal_years=round(oldest / 365.0, 2),
         median_signal_years=round(median / 365.0, 2),
         uninspected_share=uninspected,
         unpriced_share=unpriced,
+    )
+
+
+def summary_honesty(
+    *,
+    bridges_in_summary: int,
+    bridges_in_register: int,
+    excluded_retired_share: float,
+    excluded_no_data_share: float,
+    headline_index: float,
+    index_with_excluded_estimated: float,
+) -> dict[str, Any]:
+    """Whether a headline summary covers what it claims.
+
+    A network index computed over the bridges with data
+    quietly drops the bridges without, and those are
+    rarely the healthy ones — missing data correlates
+    with neglect. Excluding retired bridges is honest
+    when stated; excluding no-data bridges without
+    stating it converts absence of evidence into
+    evidence of health. The gap between the headline
+    index and the index with excluded bridges estimated
+    states the size of that conversion in points a
+    reader can judge.
+    """
+    included = require_finite_range(
+        float(bridges_in_summary), "bridges_in_summary", 0.0, 1_000_000.0
+    )
+    register = require_finite_range(
+        float(bridges_in_register), "bridges_in_register", 1.0, 1_000_000.0
+    )
+    retired = require_finite_range(excluded_retired_share, "excluded_retired_share", 0.0, 1.0)
+    no_data = require_finite_range(excluded_no_data_share, "excluded_no_data_share", 0.0, 1.0)
+    headline = require_finite_range(headline_index, "headline_index", 0.0, 100.0)
+    adjusted = require_finite_range(
+        index_with_excluded_estimated, "index_with_excluded_estimated", 0.0, 100.0
+    )
+    coverage = included / register
+    gap = headline - adjusted
+    verdict = first_failure_state(
+        (no_data >= 0.2, "fifth_of_network_missing_from_headline"),
+        (gap >= 5.0, "exclusions_flatter_headline_by_five_points"),
+        (coverage < 0.8, "summary_covers_minority_of_register"),
+        (retired > 0 and no_data == 0, "exclusions_stated_and_honest"),
+        ok_state="summary_coverage_sound",
+    )
+    return state_result(
+        verdict,
+        coverage_share=round(coverage, 4),
+        headline_gap_points=round(gap, 2),
+        excluded_no_data_share=no_data,
+    )
+
+
+def report_audience_fit(
+    *,
+    report_pages: int,
+    median_reader_minutes: float,
+    decisions_supported_last_year: int,
+    reports_produced_last_year: int,
+    automated_share: float,
+) -> dict[str, Any]:
+    """Whether reports are read and used or merely produced.
+
+    Pages against reader minutes states whether the
+    report fits its audience; decisions supported
+    against reports produced states whether
+    production serves choice; automation states
+    whether unread reports at least cost nobody
+    their weekend.
+    """
+    pages = require_finite_range(float(report_pages), "report_pages", 0.0, 100_000.0)
+    minutes = require_finite_range(median_reader_minutes, "median_reader_minutes", 0.0, 100_000.0)
+    decisions = require_finite_range(
+        float(decisions_supported_last_year), "decisions_supported_last_year", 0.0, 1_000_000.0
+    )
+    produced = require_finite_range(
+        float(reports_produced_last_year), "reports_produced_last_year", 1.0, 1_000_000.0
+    )
+    automated = require_finite_range(automated_share, "automated_share", 0.0, 1.0)
+    minutes_per_page = minutes / pages if pages else 0.0
+    decisions_per_report = decisions / produced
+    verdict = first_failure_state(
+        (decisions == 0, "reports_support_no_decisions"),
+        (pages >= 50 and minutes_per_page < 0.5, "report_longer_than_attention"),
+        (decisions_per_report < 0.1, "ten_reports_per_decision"),
+        (automated >= 0.8, "reporting_automated_and_used"),
+        ok_state="report_audience_fit_ordinary",
+    )
+    return state_result(
+        verdict,
+        minutes_per_page=round(minutes_per_page, 2),
+        decisions_per_report=round(decisions_per_report, 4),
+        automated_share=automated,
     )

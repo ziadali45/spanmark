@@ -30,9 +30,10 @@ TRUCK_EMISSIONS_KG_PER_KM = 0.85
 
 def _fleet_totals(car_km: float, truck_km: float) -> tuple[float, float]:
     """User cost and emissions for a car/truck kilometre split."""
-    cost = car_km * CAR_COST_CENTS_PER_KM + truck_km * TRUCK_COST_CENTS_PER_KM
-    emissions = car_km * CAR_EMISSIONS_KG_PER_KM + truck_km * TRUCK_EMISSIONS_KG_PER_KM
-    return cost, emissions
+    return (
+        car_km * CAR_COST_CENTS_PER_KM + truck_km * TRUCK_COST_CENTS_PER_KM,
+        car_km * CAR_EMISSIONS_KG_PER_KM + truck_km * TRUCK_EMISSIONS_KG_PER_KM,
+    )
 
 
 def detour_cost(
@@ -141,13 +142,14 @@ def allocate_diverted_traffic(
         remaining -= taken
         weighted_minutes += taken * minutes
         allocation.append(
-            {
-                "name": name,
-                "extra_minutes": minutes,
-                "spare_vehicles_per_day": spare,
-                "allocated_vehicles_per_day": round(taken, 1),
-                "utilisation_share": round(taken / spare, 4) if spare else None,
-            }
+            state_result(
+                "alternative_saturated" if spare and taken >= spare else "alternative_has_room",
+                name=name,
+                extra_minutes=minutes,
+                spare_vehicles_per_day=spare,
+                allocated_vehicles_per_day=round(taken, 1),
+                utilisation_share=round(taken / spare, 4) if spare else None,
+            )
         )
     served = diverted - remaining
     state = first_failure_state(
@@ -259,4 +261,92 @@ def recovery_curve(
         equivalent_full_closure_days=round(equivalent_full_closure, 2),
         vehicle_days_displaced=round(lost_capacity_days * vehicles),
         mean_capacity_share=round(1.0 - lost_capacity_days / full_day, 4),
+    )
+
+
+def single_point_failure(
+    *,
+    crossings_total: int,
+    crossings_without_alternative: int,
+    largest_detour_km: float,
+    population_severed_max: int,
+    freight_share_without_alternative: float,
+) -> dict[str, Any]:
+    """Where one bridge failure severs a community or freight route.
+
+    Redundancy is the difference between an incident
+    and a severance. Crossings without an alternative
+    state the exposure count; population severed states
+    its human size; freight share states whether supply
+    chains share the fate. Detour length decides
+    whether the alternative is real: a hundred-kilometre
+    detour is an alternative on a map and a severance
+    for daily life, so it is judged beside the counts,
+    not after them.
+    """
+    total = require_finite_range(float(crossings_total), "crossings_total", 1.0, 1_000_000.0)
+    exposed = require_finite_range(
+        float(crossings_without_alternative), "crossings_without_alternative", 0.0, 1_000_000.0
+    )
+    detour = require_finite_range(largest_detour_km, "largest_detour_km", 0.0, 10_000.0)
+    population = require_finite_range(
+        float(population_severed_max), "population_severed_max", 0.0, 100_000_000.0
+    )
+    freight = require_finite_range(
+        freight_share_without_alternative, "freight_share_without_alternative", 0.0, 1.0
+    )
+    exposed_share = exposed / total
+    verdict = first_failure_state(
+        (population >= 10_000 and exposed > 0, "community_severed_by_one_failure"),
+        (freight >= 0.5, "freight_route_single_point_failure"),
+        (detour >= 100.0 and exposed > 0, "alternative_exists_only_on_map"),
+        (exposed_share >= 0.2, "fifth_of_crossings_without_alternative"),
+        ok_state="network_has_alternatives",
+    )
+    return state_result(
+        verdict,
+        exposed_crossing_share=round(exposed_share, 4),
+        largest_detour_km=detour,
+        population_severed_max=int(population),
+    )
+
+
+def graceful_degradation(
+    *,
+    capacity_loss_share: float,
+    traffic_served_share: float,
+    essential_trips_served_share: float,
+    degradation_steps: int,
+    warning_hours_before_loss: float,
+) -> dict[str, Any]:
+    """Whether capacity loss degrades service or collapses it.
+
+    Resilient networks lose capacity in steps users
+    can plan around; brittle ones serve everything
+    until they serve nothing. Served share against
+    capacity loss states the slope; essential trips
+    state whether priority survives; warning hours
+    state whether degradation arrives announced.
+    """
+    loss = require_finite_range(capacity_loss_share, "capacity_loss_share", 0.0, 1.0)
+    served = require_finite_range(traffic_served_share, "traffic_served_share", 0.0, 1.0)
+    essential = require_finite_range(
+        essential_trips_served_share, "essential_trips_served_share", 0.0, 1.0
+    )
+    steps = require_finite_range(float(degradation_steps), "degradation_steps", 0.0, 100_000.0)
+    warning = require_finite_range(
+        warning_hours_before_loss, "warning_hours_before_loss", 0.0, 100_000.0
+    )
+    verdict = first_failure_state(
+        (essential < 0.9, "essential_trips_not_protected"),
+        (loss < 0.5 and served < 0.5, "small_loss_collapses_service_brittle"),
+        (steps <= 1 and loss > 0, "single_step_from_full_to_nothing"),
+        (warning < 1.0 and loss >= 0.3, "capacity_loss_arrives_unannounced"),
+        ok_state="degradation_graceful",
+    )
+    return state_result(
+        verdict,
+        capacity_loss_share=loss,
+        traffic_served_share=served,
+        essential_trips_served_share=essential,
     )

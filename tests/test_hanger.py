@@ -43,3 +43,32 @@ def test_acceptable_and_failure_states() -> None:
 def test_hanger_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(neighbour_count=0)
+
+
+def test_socket_life_adequate() -> None:
+    result = hanger.socket_corrosion_life(
+        protection_system="sealed",
+        socket_wall_mm=20.0,
+        minimum_wall_mm=12.0,
+        age_years=20.0,
+        water_ingress_share=0.25,
+        design_life_years=100.0,
+    )
+    assert result["effective_corrosion_mm_per_year"] == 0.005
+    assert result["wall_lost_mm"] == 0.1
+    assert result["remaining_wall_mm"] == 19.9
+    assert result["state"] == "socket_life_adequate"
+
+
+def test_socket_life_short() -> None:
+    result = hanger.socket_corrosion_life(
+        protection_system="unprotected",
+        socket_wall_mm=20.0,
+        minimum_wall_mm=12.0,
+        age_years=30.0,
+        water_ingress_share=0.75,
+        design_life_years=100.0,
+    )
+    assert result["effective_corrosion_mm_per_year"] == 0.12
+    assert result["remaining_wall_mm"] == 16.4
+    assert result["state"] == "socket_life_short_of_design_life"

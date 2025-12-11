@@ -12,6 +12,7 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
+    first_failure_state,
     parse_date,
     require_below,
     require_choice,
@@ -20,6 +21,7 @@ from spanmark.validation import (
     require_positive,
     require_text,
     require_window,
+    rows_with_state,
     state_result,
 )
 
@@ -84,7 +86,10 @@ def current_rating(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any
 
 
 def list_ratings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
-    return store.rows_on_bridge("load_ratings", bridge_id, "effective_on DESC, id DESC")
+    return rows_with_state(
+        store.rows_on_bridge("load_ratings", bridge_id, "effective_on DESC, id DESC"),
+        lambda row: "rating_recorded",
+    )
 
 
 def expiring_ratings(store: Store, *, as_of: str, within_days: int = 90) -> list[dict[str, Any]]:
@@ -138,19 +143,112 @@ def posting_consistency(
         heaviest_regular_tonnes, "heaviest_regular_tonnes", 0.0, 1_000.0
     )
     detour = require_finite_range(detour_km, "detour_km", 0.0, 2_000.0)
-    if posted > operating:
-        verdict = "posted_above_operating_rating_correct_sign"
-    elif inventory > operating:
-        verdict = "inventory_above_operating_rating_recheck"
-    elif heaviest > posted:
-        verdict = "regular_traffic_exceeds_posting"
-    elif posted < 0.7 * inventory:
-        verdict = "posting_wastes_rated_capacity"
-    else:
-        verdict = "posting_consistent_with_ratings"
+    verdict = first_failure_state(
+        (posted > operating, "posted_above_operating_rating_correct_sign"),
+        (inventory > operating, "inventory_above_operating_rating_recheck"),
+        (heaviest > posted, "regular_traffic_exceeds_posting"),
+        (posted < 0.7 * inventory, "posting_wastes_rated_capacity"),
+        ok_state="posting_consistent_with_ratings",
+    )
     return state_result(
         verdict,
         posting_headroom_tonnes=round(posted - heaviest, 2),
         unused_inventory_tonnes=round(inventory - posted, 2),
         detour_km_if_enforced=detour,
+    )
+
+
+def rating_currency(
+    *,
+    bridges_total: int,
+    bridges_with_current_rating: int,
+    bridges_rating_over_ten_years: int,
+    bridges_never_rated: int,
+    posted_bridges: int,
+) -> dict[str, Any]:
+    """Whether load ratings describe the network as it stands.
+
+    A rating is a statement about a bridge on a day;
+    deterioration, overlays, and changed traffic all
+    erode it afterwards. A network where a material
+    share of ratings predate the last decade of
+    deterioration is navigating by old charts, and
+    bridges never rated are worse — their capacity is
+    assumed by every routing decision that crosses
+    them. Posted bridges with stale ratings cut both
+    ways: the posting may be needlessly restricting
+    freight or, worse, the bridge may have weakened
+    past even its posted limit since anyone checked.
+    """
+    total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
+    current = require_finite_range(
+        float(bridges_with_current_rating), "bridges_with_current_rating", 0.0, 1_000_000.0
+    )
+    stale = require_finite_range(
+        float(bridges_rating_over_ten_years), "bridges_rating_over_ten_years", 0.0, 1_000_000.0
+    )
+    never = require_finite_range(
+        float(bridges_never_rated), "bridges_never_rated", 0.0, 1_000_000.0
+    )
+    posted = require_finite_range(float(posted_bridges), "posted_bridges", 0.0, 1_000_000.0)
+    current_share = current / total
+    never_share = never / total
+    verdict = first_failure_state(
+        (never_share >= 0.1, "tenth_of_network_never_rated"),
+        (stale / total >= 0.3, "ratings_predate_a_decade_of_decay"),
+        (posted > 0 and current_share < 0.8, "posted_bridges_on_stale_ratings"),
+        (current_share >= 0.95, "ratings_current_across_network"),
+        ok_state="rating_currency_partial",
+    )
+    return state_result(
+        verdict,
+        current_rating_share=round(current_share, 4),
+        never_rated_share=round(never_share, 4),
+        stale_rating_share=round(stale / total, 4),
+        posted_bridges=int(posted),
+    )
+
+
+def rating_margin_distribution(
+    *,
+    bridges_rated: int,
+    bridges_within_ten_percent_of_limit: int,
+    median_rating_factor: float,
+    bridges_below_one_share: float,
+    permit_loads_over_rating_share: float,
+) -> dict[str, Any]:
+    """How much margin the rated stock actually carries.
+
+    A network whose median rating factor hovers
+    near one is a network one deterioration step
+    from postings everywhere. Within-ten-percent
+    share states the queue for restriction;
+    permits over rating state whether the limit
+    is enforced or decorative.
+    """
+    rated = require_finite_range(float(bridges_rated), "bridges_rated", 1.0, 1_000_000.0)
+    near = require_finite_range(
+        float(bridges_within_ten_percent_of_limit),
+        "bridges_within_ten_percent_of_limit",
+        0.0,
+        1_000_000.0,
+    )
+    median = require_finite_range(median_rating_factor, "median_rating_factor", 0.0, 100.0)
+    below = require_finite_range(bridges_below_one_share, "bridges_below_one_share", 0.0, 1.0)
+    permits = require_finite_range(
+        permit_loads_over_rating_share, "permit_loads_over_rating_share", 0.0, 1.0
+    )
+    near_share = near / rated
+    verdict = first_failure_state(
+        (permits >= 0.05, "permits_routinely_over_rating"),
+        (below >= 0.1, "tenth_of_stock_below_rating_one"),
+        (near_share >= 0.3, "third_of_stock_near_posting"),
+        (median >= 1.5, "ratings_carry_comfortable_margin"),
+        ok_state="rating_margins_ordinary",
+    )
+    return state_result(
+        verdict,
+        near_limit_share=round(near_share, 4),
+        median_rating_factor=median,
+        below_one_share=below,
     )
