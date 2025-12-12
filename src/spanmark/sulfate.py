@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     band_value,
+    classify_band,
     first_failure_state,
     require_choice,
     require_finite_range,
@@ -22,7 +23,7 @@ from spanmark.validation import (
 
 CEMENT_TYPES = ("ordinary", "sulfate_resisting", "slag_blend", "pozzolanic")
 # Exposure class boundaries, milligrams of sulfate per litre.
-CLASS_LIMITS_MG_L = (("mild", 600.0), ("moderate", 3_000.0), ("severe", 10_000.0))
+CLASS_LIMITS_MG_L = ((600.0, "mild"), (3_000.0, "moderate"), (10_000.0, "severe"))
 # Maximum water-cement ratio by exposure class.
 MAX_WATER_CEMENT = {
     "negligible": 0.65,
@@ -38,10 +39,7 @@ def exposure_class(*, sulfate_mg_l: float) -> str:
     concentration = require_finite_range(sulfate_mg_l, "sulfate_mg_l", 0.0, 100_000.0)
     if concentration < 150.0:
         return "negligible"
-    for name, limit in CLASS_LIMITS_MG_L:
-        if concentration <= limit:
-            return name
-    return "extreme"
+    return classify_band(concentration, CLASS_LIMITS_MG_L, "extreme")
 
 
 def sulfate_assessment(
