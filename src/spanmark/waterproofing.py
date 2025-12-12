@@ -14,6 +14,7 @@ from typing import Any
 from spanmark.drainage import orifice_flow_l_s
 from spanmark.validation import (
     first_failure_state,
+    lookup_named_row,
     require_choice,
     require_finite_range,
     state_result,
@@ -85,3 +86,71 @@ def leakage_litres_per_day(
         discharge_coefficient=discharge_coefficient,
     )
     return round(litres_per_second * 86_400.0, 2)
+
+
+# Renewal method: surfacing removal share the method
+# needs, and cost per square metre in cents including
+# traffic management for the possession it demands.
+RENEWAL_METHOD = (
+    ("overlay_new_membrane", 0.2, 4_200),
+    ("strip_and_replace", 1.0, 7_800),
+    ("local_patch_repair", 0.05, 1_600),
+    ("hydrodemolition_renewal", 1.0, 11_500),
+)
+
+
+def membrane_renewal_plan(
+    *,
+    membrane_class: str,
+    age_years: float,
+    lap_defects_per_100m: float,
+    deck_area_m2: float,
+    renewal_method: str,
+    possession_days: float,
+    delay_cost_cents_per_day: int,
+) -> dict[str, Any]:
+    """Renewal timing and method against remaining life.
+
+    Renewing early wastes membrane life; renewing late
+    lets chlorides spend the saving on steel. Remaining
+    life against possession lead time, method cost over
+    the deck, and delay cost of the possession state
+    whether the plan is maintenance or procrastination
+    with a budget line.
+    """
+    life = membrane_remaining_life_years(
+        membrane_class=membrane_class,
+        age_years=age_years,
+        lap_defects_per_100m=lap_defects_per_100m,
+    )
+    area = require_finite_range(deck_area_m2, "deck_area_m2", 1.0, 1_000_000.0)
+    possession = require_finite_range(possession_days, "possession_days", 0.0, 365.0)
+    delay_rate = require_finite_range(
+        float(delay_cost_cents_per_day), "delay_cost_cents_per_day", 0.0, 1_000_000_000.0
+    )
+    (_method_name, removal_share, method_rate_cents), method_known = lookup_named_row(
+        RENEWAL_METHOD, renewal_method, 1
+    )
+    method_rate = float(method_rate_cents)
+    remaining = float(life["remaining_life_years"])
+    works_cost_cents = area * method_rate
+    delay_cost_cents = possession * delay_rate
+    renewal_verdict = first_failure_state(
+        (not method_known, "renewal_method_unknown_strip_assumed"),
+        (remaining <= 0.0 and renewal_method == "local_patch_repair", "patching_expired_membrane"),
+        (remaining <= 0.0, "renewal_overdue_programme_now"),
+        (remaining > 10.0, "renewal_a_decade_early"),
+        (delay_cost_cents > works_cost_cents, "possession_delay_dominates_cost"),
+        ok_state="renewal_plan_timely",
+    )
+    renewal_result = state_result(
+        renewal_verdict,
+        membrane_class=membrane_class,
+        renewal_method=renewal_method,
+        remaining_life_years=remaining,
+        surfacing_removal_m2=round(area * removal_share, 2),
+        works_cost_cents=round(works_cost_cents, 2),
+        delay_cost_cents=round(delay_cost_cents, 2),
+        total_cost_cents=round(works_cost_cents + delay_cost_cents, 2),
+    )
+    return renewal_result

@@ -694,6 +694,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("closure-delay-estimate", work_zone.closure_delay_estimate),
     ("anchor-group-capacity", anchor_test.anchor_group_capacity),
     ("dewatering-neighbour-impact", groundwater.dewatering_neighbour_impact),
+    ("membrane-renewal-plan", waterproofing.membrane_renewal_plan),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -736,6 +737,7 @@ _CHOICE_FIELDS = {
     "closure_type": tuple(name for name, _share, _mult in work_zone.CLOSURE_CAPACITY),
     "ground_type": tuple(name for name, _kpa, _factor in anchor_test.GROUND_BOND),
     "soil_type": tuple(name for name, _cond, _sens in groundwater.SOIL_PERMEABILITY),
+    "renewal_method": tuple(name for name, _share, _rate in waterproofing.RENEWAL_METHOD),
 }
 
 
