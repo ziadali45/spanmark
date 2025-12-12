@@ -125,12 +125,14 @@ def anchor_assessment(store: Store, anchor_id: int) -> dict[str, Any]:
 
 def anchor_attention(store: Store) -> dict[str, Any]:
     """Anchors losing load or section, largest load loss first."""
-    return registers.assessed_attention(
-        store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None)),
-        assess=_assess,
+    return registers.attention_by_severity(
+        store,
+        _LATEST_LIFT_OFF_SQL,
+        _assess,
         checked_key="anchors_checked",
         healthy_states=("sound", "no_reading"),
-        sort_key=lambda row: (-float(row["load_loss_pct"] or 0.0), int(row["anchor_id"])),
+        severity_key="load_loss_pct",
+        id_key="anchor_id",
     )
 
 

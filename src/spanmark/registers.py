@@ -517,6 +517,39 @@ def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[s
     )
 
 
+def attention_by_severity(
+    store: Store,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any]], dict[str, Any]],
+    *,
+    checked_key: str,
+    healthy_states: tuple[str, ...],
+    severity_key: str,
+    id_key: str,
+    absolute: bool = False,
+) -> dict[str, Any]:
+    """Attention sweep ranked by one severity measure, worst first.
+
+    Undated registers rank by a single measured figure — load
+    loss, utilisation, settlement — with the entry id breaking
+    ties. Settlement is signed, so its register ranks by
+    magnitude; the rest rank by the figure itself. A missing
+    reading ranks as zero severity rather than inventing one.
+    """
+
+    def severity(row: dict[str, Any]) -> float:
+        value = float(row[severity_key] or 0.0)
+        return abs(value) if absolute else value
+
+    return assessed_attention(
+        store.fetch_all(latest_sql, (None, None)),
+        assess=assess,
+        checked_key=checked_key,
+        healthy_states=healthy_states,
+        sort_key=lambda row: (-severity(row), int(row[id_key])),
+    )
+
+
 def attention_on(
     store: Store,
     latest_sql: str,

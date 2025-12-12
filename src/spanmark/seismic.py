@@ -106,10 +106,12 @@ def device_assessment(store: Store, device_id: int) -> dict[str, Any]:
 
 def seismic_attention(store: Store) -> dict[str, Any]:
     """Devices at or beyond most of their design capacity, worst first."""
-    return registers.assessed_attention(
-        store.fetch_all(_LATEST_MOVEMENT_SQL, (None, None)),
-        assess=_assess,
+    return registers.attention_by_severity(
+        store,
+        _LATEST_MOVEMENT_SQL,
+        _assess,
         checked_key="devices_checked",
         healthy_states=("within_gap", "engaged", "no_reading"),
-        sort_key=lambda row: (-float(row["utilisation"]), int(row["device_id"])),
+        severity_key="utilisation",
+        id_key="device_id",
     )

@@ -178,12 +178,14 @@ def tendon_assessment(store: Store, tendon_id: int) -> dict[str, Any]:
 
 def tendon_attention(store: Store) -> dict[str, Any]:
     """Tendons not holding their design force, worst stress first."""
-    return registers.assessed_attention(
-        store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None)),
-        assess=_assess,
+    return registers.attention_by_severity(
+        store,
+        _LATEST_LIFT_OFF_SQL,
+        _assess,
         checked_key="tendons_checked",
         healthy_states=("holding", "no_reading"),
-        sort_key=lambda row: (-float(row["stress_ratio"] or 0.0), int(row["tendon_id"])),
+        severity_key="stress_ratio",
+        id_key="tendon_id",
     )
 
 
