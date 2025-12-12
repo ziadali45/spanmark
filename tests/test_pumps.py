@@ -162,3 +162,23 @@ def test_pump_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str])
     assert main([*base, "pump", "attention", "--as-of", "2026-01-01"]) == 0
     attention = json.loads(capsys.readouterr().out)
     assert attention["pumps_checked"] >= 1
+
+
+def test_station_readiness_uses_one_query(store: Store) -> None:
+    bridge = make_bridge(store)
+    bridge_id = int(bridge["id"])
+    for code in ("DP-1", "DP-2", "DP-3"):
+        pump = _pump(store, bridge_id, code=code)
+        _run(store, int(pump["id"]))
+    retired = _pump(store, bridge_id, code="DP-OLD")
+    pumps.transition_pump(store, actor=ACTOR, pump_id=int(retired["id"]), status="replaced")
+    statements: list[str] = []
+    store.conn.set_trace_callback(statements.append)
+    try:
+        readiness = pumps.station_readiness(store, bridge_id, as_of="2026-06-01")
+    finally:
+        store.conn.set_trace_callback(None)
+    selects = [text for text in statements if text.lstrip().upper().startswith("SELECT")]
+    assert readiness["verdict"] == "ready"
+    assert readiness["pumps_checked"] == 3
+    assert len(selects) == 1

@@ -58,11 +58,9 @@ FLOW_SHARE_MIN = 0.8
 # millimetres per second RMS screening level.
 VIBRATION_LIMIT_MM_S = 7.1
 
-_LATEST_SQL = registers.latest_reading_sql(
-    _SPEC,
-    "pump_id",
-    ("flow_l_s", "head_m", "current_a", "vibration_mm_s", "starts_per_hour"),
-)
+_READING_COLUMNS = ("flow_l_s", "head_m", "current_a", "vibration_mm_s", "starts_per_hour")
+_LATEST_SQL = registers.latest_reading_sql(_SPEC, "pump_id", _READING_COLUMNS)
+_BRIDGE_SQL = registers.bridge_latest_reading_sql(_SPEC, "pump_id", _READING_COLUMNS)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -123,8 +121,7 @@ def station_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     recorded is unproven, not standby, because a seized
     impeller also reports nothing.
     """
-    pumps = list_pumps(store, bridge_id)
-    assessed = [pump_assessment(store, int(pump["id"]), as_of=as_of) for pump in pumps]
+    assessed = registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
     sound = [row for row in assessed if row["state"] == "sound"]
     failed = [row for row in assessed if row["state"] in ("flow_below_rating", "vibration_high")]
     unproven = [row for row in assessed if row["state"] == "no_run_recorded"]

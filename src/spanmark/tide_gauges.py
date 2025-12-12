@@ -52,11 +52,9 @@ record_level = registers.reading_recorder(
 list_gauges, transition_gauge = registers.list_and_transition(_SPEC, "gauge_id")
 
 
-_LATEST_SQL = registers.latest_reading_sql(
-    _SPEC,
-    "gauge_id",
-    ("water_level_m", "rate_of_rise_m_h", "battery_voltage_v", "signal_pct"),
-)
+_READING_COLUMNS = ("water_level_m", "rate_of_rise_m_h", "battery_voltage_v", "signal_pct")
+_LATEST_SQL = registers.latest_reading_sql(_SPEC, "gauge_id", _READING_COLUMNS)
+_BRIDGE_SQL = registers.bridge_latest_reading_sql(_SPEC, "gauge_id", _READING_COLUMNS)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -121,8 +119,7 @@ def flood_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, An
     exactly when the reading mattered. Rapid rise warns
     before the alert level is reached.
     """
-    gauges = list_gauges(store, bridge_id)
-    assessed = [gauge_assessment(store, int(gauge["id"]), as_of=as_of) for gauge in gauges]
+    assessed = registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
     alerting = [row for row in assessed if row["state"] == "alert_level_reached"]
     dark = [row for row in assessed if row["state"] in ("no_reading", "battery_low", "signal_weak")]
     rising = [row for row in assessed if row["state"] in ("rapid_rise", "end_of_life")]

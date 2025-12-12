@@ -423,6 +423,51 @@ def latest_reading_sql(
     names come from the register's own spec and code, never
     from caller input.
     """
+    return _latest_reading_sql(
+        spec,
+        foreign_key,
+        columns,
+        bridge_columns=bridge_columns,
+        reading_date_alias=reading_date_alias,
+        scope="(? IS NULL OR c.id = ?)",
+    )
+
+
+def bridge_latest_reading_sql(
+    spec: RegisterSpec,
+    foreign_key: str,
+    columns: tuple[str, ...],
+    *,
+    bridge_columns: tuple[str, ...] = (),
+    reading_date_alias: str = "reading_on",
+) -> str:
+    """Latest-reading query for every entry on one bridge.
+
+    Readiness views judge all of a bridge's pumps or gauges
+    together; fetching them in one query and assessing in
+    memory replaces a list query plus two queries per entry.
+    Retired entries are excluded by the in-service filter, so
+    a replaced pump cannot fail the whole station view.
+    """
+    return _latest_reading_sql(
+        spec,
+        foreign_key,
+        columns,
+        bridge_columns=bridge_columns,
+        reading_date_alias=reading_date_alias,
+        scope="c.bridge_id = ?",
+    )
+
+
+def _latest_reading_sql(
+    spec: RegisterSpec,
+    foreign_key: str,
+    columns: tuple[str, ...],
+    *,
+    bridge_columns: tuple[str, ...],
+    reading_date_alias: str,
+    scope: str,
+) -> str:
     selected = ", ".join(f"r.{column} AS {column}" for column in columns)
     bridge = "".join(f", b.{column} AS {column}" for column in bridge_columns)
     return f"""
@@ -435,9 +480,20 @@ LEFT JOIN {spec.readings_table} r ON r.id = (
     WHERE r2.{foreign_key} = c.id
     ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
 )
-WHERE c.status = 'in_service' AND (? IS NULL OR c.id = ?)
+WHERE c.status = 'in_service' AND {scope}
 ORDER BY b.code, c.code
 """
+
+
+def assessed_on_bridge(
+    store: Store,
+    bridge_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    bridge_id: int,
+    as_of: str,
+) -> list[dict[str, Any]]:
+    """Every in-service entry on one bridge, assessed in one query."""
+    return [assess(row, as_of) for row in store.fetch_all(bridge_sql, (bridge_id,))]
 
 
 def in_service_row(
