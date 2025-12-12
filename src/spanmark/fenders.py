@@ -149,12 +149,14 @@ def fender_assessment(store: Store, fender_id: int) -> dict[str, Any]:
 
 def fender_attention(store: Store) -> dict[str, Any]:
     """Fenders past their rating shares, most utilised first."""
-    return registers.assessed_attention(
-        store.fetch_all(_LATEST_DEFLECTION_SQL, (None, None)),
-        assess=_assess,
+    return registers.attention_by_severity(
+        store,
+        _LATEST_DEFLECTION_SQL,
+        _assess,
         checked_key="fenders_checked",
         healthy_states=("sound", "no_reading"),
-        sort_key=lambda row: (-float(row["utilisation"] or 0.0), int(row["fender_id"])),
+        severity_key="utilisation",
+        id_key="fender_id",
     )
 
 

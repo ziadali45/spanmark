@@ -153,12 +153,15 @@ def point_assessment(store: Store, point_id: int) -> dict[str, Any]:
 
 def settlement_attention(store: Store) -> dict[str, Any]:
     """Points moving beyond their limits, largest settlement first."""
-    return registers.assessed_attention(
-        store.fetch_all(_LATEST_LEVELLING_SQL, (None, None)),
-        assess=_assess,
+    return registers.attention_by_severity(
+        store,
+        _LATEST_LEVELLING_SQL,
+        _assess,
         checked_key="points_checked",
         healthy_states=("stable", "no_reading"),
-        sort_key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])),
+        severity_key="settlement_mm",
+        id_key="point_id",
+        absolute=True,
     )
 
 
