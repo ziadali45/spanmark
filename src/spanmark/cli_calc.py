@@ -692,6 +692,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("hail-damage-estimate", hail.hail_damage_estimate),
     ("grout-treatment-estimate", sinkhole.grout_treatment_estimate),
     ("closure-delay-estimate", work_zone.closure_delay_estimate),
+    ("anchor-group-capacity", anchor_test.anchor_group_capacity),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -732,6 +733,7 @@ _CHOICE_FIELDS = {
     "surface_type": tuple(name for name, _j, _rate in hail.SURFACE_VULNERABILITY),
     "cavity_fill": tuple(name for name, _factor in sinkhole.GROUT_TAKE_FACTOR),
     "closure_type": tuple(name for name, _share, _mult in work_zone.CLOSURE_CAPACITY),
+    "ground_type": tuple(name for name, _kpa, _factor in anchor_test.GROUND_BOND),
 }
 
 

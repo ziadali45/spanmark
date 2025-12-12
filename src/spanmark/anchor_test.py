@@ -15,6 +15,7 @@ from spanmark.validation import (
     cylindrical_area_m2,
     elastic_extension_mm,
     first_failure_state,
+    lookup_named_row,
     require_finite_range,
     require_positive,
     state_result,
@@ -83,3 +84,69 @@ def anchor_test_assessment(
         bond_stress_kpa=stress,
         elastic_extension_mm=extension,
     )
+
+
+# Ground type: ultimate bond strength range midpoint in
+# kilopascals, and the creep factor that scales observed
+# creep toward the long-term rate under sustained load.
+GROUND_BOND = (
+    ("weathered_rock", 800.0, 1.1),
+    ("dense_gravel", 450.0, 1.3),
+    ("stiff_clay", 300.0, 1.8),
+    ("soft_clay", 120.0, 2.5),
+    ("loose_sand", 180.0, 1.6),
+)
+
+
+def anchor_group_capacity(
+    *,
+    ground_type: str,
+    anchor_count: int,
+    working_load_kn: float,
+    borehole_diameter_mm: float,
+    bonded_length_m: float,
+    spacing_m: float,
+    creep_mm_per_cycle: float,
+    required_total_kn: float,
+) -> dict[str, Any]:
+    """Group capacity of anchors in stated ground.
+
+    Anchors too close together share the same ground and
+    fail as a block; spacing against bonded length states
+    the group efficiency, ground type states the bond the
+    proof test must find, and creep scaled by ground
+    states whether the group holds its load for decades.
+    """
+    count = require_positive(float(anchor_count), "anchor_count", max_value=10_000.0)
+    working = require_positive(working_load_kn, "working_load_kn", max_value=100_000.0)
+    spacing = require_positive(spacing_m, "spacing_m", max_value=100.0)
+    creep = require_finite_range(creep_mm_per_cycle, "creep_mm_per_cycle", 0.0, 100.0)
+    required = require_positive(required_total_kn, "required_total_kn", max_value=10_000_000.0)
+    (_ground_name, bond_kpa, creep_factor), ground_known = lookup_named_row(
+        GROUND_BOND, ground_type, 2
+    )
+    stress = bond_stress_kpa(
+        load_kn=working, borehole_diameter_mm=borehole_diameter_mm, bonded_length_m=bonded_length_m
+    )
+    spacing_ratio = spacing / bonded_length_m if bonded_length_m else 0.0
+    group_efficiency = min(1.0, 0.55 + 0.45 * spacing_ratio)
+    group_capacity_kn = count * working * group_efficiency
+    long_term_creep = creep * creep_factor
+    group_verdict = first_failure_state(
+        (not ground_known, "ground_type_unknown_stiff_clay_assumed"),
+        (stress > bond_kpa, "working_bond_stress_over_ground_ultimate"),
+        (group_capacity_kn < required, "group_capacity_below_required"),
+        (long_term_creep > CREEP_LIMIT_MM, "long_term_creep_over_limit"),
+        (spacing_ratio < 0.3, "anchors_too_close_block_failure_risk"),
+        ok_state="anchor_group_capacity_adequate",
+    )
+    group_result = state_result(
+        group_verdict,
+        ground_type=ground_type,
+        bond_stress_kpa=stress,
+        ultimate_bond_kpa=bond_kpa,
+        group_efficiency=round(group_efficiency, 4),
+        group_capacity_kn=round(group_capacity_kn, 2),
+        long_term_creep_mm=round(long_term_creep, 3),
+    )
+    return group_result
