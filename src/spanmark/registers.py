@@ -12,7 +12,6 @@ validated fields.
 
 from __future__ import annotations
 
-import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -232,18 +231,17 @@ DESIGN_LIFE_FIELD: FieldSpec = ("design_life_years", int_field(1, 60))
 RENEWAL_COST_FIELD: FieldSpec = ("renewal_cost_cents", cents_field())
 
 
-def _signed(
+def _with_fields(
     function: Callable[..., dict[str, Any]], names: tuple[str, ...]
 ) -> Callable[..., dict[str, Any]]:
-    """Give a factory-built function its register's signature.
+    """Record a factory-built function's field names explicitly.
 
-    The CLI forwards fields by inspecting signatures, so a
-    factory product must present the same parameter names a
-    hand-written register function would.
+    The CLI forwards fields by name; a factory product states
+    them as data instead of borrowing a hand-written signature
+    through __signature__, so forwarding does not depend on
+    inspect honouring a patched attribute.
     """
-    parameters = [inspect.Parameter("store", inspect.Parameter.POSITIONAL_OR_KEYWORD)]
-    parameters.extend(inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY) for name in names)
-    function.__signature__ = inspect.Signature(parameters)  # type: ignore[attr-defined]
+    function.__spanmark_fields__ = names  # type: ignore[attr-defined]
     return function
 
 
@@ -290,7 +288,7 @@ def component_register(
         dated_key,
         "condition",
     )
-    return _signed(register, names)
+    return _with_fields(register, names)
 
 
 def reading_recorder(
@@ -329,7 +327,7 @@ def reading_recorder(
         *(name for name, _validate in fields),
         "measured_by",
     )
-    return _signed(record, names)
+    return _with_fields(record, names)
 
 
 def transition_component(
