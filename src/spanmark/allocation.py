@@ -18,6 +18,7 @@ from spanmark.validation import (
     first_failure_state,
     require_cents,
     require_finite_range,
+    require_share,
     state_result,
 )
 
@@ -338,13 +339,9 @@ def allocation_fairness(
     """
     regions = require_finite_range(float(regions_total), "regions_total", 1.0, 100_000.0)
     funded = require_finite_range(float(regions_funded), "regions_funded", 0.0, 100_000.0)
-    largest = require_finite_range(largest_region_share, "largest_region_share", 0.0, 1.0)
-    need = require_finite_range(
-        need_share_of_largest_region, "need_share_of_largest_region", 0.0, 1.0
-    )
-    smallest = require_finite_range(
-        smallest_region_funded_share, "smallest_region_funded_share", 0.0, 1.0
-    )
+    largest = require_share(largest_region_share, "largest_region_share")
+    need = require_share(need_share_of_largest_region, "need_share_of_largest_region")
+    smallest = require_share(smallest_region_funded_share, "smallest_region_funded_share")
     funded_share = funded / regions
     tilt = largest - need
     verdict = first_failure_state(

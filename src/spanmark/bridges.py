@@ -15,6 +15,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    require_share,
     require_text,
     rows_with_state,
     state_result,
@@ -150,12 +151,10 @@ def record_completeness(
     one field whose absence should stop a restriction
     decision being made from the desk at all.
     """
-    elements = require_finite_range(elements_recorded_share, "elements_recorded_share", 0.0, 1.0)
-    spans = require_finite_range(spans_recorded_share, "spans_recorded_share", 0.0, 1.0)
-    inspections = require_finite_range(
-        inspections_recorded_share, "inspections_recorded_share", 0.0, 1.0
-    )
-    drawings = require_finite_range(drawings_held_share, "drawings_held_share", 0.0, 1.0)
+    elements = require_share(elements_recorded_share, "elements_recorded_share")
+    spans = require_share(spans_recorded_share, "spans_recorded_share")
+    inspections = require_share(inspections_recorded_share, "inspections_recorded_share")
+    drawings = require_share(drawings_held_share, "drawings_held_share")
     rating = require_int_range(load_rating_current, "load_rating_current", 0, 1)
     score = 0.3 * elements + 0.2 * spans + 0.2 * inspections + 0.15 * drawings + 0.15 * rating
     verdict = first_failure_state(
