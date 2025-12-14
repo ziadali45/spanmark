@@ -71,11 +71,9 @@ record_health = registers.reading_recorder(
 list_units, transition_unit = registers.list_and_transition(_SPEC, "unit_id")
 
 
-_LATEST_HEALTH_SQL = registers.latest_reading_sql(
-    _SPEC,
-    "unit_id",
-    ("current_a", "vibration_mm_s", "oil_temperature_c", "operating_hours"),
-)
+_READING_COLUMNS = ("current_a", "vibration_mm_s", "oil_temperature_c", "operating_hours")
+_LATEST_HEALTH_SQL = registers.latest_reading_sql(_SPEC, "unit_id", _READING_COLUMNS)
+_BRIDGE_SQL = registers.bridge_latest_reading_sql(_SPEC, "unit_id", _READING_COLUMNS)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -147,8 +145,12 @@ def opening_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     unproven until it is measured. Margin and end-of-life units
     may open but are named as warnings.
     """
-    units = list_units(store, bridge_id)
-    assessed = [unit_assessment(store, int(unit["id"]), as_of=as_of) for unit in units]
+    assessed = registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
+    return _opening_verdict(bridge_id, assessed, as_of)
+
+
+def _opening_verdict(bridge_id: int, assessed: list[dict[str, Any]], as_of: str) -> dict[str, Any]:
+    """Opening verdict over already-assessed units, no queries."""
     blockers = [row for row in assessed if row["state"] in BLOCKING_STATES]
     unknown = [row for row in assessed if row["state"] == "no_reading"]
     warnings = [row for row in assessed if row["state"] in ("current_margin_low", "end_of_life")]
@@ -177,8 +179,8 @@ def fleet_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     no drive, so its absence from the ready count is not a
     fault, but the operator should still see it was not checked.
     """
-    rows, without_units = registers.fleet_verdicts(
-        store, as_of, opening_readiness, skip_verdict="no_units"
+    rows, without_units = registers.fleet_assessed_verdicts(
+        store, _LATEST_HEALTH_SQL, _assess, as_of, _opening_verdict, skip_verdict="no_units"
     )
     return registers.fleet_verdict_summary(
         as_of,
