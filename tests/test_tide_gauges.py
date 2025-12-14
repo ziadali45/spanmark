@@ -156,3 +156,12 @@ def test_flood_readiness_uses_one_query(store: Store) -> None:
     assert flood["verdict"] == "clear"
     assert flood["gauges_checked"] == 3
     assert len(selects) == 1
+    statements.clear()
+    store.conn.set_trace_callback(statements.append)
+    try:
+        fleet = tide_gauges.fleet_flood_readiness(store, as_of="2026-01-04")
+    finally:
+        store.conn.set_trace_callback(None)
+    fleet_selects = [text for text in statements if text.lstrip().upper().startswith("SELECT")]
+    assert fleet["bridges_checked"] == 1
+    assert len(fleet_selects) == 2

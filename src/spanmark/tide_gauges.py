@@ -120,6 +120,11 @@ def flood_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, An
     before the alert level is reached.
     """
     assessed = registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
+    return _flood_verdict(bridge_id, assessed, as_of)
+
+
+def _flood_verdict(bridge_id: int, assessed: list[dict[str, Any]], as_of: str) -> dict[str, Any]:
+    """Flood verdict over already-assessed gauges, no queries."""
     alerting = [row for row in assessed if row["state"] == "alert_level_reached"]
     dark = [row for row in assessed if row["state"] in ("no_reading", "battery_low", "signal_weak")]
     rising = [row for row in assessed if row["state"] in ("rapid_rise", "end_of_life")]
@@ -148,8 +153,8 @@ def flood_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, An
 
 def fleet_flood_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     """Flood readiness for every bridge that has gauges."""
-    rows, without_gauges = registers.fleet_verdicts(
-        store, as_of, flood_readiness, skip_verdict="no_gauges"
+    rows, without_gauges = registers.fleet_assessed_verdicts(
+        store, _LATEST_SQL, _assess, as_of, _flood_verdict, skip_verdict="no_gauges"
     )
     return registers.fleet_verdict_summary(
         as_of,

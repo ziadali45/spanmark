@@ -122,6 +122,11 @@ def station_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     impeller also reports nothing.
     """
     assessed = registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
+    return _station_verdict(bridge_id, assessed, as_of)
+
+
+def _station_verdict(bridge_id: int, assessed: list[dict[str, Any]], as_of: str) -> dict[str, Any]:
+    """Station verdict over already-assessed pumps, no queries."""
     sound = [row for row in assessed if row["state"] == "sound"]
     failed = [row for row in assessed if row["state"] in ("flow_below_rating", "vibration_high")]
     unproven = [row for row in assessed if row["state"] == "no_run_recorded"]
@@ -146,8 +151,8 @@ def station_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
 
 def fleet_station_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     """Station readiness for every bridge that has pumps."""
-    rows, without_pumps = registers.fleet_verdicts(
-        store, as_of, station_readiness, skip_verdict="no_pumps"
+    rows, without_pumps = registers.fleet_assessed_verdicts(
+        store, _LATEST_SQL, _assess, as_of, _station_verdict, skip_verdict="no_pumps"
     )
     return registers.fleet_verdict_summary(
         as_of,
