@@ -696,6 +696,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("dewatering-neighbour-impact", groundwater.dewatering_neighbour_impact),
     ("membrane-renewal-plan", waterproofing.membrane_renewal_plan),
     ("carrier-pipe", drainage.carrier_pipe_assessment),
+    ("bearing-friction", bearings.bearing_friction_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -740,6 +741,7 @@ _CHOICE_FIELDS = {
     "soil_type": tuple(name for name, _cond, _sens in groundwater.SOIL_PERMEABILITY),
     "renewal_method": tuple(name for name, _share, _rate in waterproofing.RENEWAL_METHOD),
     "pipe_material": tuple(drainage.PIPE_ROUGHNESS),
+    "surface_pair": tuple(bearings.FRICTION_COEFFICIENT),
 }
 
 

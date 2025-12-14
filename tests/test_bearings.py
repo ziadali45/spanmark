@@ -156,3 +156,34 @@ def test_pot_bearing_rotation() -> None:
     )
     assert result["contact_pressure_mpa"] == pytest.approx(9.95, abs=0.05)
     assert result["state"] == "acceptable"
+
+
+def test_bearing_friction_restraint() -> None:
+    # PTFE on stainless: 3% of 5,000 kN is 150 kN restraint.
+    free = bearings.bearing_friction_assessment(
+        surface_pair="ptfe_stainless",
+        vertical_load_kn=5000.0,
+        pier_horizontal_capacity_kn=1000.0,
+        movement_demand_mm=40.0,
+        movement_capacity_mm=60.0,
+    )
+    assert free["restraint_kn"] == 150.0
+    assert free["pier_utilisation"] == 0.15
+    assert free["state"] == "bearing_slides_freely"
+    seized = bearings.bearing_friction_assessment(
+        surface_pair="steel_steel",
+        vertical_load_kn=5000.0,
+        pier_horizontal_capacity_kn=1000.0,
+        movement_demand_mm=40.0,
+        movement_capacity_mm=60.0,
+    )
+    assert seized["restraint_kn"] == 1500.0
+    assert seized["state"] == "pier_horizontal_overload"
+    bronze = bearings.bearing_friction_assessment(
+        surface_pair="bronze_steel",
+        vertical_load_kn=5000.0,
+        pier_horizontal_capacity_kn=2000.0,
+        movement_demand_mm=40.0,
+        movement_capacity_mm=60.0,
+    )
+    assert bronze["state"] == "friction_restraint_high"

@@ -17,6 +17,7 @@ from spanmark.validation import (
     circle_area,
     first_failure_state,
     life_due_on,
+    lookup_table_value,
     parse_date,
     require_count,
     require_finite_range,
@@ -288,4 +289,63 @@ def pot_bearing_rotation_assessment(
         rotation_rad=rotation,
         rotation_capacity_rad=capacity,
         contact_pressure_mpa=round(pressure_mpa, 2),
+    )
+
+
+# Sliding friction coefficient by bearing surface pair, dry:
+# PTFE on stainless is the design assumption, steel on steel
+# is what a seized sliding bearing becomes.
+FRICTION_COEFFICIENT = {
+    "ptfe_stainless": 0.03,
+    "ptfe_mild_steel": 0.06,
+    "bronze_steel": 0.12,
+    "steel_steel": 0.30,
+    "elastomer_concrete": 0.40,
+}
+# Horizontal restraint above this share of vertical load
+# starts designing the pier for a load it never carried.
+RESTRAINT_SHARE_ALERT = 0.10
+
+
+def bearing_friction_assessment(
+    *,
+    surface_pair: str,
+    vertical_load_kn: float,
+    pier_horizontal_capacity_kn: float,
+    movement_demand_mm: float,
+    movement_capacity_mm: float,
+) -> dict[str, Any]:
+    """Horizontal restraint a sliding bearing passes to its pier.
+
+    A sliding bearing is a promise that thermal movement
+    costs almost no horizontal force. Friction breaks that
+    promise in proportion to vertical load, and a surface
+    pair worse than PTFE on stainless is the usual reason a
+    pier cracks at the bearing shelf. Movement demand past
+    capacity turns friction into impact.
+    """
+    coefficient, known = lookup_table_value(FRICTION_COEFFICIENT, surface_pair, "steel_steel")
+    load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=200_000.0)
+    pier_capacity = require_positive(
+        pier_horizontal_capacity_kn, "pier_horizontal_capacity_kn", max_value=200_000.0
+    )
+    demand = require_finite_range(movement_demand_mm, "movement_demand_mm", 0.0, 2_000.0)
+    capacity = require_positive(movement_capacity_mm, "movement_capacity_mm", max_value=2_000.0)
+    restraint_kn = coefficient * load
+    restraint_share = restraint_kn / load
+    pier_utilisation = restraint_kn / pier_capacity
+    state = first_failure_state(
+        (not known, "surface_pair_unknown_steel_assumed"),
+        (demand > capacity, "movement_capacity_exceeded"),
+        (pier_utilisation > 1.0, "pier_horizontal_overload"),
+        (restraint_share > RESTRAINT_SHARE_ALERT, "friction_restraint_high"),
+        ok_state="bearing_slides_freely",
+    )
+    return state_result(
+        state,
+        surface_pair=surface_pair,
+        friction_coefficient=coefficient,
+        restraint_kn=round(restraint_kn, 2),
+        pier_utilisation=round(pier_utilisation, 3),
+        movement_margin_mm=round(capacity - demand, 2),
     )
