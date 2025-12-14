@@ -290,10 +290,7 @@ def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     unproven rather than assumed.
     """
     opening = machinery.opening_readiness(store, bridge_id, as_of=as_of)
-    marks = [
-        navmarks.mark_assessment(store, int(mark["id"]), as_of=as_of)
-        for mark in navmarks.list_marks(store, bridge_id)
-    ]
+    marks = navmarks.assessed_marks_on_bridge(store, bridge_id, as_of=as_of)
     dark = [row for row in marks if row["state"] in ("lamp_dark", "range_short")]
     unread = [row["code"] for row in marks if row["state"] == "no_reading"]
     verdict = first_failure_state(

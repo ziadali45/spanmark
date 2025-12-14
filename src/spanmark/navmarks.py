@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
+from spanmark.store import Store
 from spanmark.validation import first_failure_state
 
 MARK_TYPES = ("channel_light", "pier_light", "dayboard", "racon", "fog_signal", "leading_light")
@@ -49,11 +50,9 @@ record_observation = registers.reading_recorder(
 list_marks, transition_mark = registers.list_and_transition(_SPEC, "unit_id")
 
 
-_LATEST_SQL = registers.latest_reading_sql(
-    _SPEC,
-    "unit_id",
-    ("visible_range_nm", "battery_voltage_v", "lamp_current_a", "outage_hours"),
-)
+_READING_COLUMNS = ("visible_range_nm", "battery_voltage_v", "lamp_current_a", "outage_hours")
+_LATEST_SQL = registers.latest_reading_sql(_SPEC, "unit_id", _READING_COLUMNS)
+_BRIDGE_SQL = registers.bridge_latest_reading_sql(_SPEC, "unit_id", _READING_COLUMNS)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -109,3 +108,8 @@ mark_assessment, navmark_attention, renewal_programme = registers.dated_views(
     failed_states=("lamp_dark", "range_short", "battery_low"),
     summary_key="marks_due",
 )
+
+
+def assessed_marks_on_bridge(store: Store, bridge_id: int, *, as_of: str) -> list[dict[str, Any]]:
+    """Every in-service mark on one bridge, assessed in one query."""
+    return registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
