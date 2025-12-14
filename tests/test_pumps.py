@@ -182,3 +182,12 @@ def test_station_readiness_uses_one_query(store: Store) -> None:
     assert readiness["verdict"] == "ready"
     assert readiness["pumps_checked"] == 3
     assert len(selects) == 1
+    statements.clear()
+    store.conn.set_trace_callback(statements.append)
+    try:
+        fleet = pumps.fleet_station_readiness(store, as_of="2026-06-01")
+    finally:
+        store.conn.set_trace_callback(None)
+    fleet_selects = [text for text in statements if text.lstrip().upper().startswith("SELECT")]
+    assert fleet["bridges_checked"] == 1
+    assert len(fleet_selects) == 2

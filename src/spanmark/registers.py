@@ -783,6 +783,38 @@ def fleet_verdicts(
     return rows, skipped
 
 
+def fleet_assessed_verdicts(
+    store: Store,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    as_of: str,
+    verdict_of: Callable[[int, list[dict[str, Any]], str], dict[str, Any]],
+    *,
+    skip_verdict: str,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Fleet verdicts from one latest-reading sweep, grouped by bridge.
+
+    The per-bridge check in fleet_verdicts costs a query per
+    bridge; registers whose verdict is pure judgement over
+    assessed entries fetch every entry once, group by bridge,
+    and judge in memory. Two queries total, however large the
+    fleet, and bridges with no entries still named as skipped.
+    """
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for row in store.fetch_all(latest_sql, (None, None)):
+        grouped.setdefault(int(row["bridge_id"]), []).append(assess(row, as_of))
+    rows: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    for bridge in store.fetch_all("SELECT id, code FROM bridges ORDER BY code"):
+        bridge_id = int(bridge["id"])
+        verdict = verdict_of(bridge_id, grouped.get(bridge_id, []), as_of)
+        if verdict["verdict"] == skip_verdict:
+            skipped.append(str(bridge["code"]))
+        else:
+            rows.append({"bridge_code": bridge["code"], **verdict})
+    return rows, skipped
+
+
 def verdict_codes(rows: list[dict[str, Any]], verdict: str) -> list[str]:
     return [str(row["bridge_code"]) for row in rows if row["verdict"] == verdict]
 
