@@ -104,3 +104,42 @@ def test_runoff_and_scupper_spacing() -> None:
     )
     assert result["spacing_m"] == 50.0
     assert result["state"] == "acceptable"
+
+
+def test_carrier_pipe_capacity_and_blockage() -> None:
+    # 300 mm concrete at 1%: Manning velocity 1.368 m/s,
+    # full capacity 96.7 l/s; 20% blockage leaves 77.4.
+    result = drainage.carrier_pipe_assessment(
+        pipe_material="concrete",
+        diameter_mm=300.0,
+        gradient_pct=1.0,
+        blockage_pct=20.0,
+        design_flow_l_s=60.0,
+    )
+    assert result["velocity_m_s"] == 1.368
+    assert result["clear_capacity_l_s"] == pytest.approx(77.4, abs=0.2)
+    assert result["state"] == "carrier_pipe_adequate"
+    blocked = drainage.carrier_pipe_assessment(
+        pipe_material="concrete",
+        diameter_mm=300.0,
+        gradient_pct=1.0,
+        blockage_pct=55.0,
+        design_flow_l_s=80.0,
+    )
+    assert blocked["state"] == "carrier_pipe_blocked_clean_first"
+    flat = drainage.carrier_pipe_assessment(
+        pipe_material="pvc",
+        diameter_mm=150.0,
+        gradient_pct=0.05,
+        blockage_pct=0.0,
+        design_flow_l_s=2.0,
+    )
+    assert flat["state"] == "silting_velocity"
+    unknown = drainage.carrier_pipe_assessment(
+        pipe_material="lead",
+        diameter_mm=300.0,
+        gradient_pct=1.0,
+        blockage_pct=0.0,
+        design_flow_l_s=10.0,
+    )
+    assert unknown["state"] == "pipe_material_unknown_cast_iron_assumed"

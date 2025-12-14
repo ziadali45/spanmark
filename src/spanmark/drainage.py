@@ -18,9 +18,11 @@ from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
+    lookup_table_value,
     require_count,
     require_deck_width_m,
     require_finite_range,
+    require_percent,
     require_positive,
     require_share,
     state_result,
@@ -224,4 +226,65 @@ def scupper_spacing_assessment(
         runoff_l_s=runoff,
         total_capacity_l_s=round(total_capacity, 2),
         spacing_m=round(length / scuppers, 2),
+    )
+
+
+# Manning roughness by carrier pipe material: smooth plastic
+# against corroded iron is a capacity decision, not a detail.
+PIPE_ROUGHNESS = {
+    "pvc": 0.009,
+    "hdpe": 0.010,
+    "concrete": 0.013,
+    "cast_iron": 0.014,
+    "corroded_iron": 0.020,
+}
+# Flow velocity above which grit scours the pipe invert, m/s.
+SCOUR_VELOCITY_M_S = 3.0
+# Velocity below which silt settles instead of flushing, m/s.
+SELF_CLEANSING_M_S = 0.75
+
+
+def carrier_pipe_assessment(
+    *,
+    pipe_material: str,
+    diameter_mm: float,
+    gradient_pct: float,
+    blockage_pct: float,
+    design_flow_l_s: float,
+) -> dict[str, Any]:
+    """Carrier pipe capacity by Manning, discounted for blockage.
+
+    Scuppers collect the storm; the carrier pipe decides
+    whether it leaves. Full-bore Manning capacity falls with
+    roughness and rises with gradient, and measured blockage
+    takes its share of the bore before the design flow is
+    judged. Velocity is reported both ways: too slow silts,
+    too fast scours.
+    """
+    roughness, known = lookup_table_value(PIPE_ROUGHNESS, pipe_material, "cast_iron")
+    diameter = require_positive(diameter_mm, "diameter_mm", max_value=5_000.0) / 1000.0
+    gradient = require_percent(gradient_pct, "gradient_pct") / 100.0
+    blockage = require_percent(blockage_pct, "blockage_pct")
+    design_flow = require_positive(design_flow_l_s, "design_flow_l_s", max_value=100_000.0)
+    area = math.pi * diameter**2 / 4.0
+    hydraulic_radius = diameter / 4.0
+    velocity = (1.0 / roughness) * hydraulic_radius ** (2.0 / 3.0) * math.sqrt(gradient)
+    full_capacity = velocity * area * 1000.0
+    clear_capacity = full_capacity * (1.0 - blockage / 100.0)
+    utilisation = design_flow / clear_capacity if clear_capacity > 0 else 999.0
+    state = first_failure_state(
+        (not known, "pipe_material_unknown_cast_iron_assumed"),
+        (blockage >= BLOCKAGE_ALERT_PCT, "carrier_pipe_blocked_clean_first"),
+        (utilisation > 1.0, "carrier_pipe_undersized"),
+        (velocity > SCOUR_VELOCITY_M_S, "invert_scour_velocity"),
+        (velocity < SELF_CLEANSING_M_S, "silting_velocity"),
+        ok_state="carrier_pipe_adequate",
+    )
+    return state_result(
+        state,
+        pipe_material=pipe_material,
+        velocity_m_s=round(velocity, 3),
+        full_capacity_l_s=round(full_capacity, 2),
+        clear_capacity_l_s=round(clear_capacity, 2),
+        utilisation=round(utilisation, 3),
     )

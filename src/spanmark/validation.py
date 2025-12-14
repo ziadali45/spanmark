@@ -110,6 +110,17 @@ def require_share(value: float, field: str) -> float:
     return require_finite_range(value, field, 0.0, 1.0)
 
 
+def require_percent(value: float, field: str) -> float:
+    """A percentage, between none and all of it, stated once.
+
+    Blockage, breakdown, and deterioration percentages share
+    one bound; a screen that validates its own invites a
+    reading of 140 percent to slip into whichever module
+    forgot, and invites share-versus-percent confusion.
+    """
+    return require_finite_range(value, field, 0.0, 100.0)
+
+
 def require_span_m(span_m: float) -> float:
     """A bridge span in metres, bounded once for every screen."""
     return require_positive(span_m, "span_m", max_value=2_000.0)
