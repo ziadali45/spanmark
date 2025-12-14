@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_int_range,
+    require_share,
     state_result,
 )
 
@@ -118,7 +119,7 @@ def virement_assessment(
     committed = require_cents(donor_committed_cents, "donor_committed_cents")
     spent = require_cents(donor_spent_cents, "donor_spent_cents")
     transfer = require_cents(transfer_cents, "transfer_cents", allow_zero=False)
-    floor_share = require_finite_range(donor_floor_share, "donor_floor_share", 0.0, 1.0)
+    floor_share = require_share(donor_floor_share, "donor_floor_share")
     shortfall = require_cents(recipient_shortfall_cents, "recipient_shortfall_cents")
     donor_remaining = allocated - committed - spent
     floor_cents = round(allocated * floor_share)
@@ -169,8 +170,8 @@ def budget_burn_profile(
     allocated = require_cents(allocated_cents, "allocated_cents", allow_zero=False)
     committed = require_cents(committed_cents, "committed_cents")
     spent = require_cents(spent_cents, "spent_cents")
-    elapsed = require_finite_range(year_elapsed_share, "year_elapsed_share", 0.0, 1.0)
-    completed = require_finite_range(work_completed_share, "work_completed_share", 0.0, 1.0)
+    elapsed = require_share(year_elapsed_share, "year_elapsed_share")
+    completed = require_share(work_completed_share, "work_completed_share")
     committed_share = committed / allocated
     spent_share = spent / allocated
     verdict = first_failure_state(
@@ -213,7 +214,7 @@ def budget_flexibility(
     committed = require_cents(committed_cents, "committed_cents")
     contingency = require_cents(contingency_cents, "contingency_cents")
     category_count = require_finite_range(float(categories), "categories", 0.0, 10_000.0)
-    largest = require_finite_range(largest_category_share, "largest_category_share", 0.0, 1.0)
+    largest = require_share(largest_category_share, "largest_category_share")
     uncommitted_share = (allocated - committed) / allocated
     contingency_share = contingency / allocated
     verdict = first_failure_state(

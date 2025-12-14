@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_code,
     require_finite_range,
     require_int_range,
+    require_share,
     require_text,
     rows_with_state,
     state_result,
@@ -187,14 +188,12 @@ def contractor_dependence(
     quality; payment days state whether the owner
     is a customer worth keeping.
     """
-    largest = require_finite_range(
-        largest_contractor_share_of_spend, "largest_contractor_share_of_spend", 0.0, 1.0
-    )
+    largest = require_share(largest_contractor_share_of_spend, "largest_contractor_share_of_spend")
     active = require_finite_range(float(active_contractors), "active_contractors", 0.0, 100_000.0)
     framework = require_finite_range(
         framework_years_remaining, "framework_years_remaining", 0.0, 100.0
     )
-    rework = require_finite_range(rework_rate_share, "rework_rate_share", 0.0, 1.0)
+    rework = require_share(rework_rate_share, "rework_rate_share")
     payment = require_finite_range(payment_days_median, "payment_days_median", 0.0, 10_000.0)
     verdict = first_failure_state(
         (largest >= 0.6 and active <= 2, "single_contractor_no_alternative"),

@@ -21,6 +21,7 @@ from spanmark.validation import (
     parse_date,
     require_below,
     require_finite_range,
+    require_percent,
     require_positive,
     state_result,
 )
@@ -238,4 +239,55 @@ def seal_assessment(
         state,
         compression_at_widest_pct=round(compression_widest * 100.0, 2),
         compression_at_narrowest_pct=round(compression_narrowest * 100.0, 2),
+    )
+
+
+# Finger joint tooth engagement limits as a share of tooth
+# length: below the minimum the teeth disengage under braking,
+# above the maximum they butt and spall at full closure.
+TOOTH_ENGAGEMENT_MIN_SHARE = 0.35
+TOOTH_ENGAGEMENT_MAX_SHARE = 0.92
+# Vertical step between finger plates that starts hammering
+# tyres and loosening fixings, millimetres.
+FINGER_STEP_ALERT_MM = 6.0
+
+
+def finger_joint_assessment(
+    *,
+    tooth_length_mm: float,
+    engagement_mm: float,
+    vertical_step_mm: float,
+    debris_fill_pct: float,
+    movement_demand_mm: float,
+) -> dict[str, Any]:
+    """Finger joint engagement, step, and debris against demand.
+
+    Finger teeth must stay meshed through the whole movement
+    range without butting at closure. Debris packed between
+    teeth steals engagement exactly when the deck expands,
+    and a vertical step turns every axle into a hammer blow
+    on the fixings.
+    """
+    tooth = require_positive(tooth_length_mm, "tooth_length_mm", max_value=2_000.0)
+    engagement = require_finite_range(engagement_mm, "engagement_mm", 0.0, 2_000.0)
+    step = require_finite_range(vertical_step_mm, "vertical_step_mm", 0.0, 200.0)
+    debris = require_percent(debris_fill_pct, "debris_fill_pct")
+    demand = require_finite_range(movement_demand_mm, "movement_demand_mm", 0.0, 2_000.0)
+    clear_engagement = engagement * (1.0 - debris / 100.0)
+    engagement_share = clear_engagement / tooth
+    remaining_travel = tooth - clear_engagement
+    state = first_failure_state(
+        (engagement_share < TOOTH_ENGAGEMENT_MIN_SHARE, "teeth_disengaging"),
+        (engagement_share > TOOTH_ENGAGEMENT_MAX_SHARE, "teeth_butting_at_closure"),
+        (demand > remaining_travel, "movement_demand_exceeds_travel"),
+        (step > FINGER_STEP_ALERT_MM, "finger_step_hammering"),
+        (debris >= 40.0, "debris_packed_between_teeth"),
+        ok_state="finger_joint_sound",
+    )
+    return state_result(
+        state,
+        engagement_share=round(engagement_share, 3),
+        clear_engagement_mm=round(clear_engagement, 2),
+        remaining_travel_mm=round(remaining_travel, 2),
+        vertical_step_mm=step,
     )
