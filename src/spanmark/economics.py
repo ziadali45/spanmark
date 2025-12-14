@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_percent,
     state_result,
 )
 
@@ -358,9 +359,7 @@ def deferral_cost(
     register should say so in numbers.
     """
     now = require_cents(repair_now_cents, "repair_now_cents", allow_zero=False)
-    growth = require_finite_range(
-        deterioration_rate_pct_per_year, "deterioration_rate_pct_per_year", 0.0, 100.0
-    )
+    growth = require_percent(deterioration_rate_pct_per_year, "deterioration_rate_pct_per_year")
     years = require_finite_range(deferral_years, "deferral_years", 0.0, 100.0)
     discount = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0)
     interim = require_cents(interim_inspection_cents_per_year, "interim_inspection_cents_per_year")
@@ -408,7 +407,7 @@ def discount_rate_sensitivity(
     base = require_cents(abs(net_present_cents_at_base), "net_present_cents_at_base")
     high = net_present_cents_at_high
     low = net_present_cents_at_low
-    rate = require_finite_range(base_discount_rate_pct, "base_discount_rate_pct", 0.0, 100.0)
+    rate = require_percent(base_discount_rate_pct, "base_discount_rate_pct")
     horizon = require_finite_range(horizon_years, "horizon_years", 0.0, 1_000.0)
     spread = abs(low - high)
     spread_share = spread / base if base else 0.0

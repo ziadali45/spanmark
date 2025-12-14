@@ -27,7 +27,7 @@ from spanmark.validation import (
     life_due_on,
     parse_date,
     require_choice,
-    require_finite_range,
+    require_percent,
     require_positive,
     state_result,
 )
@@ -185,7 +185,7 @@ def current_demand_a(
     """
     area = require_positive(protected_area_m2, "protected_area_m2", max_value=1_000_000.0)
     require_choice(environment, "environment", BARE_CURRENT_DENSITY_MA_M2)
-    breakdown = require_finite_range(coating_breakdown_pct, "coating_breakdown_pct", 0.0, 100.0)
+    breakdown = require_percent(coating_breakdown_pct, "coating_breakdown_pct")
     density = BARE_CURRENT_DENSITY_MA_M2[environment]
     return round(area * density * breakdown / 100.0 / 1000.0, 4)
 
