@@ -144,3 +144,34 @@ def test_seal_compression_range() -> None:
         gap_at_min_temperature_mm_value=90.0,
     )
     assert loose["state"] == "seal_loses_contact"
+
+
+def test_finger_joint_engagement() -> None:
+    # 200 mm teeth, 120 engaged, 10% debris: clear 108 mm,
+    # share 0.54, remaining travel 92 mm.
+    sound = joints.finger_joint_assessment(
+        tooth_length_mm=200.0,
+        engagement_mm=120.0,
+        vertical_step_mm=2.0,
+        debris_fill_pct=10.0,
+        movement_demand_mm=50.0,
+    )
+    assert sound["clear_engagement_mm"] == 108.0
+    assert sound["engagement_share"] == 0.54
+    assert sound["state"] == "finger_joint_sound"
+    disengaging = joints.finger_joint_assessment(
+        tooth_length_mm=200.0,
+        engagement_mm=60.0,
+        vertical_step_mm=2.0,
+        debris_fill_pct=0.0,
+        movement_demand_mm=50.0,
+    )
+    assert disengaging["state"] == "teeth_disengaging"
+    stepped = joints.finger_joint_assessment(
+        tooth_length_mm=200.0,
+        engagement_mm=120.0,
+        vertical_step_mm=9.0,
+        debris_fill_pct=0.0,
+        movement_demand_mm=50.0,
+    )
+    assert stepped["state"] == "finger_step_hammering"
