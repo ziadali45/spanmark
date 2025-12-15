@@ -20,6 +20,7 @@ from spanmark.validation import (
     parse_date,
     require_count,
     require_finite_range,
+    require_share,
     rows_with_state,
     state_result,
 )
@@ -281,7 +282,7 @@ def report_freshness(
         0.0,
         1.0,
     )
-    unpriced = require_finite_range(defects_unpriced_share, "defects_unpriced_share", 0.0, 1.0)
+    unpriced = require_share(defects_unpriced_share, "defects_unpriced_share")
     verdict = first_failure_state(
         (uninspected >= 0.25, "quarter_of_network_uninspected_recently"),
         (median > 730.0, "report_evidence_older_than_cycle"),
@@ -326,8 +327,8 @@ def summary_honesty(
     register = require_finite_range(
         float(bridges_in_register), "bridges_in_register", 1.0, 1_000_000.0
     )
-    retired = require_finite_range(excluded_retired_share, "excluded_retired_share", 0.0, 1.0)
-    no_data = require_finite_range(excluded_no_data_share, "excluded_no_data_share", 0.0, 1.0)
+    retired = require_share(excluded_retired_share, "excluded_retired_share")
+    no_data = require_share(excluded_no_data_share, "excluded_no_data_share")
     headline = require_finite_range(headline_index, "headline_index", 0.0, 100.0)
     adjusted = require_finite_range(
         index_with_excluded_estimated, "index_with_excluded_estimated", 0.0, 100.0
@@ -374,7 +375,7 @@ def report_audience_fit(
     produced = require_finite_range(
         float(reports_produced_last_year), "reports_produced_last_year", 1.0, 1_000_000.0
     )
-    automated = require_finite_range(automated_share, "automated_share", 0.0, 1.0)
+    automated = require_share(automated_share, "automated_share")
     minutes_per_page = minutes / pages if pages else 0.0
     decisions_per_report = decisions / produced
     verdict = first_failure_state(

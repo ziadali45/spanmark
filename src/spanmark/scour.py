@@ -16,9 +16,11 @@ from spanmark.validation import (
     DAYS_PER_YEAR,
     GRAVITY_M_S2,
     first_failure_state,
+    lookup_table_value,
     parse_date,
     require_choice,
     require_finite_range,
+    require_percent,
     require_positive,
     require_text,
     state_result,
@@ -194,4 +196,65 @@ def foundation_scour_assessment(
         predicted_scour_m=scour,
         foundation_depth_m=foundation,
         embedment_margin_m=round(margin, 3),
+    )
+
+
+# Apron extent beyond the pier nose, as a multiple of pier
+# width, by countermeasure type: a launching apron must
+# reach far enough to fall into the hole it prevents.
+APRON_EXTENT_FACTOR = {
+    "launching_apron": 2.0,
+    "flat_apron": 1.5,
+    "grouted_riprap": 1.2,
+    "concrete_mattress": 1.0,
+}
+# Stone loss share beyond which the layer no longer
+# interlocks and the bed is exposed between stones.
+STONE_LOSS_ALERT_PCT = 25.0
+
+
+def riprap_apron_assessment(
+    *,
+    countermeasure_type: str,
+    pier_width_m: float,
+    apron_extent_m: float,
+    placed_stone_size_m: float,
+    design_velocity_m_s: float,
+    stone_loss_pct: float,
+    layer_thickness_m: float,
+) -> dict[str, Any]:
+    """Placed riprap apron against stone size, extent, and loss.
+
+    Riprap fails three ways: stone too small for the flood,
+    apron too short to launch into the scour hole, and stone
+    already gone so the layer is a rumour. Each is judged
+    against the placed work, not the drawing.
+    """
+    factor, known = lookup_table_value(APRON_EXTENT_FACTOR, countermeasure_type, "flat_apron")
+    width = require_positive(pier_width_m, "pier_width_m", max_value=50.0)
+    extent = require_finite_range(apron_extent_m, "apron_extent_m", 0.0, 500.0)
+    placed = require_positive(placed_stone_size_m, "placed_stone_size_m", max_value=5.0)
+    velocity = require_finite_range(design_velocity_m_s, "design_velocity_m_s", 0.0, 15.0)
+    loss = require_percent(stone_loss_pct, "stone_loss_pct")
+    thickness = require_finite_range(layer_thickness_m, "layer_thickness_m", 0.0, 10.0)
+    required_stone = riprap_stone_size_m(velocity_m_s=velocity)
+    required_extent = factor * width
+    required_thickness = riprap_layer_thickness_m(velocity_m_s=velocity)
+    effective_thickness = thickness * (1.0 - loss / 100.0)
+    state = first_failure_state(
+        (not known, "countermeasure_unknown_flat_apron_assumed"),
+        (placed < required_stone, "stone_undersized_for_flood"),
+        (extent < required_extent, "apron_too_short_to_launch"),
+        (loss >= STONE_LOSS_ALERT_PCT, "stone_loss_exposes_bed"),
+        (effective_thickness < required_thickness, "layer_too_thin_after_loss"),
+        ok_state="apron_countermeasure_sound",
+    )
+    return state_result(
+        state,
+        countermeasure_type=countermeasure_type,
+        required_stone_size_m=required_stone,
+        required_extent_m=round(required_extent, 2),
+        required_thickness_m=required_thickness,
+        effective_thickness_m=round(effective_thickness, 3),
+        stone_loss_pct=loss,
     )
