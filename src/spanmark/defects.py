@@ -14,6 +14,7 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_int_range,
+    require_share,
     require_text,
     rows_with_state,
     state_result,
@@ -140,9 +141,7 @@ def recurrence_risk(
     """
     occurrences = require_int_range(previous_occurrences, "previous_occurrences", 0, 10_000)
     span_years = require_finite_range(years_since_first, "years_since_first", 0.0, 200.0)
-    addressed = require_finite_range(
-        root_cause_addressed_share, "root_cause_addressed_share", 0.0, 1.0
-    )
+    addressed = require_share(root_cause_addressed_share, "root_cause_addressed_share")
     repair_cost = require_cents(repair_cost_cents, "repair_cost_cents")
     horizon = require_finite_range(horizon_years, "horizon_years", 0.0, 100.0)
     historical_rate = occurrences / span_years if span_years else 0.0

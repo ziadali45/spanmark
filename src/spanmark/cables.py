@@ -19,7 +19,9 @@ from spanmark.store import Store
 from spanmark.validation import (
     deviation_state,
     first_failure_state,
+    lookup_table_value,
     percent_change,
+    require_count,
     require_finite_range,
     require_positive,
     state_result,
@@ -307,3 +309,64 @@ def vibration_assessment(
         (scruton < CABLE_SCRUTON_ALERT, "vibration_susceptible"),
     )
     return state_result(state, scruton_number=scruton, has_damper=has_damper)
+
+
+# Anchorage protection system and the corrosion rate it
+# still allows at the socket, micrometres per year: the
+# socket is where stay cables actually die.
+SOCKET_PROTECTION_RATE = {
+    "sealed_grease_cap": 2.0,
+    "dehumidified": 1.0,
+    "painted_only": 12.0,
+    "unprotected": 30.0,
+}
+# Wire section loss share at which remaining wires carry
+# enough extra stress to accelerate further breaks.
+SECTION_LOSS_ALERT_SHARE = 0.05
+
+
+def socket_corrosion_assessment(
+    *,
+    socket_protection: str,
+    years_since_sealed: float,
+    wire_diameter_mm: float,
+    broken_wires: int,
+    total_wires: int,
+    tension_utilisation: float,
+) -> dict[str, Any]:
+    """Socket corrosion and broken wires against remaining section.
+
+    Water sits in the socket, wires corrode where nobody can
+    see, and each break loads its neighbours harder. Section
+    loss from corrosion depth and broken wires together state
+    how much of the cable is still really there, and tension
+    utilisation states how much that matters today.
+    """
+    rate, known = lookup_table_value(SOCKET_PROTECTION_RATE, socket_protection, "unprotected")
+    years = require_finite_range(years_since_sealed, "years_since_sealed", 0.0, 200.0)
+    wire = require_positive(wire_diameter_mm, "wire_diameter_mm", max_value=50.0)
+    broken = require_count(broken_wires, "broken_wires", max_count=100_000, min_count=0)
+    total = require_count(total_wires, "total_wires", max_count=100_000)
+    utilisation = require_finite_range(tension_utilisation, "tension_utilisation", 0.0, 2.0)
+    corrosion_depth_mm = rate * years / 1000.0
+    remaining_diameter = max(wire - 2.0 * corrosion_depth_mm, 0.0)
+    corrosion_loss_share = 1.0 - (remaining_diameter / wire) ** 2
+    broken_share = broken / total if total else 0.0
+    section_loss_share = 1.0 - (1.0 - corrosion_loss_share) * (1.0 - broken_share)
+    effective_utilisation = utilisation / max(1.0 - section_loss_share, 0.01)
+    state = first_failure_state(
+        (not known, "protection_unknown_unprotected_assumed"),
+        (effective_utilisation >= 1.0, "remaining_section_overloaded"),
+        (broken >= BROKEN_WIRE_ALERT, "wire_breaks_clustering"),
+        (section_loss_share >= SECTION_LOSS_ALERT_SHARE, "section_loss_significant"),
+        (socket_protection == "unprotected", "socket_unprotected"),
+        ok_state="socket_protection_holding",
+    )
+    return state_result(
+        state,
+        socket_protection=socket_protection,
+        corrosion_depth_mm=round(corrosion_depth_mm, 3),
+        section_loss_share=round(section_loss_share, 4),
+        effective_utilisation=round(effective_utilisation, 3),
+        broken_wires=broken,
+    )
