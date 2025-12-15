@@ -37,6 +37,7 @@ from spanmark import (
     bridges,
     budgets,
     buffeting,
+    cables,
     camber,
     cantilever,
     carbon,
@@ -698,6 +699,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("carrier-pipe", drainage.carrier_pipe_assessment),
     ("bearing-friction", bearings.bearing_friction_assessment),
     ("finger-joint", joints.finger_joint_assessment),
+    ("socket-corrosion", cables.socket_corrosion_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -743,6 +745,7 @@ _CHOICE_FIELDS = {
     "renewal_method": tuple(name for name, _share, _rate in waterproofing.RENEWAL_METHOD),
     "pipe_material": tuple(drainage.PIPE_ROUGHNESS),
     "surface_pair": tuple(bearings.FRICTION_COEFFICIENT),
+    "socket_protection": tuple(cables.SOCKET_PROTECTION_RATE),
 }
 
 

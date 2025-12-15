@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_int_range,
+    require_share,
     require_text,
     rows_with_state,
     state_result,
@@ -227,16 +228,10 @@ def finding_evidence_quality(
     share states what missing evidence costs.
     """
     total = require_finite_range(float(findings_total), "findings_total", 1.0, 10_000_000.0)
-    photos = require_finite_range(
-        findings_with_photos_share, "findings_with_photos_share", 0.0, 1.0
-    )
-    measured = require_finite_range(
-        findings_with_measurements_share, "findings_with_measurements_share", 0.0, 1.0
-    )
-    located = require_finite_range(
-        findings_with_location_share, "findings_with_location_share", 0.0, 1.0
-    )
-    disputed = require_finite_range(findings_disputed_share, "findings_disputed_share", 0.0, 1.0)
+    photos = require_share(findings_with_photos_share, "findings_with_photos_share")
+    measured = require_share(findings_with_measurements_share, "findings_with_measurements_share")
+    located = require_share(findings_with_location_share, "findings_with_location_share")
+    disputed = require_share(findings_disputed_share, "findings_disputed_share")
     evidence = (photos + measured + located) / 3.0
     verdict = first_failure_state(
         (located < 0.5, "half_the_findings_cannot_be_found_again"),
