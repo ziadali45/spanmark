@@ -356,8 +356,8 @@ def data_freshness_profile(
     median_age = require_finite_range(
         median_record_age_years, "median_record_age_years", 0.0, 1_000.0
     )
-    sourced = require_finite_range(fields_with_source_share, "fields_with_source_share", 0.0, 1.0)
-    automated = require_finite_range(automated_feed_share, "automated_feed_share", 0.0, 1.0)
+    sourced = require_share(fields_with_source_share, "fields_with_source_share")
+    automated = require_share(automated_feed_share, "automated_feed_share")
     updated_share = updated / total
     verdict = first_failure_state(
         (median_age >= 5.0, "median_record_half_decade_old"),

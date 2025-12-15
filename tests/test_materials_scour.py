@@ -120,3 +120,50 @@ def test_foundation_scour_margin() -> None:
         pier_width_m=2.0, flow_depth_m=4.0, velocity_m_s=3.0, foundation_depth_m=8.0
     )
     assert deep["state"] == "acceptable"
+
+
+def test_riprap_apron_against_placed_work() -> None:
+    # At 3 m/s required stone is about 0.63 m and layer 1.25 m;
+    # launching apron on a 2 m pier must reach 4 m.
+    sound = scour.riprap_apron_assessment(
+        countermeasure_type="launching_apron",
+        pier_width_m=2.0,
+        apron_extent_m=5.0,
+        placed_stone_size_m=0.8,
+        design_velocity_m_s=3.0,
+        stone_loss_pct=5.0,
+        layer_thickness_m=1.6,
+    )
+    assert sound["required_extent_m"] == 4.0
+    assert sound["required_stone_size_m"] == pytest.approx(0.63, abs=0.02)
+    assert sound["state"] == "apron_countermeasure_sound"
+    undersized = scour.riprap_apron_assessment(
+        countermeasure_type="launching_apron",
+        pier_width_m=2.0,
+        apron_extent_m=5.0,
+        placed_stone_size_m=0.3,
+        design_velocity_m_s=3.0,
+        stone_loss_pct=5.0,
+        layer_thickness_m=1.6,
+    )
+    assert undersized["state"] == "stone_undersized_for_flood"
+    short = scour.riprap_apron_assessment(
+        countermeasure_type="launching_apron",
+        pier_width_m=2.0,
+        apron_extent_m=2.5,
+        placed_stone_size_m=0.8,
+        design_velocity_m_s=3.0,
+        stone_loss_pct=5.0,
+        layer_thickness_m=1.6,
+    )
+    assert short["state"] == "apron_too_short_to_launch"
+    stripped = scour.riprap_apron_assessment(
+        countermeasure_type="flat_apron",
+        pier_width_m=2.0,
+        apron_extent_m=4.0,
+        placed_stone_size_m=0.8,
+        design_velocity_m_s=3.0,
+        stone_loss_pct=40.0,
+        layer_thickness_m=1.6,
+    )
+    assert stripped["state"] == "stone_loss_exposes_bed"

@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_int_range,
+    require_share,
     require_text,
     require_window,
     rows_with_state,
@@ -189,7 +190,7 @@ def interval_extension_risk(
     arrivals = require_finite_range(
         defect_arrival_per_year, "defect_arrival_per_year", 0.0, 1_000.0
     )
-    detection = require_finite_range(detection_share, "detection_share", 0.0, 1.0)
+    detection = require_share(detection_share, "detection_share")
     consequence = require_finite_range(float(consequence_cents), "consequence_cents", 0.0, 1e12)
 
     def exposure_defect_years(interval_months: int) -> float:
@@ -249,7 +250,7 @@ def inspection_yield(
     clean = require_finite_range(
         float(inspections_with_no_findings), "inspections_with_no_findings", 0.0, 1_000_000.0
     )
-    repeat = require_finite_range(repeat_defect_share, "repeat_defect_share", 0.0, 1.0)
+    repeat = require_share(repeat_defect_share, "repeat_defect_share")
     report_days = require_finite_range(
         median_days_to_report, "median_days_to_report", 0.0, 10_000.0
     )
@@ -297,7 +298,7 @@ def inspection_consistency(
     spread = require_finite_range(
         condition_score_spread_points, "condition_score_spread_points", 0.0, 100.0
     )
-    agreement = require_finite_range(severe_agreement_share, "severe_agreement_share", 0.0, 1.0)
+    agreement = require_share(severe_agreement_share, "severe_agreement_share")
     pairs = require_finite_range(float(inspector_pairs), "inspector_pairs", 0.0, 100_000.0)
     years = require_finite_range(years_since_calibration, "years_since_calibration", 0.0, 1_000.0)
     verdict = first_failure_state(
