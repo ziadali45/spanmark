@@ -13,6 +13,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
     require_text,
     require_window,
     state_result,
@@ -332,7 +333,7 @@ def schedule_slack(
     """
     project = require_finite_range(project_days, "project_days", 0.0, 10_000.0)
     window = require_finite_range(window_days, "window_days", 0.0, 10_000.0)
-    critical = require_finite_range(critical_share, "critical_share", 0.0, 1.0)
+    critical = require_share(critical_share, "critical_share")
     weather = require_finite_range(
         weather_lost_days_expected, "weather_lost_days_expected", 0.0, 1_000.0
     )
@@ -380,7 +381,7 @@ def schedule_adherence(
         float(tasks_finished_on_time), "tasks_finished_on_time", 0.0, 10_000_000.0
     )
     slip = require_finite_range(median_slip_days, "median_slip_days", 0.0, 100_000.0)
-    rescheduled = require_finite_range(rescheduled_share, "rescheduled_share", 0.0, 1.0)
+    rescheduled = require_share(rescheduled_share, "rescheduled_share")
     start_share = started / planned
     finish_share = finished / planned
     verdict = first_failure_state(

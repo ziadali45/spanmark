@@ -69,3 +69,34 @@ def test_plough_states() -> None:
     assert fast["state"] == "impact_energy_excessive"
     with pytest.raises(ValidationError):
         _plough(beam_height_above_deck_mm=200.0)
+
+
+def _support(**overrides: object) -> dict[str, object]:
+    values: dict[str, object] = {
+        "bearing_material": "ptfe_pad",
+        "years_in_service": 10.0,
+        "axles_per_day": 5_000,
+        "measured_play_mm": 1.0,
+        "allowable_play_mm": 5.0,
+        "replacement_cost_cents": 4_500_000,
+    }
+    values.update(overrides)
+    return modular_joint.support_bar_assessment(**values)  # type: ignore[arg-type]
+
+
+def test_support_bar_wear_counts_passages() -> None:
+    # 5,000 axles/day for 10 years is 18.25M passages; PTFE
+    # at 0.4 mm per million predicts 7.3 mm of wear, far
+    # beyond the 1 mm play measured, so wear is flagged.
+    worn = _support()
+    assert worn["predicted_wear_mm"] == pytest.approx(7.3, abs=0.01)
+    assert worn["state"] == "wear_faster_than_measured_play"
+    quiet = _support(axles_per_day=200, measured_play_mm=0.5)
+    assert quiet["state"] == "support_bars_serviceable"
+    assert quiet["remaining_years"] > 50
+    hammering = _support(axles_per_day=200, measured_play_mm=3.5)
+    assert hammering["state"] == "centre_beam_hammering"
+    excessive = _support(measured_play_mm=5.0)
+    assert excessive["state"] == "centre_beam_play_excessive"
+    unknown = _support(bearing_material="cardboard")
+    assert unknown["state"] == "bearing_material_unknown_steel_assumed"
