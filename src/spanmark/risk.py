@@ -24,6 +24,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -355,11 +356,11 @@ def risk_register_age(
     scored = require_finite_range(float(bridges_scored), "bridges_scored", 0.0, 1_000_000.0)
     total = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
     median = require_finite_range(median_score_age_days, "median_score_age_days", 0.0, 100_000.0)
-    stale = require_finite_range(
-        scores_before_last_inspection_share, "scores_before_last_inspection_share", 0.0, 1.0
+    stale = require_share(
+        scores_before_last_inspection_share, "scores_before_last_inspection_share"
     )
     high = require_finite_range(float(high_risk_bridges), "high_risk_bridges", 0.0, 1_000_000.0)
-    planned = require_finite_range(high_risk_with_plan_share, "high_risk_with_plan_share", 0.0, 1.0)
+    planned = require_share(high_risk_with_plan_share, "high_risk_with_plan_share")
     coverage = scored / total
     verdict = first_failure_state(
         (high > 0 and planned < 0.5, "high_risk_bridges_without_plans"),
@@ -403,12 +404,8 @@ def risk_appetite_gap(
     years = require_finite_range(
         years_above_tolerance_median, "years_above_tolerance_median", 0.0, 1_000.0
     )
-    funded = require_finite_range(
-        funded_risk_reduction_share, "funded_risk_reduction_share", 0.0, 1.0
-    )
-    reported = require_finite_range(
-        tolerance_breaches_reported_share, "tolerance_breaches_reported_share", 0.0, 1.0
-    )
+    funded = require_share(funded_risk_reduction_share, "funded_risk_reduction_share")
+    reported = require_share(tolerance_breaches_reported_share, "tolerance_breaches_reported_share")
     above_share = above / total
     verdict = first_failure_state(
         (above > 0 and reported < 0.5, "tolerance_breaches_unreported"),

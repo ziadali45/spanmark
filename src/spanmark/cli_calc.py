@@ -701,6 +701,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("finger-joint", joints.finger_joint_assessment),
     ("socket-corrosion", cables.socket_corrosion_assessment),
     ("riprap-apron", scour.riprap_apron_assessment),
+    ("support-bar", modular_joint.support_bar_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -748,6 +749,7 @@ _CHOICE_FIELDS = {
     "surface_pair": tuple(bearings.FRICTION_COEFFICIENT),
     "socket_protection": tuple(cables.SOCKET_PROTECTION_RATE),
     "countermeasure_type": tuple(scour.APRON_EXTENT_FACTOR),
+    "bearing_material": tuple(modular_joint.SUPPORT_WEAR_RATE),
 }
 
 
