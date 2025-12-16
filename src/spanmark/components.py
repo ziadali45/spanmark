@@ -291,6 +291,16 @@ def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     """
     opening = machinery.opening_readiness(store, bridge_id, as_of=as_of)
     marks = navmarks.assessed_marks_on_bridge(store, bridge_id, as_of=as_of)
+    return _channel_verdict(bridge_id, opening, marks, as_of)
+
+
+def _channel_verdict(
+    bridge_id: int,
+    opening: dict[str, Any],
+    marks: list[dict[str, Any]],
+    as_of: str,
+) -> dict[str, Any]:
+    """Channel verdict over judged machinery and marks, no queries."""
     dark = [row for row in marks if row["state"] in ("lamp_dark", "range_short")]
     unread = [row["code"] for row in marks if row["state"] == "no_reading"]
     verdict = first_failure_state(
@@ -312,10 +322,21 @@ def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
 
 
 def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Channel readiness for every bridge with machinery or marks."""
-    rows, _skipped = registers.fleet_verdicts(
-        store, as_of, channel_readiness, skip_verdict="not_applicable"
-    )
+    """Channel readiness for every bridge with machinery or marks.
+
+    Machinery and marks are each swept once and grouped by
+    bridge, so the fleet view costs three queries however
+    many bridges carry a channel.
+    """
+    units = machinery.assessed_units_by_bridge(store, as_of=as_of)
+    marks = navmarks.assessed_marks_by_bridge(store, as_of=as_of)
+    rows: list[dict[str, Any]] = []
+    for bridge in store.fetch_all("SELECT id, code FROM bridges ORDER BY code"):
+        bridge_id = int(bridge["id"])
+        opening = machinery.opening_verdict(bridge_id, units.get(bridge_id, []), as_of)
+        verdict = _channel_verdict(bridge_id, opening, marks.get(bridge_id, []), as_of)
+        if verdict["verdict"] != "not_applicable":
+            rows.append({"bridge_code": bridge["code"], **verdict})
     blocked = registers.verdict_codes(rows, "blocked")
     return state_result(
         "channels_blocked" if blocked else "channels_ready_or_unproven",

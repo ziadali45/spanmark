@@ -759,28 +759,22 @@ def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
     return (day - start).days / DAYS_PER_YEAR
 
 
-def fleet_verdicts(
+def assessed_by_bridge(
     store: Store,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
     as_of: str,
-    check: Any,
-    *,
-    skip_verdict: str,
-) -> tuple[list[dict[str, Any]], list[str]]:
-    """Per-bridge verdict rows, with skipped bridges named apart.
+) -> dict[int, list[dict[str, Any]]]:
+    """Every in-service entry assessed, grouped by bridge, one query.
 
-    Fleet views judge every bridge the same way and differ only
-    in the check and which verdict means "not applicable here";
-    the sweep and its ordering live here once.
+    Fleet views that judge two registers together (machinery
+    and navigation marks for channel readiness) sweep each
+    register once and join the groups in memory.
     """
-    rows: list[dict[str, Any]] = []
-    skipped: list[str] = []
-    for bridge in store.fetch_all("SELECT id, code FROM bridges ORDER BY code"):
-        verdict = check(store, int(bridge["id"]), as_of=as_of)
-        if verdict["verdict"] == skip_verdict:
-            skipped.append(str(bridge["code"]))
-        else:
-            rows.append({"bridge_code": bridge["code"], **verdict})
-    return rows, skipped
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for row in store.fetch_all(latest_sql, (None, None)):
+        grouped.setdefault(int(row["bridge_id"]), []).append(assess(row, as_of))
+    return grouped
 
 
 def fleet_assessed_verdicts(
@@ -794,15 +788,13 @@ def fleet_assessed_verdicts(
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Fleet verdicts from one latest-reading sweep, grouped by bridge.
 
-    The per-bridge check in fleet_verdicts costs a query per
-    bridge; registers whose verdict is pure judgement over
-    assessed entries fetch every entry once, group by bridge,
-    and judge in memory. Two queries total, however large the
-    fleet, and bridges with no entries still named as skipped.
+    A per-bridge check costs a query per bridge; registers
+    whose verdict is pure judgement over assessed entries
+    fetch every entry once, group by bridge, and judge in
+    memory. Two queries total, however large the fleet, and
+    bridges with no entries still named as skipped.
     """
-    grouped: dict[int, list[dict[str, Any]]] = {}
-    for row in store.fetch_all(latest_sql, (None, None)):
-        grouped.setdefault(int(row["bridge_id"]), []).append(assess(row, as_of))
+    grouped = assessed_by_bridge(store, latest_sql, assess, as_of)
     rows: list[dict[str, Any]] = []
     skipped: list[str] = []
     for bridge in store.fetch_all("SELECT id, code FROM bridges ORDER BY code"):

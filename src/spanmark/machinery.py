@@ -146,10 +146,15 @@ def opening_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     may open but are named as warnings.
     """
     assessed = registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
-    return _opening_verdict(bridge_id, assessed, as_of)
+    return opening_verdict(bridge_id, assessed, as_of)
 
 
-def _opening_verdict(bridge_id: int, assessed: list[dict[str, Any]], as_of: str) -> dict[str, Any]:
+def assessed_units_by_bridge(store: Store, *, as_of: str) -> dict[int, list[dict[str, Any]]]:
+    """Every in-service unit assessed, grouped by bridge, one query."""
+    return registers.assessed_by_bridge(store, _LATEST_HEALTH_SQL, _assess, as_of)
+
+
+def opening_verdict(bridge_id: int, assessed: list[dict[str, Any]], as_of: str) -> dict[str, Any]:
     """Opening verdict over already-assessed units, no queries."""
     blockers = [row for row in assessed if row["state"] in BLOCKING_STATES]
     unknown = [row for row in assessed if row["state"] == "no_reading"]
@@ -180,7 +185,7 @@ def fleet_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     fault, but the operator should still see it was not checked.
     """
     rows, without_units = registers.fleet_assessed_verdicts(
-        store, _LATEST_HEALTH_SQL, _assess, as_of, _opening_verdict, skip_verdict="no_units"
+        store, _LATEST_HEALTH_SQL, _assess, as_of, opening_verdict, skip_verdict="no_units"
     )
     return registers.fleet_verdict_summary(
         as_of,
