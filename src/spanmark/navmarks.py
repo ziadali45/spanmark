@@ -113,3 +113,8 @@ mark_assessment, navmark_attention, renewal_programme = registers.dated_views(
 def assessed_marks_on_bridge(store: Store, bridge_id: int, *, as_of: str) -> list[dict[str, Any]]:
     """Every in-service mark on one bridge, assessed in one query."""
     return registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
+
+
+def assessed_marks_by_bridge(store: Store, *, as_of: str) -> dict[int, list[dict[str, Any]]]:
+    """Every in-service mark assessed, grouped by bridge, one query."""
+    return registers.assessed_by_bridge(store, _LATEST_SQL, _assess, as_of)

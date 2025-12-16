@@ -204,7 +204,14 @@ def test_channel_readiness_needs_lit_marks(store: Store) -> None:
     readiness = components.channel_readiness(store, bridge_id, as_of="2026-01-01")
     assert readiness["verdict"] == "ready"
     assert readiness["marks_checked"] == 1
-    fleet = components.fleet_channel_readiness(store, as_of="2026-01-01")
+    statements: list[str] = []
+    store.conn.set_trace_callback(statements.append)
+    try:
+        fleet = components.fleet_channel_readiness(store, as_of="2026-01-01")
+    finally:
+        store.conn.set_trace_callback(None)
+    selects = [text for text in statements if text.lstrip().upper().startswith("SELECT")]
     assert fleet["channels_checked"] == 1
     assert fleet["ready"] == ["BR-001"]
     assert fleet["blocked"] == []
+    assert len(selects) == 3
