@@ -19,7 +19,10 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     circle_area,
     first_failure_state,
+    lookup_table_value,
+    require_count,
     require_finite_range,
+    require_percent,
     require_positive,
     state_result,
 )
@@ -111,4 +114,65 @@ def culvert_assessment(
         control="inlet" if inlet <= outlet else "outlet",
         headwater_ratio=round(headwater / diameter, 3),
         outlet_velocity_m_s=velocity,
+    )
+
+
+# Debris screen types and the share of barrel area they
+# block when clean: bars stop logs and tax every flood,
+# which is the trade a screen exists to make openly.
+SCREEN_BLOCKAGE_SHARE = {
+    "vertical_bars": 0.15,
+    "inclined_grille": 0.20,
+    "trash_rack": 0.25,
+    "no_screen": 0.0,
+}
+# Screen inclination that sheds debris upward instead of
+# pinning it flat against the bars, degrees from vertical.
+SCREEN_SHED_ANGLE_DEG = 30.0
+
+
+def debris_screen_assessment(
+    *,
+    screen_kind: str,
+    barrel_diameter_m: float,
+    design_flow_m3_s: float,
+    debris_blockage_pct: float,
+    screen_angle_deg: float,
+    cleaning_interval_months: int,
+) -> dict[str, Any]:
+    """Debris screen blockage against barrel capacity and cleaning.
+
+    A screen trades a known area loss for protection
+    against the log that plugs the barrel outright. Clean
+    blockage, debris already matted, and the cleaning
+    interval together state whether the trade still holds
+    in the design flood.
+    """
+    clean, known = lookup_table_value(SCREEN_BLOCKAGE_SHARE, screen_kind, "no_screen")
+    diameter = require_positive(barrel_diameter_m, "barrel_diameter_m", max_value=20.0)
+    flow = require_finite_range(design_flow_m3_s, "design_flow_m3_s", 0.0, 1_000.0)
+    debris = require_percent(debris_blockage_pct, "debris_blockage_pct")
+    angle = require_finite_range(screen_angle_deg, "screen_angle_deg", 0.0, 90.0)
+    interval = require_count(
+        cleaning_interval_months, "cleaning_interval_months", max_count=120, min_count=0
+    )
+    open_share = (1.0 - clean) * (1.0 - debris / 100.0)
+    open_area = barrel_area_m2(diameter) * open_share
+    approach_velocity = flow / open_area if open_area > 0 else 99.0
+    state = first_failure_state(
+        (not known, "screen_type_unknown_no_screen_assumed"),
+        (open_share < 0.5, "screen_and_debris_halve_barrel"),
+        (approach_velocity > OUTLET_VELOCITY_LIMIT_M_S, "screen_velocity_pins_debris"),
+        (screen_kind != "no_screen" and angle < SCREEN_SHED_ANGLE_DEG, "screen_too_flat_to_shed"),
+        (interval > 12, "cleaning_interval_over_a_year"),
+        (debris >= 30.0, "debris_mat_needs_clearing"),
+        ok_state="screen_trade_holds",
+    )
+    return state_result(
+        state,
+        screen_kind=screen_kind,
+        open_area_share=round(open_share, 4),
+        open_area_m2=round(open_area, 3),
+        approach_velocity_m_s=round(approach_velocity, 3),
+        cleaning_interval_months=interval,
     )

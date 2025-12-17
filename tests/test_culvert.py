@@ -58,3 +58,34 @@ def test_culvert_rejects_bad_inputs() -> None:
             roughness_n=0.013,
             blockage_pct=99.0,
         )
+
+
+def _screen(**overrides: object) -> dict[str, object]:
+    values: dict[str, object] = {
+        "screen_kind": "inclined_grille",
+        "barrel_diameter_m": 2.0,
+        "design_flow_m3_s": 4.0,
+        "debris_blockage_pct": 10.0,
+        "screen_angle_deg": 45.0,
+        "cleaning_interval_months": 6,
+    }
+    values.update(overrides)
+    return culvert.debris_screen_assessment(**values)  # type: ignore[arg-type]
+
+
+def test_debris_screen_trade() -> None:
+    # Inclined grille blocks 20% clean; 10% debris leaves
+    # 72% of the 3.14 m2 barrel open, velocity about 1.77.
+    clean = _screen()
+    assert clean["open_area_share"] == 0.72
+    assert clean["approach_velocity_m_s"] == pytest.approx(1.77, abs=0.02)
+    assert clean["state"] == "screen_trade_holds"
+    matted = _screen(debris_blockage_pct=50.0)
+    assert matted["open_area_share"] == 0.4
+    assert matted["state"] == "screen_and_debris_halve_barrel"
+    flat = _screen(screen_angle_deg=10.0)
+    assert flat["state"] == "screen_too_flat_to_shed"
+    neglected = _screen(cleaning_interval_months=24)
+    assert neglected["state"] == "cleaning_interval_over_a_year"
+    unknown = _screen(screen_kind="netting")
+    assert unknown["state"] == "screen_type_unknown_no_screen_assumed"

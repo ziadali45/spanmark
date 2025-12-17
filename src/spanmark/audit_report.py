@@ -10,6 +10,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_int_range,
+    require_share,
     require_window,
     rows_with_state,
     state_result,
@@ -88,7 +89,7 @@ def audit_coverage(
     with_actor = require_int_range(mutations_with_actor, "mutations_with_actor", 0, 10_000_000)
     with_detail = require_int_range(mutations_with_detail, "mutations_with_detail", 0, 10_000_000)
     actors = require_int_range(distinct_actors, "distinct_actors", 0, 100_000)
-    largest = require_finite_range(largest_actor_share, "largest_actor_share", 0.0, 1.0)
+    largest = require_share(largest_actor_share, "largest_actor_share")
     actor_share = with_actor / total
     detail_share = with_detail / total
     verdict = first_failure_state(
@@ -172,8 +173,8 @@ def audit_actor_concentration(
     mutations = require_finite_range(
         float(mutations_last_year), "mutations_last_year", 0.0, 100_000_000.0
     )
-    largest = require_finite_range(largest_actor_share, "largest_actor_share", 0.0, 1.0)
-    shared = require_finite_range(shared_account_share, "shared_account_share", 0.0, 1.0)
+    largest = require_share(largest_actor_share, "largest_actor_share")
+    shared = require_share(shared_account_share, "shared_account_share")
     dormant = require_finite_range(
         float(dormant_actors_with_access), "dormant_actors_with_access", 0.0, 1_000_000.0
     )
