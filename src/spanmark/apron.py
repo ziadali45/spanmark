@@ -15,8 +15,8 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
-    require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -117,7 +117,7 @@ def launched_thickness(
     observed = require_positive(observed_scour_depth_m, "observed_scour_depth_m", max_value=30.0)
     design = require_positive(design_scour_depth_m, "design_scour_depth_m", max_value=30.0)
     minimum = require_positive(minimum_thickness_m, "minimum_thickness_m", max_value=5.0)
-    loss = require_finite_range(stone_loss_share, "stone_loss_share", 0.0, 1.0)
+    loss = require_share(stone_loss_share, "stone_loss_share")
     slope_length = observed * math.sqrt(1.0 + LAUNCH_SLOPE**2)
     remaining_volume = volume * (1.0 - loss)
     thickness = remaining_volume / slope_length

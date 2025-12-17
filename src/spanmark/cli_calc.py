@@ -703,6 +703,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("riprap-apron", scour.riprap_apron_assessment),
     ("support-bar", modular_joint.support_bar_assessment),
     ("wind-barrier", wind.wind_barrier_assessment),
+    ("debris-screen", culvert.debris_screen_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -752,6 +753,7 @@ _CHOICE_FIELDS = {
     "countermeasure_type": tuple(scour.APRON_EXTENT_FACTOR),
     "bearing_material": tuple(modular_joint.SUPPORT_WEAR_RATE),
     "screen_type": tuple(wind.BARRIER_SHELTER_FACTOR),
+    "screen_kind": tuple(culvert.SCREEN_BLOCKAGE_SHARE),
 }
 
 

@@ -301,7 +301,7 @@ def candidate_pool_health(
     linked = require_finite_range(
         float(candidates_with_defect_link), "candidates_with_defect_link", 0.0, 1_000_000.0
     )
-    stale = require_finite_range(stale_estimate_share, "stale_estimate_share", 0.0, 1.0)
+    stale = require_share(stale_estimate_share, "stale_estimate_share")
     budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
     pool = require_cents(pool_cost_cents, "pool_cost_cents")
     costed_share = costed / total
