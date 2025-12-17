@@ -10,6 +10,7 @@ from spanmark.validation import (
     first_failure_state,
     parse_date,
     require_finite_range,
+    require_share,
     rows_with_state,
     state_result,
 )
@@ -278,11 +279,9 @@ def owner_concentration(
     concentrated or dispersed — it is nobody's renewal
     problem until it is everybody's emergency.
     """
-    largest = require_finite_range(largest_owner_share, "largest_owner_share", 0.0, 1.0)
+    largest = require_share(largest_owner_share, "largest_owner_share")
     owners = require_finite_range(float(owners_total), "owners_total", 0.0, 1_000_000.0)
-    unowned = require_finite_range(
-        bridges_without_owner_share, "bridges_without_owner_share", 0.0, 1.0
-    )
+    unowned = require_share(bridges_without_owner_share, "bridges_without_owner_share")
     owner_health = require_finite_range(
         largest_owner_mean_health, "largest_owner_mean_health", 0.0, 100.0
     )
@@ -322,11 +321,9 @@ def portfolio_diversity(
     generational or one boom built everything.
     """
     types = require_finite_range(float(structure_types), "structure_types", 0.0, 10_000.0)
-    type_share = require_finite_range(largest_type_share, "largest_type_share", 0.0, 1.0)
+    type_share = require_share(largest_type_share, "largest_type_share")
     material_count = require_finite_range(float(materials), "materials", 0.0, 10_000.0)
-    material_share = require_finite_range(
-        largest_material_share, "largest_material_share", 0.0, 1.0
-    )
+    material_share = require_share(largest_material_share, "largest_material_share")
     median_age = require_finite_range(median_age_years, "median_age_years", 0.0, 1_000.0)
     verdict = first_failure_state(
         (type_share >= 0.8 and material_share >= 0.8, "one_type_one_material_lockstep_stock"),

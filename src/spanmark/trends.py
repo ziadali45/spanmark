@@ -28,6 +28,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -583,7 +584,7 @@ def trend_coverage(
         median_readings_per_component, "median_readings_per_component", 0.0, 100_000.0
     )
     years = require_finite_range(median_series_years, "median_series_years", 0.0, 200.0)
-    registers = require_finite_range(registers_covered_share, "registers_covered_share", 0.0, 1.0)
+    registers = require_share(registers_covered_share, "registers_covered_share")
     fitted_share = fitted / total
     verdict = first_failure_state(
         (registers < 0.7, "whole_registers_dark_to_trends"),
@@ -674,9 +675,7 @@ def trend_break_detection(
     before = require_finite_range(slope_before_per_year, "slope_before_per_year", -1_000.0, 1_000.0)
     after = require_finite_range(slope_after_per_year, "slope_after_per_year", -1_000.0, 1_000.0)
     years = require_finite_range(years_since_break, "years_since_break", 0.0, 1_000.0)
-    intervention = require_finite_range(
-        intervention_at_break_share, "intervention_at_break_share", 0.0, 1.0
-    )
+    intervention = require_share(intervention_at_break_share, "intervention_at_break_share")
     change = after - before
     reversed_sign = (before < 0 < after) or (after < 0 < before)
     verdict = first_failure_state(
