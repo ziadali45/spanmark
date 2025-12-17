@@ -99,3 +99,34 @@ def test_traffic_restriction_bands() -> None:
     assert restricted["state"] == "restrict_high_sided"
     closed = wind.traffic_restriction_assessment(gust_speed_m_s=35.0)
     assert closed["state"] == "close_all_traffic"
+
+
+def _barrier(**overrides: object) -> dict[str, object]:
+    values: dict[str, object] = {
+        "screen_type": "perforated_30pct",
+        "barrier_height_m": 3.5,
+        "design_gust_m_s": 30.0,
+        "vehicle_height_m": 4.0,
+        "barrier_load_capacity_kn_m": 5.0,
+        "panel_loss_pct": 0.0,
+    }
+    values.update(overrides)
+    return wind.wind_barrier_assessment(**values)  # type: ignore[arg-type]
+
+
+def test_wind_barrier_shelter_and_load() -> None:
+    # Perforated 30% screen at 3.5 m against a 4 m vehicle:
+    # effective factor 1 - 0.45 * 0.875 = 0.606, so a 30 m/s
+    # gust arrives as about 18.2 m/s and traffic stays open.
+    sheltered = _barrier()
+    assert sheltered["sheltered_gust_m_s"] == pytest.approx(18.19, abs=0.05)
+    assert sheltered["state"] == "barrier_shelters_traffic"
+    open_deck = _barrier(screen_type="open_parapet", barrier_height_m=1.2)
+    assert open_deck["sheltered_gust_m_s"] == 30.0
+    assert open_deck["state"] == "sheltered_gust_still_closes_deck"
+    weak = _barrier(barrier_load_capacity_kn_m=0.5)
+    assert weak["state"] == "screen_overloads_parapet"
+    low = _barrier(barrier_height_m=2.0, design_gust_m_s=22.0)
+    assert low["state"] == "barrier_below_vehicle_side"
+    unknown = _barrier(screen_type="hedge")
+    assert unknown["state"] == "screen_type_unknown_no_shelter_assumed"
