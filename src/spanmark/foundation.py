@@ -16,6 +16,7 @@ from spanmark.validation import (
     circle_area,
     cylindrical_area_m2,
     first_failure_state,
+    lookup_table_value,
     require_count,
     require_finite_range,
     require_pile_length_m,
@@ -157,4 +158,65 @@ def pile_group_assessment(
         group_capacity_kn=round(capacity, 2),
         applied_load_kn=load,
         utilisation=round(utilisation, 4),
+    )
+
+
+# Ground types under a raft and their modulus of
+# subgrade reaction, kN per cubic metre: settlement is
+# pressure divided by this stiffness, and soft clay
+# settles an order of magnitude more than gravel.
+SUBGRADE_MODULUS = {
+    "soft_clay": 8_000.0,
+    "firm_clay": 25_000.0,
+    "dense_sand": 60_000.0,
+    "gravel": 120_000.0,
+    "weathered_rock": 300_000.0,
+}
+# Total raft settlement that starts governing deck
+# levels and drainage falls, millimetres.
+RAFT_SETTLEMENT_ALERT_MM = 50.0
+
+
+def raft_settlement_assessment(
+    *,
+    raft_ground: str,
+    raft_length_m: float,
+    raft_width_m: float,
+    vertical_load_kn: float,
+    eccentricity_m: float,
+    allowable_pressure_kpa: float,
+) -> dict[str, Any]:
+    """Raft pressure, eccentricity, and settlement on stated ground.
+
+    A raft spreads load until pressure is gentle, but
+    eccentric load concentrates it at one edge and the
+    ground answers with tilt. Edge pressure, kern
+    position, and settlement state whether spreading
+    worked or merely moved the problem sideways.
+    """
+    modulus, known = lookup_table_value(SUBGRADE_MODULUS, raft_ground, "soft_clay")
+    length = require_positive(raft_length_m, "raft_length_m", max_value=500.0)
+    width = require_positive(raft_width_m, "raft_width_m", max_value=500.0)
+    load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=1e9)
+    eccentricity = require_finite_range(eccentricity_m, "eccentricity_m", 0.0, 250.0)
+    allowable = require_positive(allowable_pressure_kpa, "allowable_pressure_kpa", max_value=1e6)
+    mean_pressure = load / (length * width)
+    edge_pressure = mean_pressure * (1.0 + 6.0 * eccentricity / length)
+    settlement_mm = mean_pressure / modulus * 1_000.0
+    tilt_mm_per_m = (edge_pressure - mean_pressure) / modulus * 1_000.0 / (length / 2.0)
+    state = first_failure_state(
+        (not known, "ground_type_unknown_soft_clay_assumed"),
+        (eccentricity > length / 6.0, "load_outside_kern_edge_lifts"),
+        (edge_pressure > allowable, "edge_pressure_over_allowable"),
+        (settlement_mm > RAFT_SETTLEMENT_ALERT_MM, "settlement_governs_deck_levels"),
+        (tilt_mm_per_m > 2.0, "raft_tilt_distorts_bearings"),
+        ok_state="raft_spreads_load_soundly",
+    )
+    return state_result(
+        state,
+        raft_ground=raft_ground,
+        mean_pressure_kpa=round(mean_pressure, 2),
+        edge_pressure_kpa=round(edge_pressure, 2),
+        settlement_mm=round(settlement_mm, 2),
+        tilt_mm_per_m=round(tilt_mm_per_m, 4),
     )

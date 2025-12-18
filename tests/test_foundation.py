@@ -47,3 +47,34 @@ def test_pile_capacity_and_group() -> None:
     )
     assert group["state"] == "acceptable"
     assert group["group_capacity_kn"] == pytest.approx(37699.0, abs=50.0)
+
+
+def _raft(**overrides: object) -> dict[str, object]:
+    values: dict[str, object] = {
+        "raft_ground": "dense_sand",
+        "raft_length_m": 20.0,
+        "raft_width_m": 10.0,
+        "vertical_load_kn": 20_000.0,
+        "eccentricity_m": 1.0,
+        "allowable_pressure_kpa": 250.0,
+    }
+    values.update(overrides)
+    return foundation.raft_settlement_assessment(**values)  # type: ignore[arg-type]
+
+
+def test_raft_pressure_and_settlement() -> None:
+    # 20,000 kN on 200 m2 is 100 kPa mean; eccentricity 1 m
+    # on 20 m lifts the edge to 130 kPa; dense sand settles
+    # 100/60,000 m, about 1.67 mm.
+    sound = _raft()
+    assert sound["mean_pressure_kpa"] == 100.0
+    assert sound["edge_pressure_kpa"] == 130.0
+    assert sound["settlement_mm"] == pytest.approx(1.67, abs=0.01)
+    assert sound["state"] == "raft_spreads_load_soundly"
+    soft = _raft(raft_ground="soft_clay", vertical_load_kn=100_000.0, allowable_pressure_kpa=900.0)
+    assert soft["settlement_mm"] == 62.5
+    assert soft["state"] == "settlement_governs_deck_levels"
+    outside = _raft(eccentricity_m=4.0)
+    assert outside["state"] == "load_outside_kern_edge_lifts"
+    unknown = _raft(raft_ground="peat")
+    assert unknown["state"] == "ground_type_unknown_soft_clay_assumed"

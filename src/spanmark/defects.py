@@ -238,8 +238,8 @@ def defect_triage_quality(
         float(defects_confirmed), "defects_confirmed", 0.0, 10_000_000.0
     )
     triage = require_finite_range(median_triage_days, "median_triage_days", 0.0, 100_000.0)
-    upgraded = require_finite_range(severity_upgraded_share, "severity_upgraded_share", 0.0, 1.0)
-    duplicates = require_finite_range(duplicates_share, "duplicates_share", 0.0, 1.0)
+    upgraded = require_share(severity_upgraded_share, "severity_upgraded_share")
+    duplicates = require_share(duplicates_share, "duplicates_share")
     confirmation_share = confirmed / reported
     verdict = first_failure_state(
         (upgraded >= 0.2 and triage >= 30.0, "severe_defects_wait_in_ordinary_queue"),
