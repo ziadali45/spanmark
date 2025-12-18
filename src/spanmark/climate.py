@@ -330,9 +330,7 @@ def design_storm_currency(
     intensity = require_finite_range(
         rainfall_intensity_change_pct, "rainfall_intensity_change_pct", -100.0, 1_000.0
     )
-    floodplain = require_finite_range(
-        bridges_in_floodplain_share, "bridges_in_floodplain_share", 0.0, 1.0
-    )
+    floodplain = require_share(bridges_in_floodplain_share, "bridges_in_floodplain_share")
     expected = 10.0 / period
     ratio = exceedances / expected if expected else 0.0
     verdict = first_failure_state(
@@ -377,13 +375,9 @@ def compound_event_exposure(
     surge = require_finite_range(
         storm_surge_return_years, "storm_surge_return_years", 1.0, 100_000.0
     )
-    correlation = require_finite_range(correlation_share, "correlation_share", 0.0, 1.0)
-    exposed = require_finite_range(
-        bridges_exposed_to_both_share, "bridges_exposed_to_both_share", 0.0, 1.0
-    )
-    assumes = require_finite_range(
-        design_assumes_independence_share, "design_assumes_independence_share", 0.0, 1.0
-    )
+    correlation = require_share(correlation_share, "correlation_share")
+    exposed = require_share(bridges_exposed_to_both_share, "bridges_exposed_to_both_share")
+    assumes = require_share(design_assumes_independence_share, "design_assumes_independence_share")
     independent = 1.0 / (flood * surge)
     single_driver = 1.0 / max(flood, surge)
     joint = independent + correlation * (single_driver - independent)

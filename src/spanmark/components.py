@@ -45,6 +45,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_int_range,
+    require_share,
     state_result,
 )
 
@@ -410,8 +411,8 @@ def register_breadth(
     total_registers = require_int_range(registers_total, "registers_total", 1, 10_000)
     populated = require_int_range(registers_populated, "registers_populated", 0, 10_000)
     components = require_int_range(components_total, "components_total", 0, 10_000_000)
-    bridge_share = require_finite_range(
-        bridges_with_any_component_share, "bridges_with_any_component_share", 0.0, 1.0
+    bridge_share = require_share(
+        bridges_with_any_component_share, "bridges_with_any_component_share"
     )
     median_depth = require_finite_range(
         median_components_per_bridge, "median_components_per_bridge", 0.0, 100_000.0
