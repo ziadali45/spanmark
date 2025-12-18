@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
     utilisation_state,
 )
@@ -109,7 +110,7 @@ def creep_redistribution(
     age = require_positive(age_at_loading_days, "age_at_loading_days", max_value=36_500.0)
     stress = require_positive(steel_stress_mpa, "steel_stress_mpa", max_value=2_000.0)
     capacity = require_positive(steel_capacity_mpa, "steel_capacity_mpa", max_value=2_000.0)
-    sustained = require_finite_range(sustained_share, "sustained_share", 0.0, 1.0)
+    sustained = require_share(sustained_share, "sustained_share")
     creep_coefficient = band_value(age, CREEP_BY_LOADING_AGE)
     long_term_ratio = MODULAR_RATIO * (1.0 + creep_coefficient * sustained)
     short_term_width = width / MODULAR_RATIO

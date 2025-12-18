@@ -19,6 +19,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_int_range,
+    require_share,
     state_result,
 )
 
@@ -156,9 +157,9 @@ def import_readiness(
     familiar header.
     """
     offered = require_int_range(rows_offered, "rows_offered", 0, 10_000_000)
-    valid = require_finite_range(rows_valid_share, "rows_valid_share", 0.0, 1.0)
+    valid = require_share(rows_valid_share, "rows_valid_share")
     duplicates = require_int_range(duplicate_codes, "duplicate_codes", 0, 10_000_000)
-    columns = require_finite_range(columns_recognised_share, "columns_recognised_share", 0.0, 1.0)
+    columns = require_share(columns_recognised_share, "columns_recognised_share")
     units = require_int_range(units_declared, "units_declared", 0, 1)
     verdict = first_failure_state(
         (duplicates > 0, "duplicate_codes_resolve_before_import"),
@@ -195,8 +196,8 @@ def export_fidelity(
     """
     exported = require_finite_range(float(rows_exported), "rows_exported", 0.0, 100_000_000.0)
     register = require_finite_range(float(rows_in_register), "rows_in_register", 1.0, 100_000_000.0)
-    columns = require_finite_range(columns_exported_share, "columns_exported_share", 0.0, 1.0)
-    loss = require_finite_range(round_trip_loss_share, "round_trip_loss_share", 0.0, 1.0)
+    columns = require_share(columns_exported_share, "columns_exported_share")
+    loss = require_share(round_trip_loss_share, "round_trip_loss_share")
     errors = require_finite_range(float(encoding_errors), "encoding_errors", 0.0, 10_000_000.0)
     coverage = exported / register
     verdict = first_failure_state(
