@@ -26,6 +26,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_int_range,
+    require_share,
     state_result,
 )
 
@@ -184,10 +185,10 @@ def demo_fidelity(
     clean its data.
     """
     seeded = require_int_range(bridges_seeded, "bridges_seeded", 0, 100_000)
-    registers = require_finite_range(registers_seeded_share, "registers_seeded_share", 0.0, 1.0)
-    states = require_finite_range(states_exercised_share, "states_exercised_share", 0.0, 1.0)
+    registers = require_share(registers_seeded_share, "registers_seeded_share")
+    states = require_share(states_exercised_share, "states_exercised_share")
     history = require_finite_range(years_of_history, "years_of_history", 0.0, 100.0)
-    backlog = require_finite_range(defects_open_share, "defects_open_share", 0.0, 1.0)
+    backlog = require_share(defects_open_share, "defects_open_share")
     score = 0.3 * registers + 0.35 * states + 0.2 * min(history / 5.0, 1.0) + 0.15 * backlog
     verdict = first_failure_state(
         (states < 0.3, "demo_cannot_produce_a_red_verdict"),
@@ -230,9 +231,9 @@ def seed_safety(
     mutations = require_finite_range(
         float(existing_mutations), "existing_mutations", 0.0, 100_000_000.0
     )
-    actor_share = require_finite_range(demo_actor_share, "demo_actor_share", 0.0, 1.0)
+    actor_share = require_share(demo_actor_share, "demo_actor_share")
     age = require_finite_range(days_since_seed, "days_since_seed", 0.0, 100_000.0)
-    deleted = require_finite_range(demo_rows_deleted_share, "demo_rows_deleted_share", 0.0, 1.0)
+    deleted = require_share(demo_rows_deleted_share, "demo_rows_deleted_share")
     verdict = first_failure_state(
         (mutations > 0 and actor_share < 0.9, "demo_mixed_with_real_data_restore_only"),
         (bridges > 0 and deleted < 1.0 and age >= 30.0, "demo_rows_lingering_in_reports"),

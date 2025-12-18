@@ -255,8 +255,8 @@ def inventory_currency(
     median = require_finite_range(
         median_years_since_verification, "median_years_since_verification", 0.0, 1_000.0
     )
-    changed = require_finite_range(fields_changed_share, "fields_changed_share", 0.0, 1.0)
-    missing = require_finite_range(bridges_not_found_share, "bridges_not_found_share", 0.0, 1.0)
+    changed = require_share(fields_changed_share, "fields_changed_share")
+    missing = require_share(bridges_not_found_share, "bridges_not_found_share")
     coverage = verified / total
     verdict = first_failure_state(
         (missing >= 0.02, "register_invents_bridges_ground_lost"),
