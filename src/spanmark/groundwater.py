@@ -16,6 +16,7 @@ from spanmark.validation import (
     lookup_named_row,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
     utilisation_state,
 )
@@ -124,7 +125,7 @@ def dewatering_neighbour_impact(
     limit = require_positive(
         neighbour_settlement_limit_mm, "neighbour_settlement_limit_mm", max_value=1_000.0
     )
-    recharge = require_finite_range(recharge_share, "recharge_share", 0.0, 1.0)
+    recharge = require_share(recharge_share, "recharge_share")
     (_soil_name, conductivity, sensitivity), soil_known = lookup_named_row(
         SOIL_PERMEABILITY, soil_type, 2
     )
