@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -310,7 +311,7 @@ def treatment_effect(
     total_quantity = sum(opening)
     drift_rate = require_finite_range(annual_rate, "annual_rate", 0.0, 0.5)
     treat_at = require_count(treatment_year, "treatment_year", max_count=100, min_count=0)
-    share_treated = require_finite_range(treated_share, "treated_share", 0.0, 1.0)
+    share_treated = require_share(treated_share, "treated_share")
     horizon = require_count(horizon_years, "horizon_years", max_count=100, min_count=0)
     untreated = opening
     for _year in range(horizon):
@@ -425,7 +426,7 @@ def forecast_horizon_honesty(
     treatments = require_finite_range(
         float(treatments_assumed), "treatments_assumed", 0.0, 100_000.0
     )
-    funded = require_finite_range(treatments_funded_share, "treatments_funded_share", 0.0, 1.0)
+    funded = require_share(treatments_funded_share, "treatments_funded_share")
     intervals_spanned = horizon / interval
     compounded = uncertainty * intervals_spanned**0.5
     verdict = first_failure_state(

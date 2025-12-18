@@ -705,6 +705,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("wind-barrier", wind.wind_barrier_assessment),
     ("debris-screen", culvert.debris_screen_assessment),
     ("raft", foundation.raft_settlement_assessment),
+    ("anchor-pullout", retaining.anchor_pullout_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -756,6 +757,7 @@ _CHOICE_FIELDS = {
     "screen_type": tuple(wind.BARRIER_SHELTER_FACTOR),
     "screen_kind": tuple(culvert.SCREEN_BLOCKAGE_SHARE),
     "raft_ground": tuple(foundation.SUBGRADE_MODULUS),
+    "anchor_ground": tuple(retaining.ANCHOR_BOND_KPA),
 }
 
 
