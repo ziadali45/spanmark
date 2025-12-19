@@ -17,6 +17,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -83,7 +84,7 @@ def noise_assessment(
 ) -> dict[str, Any]:
     """Screen a barrier against loss, mass, and leakage."""
     mass = require_positive(panel_mass_kg_m2, "panel_mass_kg_m2", max_value=500.0)
-    gaps = require_finite_range(gap_share, "gap_share", 0.0, 1.0)
+    gaps = require_share(gap_share, "gap_share")
     required = require_positive(required_loss_db, "required_loss_db", max_value=40.0)
     difference = path_difference_m(
         source_height_m=source_height_m,

@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
     weight_moment_knm,
 )
@@ -103,7 +104,7 @@ def swing_assessment(
     that opens too slowly keeps the channel closed regardless.
     """
     mass = require_positive(span_mass_tonnes, "span_mass_tonnes", max_value=100_000.0)
-    share = require_finite_range(rim_bearing_share, "rim_bearing_share", 0.0, 1.0)
+    share = require_share(rim_bearing_share, "rim_bearing_share")
     radius = require_positive(rim_radius_m, "rim_radius_m", max_value=200.0)
     friction = require_finite_range(friction_coefficient, "friction_coefficient", 0.0, 1.0)
     wind = require_finite_range(wind_force_kn, "wind_force_kn", 0.0, 1_000_000.0)

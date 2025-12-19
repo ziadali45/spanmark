@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_cents,
     require_choice,
     require_finite_range,
+    require_share,
     state_result,
 )
 
@@ -99,7 +100,7 @@ def rate_card_age(
         inflation_since_review_share, "inflation_since_review_share", -0.5, 5.0
     )
     ratio = require_finite_range(actual_to_estimated_ratio, "actual_to_estimated_ratio", 0.0, 10.0)
-    priced = require_finite_range(kinds_priced_share, "kinds_priced_share", 0.0, 1.0)
+    priced = require_share(kinds_priced_share, "kinds_priced_share")
     verdict = first_failure_state(
         (ratio >= 1.25, "market_prices_above_rate_card"),
         (years >= 5.0, "rate_card_unreviewed_five_years"),
@@ -140,7 +141,7 @@ def access_cost_share(
     access = require_cents(access_cost_cents, "access_cost_cents")
     traffic = require_cents(traffic_management_cents, "traffic_management_cents")
     findings = require_cents(findings_value_cents, "findings_value_cents")
-    repeat = require_finite_range(repeat_access_share, "repeat_access_share", 0.0, 1.0)
+    repeat = require_share(repeat_access_share, "repeat_access_share")
     total = inspection + access + traffic
     access_share = (access + traffic) / total
     verdict = first_failure_state(

@@ -18,6 +18,7 @@ from spanmark.validation import (
     lookup_named_row,
     require_finite_range,
     require_positive,
+    require_share,
     runout_distance_m,
     state_result,
 )
@@ -116,7 +117,7 @@ def rainfall_trigger_assessment(
     rain_three = require_finite_range(rain_72h_mm, "rain_72h_mm", 0.0, 2_000.0)
     forecast = require_finite_range(forecast_rain_mm, "forecast_rain_mm", 0.0, 1_000.0)
     angle = require_finite_range(slope_angle_deg, "slope_angle_deg", 0.0, 90.0)
-    exposed = require_finite_range(road_below_share, "road_below_share", 0.0, 1.0)
+    exposed = require_share(road_below_share, "road_below_share")
     (_class_name, trigger_day, trigger_three), wetness_known = lookup_named_row(
         RAINFALL_TRIGGER_MM, antecedent_wetness, 1
     )
