@@ -13,6 +13,8 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_int_range,
+    require_share,
+    require_whole,
     state_result,
 )
 
@@ -121,17 +123,15 @@ def migration_posture(
     quiet periods cut both ways: stability, or a schema
     nobody dares touch because the last change hurt.
     """
-    applied = require_finite_range(float(migrations_applied), "migrations_applied", 0.0, 100_000.0)
+    applied = require_whole(migrations_applied, "migrations_applied", max_value=100_000.0)
     expected = require_finite_range(
         float(migrations_expected), "migrations_expected", 0.0, 100_000.0
     )
     quiet = require_finite_range(
         days_since_last_migration, "days_since_last_migration", 0.0, 100_000.0
     )
-    backup = require_finite_range(
-        backup_before_migration_share, "backup_before_migration_share", 0.0, 1.0
-    )
-    downgrade = require_finite_range(downgrade_tested_share, "downgrade_tested_share", 0.0, 1.0)
+    backup = require_share(backup_before_migration_share, "backup_before_migration_share")
+    downgrade = require_share(downgrade_tested_share, "downgrade_tested_share")
     lag = int(expected - applied)
     verdict = first_failure_state(
         (lag > 0, "schema_behind_code_migrations_pending"),
@@ -168,7 +168,7 @@ def backup_cadence(
     copies together. The three fail independently and
     each has ended a register somewhere.
     """
-    taken = require_finite_range(float(backups_taken), "backups_taken", 0.0, 1_000_000.0)
+    taken = require_whole(backups_taken, "backups_taken", max_value=1_000_000.0)
     verified = require_finite_range(
         float(backups_verified_by_restore), "backups_verified_by_restore", 0.0, 1_000_000.0
     )
@@ -176,7 +176,7 @@ def backup_cadence(
     objective = require_finite_range(
         recovery_point_objective_hours, "recovery_point_objective_hours", 0.1, 100_000.0
     )
-    locations = require_finite_range(float(backup_locations), "backup_locations", 0.0, 10_000.0)
+    locations = require_whole(backup_locations, "backup_locations", max_value=10_000.0)
     verified_share = verified / taken if taken else 0.0
     verdict = first_failure_state(
         (taken == 0, "no_backups_at_all"),

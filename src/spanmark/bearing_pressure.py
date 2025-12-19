@@ -12,8 +12,9 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
-    require_finite_range,
+    require_nonnegative,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -28,7 +29,7 @@ def bearing_pressure_assessment(
 ) -> dict[str, Any]:
     """Judge peak pressure and uplift under one footing."""
     load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=10_000_000.0)
-    moment = require_finite_range(moment_knm, "moment_knm", 0.0, 10_000_000.0)
+    moment = require_nonnegative(moment_knm, "moment_knm", max_value=10_000_000.0)
     width = require_positive(footing_width_m, "footing_width_m", max_value=100.0)
     length = require_positive(footing_length_m, "footing_length_m", max_value=100.0)
     allowable = require_positive(allowable_kpa, "allowable_kpa", max_value=10_000.0)
@@ -75,7 +76,7 @@ def footing_settlement(
     allowable = require_positive(
         allowable_settlement_mm, "allowable_settlement_mm", max_value=10_000.0
     )
-    share = require_finite_range(differential_share, "differential_share", 0.0, 1.0)
+    share = require_share(differential_share, "differential_share")
     settlement_mm = pressure / 1_000.0 / modulus * layer * 1_000.0
     differential_mm = settlement_mm * share
     state = first_failure_state(
