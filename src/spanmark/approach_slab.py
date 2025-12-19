@@ -16,6 +16,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -82,7 +83,7 @@ def slab_grout_relevelling(
     void = require_finite_range(void_depth_mm, "void_depth_mm", 0.0, 5_000.0)
     length = require_positive(slab_length_m, "slab_length_m", max_value=50.0)
     width = require_positive(slab_width_m, "slab_width_m", max_value=100.0)
-    fill = require_finite_range(grout_fill_share, "grout_fill_share", 0.0, 1.0)
+    fill = require_share(grout_fill_share, "grout_fill_share")
     lift = require_finite_range(planned_lift_mm, "planned_lift_mm", 0.0, 5_000.0)
     settlement = require_finite_range(settlement_mm, "settlement_mm", 0.0, 5_000.0)
     grout_m3 = void / 1_000.0 * length * width * fill

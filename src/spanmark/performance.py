@@ -15,6 +15,8 @@ from spanmark.validation import (
     percent_change,
     require_count,
     require_finite_range,
+    require_share,
+    require_whole,
     state_result,
 )
 
@@ -152,7 +154,7 @@ def contractor_scorecard(
     )
     variance = require_finite_range(variance_pct, "variance_pct", -90.0, 500.0)
     on_time = require_finite_range(on_time_pct, "on_time_pct", 0.0, 100.0)
-    cancelled = require_finite_range(cancelled_share, "cancelled_share", 0.0, 1.0)
+    cancelled = require_share(cancelled_share, "cancelled_share")
     variance_score = max(0.0, 100.0 - max(variance, 0.0) * 2.0)
     completion_score = 100.0 * (1.0 - cancelled)
     raw = 0.5 * on_time + 0.35 * variance_score + 0.15 * completion_score
@@ -201,9 +203,7 @@ def capacity_headroom(
         crew_days_committed, "crew_days_committed", 0.0, 10_000_000.0
     )
     period_days = require_finite_range(crew_days_in_period, "crew_days_in_period", 1.0, 366.0)
-    reserve_share = require_finite_range(
-        emergency_reserve_share, "emergency_reserve_share", 0.0, 1.0
-    )
+    reserve_share = require_share(emergency_reserve_share, "emergency_reserve_share")
     programme_days = require_finite_range(
         programme_crew_days, "programme_crew_days", 0.0, 10_000_000.0
     )
@@ -259,8 +259,8 @@ def variance_credibility(
     )
     mean = require_finite_range(mean_variance_pct, "mean_variance_pct", -100.0, 1_000.0)
     spread = require_finite_range(variance_spread_pct, "variance_spread_pct", 0.0, 1_000.0)
-    largest = require_finite_range(largest_order_share, "largest_order_share", 0.0, 1.0)
-    dated = require_finite_range(dated_share, "dated_share", 0.0, 1.0)
+    largest = require_share(largest_order_share, "largest_order_share")
+    dated = require_share(dated_share, "dated_share")
     standard_error = spread / completed**0.5 if completed else None
     verdict = first_failure_state(
         (completed < 5, "too_few_orders_to_judge_variance"),
@@ -300,14 +300,14 @@ def league_table_honesty(
     is the empirical verdict — a table whose order
     mostly changes each year was measuring luck.
     """
-    ranked = require_finite_range(float(contractors_ranked), "contractors_ranked", 1.0, 100_000.0)
+    ranked = require_whole(
+        contractors_ranked, "contractors_ranked", max_value=100_000.0, min_value=1.0
+    )
     few = require_finite_range(
         float(contractors_with_few_orders), "contractors_with_few_orders", 0.0, 100_000.0
     )
     spread = require_finite_range(score_spread_points, "score_spread_points", 0.0, 1_000.0)
-    churn = require_finite_range(
-        rank_changes_last_year_share, "rank_changes_last_year_share", 0.0, 1.0
-    )
+    churn = require_share(rank_changes_last_year_share, "rank_changes_last_year_share")
     median = require_finite_range(
         orders_per_contractor_median, "orders_per_contractor_median", 0.0, 1_000_000.0
     )
@@ -343,10 +343,10 @@ def target_gaming_risk(
     definition changes state whether the ruler
     itself moves when results disappoint.
     """
-    total = require_finite_range(float(measures_total), "measures_total", 1.0, 100_000.0)
-    tied = require_finite_range(measures_tied_to_pay_share, "measures_tied_to_pay_share", 0.0, 1.0)
-    improving = require_finite_range(measures_improving_share, "measures_improving_share", 0.0, 1.0)
-    outcomes = require_finite_range(outcomes_improving_share, "outcomes_improving_share", 0.0, 1.0)
+    total = require_whole(measures_total, "measures_total", max_value=100_000.0, min_value=1.0)
+    tied = require_share(measures_tied_to_pay_share, "measures_tied_to_pay_share")
+    improving = require_share(measures_improving_share, "measures_improving_share")
+    outcomes = require_share(outcomes_improving_share, "outcomes_improving_share")
     changed = require_finite_range(
         float(measure_definitions_changed_last_year),
         "measure_definitions_changed_last_year",

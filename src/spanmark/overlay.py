@@ -15,8 +15,9 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
-    require_finite_range,
+    require_nonnegative,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -39,7 +40,7 @@ def shrinkage_shear_mpa(
     """
     shrinkage = require_positive(shrinkage_microstrain, "shrinkage_microstrain", max_value=2_000.0)
     modulus = require_positive(modulus_gpa, "modulus_gpa", max_value=100.0)
-    restraint = require_finite_range(restraint_factor, "restraint_factor", 0.0, 1.0)
+    restraint = require_share(restraint_factor, "restraint_factor")
     return round(shrinkage * 1e-6 * modulus * 1_000.0 * restraint, 4)
 
 
@@ -69,7 +70,7 @@ def overlay_assessment(
     """Screen an overlay bond against shear and survey."""
     pull_off = require_positive(pull_off_strength_mpa, "pull_off_strength_mpa", max_value=20.0)
     thickness = require_positive(thickness_mm, "thickness_mm", max_value=500.0)
-    delaminated = require_finite_range(delaminated_share, "delaminated_share", 0.0, 1.0)
+    delaminated = require_share(delaminated_share, "delaminated_share")
     shrinkage = shrinkage_shear_mpa(
         shrinkage_microstrain=shrinkage_microstrain,
         modulus_gpa=modulus_gpa,
@@ -111,11 +112,11 @@ def preparation_assessment(
     fail at the interface within winters.
     """
     removal = require_positive(removal_depth_mm, "removal_depth_mm", max_value=500.0)
-    chloride = require_finite_range(chloride_depth_mm, "chloride_depth_mm", 0.0, 500.0)
+    chloride = require_nonnegative(chloride_depth_mm, "chloride_depth_mm", max_value=500.0)
     cover = require_positive(cover_mm, "cover_mm", max_value=500.0)
-    roughness = require_finite_range(roughness_mm, "roughness_mm", 0.0, 50.0)
-    moisture = require_finite_range(moisture_share, "moisture_share", 0.0, 1.0)
-    laitance = require_finite_range(laitance_share, "laitance_share", 0.0, 1.0)
+    roughness = require_nonnegative(roughness_mm, "roughness_mm", max_value=50.0)
+    moisture = require_share(moisture_share, "moisture_share")
+    laitance = require_share(laitance_share, "laitance_share")
     state = first_failure_state(
         (removal < chloride, "chloride_left_in_place"),
         (removal > cover + 20.0, "reinforcement_exposed_excessively"),

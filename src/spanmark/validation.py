@@ -121,6 +121,36 @@ def require_percent(value: float, field: str) -> float:
     return require_finite_range(value, field, 0.0, 100.0)
 
 
+def require_whole(value: int, field: str, *, max_value: float, min_value: float = 0.0) -> float:
+    """A whole-number tally carried as a float for ratio maths.
+
+    Fleet screens count bridges, measures, and migrations,
+    then divide by those counts; validating the tally as a
+    bounded float in one place keeps the float() cast and
+    the lower bound from being restated at every call site,
+    where one screen's forgotten minimum becomes a division
+    by a count that was never there.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValidationError(f"{field} must be a whole-number tally")
+    tally = float(value)
+    if tally < min_value or tally > max_value:
+        raise ValidationError(f"{field} must be between {min_value:g} and {max_value:g}")
+    return tally
+
+
+def require_nonnegative(value: float, field: str, *, max_value: float) -> float:
+    """A measured magnitude that cannot fall below zero.
+
+    Settlement, void depth, moment, and roughness are sizes,
+    not signed quantities; a negative reading is a sensor or
+    transcription error, and validating the zero floor in
+    one place keeps screens from each restating it with a
+    different ceiling convention.
+    """
+    return require_finite_range(value, field, 0.0, max_value)
+
+
 def require_span_m(span_m: float) -> float:
     """A bridge span in metres, bounded once for every screen."""
     return require_positive(span_m, "span_m", max_value=2_000.0)
