@@ -15,6 +15,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_int_range,
+    require_share,
     state_result,
 )
 
@@ -83,8 +84,8 @@ def digest_burden(
     it in a meeting.
     """
     items = require_int_range(attention_items, "attention_items", 0, 10_000_000)
-    actioned = require_finite_range(items_actioned_share, "items_actioned_share", 0.0, 1.0)
-    repeat = require_finite_range(repeat_items_share, "repeat_items_share", 0.0, 1.0)
+    actioned = require_share(items_actioned_share, "items_actioned_share")
+    repeat = require_share(repeat_items_share, "repeat_items_share")
     interval = require_finite_range(digest_interval_days, "digest_interval_days", 0.0, 366.0)
     audience = require_int_range(recipients, "recipients", 0, 100_000)
     verdict = first_failure_state(
@@ -175,7 +176,7 @@ def alert_signal_quality(
     weekly = require_finite_range(
         median_alerts_per_person_week, "median_alerts_per_person_week", 0.0, 100_000.0
     )
-    muted = require_finite_range(alerts_muted_share, "alerts_muted_share", 0.0, 1.0)
+    muted = require_share(alerts_muted_share, "alerts_muted_share")
     actioned_share = actioned / sent
     false_share = false_positive / sent
     verdict = first_failure_state(

@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_deck_area_m2,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -117,7 +118,7 @@ def hail_damage_estimate(
     """
     density = require_finite_range(stones_per_m2, "stones_per_m2", 0.0, 100_000.0)
     area = require_deck_area_m2(deck_area_m2)
-    vulnerable = require_finite_range(vulnerable_share, "vulnerable_share", 0.0, 1.0)
+    vulnerable = require_share(vulnerable_share, "vulnerable_share")
     inspection = require_positive(
         float(inspection_cost_cents), "inspection_cost_cents", max_value=100_000_000.0
     )
