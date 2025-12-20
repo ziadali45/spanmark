@@ -15,7 +15,9 @@ from typing import Any
 from spanmark.validation import (
     first_failure_state,
     require_finite_range,
+    require_nonnegative,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -47,7 +49,7 @@ def weigh_motion_assessment(
 ) -> dict[str, Any]:
     """Screen one WIM site calibration and capture health."""
     drift = require_finite_range(drift_share, "drift_share", -1.0, 1.0)
-    capture = require_finite_range(capture_share, "capture_share", 0.0, 1.0)
+    capture = require_share(capture_share, "capture_share")
     speed = require_positive(speed_kmh, "speed_kmh", max_value=200.0)
     limit = require_positive(speed_limit_kmh, "speed_limit_kmh", max_value=200.0)
     error = calibration_error_share(measured_kn=measured_kn, reference_kn=reference_kn)
@@ -85,8 +87,8 @@ def axle_damage_spectrum(
     """
     mean_load = require_positive(mean_axle_load_kn, "mean_axle_load_kn", max_value=2_000.0)
     reference = require_positive(reference_axle_kn, "reference_axle_kn", max_value=2_000.0)
-    trucks = require_finite_range(trucks_per_day, "trucks_per_day", 0.0, 1_000_000.0)
-    overloaded = require_finite_range(overloaded_share, "overloaded_share", 0.0, 1.0)
+    trucks = require_nonnegative(trucks_per_day, "trucks_per_day", max_value=1_000_000.0)
+    overloaded = require_share(overloaded_share, "overloaded_share")
     factor = require_finite_range(overload_factor, "overload_factor", 1.0, 5.0)
     design = require_positive(design_trucks_per_day, "design_trucks_per_day", max_value=1e9)
     legal_damage = (mean_load / reference) ** 4

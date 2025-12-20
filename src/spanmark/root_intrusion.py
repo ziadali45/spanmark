@@ -16,10 +16,16 @@ from typing import Any
 from spanmark.validation import (
     circle_area,
     first_failure_state,
-    require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
+
+
+def _occupancy(root_occupancy_share: float) -> float:
+    """Root occupancy as a share of bore area, bounded once for both screens."""
+    return require_share(root_occupancy_share, "root_occupancy_share")
+
 
 # Manning roughness of a clean smooth pipe wall.
 CLEAN_ROUGHNESS = 0.011
@@ -41,7 +47,7 @@ def remaining_bore_mm(*, pipe_diameter_mm: float, root_occupancy_share: float) -
     free share, slower than the blockage feels.
     """
     diameter = require_positive(pipe_diameter_mm, "pipe_diameter_mm", max_value=3_000.0)
-    occupancy = require_finite_range(root_occupancy_share, "root_occupancy_share", 0.0, 1.0)
+    occupancy = _occupancy(root_occupancy_share)
     return float(round(diameter * (1.0 - occupancy) ** 0.5, 2))
 
 
@@ -52,7 +58,7 @@ def flow_share(*, root_occupancy_share: float) -> float:
     the two-thirds, and inverse roughness; roots tax all
     three at once, which is why half-blocked pipes pond.
     """
-    occupancy = require_finite_range(root_occupancy_share, "root_occupancy_share", 0.0, 1.0)
+    occupancy = _occupancy(root_occupancy_share)
     free = 1.0 - occupancy
     roughness = CLEAN_ROUGHNESS + occupancy * (ROOT_ROUGHNESS - CLEAN_ROUGHNESS)
     return float(round(free * free ** (1.0 / 3.0) * CLEAN_ROUGHNESS / roughness, 4))
