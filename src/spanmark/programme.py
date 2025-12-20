@@ -20,7 +20,10 @@ from spanmark.validation import (
     require_choice,
     require_count,
     require_finite_range,
+    require_nonnegative,
+    require_share,
     require_text,
+    require_whole,
     require_window,
     state_result,
 )
@@ -127,9 +130,9 @@ def inspector_capacity(
     weekly_rate = require_finite_range(
         inspections_per_inspector_week, "inspections_per_inspector_week", 0.1, 50.0
     )
-    weeks = require_finite_range(weeks_available, "weeks_available", 0.0, 104.0)
-    report_days = require_finite_range(
-        report_days_per_inspection, "report_days_per_inspection", 0.0, 30.0
+    weeks = require_nonnegative(weeks_available, "weeks_available", max_value=104.0)
+    report_days = require_nonnegative(
+        report_days_per_inspection, "report_days_per_inspection", max_value=30.0
     )
     working_days = require_finite_range(working_days_per_week, "working_days_per_week", 1.0, 7.0)
     field_days_each = working_days / weekly_rate
@@ -175,19 +178,16 @@ def inspector_succession(
     without calibration, and its condition scores drift
     until paired inspections anchor them.
     """
-    total = require_finite_range(float(inspectors_total), "inspectors_total", 1.0, 100_000.0)
-    older = require_finite_range(
-        float(inspectors_over_sixty), "inspectors_over_sixty", 0.0, 100_000.0
-    )
-    junior = require_finite_range(
-        float(inspectors_under_five_years_experience),
+    total = require_whole(inspectors_total, "inspectors_total", max_value=100_000.0, min_value=1.0)
+    older = require_whole(inspectors_over_sixty, "inspectors_over_sixty", max_value=100_000.0)
+    junior = require_whole(
+        inspectors_under_five_years_experience,
         "inspectors_under_five_years_experience",
-        0.0,
-        100_000.0,
+        max_value=100_000.0,
     )
-    load = require_finite_range(bridges_per_inspector, "bridges_per_inspector", 0.0, 100_000.0)
-    pipeline = require_finite_range(
-        float(training_pipeline_per_year), "training_pipeline_per_year", 0.0, 100_000.0
+    load = require_nonnegative(bridges_per_inspector, "bridges_per_inspector", max_value=100_000.0)
+    pipeline = require_whole(
+        training_pipeline_per_year, "training_pipeline_per_year", max_value=100_000.0
     )
     older_share = older / total
     junior_share = junior / total
@@ -229,19 +229,13 @@ def inspection_seasonality(
     share states whether the crunch is staffed or
     merely suffered.
     """
-    peak = require_finite_range(
-        inspections_by_quarter_peak_share, "inspections_by_quarter_peak_share", 0.0, 1.0
+    peak = require_share(inspections_by_quarter_peak_share, "inspections_by_quarter_peak_share")
+    weather = require_nonnegative(
+        weather_lost_days_per_year, "weather_lost_days_per_year", max_value=366.0
     )
-    weather = require_finite_range(
-        weather_lost_days_per_year, "weather_lost_days_per_year", 0.0, 366.0
-    )
-    daylight = require_finite_range(
-        float(daylight_limited_months), "daylight_limited_months", 0.0, 12.0
-    )
-    summer = require_finite_range(
-        backlog_cleared_in_summer_share, "backlog_cleared_in_summer_share", 0.0, 1.0
-    )
-    overtime = require_finite_range(overtime_hours_share, "overtime_hours_share", 0.0, 1.0)
+    daylight = require_whole(daylight_limited_months, "daylight_limited_months", max_value=12.0)
+    summer = require_share(backlog_cleared_in_summer_share, "backlog_cleared_in_summer_share")
+    overtime = require_share(overtime_hours_share, "overtime_hours_share")
     verdict = first_failure_state(
         (peak >= 0.5 and overtime >= 0.2, "summer_crunch_staffed_by_overtime"),
         (weather >= 30.0, "month_a_year_lost_to_weather"),

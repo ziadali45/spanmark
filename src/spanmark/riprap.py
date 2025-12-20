@@ -15,8 +15,8 @@ from typing import Any
 from spanmark.validation import (
     GRAVITY_M_S2,
     first_failure_state,
-    require_finite_range,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -102,12 +102,12 @@ def grouted_assessment(
     panels articulate, and partial grout is worse than
     none because it traps pressure under a rigid skin.
     """
-    coverage = require_finite_range(grout_coverage_share, "grout_coverage_share", 0.0, 1.0)
+    coverage = require_share(grout_coverage_share, "grout_coverage_share")
     area = require_positive(panel_area_m2, "panel_area_m2", max_value=100_000.0)
     uplift = require_positive(uplift_pressure_kpa, "uplift_pressure_kpa", max_value=1_000.0)
     weight = require_positive(panel_weight_kpa, "panel_weight_kpa", max_value=1_000.0)
     spacing = require_positive(joint_spacing_m, "joint_spacing_m", max_value=100.0)
-    drainage = require_finite_range(drainage_share, "drainage_share", 0.0, 1.0)
+    drainage = require_share(drainage_share, "drainage_share")
     net = uplift * (1.0 - drainage)
     state = first_failure_state(
         (0.2 < coverage < 0.8, "partial_grout_traps_pressure"),

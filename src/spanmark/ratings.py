@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
     require_text,
     require_window,
     rows_with_state,
@@ -26,6 +27,16 @@ from spanmark.validation import (
 )
 
 RATING_METHODS = ("lrfd", "lfr", "asr", "engineering_judgement")
+
+
+def _require_bridge(store: Store, bridge_id: int) -> None:
+    """Fail before rating work touches a bridge that does not exist."""
+    store.require_row("bridges", bridge_id)
+
+
+def _as_of_day(as_of: str) -> str:
+    """The rating date as an ISO day, parsed the same way in every view."""
+    return parse_date(as_of, "as_of").isoformat()
 
 
 def record_rating(
@@ -66,15 +77,15 @@ def record_rating(
         "expires_on": expires.isoformat(),
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id)
+        _require_bridge(store, bridge_id)
         detail = f"posted {posted}"
         return store.create_row("load_ratings", values, actor, "load_rating", detail, "record")
 
 
 def current_rating(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any] | None:
     """The rating in force on a date: latest effective, not yet expired."""
-    store.require_row("bridges", bridge_id)
-    day = parse_date(as_of, "as_of").isoformat()
+    _require_bridge(store, bridge_id)
+    day = _as_of_day(as_of)
     return store.fetch_one(
         """
         SELECT * FROM load_ratings
@@ -94,7 +105,7 @@ def list_ratings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
 
 def expiring_ratings(store: Store, *, as_of: str, within_days: int = 90) -> list[dict[str, Any]]:
     window = require_count(within_days, "within_days", max_count=36_500, min_count=0)
-    day = parse_date(as_of, "as_of").isoformat()
+    day = _as_of_day(as_of)
     return store.fetch_all(
         """
         SELECT r.*, b.code AS bridge_code,
@@ -234,10 +245,8 @@ def rating_margin_distribution(
         1_000_000.0,
     )
     median = require_finite_range(median_rating_factor, "median_rating_factor", 0.0, 100.0)
-    below = require_finite_range(bridges_below_one_share, "bridges_below_one_share", 0.0, 1.0)
-    permits = require_finite_range(
-        permit_loads_over_rating_share, "permit_loads_over_rating_share", 0.0, 1.0
-    )
+    below = require_share(bridges_below_one_share, "bridges_below_one_share")
+    permits = require_share(permit_loads_over_rating_share, "permit_loads_over_rating_share")
     near_share = near / rated
     verdict = first_failure_state(
         (permits >= 0.05, "permits_routinely_over_rating"),
