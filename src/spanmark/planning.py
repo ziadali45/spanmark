@@ -16,8 +16,11 @@ from spanmark.validation import (
     parse_date,
     require_cents,
     require_count,
-    require_finite_range,
     require_horizon_years,
+    require_nonnegative,
+    require_percent,
+    require_share,
+    require_whole,
     require_window,
     state_result,
 )
@@ -69,7 +72,7 @@ def spend_projection(
     allocated = require_cents(allocated_cents, "allocated_cents", allow_zero=False)
     spent = require_cents(spent_cents, "spent_cents")
     committed = require_cents(committed_cents, "committed_cents")
-    elapsed = require_finite_range(elapsed_pct, "elapsed_pct", 0.0, 100.0)
+    elapsed = require_percent(elapsed_pct, "elapsed_pct")
     utilisation_pct = 100.0 * spent / allocated
     projected = round(spent * 100.0 / elapsed) if elapsed else spent
     uncommitted = allocated - spent - committed
@@ -431,15 +434,11 @@ def programme_credibility(
     rate is the arithmetic signature of a programme
     that will be re-announced rather than delivered.
     """
-    years = require_finite_range(float(programme_years), "programme_years", 1.0, 100.0)
-    funded = require_finite_range(years_funded_share, "years_funded_share", 0.0, 1.0)
-    designed = require_finite_range(
-        projects_with_design_share, "projects_with_design_share", 0.0, 1.0
-    )
-    slipped = require_finite_range(
-        projects_slipped_last_year_share, "projects_slipped_last_year_share", 0.0, 1.0
-    )
-    contingency = require_finite_range(contingency_share, "contingency_share", 0.0, 1.0)
+    years = require_whole(programme_years, "programme_years", max_value=100.0, min_value=1.0)
+    funded = require_share(years_funded_share, "years_funded_share")
+    designed = require_share(projects_with_design_share, "projects_with_design_share")
+    slipped = require_share(projects_slipped_last_year_share, "projects_slipped_last_year_share")
+    contingency = require_share(contingency_share, "contingency_share")
     verdict = first_failure_state(
         (funded < 0.5 and years >= 3, "later_years_unfunded_wish_not_plan"),
         (designed < 0.4, "projects_named_not_designed"),
@@ -477,18 +476,16 @@ def plan_dependency_risk(
     dependency arrow draws — the same crew promised
     to three sites in one month.
     """
-    total = require_finite_range(float(projects_total), "projects_total", 1.0, 1_000_000.0)
-    with_predecessors = require_finite_range(
-        float(projects_with_predecessors), "projects_with_predecessors", 0.0, 1_000_000.0
+    total = require_whole(projects_total, "projects_total", max_value=1_000_000.0, min_value=1.0)
+    with_predecessors = require_whole(
+        projects_with_predecessors, "projects_with_predecessors", max_value=1_000_000.0
     )
-    chain = require_finite_range(
-        float(longest_dependency_chain), "longest_dependency_chain", 0.0, 100_000.0
+    chain = require_whole(longest_dependency_chain, "longest_dependency_chain", max_value=100_000.0)
+    slack = require_nonnegative(
+        critical_path_slack_days, "critical_path_slack_days", max_value=100_000.0
     )
-    slack = require_finite_range(
-        critical_path_slack_days, "critical_path_slack_days", 0.0, 100_000.0
-    )
-    shared = require_finite_range(
-        float(shared_resource_projects), "shared_resource_projects", 0.0, 1_000_000.0
+    shared = require_whole(
+        shared_resource_projects, "shared_resource_projects", max_value=1_000_000.0
     )
     dependent_share = with_predecessors / total
     shared_share = shared / total

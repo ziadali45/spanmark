@@ -36,6 +36,23 @@ def _fleet_totals(car_km: float, truck_km: float) -> tuple[float, float]:
     )
 
 
+def _closure_inputs(
+    vehicles_per_day: float, trucks_share: float, detour_km: float, closure_days: float
+) -> tuple[float, float, float, float]:
+    """Validated traffic, truck share, detour, and duration of a closure.
+
+    Today's closure and the deferred closure price the same
+    diversion; validating the quartet once keeps their
+    bounds identical, so postponement is priced on growth
+    alone and not on a quietly wider input range.
+    """
+    vehicles = require_positive(vehicles_per_day, "vehicles_per_day", max_value=1_000_000.0)
+    trucks = require_share(trucks_share, "trucks_share")
+    detour = require_positive(detour_km, "detour_km", max_value=1_000.0)
+    days = require_positive(closure_days, "closure_days", max_value=3_650.0)
+    return vehicles, trucks, detour, days
+
+
 def detour_cost(
     *,
     vehicles_per_day: float,
@@ -45,10 +62,9 @@ def detour_cost(
     detour_capacity_share: float,
 ) -> dict[str, Any]:
     """User cost and emissions of routing traffic around a closure."""
-    vehicles = require_positive(vehicles_per_day, "vehicles_per_day", max_value=1_000_000.0)
-    trucks = require_share(trucks_share, "trucks_share")
-    detour = require_positive(detour_km, "detour_km", max_value=1_000.0)
-    days = require_positive(closure_days, "closure_days", max_value=3_650.0)
+    vehicles, trucks, detour, days = _closure_inputs(
+        vehicles_per_day, trucks_share, detour_km, closure_days
+    )
     capacity = require_finite_range(detour_capacity_share, "detour_capacity_share", 0.0, 2.0)
     car_km = vehicles * (1.0 - trucks) * detour * days
     truck_km = vehicles * trucks * detour * days
@@ -185,10 +201,9 @@ def deferred_closure_cost(
     more days. Pricing both growths against today's closure
     states what postponement actually buys.
     """
-    vehicles = require_positive(vehicles_per_day, "vehicles_per_day", max_value=1_000_000.0)
-    trucks = require_share(trucks_share, "trucks_share")
-    detour = require_positive(detour_km, "detour_km", max_value=1_000.0)
-    days = require_positive(closure_days, "closure_days", max_value=3_650.0)
+    vehicles, trucks, detour, days = _closure_inputs(
+        vehicles_per_day, trucks_share, detour_km, closure_days
+    )
     traffic_growth = require_finite_range(traffic_growth_pct, "traffic_growth_pct", -20.0, 50.0)
     duration_growth = require_finite_range(duration_growth_pct, "duration_growth_pct", -20.0, 50.0)
     years = require_count(defer_years, "defer_years", max_count=30, min_count=0)
@@ -328,11 +343,9 @@ def graceful_degradation(
     state whether priority survives; warning hours
     state whether degradation arrives announced.
     """
-    loss = require_finite_range(capacity_loss_share, "capacity_loss_share", 0.0, 1.0)
-    served = require_finite_range(traffic_served_share, "traffic_served_share", 0.0, 1.0)
-    essential = require_finite_range(
-        essential_trips_served_share, "essential_trips_served_share", 0.0, 1.0
-    )
+    loss = require_share(capacity_loss_share, "capacity_loss_share")
+    served = require_share(traffic_served_share, "traffic_served_share")
+    essential = require_share(essential_trips_served_share, "essential_trips_served_share")
     steps = require_finite_range(float(degradation_steps), "degradation_steps", 0.0, 100_000.0)
     warning = require_finite_range(
         warning_hours_before_loss, "warning_hours_before_loss", 0.0, 100_000.0

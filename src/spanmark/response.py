@@ -19,9 +19,22 @@ from spanmark.validation import (
     first_failure_state,
     natural_period_s,
     require_finite_range,
+    require_nonnegative,
     require_positive,
+    require_share,
     state_result,
 )
+
+
+def _spectral_input(spectral_acceleration: float) -> float:
+    """Spectral acceleration handed between seismic screens, in g.
+
+    Base shear and displacement demand consume the same
+    spectrum ordinate; bounding it once keeps a value one
+    screen accepts from being rejected by the next.
+    """
+    return require_nonnegative(spectral_acceleration, "spectral_acceleration_g", max_value=5.0)
+
 
 # Ductility demand beyond this on ordinary reinforced concrete
 # columns consumes the confinement detailing faster than it can
@@ -51,7 +64,7 @@ def spectral_acceleration_g(
 def base_shear_kn(*, seismic_weight_kn: float, spectral_acceleration: float) -> float:
     """Lateral force the piers and foundations must resist, in kN."""
     weight = require_positive(seismic_weight_kn, "seismic_weight_kn", max_value=10_000_000.0)
-    acceleration = require_finite_range(spectral_acceleration, "spectral_acceleration_g", 0.0, 5.0)
+    acceleration = _spectral_input(spectral_acceleration)
     return round(weight * acceleration, 1)
 
 
@@ -62,7 +75,7 @@ def displacement_demand_mm(*, spectral_acceleration: float, period_s: float) -> 
     so the isolation that cuts force by lengthening period pays
     for it in travel the bearings and joints must accommodate.
     """
-    acceleration = require_finite_range(spectral_acceleration, "spectral_acceleration_g", 0.0, 5.0)
+    acceleration = _spectral_input(spectral_acceleration)
     period = require_positive(period_s, "period_s", max_value=20.0)
     metres = acceleration * GRAVITY_M_S2 * (period / (2.0 * math.pi)) ** 2
     return round(metres * 1000.0, 2)
@@ -320,11 +333,9 @@ def exercise_realism(
     exercises = require_finite_range(
         float(exercises_last_five_years), "exercises_last_five_years", 0.0, 100_000.0
     )
-    live = require_finite_range(live_exercise_share, "live_exercise_share", 0.0, 1.0)
-    beyond = require_finite_range(
-        scenarios_beyond_design_share, "scenarios_beyond_design_share", 0.0, 1.0
-    )
-    closed = require_finite_range(findings_closed_share, "findings_closed_share", 0.0, 1.0)
+    live = require_share(live_exercise_share, "live_exercise_share")
+    beyond = require_share(scenarios_beyond_design_share, "scenarios_beyond_design_share")
+    closed = require_share(findings_closed_share, "findings_closed_share")
     aid = require_finite_range(
         float(mutual_aid_agreements), "mutual_aid_agreements", 0.0, 100_000.0
     )

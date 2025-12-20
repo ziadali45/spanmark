@@ -18,10 +18,31 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_nonnegative,
     require_positive,
     require_share,
+    require_whole,
     state_result,
 )
+
+
+def _weibull_inputs(
+    age_years: float, characteristic_life_years: float, shape: float
+) -> tuple[float, float, float]:
+    """Validated age, characteristic life, and shape for Weibull screens.
+
+    Both the forward probability and the inverse quantile
+    judge the same cohort; validating the triple once keeps
+    their bounds from drifting apart, which would let one
+    screen accept a shape the other rejects for the same
+    bridge stock.
+    """
+    age = require_nonnegative(age_years, "age_years", max_value=500.0)
+    life = require_positive(
+        characteristic_life_years, "characteristic_life_years", max_value=1_000.0
+    )
+    beta = require_finite_range(shape, "shape", 0.1, 10.0)
+    return age, life, beta
 
 
 def weibull_failure_probability(
@@ -38,11 +59,7 @@ def weibull_failure_probability(
     and pricing its next decade as if it were overstates
     the risk the owner carries.
     """
-    age = require_finite_range(age_years, "age_years", 0.0, 500.0)
-    life = require_positive(
-        characteristic_life_years, "characteristic_life_years", max_value=1_000.0
-    )
-    beta = require_finite_range(shape, "shape", 0.1, 10.0)
+    age, life, beta = _weibull_inputs(age_years, characteristic_life_years, shape)
     horizon = require_positive(horizon_years, "horizon_years", max_value=200.0)
     survived = math.exp(-((age / life) ** beta))
     survives_horizon = math.exp(-(((age + horizon) / life) ** beta))
@@ -209,11 +226,7 @@ def remaining_life_quantile(
     mortality, and a survivor's remaining life actually
     stretches as the weak cohort members fail around it.
     """
-    age = require_finite_range(age_years, "age_years", 0.0, 500.0)
-    life = require_positive(
-        characteristic_life_years, "characteristic_life_years", max_value=1_000.0
-    )
-    beta = require_finite_range(shape, "shape", 0.1, 10.0)
+    age, life, beta = _weibull_inputs(age_years, characteristic_life_years, shape)
     target = require_share(target_failure_probability, "target_failure_probability")
     if target <= 0.0 or target >= 1.0:
         raise ValidationError("target_failure_probability must lie between zero and one")
@@ -252,19 +265,13 @@ def common_cause_exposure(
     is common — states how much of the redundancy
     arithmetic survives contact with reality.
     """
-    elements = require_finite_range(float(redundant_elements), "redundant_elements", 1.0, 100_000.0)
-    environment = require_finite_range(
-        shared_environment_share, "shared_environment_share", 0.0, 1.0
+    elements = require_whole(
+        redundant_elements, "redundant_elements", max_value=100_000.0, min_value=1.0
     )
-    batch = require_finite_range(
-        shared_material_batch_share, "shared_material_batch_share", 0.0, 1.0
-    )
-    method = require_finite_range(
-        inspection_method_same_share, "inspection_method_same_share", 0.0, 1.0
-    )
-    probability = require_finite_range(
-        independent_failure_probability, "independent_failure_probability", 0.0, 1.0
-    )
+    environment = require_share(shared_environment_share, "shared_environment_share")
+    batch = require_share(shared_material_batch_share, "shared_material_batch_share")
+    method = require_share(inspection_method_same_share, "inspection_method_same_share")
+    probability = require_share(independent_failure_probability, "independent_failure_probability")
     beta = min(1.0, 0.5 * environment + 0.3 * batch + 0.2 * method)
     system_failure = beta * probability + (1.0 - beta) * probability**elements
     verdict = first_failure_state(
