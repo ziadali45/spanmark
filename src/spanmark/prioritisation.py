@@ -17,7 +17,7 @@ from spanmark.validation import (
     parse_date,
     require_cents,
     require_count,
-    require_finite_range,
+    require_share,
     state_result,
 )
 
@@ -28,6 +28,13 @@ STATUS_POINTS = {"closed": 25, "restricted": 15, "open": 0, "retired": -50}
 # defect is as old as the ranking can express, and only
 # severity or status can move it further.
 AGE_POINTS_CAP = 40
+
+
+def _budget(budget_cents: int) -> int:
+    """A positive prioritisation budget in cents, bounded once for both screens."""
+    return require_cents(budget_cents, "budget_cents", allow_zero=False)
+
+
 DAYS_PER_AGE_POINT = 30
 
 
@@ -120,7 +127,7 @@ def budget_selection(store: Store, *, as_of: str, budget_cents: int) -> dict[str
     Defects without an estimate cannot be priced into the
     set and are reported separately instead of guessed at.
     """
-    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    budget = _budget(budget_cents)
     ranked = ranked_defects(store, as_of=as_of, limit=10_000)
     priced = [row for row in ranked if int(row["estimated_cost_cents"] or 0) > 0]
     frontier: list[tuple[int, int, tuple[int, ...]]] = [(0, 0, ())]
@@ -169,7 +176,7 @@ def bundle_saving(
     count = require_count(defect_count, "defect_count", max_count=10_000)
     mobilisation = require_cents(mobilisation_cents, "mobilisation_cents")
     repair = require_cents(repair_cents_each, "repair_cents_each", allow_zero=False)
-    coordination = require_finite_range(coordination_share, "coordination_share", 0.0, 1.0)
+    coordination = require_share(coordination_share, "coordination_share")
     separate = count * (mobilisation + repair)
     bundled = mobilisation + round(count * repair * (1.0 + coordination))
     saving = separate - bundled
@@ -352,7 +359,7 @@ def cutoff_sensitivity(
     band = require_count(
         defects_within_ten_points, "defects_within_ten_points", max_count=1_000_000, min_count=0
     )
-    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    budget = _budget(budget_cents)
     above_cost = require_cents(cost_above_cutoff_cents, "cost_above_cutoff_cents")
     band_cost = require_cents(cost_within_band_cents, "cost_within_band_cents")
     band_ratio = band / above if above else 0.0

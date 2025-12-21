@@ -20,10 +20,12 @@ from spanmark.validation import (
     require_cents,
     require_choice,
     require_code,
-    require_finite_range,
     require_int_range,
+    require_nonnegative,
     require_positive,
+    require_share,
     require_text,
+    require_whole,
     require_window,
     rows_with_state,
     state_result,
@@ -152,9 +154,9 @@ def permit_burden(
     user of the asset out of the maintenance budget.
     """
     permits = require_int_range(permits_per_year, "permits_per_year", 0, 100_000)
-    excess = require_finite_range(mean_excess_tonnes, "mean_excess_tonnes", 0.0, 1_000.0)
-    operating = require_finite_range(operating_tonnes, "operating_tonnes", 1.0, 1_000.0)
-    escort = require_finite_range(escort_required_share, "escort_required_share", 0.0, 1.0)
+    excess = require_nonnegative(mean_excess_tonnes, "mean_excess_tonnes", max_value=1_000.0)
+    operating = require_positive(operating_tonnes, "operating_tonnes", max_value=1_000.0)
+    escort = require_share(escort_required_share, "escort_required_share")
     fees = require_int_range(fee_income_cents, "fee_income_cents", 0, 10**12)
     inspection = require_int_range(
         inspection_cost_per_permit_cents, "inspection_cost_per_permit_cents", 0, 10**9
@@ -198,21 +200,20 @@ def permit_compliance(
     machinery manufactures the non-compliance it exists
     to prevent.
     """
-    issued = require_finite_range(float(permits_issued), "permits_issued", 1.0, 1_000_000.0)
-    deviated = require_finite_range(
-        float(permits_with_route_deviation), "permits_with_route_deviation", 0.0, 1_000_000.0
+    issued = require_whole(permits_issued, "permits_issued", max_value=1_000_000.0, min_value=1.0)
+    deviated = require_whole(
+        permits_with_route_deviation, "permits_with_route_deviation", max_value=1_000_000.0
     )
-    expired = require_finite_range(
-        float(permits_crossed_expired), "permits_crossed_expired", 0.0, 1_000_000.0
+    expired = require_whole(
+        permits_crossed_expired, "permits_crossed_expired", max_value=1_000_000.0
     )
-    unescorted = require_finite_range(
-        float(permits_without_escort_required),
+    unescorted = require_whole(
+        permits_without_escort_required,
         "permits_without_escort_required",
-        0.0,
-        1_000_000.0,
+        max_value=1_000_000.0,
     )
-    processing = require_finite_range(
-        median_processing_days, "median_processing_days", 0.0, 10_000.0
+    processing = require_nonnegative(
+        median_processing_days, "median_processing_days", max_value=10_000.0
     )
     deviation_share = deviated / issued
     verdict = first_failure_state(
@@ -250,8 +251,8 @@ def permit_fee_adequacy(
     fees = require_cents(fees_collected_cents, "fees_collected_cents")
     assessment = require_cents(assessment_cost_cents, "assessment_cost_cents")
     wear = require_cents(wear_cost_cents, "wear_cost_cents")
-    issued = require_finite_range(float(permits_issued), "permits_issued", 0.0, 10_000_000.0)
-    waived = require_finite_range(fee_waived_share, "fee_waived_share", 0.0, 1.0)
+    issued = require_whole(permits_issued, "permits_issued", max_value=10_000_000.0)
+    waived = require_share(fee_waived_share, "fee_waived_share")
     cost = assessment + wear
     coverage = fees / cost if cost else 0.0
     verdict = first_failure_state(
