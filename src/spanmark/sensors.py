@@ -22,9 +22,19 @@ from spanmark.validation import (
     parse_date,
     require_finite_range,
     require_int_range,
+    require_nonnegative,
     require_positive,
+    require_share,
+    require_whole,
     state_result,
+    verdict_result,
 )
+
+
+def _reading(value: float) -> float:
+    """One sensor reading inside the instrument range both screens accept."""
+    return require_finite_range(value, "reading", -1_000_000.0, 1_000_000.0)
+
 
 SENSOR_TYPES = (
     "accelerometer",
@@ -147,9 +157,11 @@ def drift_corrected_reading(
     the drift a reading at the due date would. Past the due
     date the correction itself is untrustworthy and says so.
     """
-    value = require_finite_range(reading, "reading", -1_000_000.0, 1_000_000.0)
+    value = _reading(reading)
     drift = require_finite_range(drift_pct, "drift_pct", -50.0, 50.0)
-    months = require_finite_range(months_since_calibration, "months_since_calibration", 0.0, 240.0)
+    months = require_nonnegative(
+        months_since_calibration, "months_since_calibration", max_value=240.0
+    )
     interval = require_int_range(calibration_interval_months, "calibration_interval_months", 1, 120)
     accrued_pct = drift * min(months / interval, 1.0)
     corrected = value / (1.0 + accrued_pct / 100.0)
@@ -178,15 +190,51 @@ def battery_life_days(
     outlasts the calibration interval or the other way round.
     """
     capacity = require_positive(capacity_mah, "capacity_mah", max_value=1_000_000.0)
-    sleep = require_finite_range(sleep_current_ma, "sleep_current_ma", 0.0, 1_000.0)
-    sample = require_finite_range(sample_current_ma, "sample_current_ma", 0.0, 10_000.0)
-    seconds = require_finite_range(sample_seconds_per_hour, "sample_seconds_per_hour", 0.0, 3600.0)
+    sleep = require_nonnegative(sleep_current_ma, "sleep_current_ma", max_value=1_000.0)
+    sample = require_nonnegative(sample_current_ma, "sample_current_ma", max_value=10_000.0)
+    seconds = require_nonnegative(
+        sample_seconds_per_hour, "sample_seconds_per_hour", max_value=3600.0
+    )
     average_ma = require_positive(
         sleep + (sample - sleep) * seconds / 3600.0,
         "average_current_ma",
         max_value=10_000.0,
     )
     return round(capacity / (average_ma * 24.0), 2)
+
+
+def _kalman_predict(
+    covariance: tuple[float, float, float], process: float
+) -> tuple[float, float, float]:
+    """Covariance after one drift step, before the next reading arrives.
+
+    Level uncertainty grows by the cross term twice and the
+    drift variance once, because tomorrow's level inherits
+    today's drift error in full.
+    """
+    p_level, p_cross, p_drift = covariance
+    return (
+        p_level + 2.0 * p_cross + p_drift + process,
+        p_cross + p_drift,
+        p_drift + process,
+    )
+
+
+def _kalman_update(
+    covariance: tuple[float, float, float], gain_level: float, gain_drift: float
+) -> tuple[float, float, float]:
+    """Covariance after a reading has pulled level and drift toward itself.
+
+    The level and cross terms shrink by the share of the
+    innovation the filter believed; drift variance keeps
+    the part the gain could not explain.
+    """
+    p_level, p_cross, p_drift = covariance
+    return (
+        (1.0 - gain_level) * p_level,
+        (1.0 - gain_level) * p_cross,
+        p_drift - gain_drift * p_cross,
+    )
 
 
 def kalman_drift_estimate(
@@ -210,9 +258,7 @@ def kalman_drift_estimate(
     measurement = require_positive(
         measurement_variance, "measurement_variance", max_value=1_000_000.0
     )
-    values = [
-        require_finite_range(value, "reading", -1_000_000.0, 1_000_000.0) for value in readings
-    ]
+    values = [_reading(value) for value in readings]
     level = values[0]
     drift = 0.0
     # Covariance of (level, drift), starting unsure about both.
@@ -220,21 +266,15 @@ def kalman_drift_estimate(
     largest_innovation = 0.0
     for value in values[1:]:
         level += drift
-        p_level, p_cross, p_drift = (
-            p_level + 2.0 * p_cross + p_drift + process,
-            p_cross + p_drift,
-            p_drift + process,
-        )
+        p_level, p_cross, p_drift = _kalman_predict((p_level, p_cross, p_drift), process)
         innovation = value - level
         largest_innovation = max(largest_innovation, abs(innovation))
         gain_level = p_level / (p_level + measurement)
         gain_drift = p_cross / (p_level + measurement)
         level += gain_level * innovation
         drift += gain_drift * innovation
-        p_level, p_cross, p_drift = (
-            (1.0 - gain_level) * p_level,
-            (1.0 - gain_level) * p_cross,
-            p_drift - gain_drift * p_cross,
+        p_level, p_cross, p_drift = _kalman_update(
+            (p_level, p_cross, p_drift), gain_level, gain_drift
         )
     return state_result(
         "sensor_drifting" if abs(drift) > DRIFT_ALERT_PCT / 100.0 else "sensor_level_tracked",
@@ -266,26 +306,21 @@ def sensor_fleet_health(
     of unknown accuracy, which is worse than gaps —
     gaps at least announce themselves.
     """
-    total = require_finite_range(float(sensors_total), "sensors_total", 1.0, 1_000_000.0)
-    reporting = require_finite_range(
-        float(sensors_reporting), "sensors_reporting", 0.0, 1_000_000.0
+    total = require_whole(sensors_total, "sensors_total", max_value=1_000_000.0, min_value=1.0)
+    reporting = require_whole(sensors_reporting, "sensors_reporting", max_value=1_000_000.0)
+    drifting = require_whole(sensors_drifting, "sensors_drifting", max_value=1_000_000.0)
+    battery = require_nonnegative(
+        median_battery_days_left, "median_battery_days_left", max_value=100_000.0
     )
-    drifting = require_finite_range(float(sensors_drifting), "sensors_drifting", 0.0, 1_000_000.0)
-    battery = require_finite_range(
-        median_battery_days_left, "median_battery_days_left", 0.0, 100_000.0
-    )
-    overdue = require_finite_range(calibration_overdue_share, "calibration_overdue_share", 0.0, 1.0)
+    overdue = require_share(calibration_overdue_share, "calibration_overdue_share")
     reporting_share = reporting / total
     drifting_share = drifting / total
-    verdict = first_failure_state(
+    return verdict_result(
         (reporting_share < 0.7, "third_of_fleet_dark"),
         (overdue >= 0.5, "fleet_reporting_but_uncalibrated"),
         (drifting_share >= 0.2, "fifth_of_fleet_drifting"),
         (battery < 90.0, "battery_cliff_within_quarter"),
         ok_state="sensor_fleet_healthy",
-    )
-    return state_result(
-        verdict,
         reporting_share=round(reporting_share, 4),
         drifting_share=round(drifting_share, 4),
         median_battery_days_left=battery,

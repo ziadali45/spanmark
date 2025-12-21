@@ -560,6 +560,19 @@ def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable")
     return ok_state
 
 
+def verdict_result(
+    *checks: tuple[bool, str], ok_state: str = "acceptable", **fields: Any
+) -> dict[str, Any]:
+    """A screening verdict and its measured fields in one answer.
+
+    Most screens end the same way: judge the failure modes
+    in priority order, then return the measurements beside
+    the state. Stating that pairing once keeps the verdict
+    from drifting away from the numbers that produced it.
+    """
+    return state_result(first_failure_state(*checks, ok_state=ok_state), **fields)
+
+
 def lookup_table_value(table: dict[str, float], key: str, default_key: str) -> tuple[float, bool]:
     """Table value for a named class, with a stated fallback.
 

@@ -12,13 +12,16 @@ from typing import Any
 from spanmark import forecast
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_cents,
     require_count,
     require_finite_range,
     require_horizon_years,
+    require_nonnegative,
     require_positive,
+    require_share,
+    require_whole,
     state_result,
+    verdict_result,
 )
 
 # Planning renewal rates, cents per unit of element quantity.
@@ -148,14 +151,11 @@ def deferral_cost(
     deferred_nominal = deferred_quantity * deferred_rate
     deferred_present = deferred_nominal / (1.0 + discount) ** years
     change_share = (deferred_present - cost_now) / cost_now if cost_now else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (years == 0, "renewing_now_no_deferral"),
         (change_share > 0.05, "deferral_costs_more_than_it_saves"),
         (change_share < -0.05, "deferral_saves_in_present_value"),
         ok_state="deferral_roughly_neutral",
-    )
-    return state_result(
-        verdict,
         cost_now_cents=round(cost_now),
         deferred_quantity=round(deferred_quantity, 2),
         deferred_nominal_cents=round(deferred_nominal),
@@ -193,7 +193,7 @@ def partial_renewal_economics(
     the option that closes the bridge most often.
     """
     quantity = require_positive(element_quantity, "element_quantity", max_value=1_000_000.0)
-    severe = require_finite_range(severe_share, "severe_share", 0.0, 1.0)
+    severe = require_share(severe_share, "severe_share")
     patch_years = require_positive(patch_life_years, "patch_life_years", max_value=100.0)
     full_years = require_positive(full_life_years, "full_life_years", max_value=200.0)
     patch_cost = quantity * severe * patch_rate_cents_per_unit
@@ -204,13 +204,10 @@ def partial_renewal_economics(
         patch_rate_cents_per_unit / patch_years
     )
     visits_per_full_life = full_years / patch_years
-    verdict = first_failure_state(
+    return verdict_result(
         (severe >= break_even_share, "full_renewal_cheaper_per_year"),
         (severe >= 0.8 * break_even_share, "patching_near_break_even"),
         ok_state="patching_cheaper_per_year",
-    )
-    return state_result(
-        verdict,
         patch_cost_cents=round(patch_cost),
         full_cost_cents=round(full_cost),
         patch_annual_cents=round(patch_annual),
@@ -246,19 +243,16 @@ def renewal_bunching(
     far = require_cents(renewals_due_years_six_to_ten_cents, "renewals_due_years_six_to_ten_cents")
     budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
     largest = require_cents(largest_single_renewal_cents, "largest_single_renewal_cents")
-    same_year = require_finite_range(
-        float(bridges_due_same_year_max), "bridges_due_same_year_max", 0.0, 1_000_000.0
+    same_year = require_whole(
+        bridges_due_same_year_max, "bridges_due_same_year_max", max_value=1_000_000.0
     )
     near_years = near / budget
-    verdict = first_failure_state(
+    return verdict_result(
         (near > budget * 5, "five_year_wave_exceeds_five_budgets"),
         (largest > budget, "single_renewal_exceeds_annual_budget"),
         (near_years >= 3.0, "renewal_wave_material_smooth_early"),
         (far > near * 2 and near > 0, "wave_building_beyond_horizon"),
         ok_state="renewals_arrive_evenly",
-    )
-    return state_result(
-        verdict,
         near_wave_years_of_budget=round(near_years, 2),
         largest_renewal_share_of_budget=round(largest / budget, 4),
         bridges_due_same_year_max=int(same_year),
@@ -283,7 +277,7 @@ def renewal_timing_value(
     """
     now = require_cents(renew_now_cents, "renew_now_cents", allow_zero=False)
     later = require_cents(renew_later_cents, "renew_later_cents")
-    years = require_finite_range(years_deferred, "years_deferred", 0.0, 100.0)
+    years = require_nonnegative(years_deferred, "years_deferred", max_value=100.0)
     interim = require_cents(
         interim_maintenance_cents_per_year, "interim_maintenance_cents_per_year"
     )
@@ -291,15 +285,12 @@ def renewal_timing_value(
     carrying = (interim + risk) * years
     deferred_total = later + carrying
     saving = now - deferred_total
-    verdict = first_failure_state(
+    return verdict_result(
         (years == 0, "no_deferral_priced"),
         (saving < 0 and risk > interim, "deferral_carries_risk_not_saving"),
         (saving < 0, "deferral_costs_more_than_renewing"),
         (saving >= now * 0.1, "deferral_genuinely_saves"),
         ok_state="deferral_roughly_neutral",
-    )
-    return state_result(
-        verdict,
         carrying_cost_cents=round(carrying),
         deferred_total_cents=round(deferred_total),
         saving_cents=round(saving),
