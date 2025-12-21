@@ -13,8 +13,9 @@ from typing import Any
 
 from spanmark.validation import (
     first_failure_state,
-    require_finite_range,
+    require_nonnegative,
     require_positive,
+    require_share,
     state_result,
 )
 
@@ -48,7 +49,7 @@ def pile_group_assessment(
     count = require_positive(pile_count, "pile_count", max_value=2_500.0)
     efficiency = group_efficiency(rows=rows, columns=columns, spacing_diameters=spacing_diameters)
     load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=10_000_000.0)
-    moment = require_finite_range(moment_knm, "moment_knm", 0.0, 10_000_000.0)
+    moment = require_nonnegative(moment_knm, "moment_knm", max_value=10_000_000.0)
     width = require_positive(group_width_m, "group_width_m", max_value=200.0)
     capacity = require_positive(single_capacity_kn, "single_capacity_kn", max_value=100_000.0)
     group_capacity = round(count * capacity * efficiency, 3)
@@ -92,7 +93,7 @@ def group_settlement(
     allowable = require_positive(
         allowable_settlement_mm, "allowable_settlement_mm", max_value=1_000.0
     )
-    differential = require_finite_range(differential_share, "differential_share", 0.0, 1.0)
+    differential = require_share(differential_share, "differential_share")
     ratio = math.sqrt(width / diameter)
     group_mm = single * ratio
     differential_mm = group_mm * differential

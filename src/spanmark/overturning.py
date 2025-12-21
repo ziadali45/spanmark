@@ -13,9 +13,24 @@ from typing import Any
 from spanmark.validation import (
     first_failure_state,
     require_finite_range,
+    require_nonnegative,
     require_positive,
+    require_share,
     state_result,
 )
+
+
+def _friction(friction_coefficient: float) -> float:
+    """Base friction coefficient, bounded once for both wall screens."""
+    return require_finite_range(friction_coefficient, "friction_coefficient", 0.05, 1.5)
+
+
+def _weight_and_thrust(weight_kn: float, thrust_kn: float) -> tuple[float, float]:
+    """Wall weight and horizontal thrust, bounded once for both screens."""
+    weight = require_positive(weight_kn, "weight_kn", max_value=10_000_000.0)
+    thrust = require_positive(thrust_kn, "thrust_kn", max_value=10_000_000.0)
+    return weight, thrust
+
 
 # Safety factors below which a wall is relying on luck and
 # passive pressure nobody should count twice.
@@ -32,11 +47,10 @@ def overturning_assessment(
     friction_coefficient: float,
 ) -> dict[str, Any]:
     """Judge one wall against overturning, sliding, eccentricity."""
-    weight = require_positive(weight_kn, "weight_kn", max_value=10_000_000.0)
+    weight, thrust = _weight_and_thrust(weight_kn, thrust_kn)
     width = require_positive(base_width_m, "base_width_m", max_value=100.0)
-    thrust = require_positive(thrust_kn, "thrust_kn", max_value=10_000_000.0)
     height = require_positive(thrust_height_m, "thrust_height_m", max_value=100.0)
-    friction = require_finite_range(friction_coefficient, "friction_coefficient", 0.05, 1.5)
+    friction = _friction(friction_coefficient)
     restoring = weight * width / 2.0
     overturning = thrust * height
     overturning_safety = round(restoring / overturning, 4)
@@ -78,11 +92,12 @@ def sliding_resistance_balance(
     whether friction alone nearly holds, or the design
     is leaning on soil that may not be there.
     """
-    thrust = require_positive(thrust_kn, "thrust_kn", max_value=10_000_000.0)
-    weight = require_positive(weight_kn, "weight_kn", max_value=10_000_000.0)
-    friction = require_finite_range(friction_coefficient, "friction_coefficient", 0.05, 1.5)
-    passive = require_finite_range(passive_capacity_kn, "passive_capacity_kn", 0.0, 10_000_000.0)
-    reliance = require_finite_range(passive_reliance_share, "passive_reliance_share", 0.0, 1.0)
+    weight, thrust = _weight_and_thrust(weight_kn, thrust_kn)
+    friction = _friction(friction_coefficient)
+    passive = require_nonnegative(
+        passive_capacity_kn, "passive_capacity_kn", max_value=10_000_000.0
+    )
+    reliance = require_share(passive_reliance_share, "passive_reliance_share")
     target = require_positive(target_safety_factor, "target_safety_factor", max_value=10.0)
     friction_resistance = weight * friction
     credited_passive = passive * reliance
