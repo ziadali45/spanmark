@@ -13,12 +13,22 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.validation import (
-    first_failure_state,
     require_deck_area_m2,
-    require_finite_range,
     require_positive,
-    state_result,
+    require_share,
+    verdict_result,
 )
+
+
+def _spall_area(spall_area_m2: float) -> float:
+    """Measured spall area, bounded once for volume and assessment screens."""
+    return require_positive(spall_area_m2, "spall_area_m2", max_value=10_000.0)
+
+
+def _spall_depth(spall_depth_mm: float) -> float:
+    """Measured spall depth, bounded once for volume and cover screens."""
+    return require_positive(spall_depth_mm, "spall_depth_mm", max_value=500.0)
+
 
 # Mortar density for polymer-modified patch material, kg/m3.
 PATCH_DENSITY_KG_M3 = 2100.0
@@ -39,9 +49,9 @@ def repair_volume_m3(*, spall_area_m2: float, spall_depth_mm: float, waste_share
     concrete, and a share of every batch is lost to the deck,
     the mixer, and trimming.
     """
-    area = require_positive(spall_area_m2, "spall_area_m2", max_value=10_000.0)
-    depth = require_positive(spall_depth_mm, "spall_depth_mm", max_value=500.0)
-    waste = require_finite_range(waste_share, "waste_share", 0.0, 1.0)
+    area = _spall_area(spall_area_m2)
+    depth = _spall_depth(spall_depth_mm)
+    waste = require_share(waste_share, "waste_share")
     deepened_m = depth * (1.0 + BREAKOUT_DEEPENING) / 1000.0
     return round(area * deepened_m * (1.0 + waste), 4)
 
@@ -53,7 +63,7 @@ def cover_consumed_share(*, spall_depth_mm: float, cover_mm: float) -> float:
     the remaining cover still shields the bar, and the repair
     can stay a mortar patch instead of a bar treatment.
     """
-    depth = require_positive(spall_depth_mm, "spall_depth_mm", max_value=500.0)
+    depth = _spall_depth(spall_depth_mm)
     cover = require_positive(cover_mm, "cover_mm", max_value=200.0)
     return round(min(1.0, depth / cover), 4)
 
@@ -80,7 +90,7 @@ def spalling_assessment(
     routine patching with the material stated.
     """
     deck = require_deck_area_m2(deck_area_m2)
-    area = require_positive(spall_area_m2, "spall_area_m2", max_value=10_000.0)
+    area = _spall_area(spall_area_m2)
     if area > deck:
         raise ValidationError("spall_area_m2 must not exceed deck_area_m2")
     volume = repair_volume_m3(
@@ -88,14 +98,11 @@ def spalling_assessment(
     )
     consumed = cover_consumed_share(spall_depth_mm=spall_depth_mm, cover_mm=cover_mm)
     deck_share = round(area / deck, 4)
-    verdict = first_failure_state(
+    return verdict_result(
         (consumed >= 1.0, "bars_exposed_treat_before_patch"),
         (deck_share >= RESURFACE_SHARE, "resurface_instead_of_patching"),
         (consumed >= 0.75, "patch_before_cover_is_gone"),
         ok_state="routine_patch",
-    )
-    return state_result(
-        verdict,
         deck_share=deck_share,
         cover_consumed_share=consumed,
         repair_volume_m3=volume,
