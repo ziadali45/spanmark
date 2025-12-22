@@ -13,13 +13,13 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
     require_share,
     require_text,
     state_result,
+    verdict_result,
 )
 
 CAR_COST_CENTS_PER_KM = 18.0
@@ -69,13 +69,10 @@ def detour_cost(
     car_km = vehicles * (1.0 - trucks) * detour * days
     truck_km = vehicles * trucks * detour * days
     cost_cents, emissions_kg = _fleet_totals(car_km, truck_km)
-    state = first_failure_state(
+    return verdict_result(
         (capacity < 0.7, "detour_overloaded"),
         (capacity < 1.0, "detour_strained"),
         (detour > 50.0, "detour_long"),
-    )
-    return state_result(
-        state,
         vehicle_km=round(car_km + truck_km),
         user_cost_cents=round(cost_cents),
         emissions_kg=round(emissions_kg, 1),
@@ -109,13 +106,10 @@ def severance_risk(
     )
     isolation = population / (1.0 + alternatives)
     score = min(isolation / 10_000.0, 40.0) + min(minutes / 3.0, 35.0) + min(freight / 400.0, 25.0)
-    state = first_failure_state(
+    return verdict_result(
         (score >= 70.0, "lifeline_critical"),
         (score >= 45.0, "lifeline_important"),
         (score >= 25.0, "lifeline_moderate"),
-    )
-    return state_result(
-        state,
         severance_score=round(score, 1),
         isolated_population=round(isolation),
     )
@@ -168,13 +162,10 @@ def allocate_diverted_traffic(
             )
         )
     served = diverted - remaining
-    state = first_failure_state(
+    return verdict_result(
         (remaining > 0.0, "demand_unserved_by_alternatives"),
         (allocation[-1]["utilisation_share"] == 1.0, "slowest_alternative_saturated"),
         (served > 0.0 and weighted_minutes / served > 30.0, "long_average_detour"),
-    )
-    return state_result(
-        state,
         diverted_vehicles_per_day=diverted,
         served_vehicles_per_day=round(served, 1),
         unserved_vehicles_per_day=round(remaining, 1),
@@ -219,15 +210,12 @@ def deferred_closure_cost(
     later_days = days * (1.0 + duration_growth / 100.0) ** years
     cost_later = closure_cost(later_vehicles, later_days)
     change_share = (cost_later - cost_now) / cost_now if cost_now else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (years == 0, "closing_now_no_deferral"),
         (change_share > 0.25, "deferral_grows_closure_sharply"),
         (change_share > 0.0, "deferral_grows_closure"),
         (change_share < 0.0, "deferral_shrinks_closure"),
         ok_state="deferral_neutral",
-    )
-    return state_result(
-        state,
         cost_now_cents=round(cost_now),
         cost_deferred_cents=round(cost_later),
         deferred_vehicles_per_day=round(later_vehicles, 1),
@@ -264,14 +252,11 @@ def recovery_curve(
     second_stage_lost = (full_day - partial_day) * (1.0 - partial_share) / 2.0
     lost_capacity_days = first_stage_lost + second_stage_lost
     equivalent_full_closure = lost_capacity_days
-    state = first_failure_state(
+    return verdict_result(
         (partial_share >= 0.75, "partial_reopening_restores_most_capacity"),
         (full_day - partial_day > partial_day, "long_tail_to_full_reopening"),
         (partial_share < 0.25, "partial_reopening_token_only"),
         ok_state="staged_recovery_balanced",
-    )
-    return state_result(
-        state,
         lost_capacity_days=round(lost_capacity_days, 2),
         equivalent_full_closure_days=round(equivalent_full_closure, 2),
         vehicle_days_displaced=round(lost_capacity_days * vehicles),
@@ -311,15 +296,12 @@ def single_point_failure(
         freight_share_without_alternative, "freight_share_without_alternative", 0.0, 1.0
     )
     exposed_share = exposed / total
-    verdict = first_failure_state(
+    return verdict_result(
         (population >= 10_000 and exposed > 0, "community_severed_by_one_failure"),
         (freight >= 0.5, "freight_route_single_point_failure"),
         (detour >= 100.0 and exposed > 0, "alternative_exists_only_on_map"),
         (exposed_share >= 0.2, "fifth_of_crossings_without_alternative"),
         ok_state="network_has_alternatives",
-    )
-    return state_result(
-        verdict,
         exposed_crossing_share=round(exposed_share, 4),
         largest_detour_km=detour,
         population_severed_max=int(population),
@@ -350,15 +332,12 @@ def graceful_degradation(
     warning = require_finite_range(
         warning_hours_before_loss, "warning_hours_before_loss", 0.0, 100_000.0
     )
-    verdict = first_failure_state(
+    return verdict_result(
         (essential < 0.9, "essential_trips_not_protected"),
         (loss < 0.5 and served < 0.5, "small_loss_collapses_service_brittle"),
         (steps <= 1 and loss > 0, "single_step_from_full_to_nothing"),
         (warning < 1.0 and loss >= 0.3, "capacity_loss_arrives_unannounced"),
         ok_state="degradation_graceful",
-    )
-    return state_result(
-        verdict,
         capacity_loss_share=loss,
         traffic_served_share=served,
         essential_trips_served_share=essential,
