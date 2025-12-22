@@ -17,12 +17,12 @@ from spanmark import reports
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_cents,
     require_count,
     require_finite_range,
     require_percent,
     state_result,
+    verdict_result,
 )
 
 # Planning unit rates, cents per square metre of deck area.
@@ -170,14 +170,11 @@ def maintenance_adequacy(
         years_to_clear = 0.0
     elif surplus > 0:
         years_to_clear = round(backlog / surplus, 2)
-    verdict = first_failure_state(
+    return verdict_result(
         (surplus < 0, "budget_below_steady_state_upkeep"),
         (backlog == 0, "upkeep_funded_no_backlog"),
         (surplus == 0, "upkeep_funded_backlog_never_clears"),
         ok_state="surplus_retires_backlog",
-    )
-    return state_result(
-        verdict,
         required_annual_cents=required,
         annual_budget_cents=budget,
         surplus_cents=surplus,
@@ -226,14 +223,11 @@ def renewal_sinking_fund(
         else current_deposit * ((1.0 + discount) ** years - 1.0) / discount
     )
     coverage = accumulated_at_current / inflated_bill if inflated_bill else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (coverage >= 1.0, "fund_on_track_for_renewal"),
         (coverage >= 0.75, "fund_close_but_short"),
         (inflation > discount, "inflation_outruns_the_fund"),
         ok_state="fund_well_short_of_renewal",
-    )
-    return state_result(
-        verdict,
         inflated_renewal_cents=round(inflated_bill),
         required_annual_deposit_cents=round(required_deposit),
         current_annual_deposit_cents=current_deposit,
@@ -270,15 +264,12 @@ def depreciation_gap(
     gap = depreciated - straight_line
     gap_share = gap / replacement
     implied_age = life * (1.0 - depreciated / replacement)
-    verdict = first_failure_state(
+    return verdict_result(
         (gap_share <= -0.15, "condition_well_behind_the_books"),
         (gap_share < -0.05, "condition_behind_the_books"),
         (gap_share >= 0.15, "condition_well_ahead_of_the_books"),
         (gap_share > 0.05, "condition_ahead_of_the_books"),
         ok_state="condition_matches_straight_line",
-    )
-    return state_result(
-        verdict,
         straight_line_cents=straight_line,
         depreciated_cents=depreciated,
         gap_cents=gap,
@@ -321,14 +312,11 @@ def unit_rate_sensitivity(
     budget = require_cents(annual_budget_cents, "annual_budget_cents", allow_zero=False)
     value = area * rate
     band = value * uncertainty
-    verdict = first_failure_state(
+    return verdict_result(
         (default_share >= 0.3, "third_of_network_at_default_rate"),
         (band > budget, "rate_uncertainty_wider_than_annual_budget"),
         (uncertainty >= 0.25, "unit_rate_poorly_known"),
         ok_state="valuation_rate_sound",
-    )
-    return state_result(
-        verdict,
         replacement_cents=round(value),
         uncertainty_band_cents=round(band),
         band_share_of_budget=round(band / budget, 4),
@@ -370,15 +358,12 @@ def deferral_cost(
     )
     deferred_present = present_future + present_interim
     premium_share = deferred_present / now - 1.0
-    verdict = first_failure_state(
+    return verdict_result(
         (years == 0, "no_deferral_priced"),
         (premium_share >= 0.25, "deferral_costs_a_quarter_more"),
         (premium_share > 0, "deferral_costs_more_than_repair"),
         (premium_share >= -0.05, "deferral_roughly_neutral"),
         ok_state="deferral_genuinely_cheaper",
-    )
-    return state_result(
-        verdict,
         repair_now_cents=now,
         future_repair_cents=round(future_repair),
         deferred_present_cents=round(deferred_present),
@@ -412,14 +397,11 @@ def discount_rate_sensitivity(
     spread = abs(low - high)
     spread_share = spread / base if base else 0.0
     sign_flip = (high < 0 < low) or (low < 0 < high)
-    verdict = first_failure_state(
+    return verdict_result(
         (sign_flip, "discount_rate_chooses_the_answer"),
         (spread_share >= 1.0, "value_doubles_across_rate_band"),
         (horizon >= 50.0 and rate >= 5.0, "high_rate_erases_long_horizon"),
         ok_state="value_robust_to_discount_rate",
-    )
-    return state_result(
-        verdict,
         spread_cents=spread,
         spread_share_of_base=round(spread_share, 4),
         base_discount_rate_pct=rate,
