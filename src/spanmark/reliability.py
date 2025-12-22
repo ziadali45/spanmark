@@ -14,7 +14,6 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.validation import (
-    first_failure_state,
     require_cents,
     require_count,
     require_finite_range,
@@ -22,7 +21,7 @@ from spanmark.validation import (
     require_positive,
     require_share,
     require_whole,
-    state_result,
+    verdict_result,
 )
 
 
@@ -65,13 +64,10 @@ def weibull_failure_probability(
     survives_horizon = math.exp(-(((age + horizon) / life) ** beta))
     conditional = 1.0 - survives_horizon / survived if survived else 1.0
     annual_hazard = (beta / life) * (age / life) ** (beta - 1.0) if age else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (conditional > 0.20, "failure_likely"),
         (conditional > 0.05, "failure_credible"),
         (conditional > 0.01, "failure_possible"),
-    )
-    return state_result(
-        state,
         survival_to_date=round(survived, 4),
         failure_probability=round(conditional, 4),
         annual_hazard=round(annual_hazard, 5),
@@ -98,12 +94,9 @@ def redundancy_benefit(
     independent = (single * (1.0 - correlation)) ** count
     system = common_cause + (1.0 - common_cause) * independent
     improvement = single / system if system else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (correlation > 0.5, "common_cause_dominates"),
         (improvement < 2.0, "redundancy_weak"),
-    )
-    return state_result(
-        state,
         system_failure_probability=round(system, 6),
         common_cause_share=round(common_cause / system, 4) if system else 0.0,
         improvement_factor=round(improvement, 2),
@@ -142,13 +135,10 @@ def girder_line_survival(
     failure = require_share(line_failure_probability, "line_failure_probability")
     system_survival = _binomial_survival(total, required, failure)
     spare = total - required
-    state = first_failure_state(
+    return verdict_result(
         (spare == 0, "fracture_critical_no_spare_line"),
         (spare == 1, "one_spare_line_only"),
         ok_state="load_path_redundancy_present",
-    )
-    return state_result(
-        state,
         girder_lines=total,
         lines_required=required,
         spare_lines=spare,
@@ -193,14 +183,11 @@ def inspection_interval(
     optimal_cost = annual_cost(optimal)
     current_cost = annual_cost(current)
     saving_share = (current_cost - optimal_cost) / current_cost if current_cost else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (optimal < 0.5, "inspect_more_than_twice_a_year"),
         (current > optimal * 1.5, "current_interval_too_long"),
         (current < optimal / 1.5, "current_interval_wastefully_short"),
         ok_state="current_interval_near_optimal",
-    )
-    return state_result(
-        state,
         optimal_interval_years=round(optimal, 3),
         optimal_annual_cost_cents=round(optimal_cost),
         current_annual_cost_cents=round(current_cost),
@@ -234,14 +221,11 @@ def remaining_life_quantile(
     target_exponent = survived_exponent - math.log(1.0 - target)
     quantile_age = life * target_exponent ** (1.0 / beta)
     remaining = max(quantile_age - age, 0.0)
-    state = first_failure_state(
+    return verdict_result(
         (beta > 1.5, "wear_out_quantile_closing_fast"),
         (beta < 0.8, "survivor_quantile_stretching"),
         (remaining < 5.0, "target_probability_near"),
         ok_state="quantile_beyond_planning_horizon",
-    )
-    return state_result(
-        state,
         remaining_years_to_target=round(remaining, 2),
         age_at_target_years=round(quantile_age, 2),
         target_failure_probability=target,
@@ -274,14 +258,11 @@ def common_cause_exposure(
     probability = require_share(independent_failure_probability, "independent_failure_probability")
     beta = min(1.0, 0.5 * environment + 0.3 * batch + 0.2 * method)
     system_failure = beta * probability + (1.0 - beta) * probability**elements
-    verdict = first_failure_state(
+    return verdict_result(
         (beta >= 0.5, "redundancy_mostly_common_cause"),
         (environment >= 0.8, "shared_environment_defeats_redundancy"),
         (beta <= 0.1, "redundancy_genuinely_independent"),
         ok_state="common_cause_material_but_partial",
-    )
-    return state_result(
-        verdict,
         beta_factor=round(beta, 4),
         system_failure_probability=round(system_failure, 6),
         redundant_elements=int(elements),

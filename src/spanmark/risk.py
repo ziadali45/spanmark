@@ -19,13 +19,13 @@ from spanmark import reports
 from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     parse_date,
     require_count,
     require_finite_range,
     require_positive,
     require_share,
     state_result,
+    verdict_result,
 )
 
 # Overdue inspections, the rating in force, and the latest traffic
@@ -154,13 +154,10 @@ def exposure_concentration(
     total_weighted = sum(weighted.values())
     high_share = weighted["high"] / total_weighted if total_weighted else 0.0
     herfindahl = sum((area / total_area) ** 2 for area in areas.values())
-    verdict = first_failure_state(
+    return verdict_result(
         (high_share >= 0.5, "exposure_concentrated_in_high_band"),
         (herfindahl >= 0.5, "single_band_dominates_area"),
         ok_state="exposure_spread_across_bands",
-    )
-    return state_result(
-        verdict,
         total_area_m2=round(total_area, 1),
         weighted_exposure_m2=round(total_weighted, 1),
         high_exposure_share=round(high_share, 4),
@@ -206,7 +203,7 @@ def band_crossing_outlook(
         if crossing_year is None and stepped >= HIGH_BAND_SCORE:
             crossing_year = year
     final_score = score + drift * horizon + (step if 0 <= expiry <= horizon else 0.0)
-    verdict = first_failure_state(
+    return verdict_result(
         (crossing_year == 0, "already_high_band"),
         (
             crossing_year is not None and crossing_year != drift_only_year,
@@ -214,9 +211,6 @@ def band_crossing_outlook(
         ),
         (crossing_year is not None, "drift_crosses_within_horizon"),
         ok_state="stays_below_high_band",
-    )
-    return state_result(
-        verdict,
         score_at_horizon=round(final_score, 2),
         years_until_high_band=crossing_year,
         drift_only_crossing_year=drift_only_year,
@@ -259,14 +253,11 @@ def tail_risk_share(
     worst_share_of_tail = worst / decile_sum if decile_sum else 0.0
     decile_mean = decile_sum / decile_count if decile_count else 0.0
     stock_mean = total_sum / stock if stock else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (tail_share >= 0.5, "risk_concentrated_in_worst_decile"),
         (worst_share_of_tail >= 0.5, "single_bridge_dominates_the_tail"),
         (tail_share >= 0.3, "tail_carries_material_share"),
         ok_state="risk_spread_across_stock",
-    )
-    return state_result(
-        verdict,
         tail_share_of_score=round(tail_share, 4),
         worst_share_of_tail=round(worst_share_of_tail, 4),
         worst_decile_mean_score=round(decile_mean, 2),
@@ -313,7 +304,7 @@ def score_stability(
     stable_share = stable / score if score else 0.0
     next_band = _band(score)
     band_floor = {"high": HIGH_BAND_SCORE, "medium": MEDIUM_BAND_SCORE, "low": 0.0}[next_band]
-    verdict = first_failure_state(
+    return verdict_result(
         (
             bool(paperwork) and score - paperwork < band_floor,
             "band_held_by_paperwork_points",
@@ -321,9 +312,6 @@ def score_stability(
         (stable_share >= 0.8, "score_mostly_structural"),
         (paperwork >= stable, "score_mostly_administrative"),
         ok_state="score_mixed_stable_and_paperwork",
-    )
-    return state_result(
-        verdict,
         band=next_band,
         stable_points=round(stable, 2),
         paperwork_points=round(paperwork, 2),
@@ -362,15 +350,12 @@ def risk_register_age(
     high = require_finite_range(float(high_risk_bridges), "high_risk_bridges", 0.0, 1_000_000.0)
     planned = require_share(high_risk_with_plan_share, "high_risk_with_plan_share")
     coverage = scored / total
-    verdict = first_failure_state(
+    return verdict_result(
         (high > 0 and planned < 0.5, "high_risk_bridges_without_plans"),
         (stale >= 0.4, "scores_predate_last_inspection"),
         (coverage < 0.8, "fifth_of_network_unscored"),
         (median > 365.0, "median_score_over_a_year_old"),
         ok_state="risk_register_current",
-    )
-    return state_result(
-        verdict,
         scored_coverage_share=round(coverage, 4),
         median_score_age_days=median,
         stale_score_share=stale,
@@ -407,7 +392,7 @@ def risk_appetite_gap(
     funded = require_share(funded_risk_reduction_share, "funded_risk_reduction_share")
     reported = require_share(tolerance_breaches_reported_share, "tolerance_breaches_reported_share")
     above_share = above / total
-    verdict = first_failure_state(
+    return verdict_result(
         (above > 0 and reported < 0.5, "tolerance_breaches_unreported"),
         (
             above > 0 and years >= 3.0 and funded < 0.5,
@@ -416,9 +401,6 @@ def risk_appetite_gap(
         (above_share >= 0.1, "tenth_of_network_above_tolerance"),
         (above == 0, "network_within_stated_appetite"),
         ok_state="breaches_funded_and_reported",
-    )
-    return state_result(
-        verdict,
         above_tolerance_share=round(above_share, 4),
         median_years_above=years,
         funded_reduction_share=funded,
