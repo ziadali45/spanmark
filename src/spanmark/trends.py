@@ -20,7 +20,6 @@ from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
-    first_failure_state,
     median,
     parse_date,
     require_choice,
@@ -30,6 +29,7 @@ from spanmark.validation import (
     require_positive,
     require_share,
     state_result,
+    verdict_result,
 )
 
 # Reading series per register: parent table, readings table, the
@@ -202,15 +202,12 @@ def level_shift(
     shift = recent - baseline
     standard_error = spread / math.sqrt(count)
     z_score = shift / standard_error if standard_error else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (count < 3, "too_few_recent_readings"),
         (z_score >= 3.0, "level_shifted_up"),
         (z_score <= -3.0, "level_shifted_down"),
         (abs(z_score) >= 2.0, "level_shift_suspected"),
         ok_state="level_consistent_with_baseline",
-    )
-    return state_result(
-        state,
         shift=round(shift, 4),
         shift_in_baseline_std=round(shift / spread, 3),
         z_score=round(z_score, 3),
@@ -249,15 +246,12 @@ def forecast_interval(
     upper = projected + half_width
     lower = projected - half_width
     rising = slope > 0.0
-    state = first_failure_state(
+    return verdict_result(
         (rising and lower >= limit, "band_entirely_past_threshold"),
         (rising and upper >= limit, "band_reaches_threshold"),
         (not rising and upper <= limit, "band_entirely_past_threshold"),
         (not rising and lower <= limit, "band_reaches_threshold"),
         ok_state="band_clear_of_threshold",
-    )
-    return state_result(
-        state,
         projected_value=round(projected, 4),
         interval_low=round(lower, 4),
         interval_high=round(upper, 4),
@@ -586,15 +580,12 @@ def trend_coverage(
     years = require_finite_range(median_series_years, "median_series_years", 0.0, 200.0)
     registers = require_share(registers_covered_share, "registers_covered_share")
     fitted_share = fitted / total
-    verdict = first_failure_state(
+    return verdict_result(
         (registers < 0.7, "whole_registers_dark_to_trends"),
         (fitted_share < 0.5, "minority_of_fleet_fitted"),
         (years < 2.0, "series_too_short_for_slopes"),
         (fitted_share >= 0.85, "trend_coverage_sound"),
         ok_state="trend_coverage_partial",
-    )
-    return state_result(
-        verdict,
         fitted_share=round(fitted_share, 4),
         median_readings=readings,
         median_series_years=years,
@@ -635,7 +626,7 @@ def trend_agreement(
     spread = require_finite_range(slope_spread_per_year, "slope_spread_per_year", 0.0, 1_000.0)
     worsening_share = worsening / fitted
     improving_share = improving / fitted
-    verdict = first_failure_state(
+    return verdict_result(
         (worsening_share >= 0.7, "fleet_worsening_together"),
         (
             worsening_share >= 0.3 and improving_share >= 0.3,
@@ -644,9 +635,6 @@ def trend_agreement(
         (spread >= abs(median) * 4.0 and spread > 0, "median_represents_nobody"),
         (improving_share >= 0.6, "fleet_improving_together"),
         ok_state="fleet_mostly_stable",
-    )
-    return state_result(
-        verdict,
         worsening_share=round(worsening_share, 4),
         improving_share=round(improving_share, 4),
         median_slope_per_year=median,
@@ -678,7 +666,7 @@ def trend_break_detection(
     intervention = require_share(intervention_at_break_share, "intervention_at_break_share")
     change = after - before
     reversed_sign = (before < 0 < after) or (after < 0 < before)
-    verdict = first_failure_state(
+    return verdict_result(
         (count < 6, "too_few_observations_to_call_a_break"),
         (
             reversed_sign and intervention < 0.5,
@@ -687,9 +675,6 @@ def trend_break_detection(
         (reversed_sign, "intervention_reversed_the_trend"),
         (abs(change) >= abs(before) and before != 0, "slope_doubled_after_break"),
         ok_state="no_material_trend_break",
-    )
-    return state_result(
-        verdict,
         slope_change_per_year=round(change, 4),
         years_since_break=years,
         observations=int(count),
