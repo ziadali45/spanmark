@@ -11,7 +11,6 @@ from spanmark import budgets, inspections, ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     life_due_on,
     parse_date,
     require_cents,
@@ -23,6 +22,7 @@ from spanmark.validation import (
     require_whole,
     require_window,
     state_result,
+    verdict_result,
 )
 
 
@@ -78,14 +78,11 @@ def spend_projection(
     uncommitted = allocated - spent - committed
     months_remaining = 12.0 * (1.0 - elapsed / 100.0)
     monthly = round(uncommitted / months_remaining) if months_remaining else 0
-    verdict = first_failure_state(
+    return verdict_result(
         (projected > allocated * 1.05, "overspend_projected_at_current_pace"),
         (uncommitted < 0, "commitments_already_exceed_allocation"),
         (projected < allocated * 0.8, "underspend_projected_at_current_pace"),
         ok_state="spending_on_pace_for_allocation",
-    )
-    return state_result(
-        verdict,
         utilisation_pct=round(utilisation_pct, 2),
         projected_year_end_cents=projected,
         uncommitted_cents=uncommitted,
@@ -348,14 +345,11 @@ def programme_smoothness(
     mean_year = total / years if years else 0.0
     spike_ratio = peak / mean_year if mean_year else 0.0
     excess_over_budget = max(0, peak - budget)
-    verdict = first_failure_state(
+    return verdict_result(
         (peak > budget, "peak_year_exceeds_annual_budget"),
         (spike_ratio >= 2.0, "renewal_spike_needs_smoothing"),
         (spike_ratio >= 1.5, "renewal_demand_uneven"),
         ok_state="renewal_demand_smooth",
-    )
-    return state_result(
-        verdict,
         mean_year_cents=round(mean_year),
         peak_year_cents=peak,
         spike_ratio=round(spike_ratio, 3),
@@ -399,15 +393,12 @@ def calendar_collision(
     )
     window = require_count(window_days, "window_days", max_count=3_650)
     density = planned / window if window else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (detour > 0, "detour_route_itself_closed_reschedule"),
         (same_route > 0, "same_route_closures_overlap"),
         (overlaps >= 5, "closure_calendar_piled_up"),
         (overlaps > 0, "closures_overlap_manageable"),
         ok_state="closure_calendar_clear",
-    )
-    return state_result(
-        verdict,
         closures_planned=planned,
         overlapping_pairs=overlaps,
         closures_per_week=round(density * 7.0, 2),
@@ -439,7 +430,7 @@ def programme_credibility(
     designed = require_share(projects_with_design_share, "projects_with_design_share")
     slipped = require_share(projects_slipped_last_year_share, "projects_slipped_last_year_share")
     contingency = require_share(contingency_share, "contingency_share")
-    verdict = first_failure_state(
+    return verdict_result(
         (funded < 0.5 and years >= 3, "later_years_unfunded_wish_not_plan"),
         (designed < 0.4, "projects_named_not_designed"),
         (
@@ -448,9 +439,6 @@ def programme_credibility(
         ),
         (funded >= 0.9 and designed >= 0.8, "programme_credible"),
         ok_state="programme_partially_credible",
-    )
-    return state_result(
-        verdict,
         programme_years=int(years),
         years_funded_share=funded,
         projects_with_design_share=designed,
@@ -489,15 +477,12 @@ def plan_dependency_risk(
     )
     dependent_share = with_predecessors / total
     shared_share = shared / total
-    verdict = first_failure_state(
+    return verdict_result(
         (chain >= 5 and slack < 30.0, "long_chain_no_slack_one_slip_moves_all"),
         (shared_share >= 0.5, "shared_resources_promised_many_times"),
         (dependent_share >= 0.8, "programme_tightly_coupled"),
         (chain <= 1, "projects_independent_slippage_local"),
         ok_state="dependency_risk_ordinary",
-    )
-    return state_result(
-        verdict,
         dependent_share=round(dependent_share, 4),
         longest_chain=int(chain),
         critical_path_slack_days=slack,
