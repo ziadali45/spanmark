@@ -16,13 +16,13 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     natural_period_s,
     require_finite_range,
     require_nonnegative,
     require_positive,
     require_share,
     state_result,
+    verdict_result,
 )
 
 
@@ -127,14 +127,11 @@ def seismic_assessment(
     shear = base_shear_kn(seismic_weight_kn=seismic_weight_kn, spectral_acceleration=spectrum)
     displacement = displacement_demand_mm(spectral_acceleration=spectrum, period_s=period_s)
     ductility = ductility_demand(displacement, yield_displacement_mm)
-    state = first_failure_state(
+    return verdict_result(
         (displacement > seat, "unseating_risk"),
         (ductility > DUCTILITY_ALERT, "ductility_alert"),
         (ductility > 1.0, "yielding_expected"),
         ok_state="elastic",
-    )
-    return state_result(
-        state,
         spectral_acceleration_g=spectrum,
         base_shear_kn=shear,
         displacement_demand_mm=displacement,
@@ -240,14 +237,11 @@ def retrofit_benefit(
     event_probability = 1.0 - (1.0 - probability) ** horizon
     avoided = event_probability * (damage_before - damage_after) * replacement_cents
     ratio = avoided / retrofit_cost_cents if retrofit_cost_cents else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (damage_after >= damage_before, "retrofit_does_not_reduce_damage"),
         (ratio >= 1.0, "expected_benefit_covers_cost"),
         (ratio >= 0.5, "benefit_partial_life_safety_case"),
         ok_state="expected_benefit_well_below_cost",
-    )
-    return state_result(
-        verdict,
         damage_share_before=round(damage_before, 4),
         damage_share_after=round(damage_after, 4),
         event_probability_in_horizon=round(event_probability, 4),
@@ -293,7 +287,7 @@ def post_event_readiness(
     days_all = zone / daily if daily else None
     days_priority = priority / daily if daily else None
     plan_share = planned / zone
-    verdict = first_failure_state(
+    return verdict_result(
         (daily == 0, "no_inspection_teams_for_event"),
         (
             days_priority is not None and days_priority > 3.0,
@@ -305,9 +299,6 @@ def post_event_readiness(
             "full_network_assessment_over_a_month",
         ),
         ok_state="post_event_readiness_sound",
-    )
-    return state_result(
-        verdict,
         plan_coverage_share=round(plan_share, 4),
         days_to_clear_priority=round(days_priority, 2) if days_priority is not None else None,
         days_to_assess_all=round(days_all, 2) if days_all is not None else None,
@@ -339,15 +330,12 @@ def exercise_realism(
     aid = require_finite_range(
         float(mutual_aid_agreements), "mutual_aid_agreements", 0.0, 100_000.0
     )
-    verdict = first_failure_state(
+    return verdict_result(
         (exercises == 0, "no_exercises_event_will_be_first_test"),
         (closed < 0.5, "exercise_findings_unclosed_theatre"),
         (live == 0, "tabletop_only_never_live"),
         (beyond == 0, "scenarios_never_beyond_design"),
         ok_state="exercises_rehearse_reality",
-    )
-    return state_result(
-        verdict,
         exercises_last_five_years=int(exercises),
         live_exercise_share=live,
         findings_closed_share=closed,
