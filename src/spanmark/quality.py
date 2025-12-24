@@ -13,13 +13,13 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     parse_date,
     require_count,
     require_finite_range,
     require_share,
     rows_with_state,
     state_result,
+    verdict_result,
 )
 
 
@@ -218,14 +218,11 @@ def completeness_score(
     usable = complete - 0.5 * stale
     penalty = incomplete * critical_share
     score = max(0.0, (usable - penalty) / total)
-    verdict = first_failure_state(
+    return verdict_result(
         (score >= 0.95, "register_trustworthy"),
         (score >= 0.85, "register_usable_with_gaps"),
         (score >= 0.7, "register_gaps_distort_planning"),
         ok_state="register_not_fit_for_planning",
-    )
-    return state_result(
-        verdict,
         completeness_score=round(score, 4),
         complete_share=round(complete / total, 4),
         stale_share=round(stale / total, 4),
@@ -269,15 +266,12 @@ def issue_ageing(
     )
     oldest = require_finite_range(oldest_issue_days, "oldest_issue_days", 0.0, 100_000.0)
     net = opened - closed
-    verdict = first_failure_state(
+    return verdict_result(
         (oldest >= 1_095.0, "quality_issue_over_three_years_old"),
         (net > 0 and median_age > 365.0, "quality_debt_growing_and_ageing"),
         (net > 0, "quality_issues_arriving_faster_than_closed"),
         (open_count == 0, "no_open_quality_issues"),
         ok_state="quality_debt_shrinking",
-    )
-    return state_result(
-        verdict,
         issues_open=open_count,
         net_change_last_period=net,
         median_age_years=round(median_age / 365.0, 2),
@@ -317,15 +311,12 @@ def duplicate_record_risk(
         float(merged_records_last_year), "merged_records_last_year", 0.0, 1_000_000.0
     )
     suspect_share = max(sharing, near) / total
-    verdict = first_failure_state(
+    return verdict_result(
         (reused > 0, "codes_reused_history_joins_corrupt"),
         (suspect_share >= 0.05, "duplicate_bridges_likely_split_histories"),
         (suspect_share > 0 and merged == 0, "suspected_duplicates_never_merged"),
         (merged > 0, "duplicates_being_merged"),
         ok_state="no_duplicate_signals",
-    )
-    return state_result(
-        verdict,
         suspect_duplicate_share=round(suspect_share, 4),
         codes_reused=int(reused),
         merged_records_last_year=int(merged),
@@ -359,15 +350,12 @@ def data_freshness_profile(
     sourced = require_share(fields_with_source_share, "fields_with_source_share")
     automated = require_share(automated_feed_share, "automated_feed_share")
     updated_share = updated / total
-    verdict = first_failure_state(
+    return verdict_result(
         (median_age >= 5.0, "median_record_half_decade_old"),
         (updated_share < 0.1, "register_barely_updated"),
         (sourced < 0.5, "half_the_fields_unsourced"),
         (automated >= 0.5, "freshness_automated_and_sourced"),
         ok_state="data_freshness_ordinary",
-    )
-    return state_result(
-        verdict,
         updated_last_year_share=round(updated_share, 4),
         median_record_age_years=median_age,
         fields_with_source_share=sourced,

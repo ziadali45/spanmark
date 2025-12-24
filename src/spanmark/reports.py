@@ -16,13 +16,13 @@ from typing import Any
 from spanmark.errors import NotFoundError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     parse_date,
     require_count,
     require_finite_range,
     require_share,
     rows_with_state,
     state_result,
+    verdict_result,
 )
 
 
@@ -229,14 +229,11 @@ def health_decomposition(
     health_index = max(0.0, 100.0 - total_deduction)
     dominant = max(parts, key=lambda name: parts[name])
     dominant_share = parts[dominant] / total_deduction if total_deduction else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (total_deduction == 0.0, "health_at_ceiling_no_deductions"),
         (dominant_share >= 0.6, f"health_dragged_by_{dominant}"),
         (health_index < 50.0, "health_low_from_mixed_signals"),
         ok_state="health_deductions_mixed",
-    )
-    return state_result(
-        verdict,
         health_index=round(health_index, 2),
         total_deduction=round(total_deduction, 2),
         dominant_signal=dominant,
@@ -283,15 +280,12 @@ def report_freshness(
         1.0,
     )
     unpriced = require_share(defects_unpriced_share, "defects_unpriced_share")
-    verdict = first_failure_state(
+    return verdict_result(
         (uninspected >= 0.25, "quarter_of_network_uninspected_recently"),
         (median > 730.0, "report_evidence_older_than_cycle"),
         (unpriced >= 0.3, "backlog_money_mostly_unpriced"),
         (oldest > 1_825.0, "oldest_signals_over_five_years"),
         ok_state="report_evidence_fresh",
-    )
-    return state_result(
-        verdict,
         oldest_signal_years=round(oldest / 365.0, 2),
         median_signal_years=round(median / 365.0, 2),
         uninspected_share=uninspected,
@@ -335,15 +329,12 @@ def summary_honesty(
     )
     coverage = included / register
     gap = headline - adjusted
-    verdict = first_failure_state(
+    return verdict_result(
         (no_data >= 0.2, "fifth_of_network_missing_from_headline"),
         (gap >= 5.0, "exclusions_flatter_headline_by_five_points"),
         (coverage < 0.8, "summary_covers_minority_of_register"),
         (retired > 0 and no_data == 0, "exclusions_stated_and_honest"),
         ok_state="summary_coverage_sound",
-    )
-    return state_result(
-        verdict,
         coverage_share=round(coverage, 4),
         headline_gap_points=round(gap, 2),
         excluded_no_data_share=no_data,
@@ -378,15 +369,12 @@ def report_audience_fit(
     automated = require_share(automated_share, "automated_share")
     minutes_per_page = minutes / pages if pages else 0.0
     decisions_per_report = decisions / produced
-    verdict = first_failure_state(
+    return verdict_result(
         (decisions == 0, "reports_support_no_decisions"),
         (pages >= 50 and minutes_per_page < 0.5, "report_longer_than_attention"),
         (decisions_per_report < 0.1, "ten_reports_per_decision"),
         (automated >= 0.8, "reporting_automated_and_used"),
         ok_state="report_audience_fit_ordinary",
-    )
-    return state_result(
-        verdict,
         minutes_per_page=round(minutes_per_page, 2),
         decisions_per_report=round(decisions_per_report, 4),
         automated_share=automated,
