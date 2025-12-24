@@ -7,11 +7,11 @@ from typing import Any
 from spanmark import inspection_cost, renewal
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_cents,
     require_finite_range,
     require_int_range,
     state_result,
+    verdict_result,
 )
 
 
@@ -190,14 +190,11 @@ def required_budget(
     available = grown / payment_weight if payment_weight else 0.0
     required = available / (1.0 - committed)
     uplift = (required - current) / current if current else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (backlog == 0.0, "no_backlog_to_clear"),
         (required <= current, "current_budget_clears_in_target"),
         (uplift <= 0.25, "modest_uplift_clears_in_target"),
         ok_state="major_uplift_needed_for_target",
-    )
-    return state_result(
-        verdict,
         required_available_cents=round(available),
         required_budget_cents=round(required),
         current_budget_cents=round(current),
@@ -238,14 +235,11 @@ def funding_ramp(
     cleared_in, cumulative_available, peak_backlog, backlog = _walk_backlog(
         backlog, growth, horizon, available_for
     )
-    verdict = first_failure_state(
+    return verdict_result(
         (cleared_in == 0, "no_backlog_to_clear"),
         (cleared_in is not None, "ramp_clears_backlog"),
         (ramp > growth, "ramp_catching_up_beyond_horizon"),
         ok_state="ramp_never_catches_backlog",
-    )
-    return state_result(
-        verdict,
         cleared_in_years=cleared_in,
         cumulative_available_cents=round(cumulative_available),
         peak_backlog_cents=round(max(peak_backlog, 0.0)),
@@ -284,14 +278,11 @@ def commitment_profile(
     total_committed = next_year + year_after + later
     free_next_year = budget - next_year
     backlog_coverage = free_next_year / backlog if backlog else None
-    verdict = first_failure_state(
+    return verdict_result(
         (next_year > budget, "next_year_overcommitted"),
         (later > budget, "later_years_borrowed_against"),
         (bool(backlog) and free_next_year < backlog, "free_budget_cannot_cover_backlog"),
         ok_state="commitments_leave_real_choice",
-    )
-    return state_result(
-        verdict,
         total_committed_cents=total_committed,
         committed_years_of_budget=round(total_committed / budget, 3),
         next_year_committed_share=round(next_year / budget, 4),
@@ -329,7 +320,7 @@ def funding_stability(
         backlog_growth_share_per_year, "backlog_growth_share_per_year", -1.0, 10.0
     )
     real_change = -inflation / 100.0 if flat > 0 else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (variation >= 0.33, "budget_swings_prevent_multi_year_contracts"),
         (
             flat >= 3 and inflation >= 3.0 and backlog_growth > 0,
@@ -338,9 +329,6 @@ def funding_stability(
         (real_change <= -0.05, "real_budget_falling_fast"),
         (backlog_growth >= 0.1, "backlog_outgrowing_funding"),
         ok_state="funding_stable_in_real_terms",
-    )
-    return state_result(
-        verdict,
         annual_budget_cents=budget,
         real_change_share_per_year=round(real_change, 4),
         budget_variation_share=variation,
@@ -375,15 +363,12 @@ def outlook_scenario_spread(
         float(scenarios_with_probabilities), "scenarios_with_probabilities", 0.0, 100.0
     )
     spread_years = (pessimistic - optimistic) / budget
-    verdict = first_failure_state(
+    return verdict_result(
         (not optimistic <= central <= pessimistic, "scenarios_mislabelled_not_ordered"),
         (spread_years < 0.5, "scenarios_one_future_three_hats"),
         (probabilities == 0, "scenarios_without_probabilities_unowned"),
         (spread_years >= 5.0, "futures_five_budget_years_apart"),
         ok_state="scenario_spread_honest",
-    )
-    return state_result(
-        verdict,
         spread_budget_years=round(spread_years, 2),
         central_backlog_years=round(central / budget, 2),
         scenarios_with_probabilities=int(probabilities),
