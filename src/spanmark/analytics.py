@@ -9,7 +9,6 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     median,
     percent_change,
     require_cents,
@@ -17,6 +16,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 
@@ -122,14 +122,11 @@ def contingency_allowance(
     )
     raw_pct = mean + CONTINGENCY_Z[confidence] * spread
     allowance_pct = max(raw_pct, 0.0)
-    verdict = first_failure_state(
+    return verdict_result(
         (completed < 8, "too_few_completed_orders_to_price"),
         (raw_pct <= 0.0, "estimates_run_cold_no_allowance"),
         (allowance_pct >= 25.0, "allowance_signals_estimate_problem"),
         ok_state="allowance_from_estimate_history",
-    )
-    return state_result(
-        verdict,
         base_estimate_cents=base,
         allowance_pct=round(allowance_pct, 2),
         allowance_cents=round(base * allowance_pct / 100.0),
@@ -166,14 +163,11 @@ def defect_queue_outlook(
         months = 0.0
     elif net_per_month < 0.0:
         months = round((open_count - target) / -net_per_month, 2)
-    verdict = first_failure_state(
+    return verdict_result(
         (open_count <= target, "already_at_or_below_target"),
         (net_per_month < 0.0, "queue_shrinking_toward_target"),
         (net_per_month == 0.0, "queue_treading_water"),
         ok_state="queue_growing_away_from_target",
-    )
-    return state_result(
-        verdict,
         net_change_per_month=round(net_per_month, 2),
         months_to_target=months,
         open_after_twelve_months=round(max(open_count + net_per_month * 12.0, 0.0), 1),
@@ -466,13 +460,10 @@ def detection_sample_size(
         required = math.ceil(math.log(1.0 - confidence) / math.log(1.0 - prevalence))
     inspected = min(required, available)
     achieved = 1.0 - (1.0 - prevalence) ** inspected
-    verdict = first_failure_state(
+    return verdict_result(
         (required > available, "census_required_sample_exceeds_population"),
         (required >= available * 0.8, "sample_nearly_a_census"),
         ok_state="sample_sized_for_prevalence",
-    )
-    return state_result(
-        verdict,
         required_sample=required,
         elements_available=available,
         inspected_share=round(inspected / available, 4),
@@ -507,15 +498,12 @@ def latency_profile(
     over = require_finite_range(share_over_target, "share_over_target", 0.0, 1.0)
     oldest = require_finite_range(oldest_open_days, "oldest_open_days", 0.0, 100_000.0)
     tail_ratio = p90 / median if median > 0 else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (oldest >= target * 10.0, "oldest_item_abandoned"),
         (median <= target and p90 >= target * 3.0, "median_flatters_a_long_tail"),
         (over >= 0.5, "majority_over_target"),
         (p90 <= target, "latency_within_target"),
         ok_state="latency_tail_over_target",
-    )
-    return state_result(
-        verdict,
         median_days=median,
         p90_days=p90,
         tail_to_median_ratio=round(tail_ratio, 4),

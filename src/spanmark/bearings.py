@@ -15,7 +15,6 @@ from spanmark import registers
 from spanmark.thermal import expansion_mm as thermal_expansion_mm
 from spanmark.validation import (
     circle_area,
-    first_failure_state,
     life_due_on,
     lookup_table_value,
     parse_date,
@@ -24,6 +23,7 @@ from spanmark.validation import (
     require_positive,
     state_result,
     utilisation_state,
+    verdict_result,
 )
 
 BEARING_TYPES = ("elastomeric", "pot", "spherical", "roller", "rocker", "sliding", "fixed")
@@ -94,18 +94,15 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     due = replacement_due_on(str(row["installed_on"]), int(row["design_life_years"]))
     remaining = (parse_date(due, "due_on") - parse_date(as_of, "as_of")).days
     offset = float(row["offset_mm"]) if row["offset_mm"] is not None else None
-    state = first_failure_state(
-        (remaining < 0, "overdue"),
-        (offset is not None and abs(offset) >= OFFSET_ALERT_MM, "offset_alert"),
-        (remaining <= DUE_SOON_DAYS, "due_soon"),
-        ok_state="in_life",
-    )
     return registers.identity_result(
         row,
         "bearing_id",
         "bearing_type",
-        state_result(
-            state,
+        verdict_result(
+            (remaining < 0, "overdue"),
+            (offset is not None and abs(offset) >= OFFSET_ALERT_MM, "offset_alert"),
+            (remaining <= DUE_SOON_DAYS, "due_soon"),
+            ok_state="in_life",
             installed_on=row["installed_on"],
             replacement_due_on=due,
             remaining_days=remaining,
@@ -214,12 +211,9 @@ def jacking_assessment(
     gap = require_finite_range(plinth_gap_mm, "plinth_gap_mm", 0.0, 500.0)
     per_jack = reaction / jacks
     required_capacity = per_jack * JACK_MARGIN
-    state = first_failure_state(
+    return verdict_result(
         (capacity < required_capacity, "jacks_undersized"),
         (lift <= gap, "insufficient_lift"),
-    )
-    return state_result(
-        state,
         load_per_jack_kn=round(per_jack, 2),
         required_jack_capacity_kn=round(required_capacity, 2),
         lift_mm=lift,
@@ -254,12 +248,9 @@ def elastomeric_assessment(
     area = require_positive(plan_area_mm2, "plan_area_mm2", max_value=1e8)
     strain = movement / thickness
     stress_mpa = load * 1000.0 / area
-    state = first_failure_state(
+    return verdict_result(
         (strain > SHEAR_STRAIN_LIMIT, "shear_strain_exceeded"),
         (stress_mpa > 15.0, "compressive_stress_high"),
-    )
-    return state_result(
-        state,
         shear_strain=round(strain, 4),
         compressive_stress_mpa=round(stress_mpa, 3),
     )
@@ -334,15 +325,12 @@ def bearing_friction_assessment(
     restraint_kn = coefficient * load
     restraint_share = restraint_kn / load
     pier_utilisation = restraint_kn / pier_capacity
-    state = first_failure_state(
+    return verdict_result(
         (not known, "surface_pair_unknown_steel_assumed"),
         (demand > capacity, "movement_capacity_exceeded"),
         (pier_utilisation > 1.0, "pier_horizontal_overload"),
         (restraint_share > RESTRAINT_SHARE_ALERT, "friction_restraint_high"),
         ok_state="bearing_slides_freely",
-    )
-    return state_result(
-        state,
         surface_pair=surface_pair,
         friction_coefficient=coefficient,
         restraint_kn=round(restraint_kn, 2),
