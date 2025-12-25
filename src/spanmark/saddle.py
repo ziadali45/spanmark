@@ -14,10 +14,9 @@ from typing import Any
 
 from spanmark.validation import (
     bend_resultant,
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Slip margin below this factor invites cable movement
@@ -59,12 +58,13 @@ def saddle_assessment(
         wrap_angle_deg=wrap_angle_deg,
     )
     factor = capacity / unbalanced
-    state = first_failure_state(
+    return verdict_result(
         (pressure > limit, "contact_pressure_exceeded"),
         (factor < 1.0, "cable_slip_expected"),
         (factor < SLIP_FACTOR_MIN, "slip_factor_low"),
+        friction_capacity_kn=capacity,
+        slip_factor=round(factor, 4),
     )
-    return state_result(state, friction_capacity_kn=capacity, slip_factor=round(factor, 4))
 
 
 def deviator_assessment(
@@ -89,13 +89,12 @@ def deviator_assessment(
     diameter = require_positive(tendon_diameter_mm, "tendon_diameter_mm", max_value=1_000.0)
     radial = bend_resultant(force, angle)
     radius_ratio = radius * 1_000.0 / diameter
-    state = first_failure_state(
+    return verdict_result(
         (radial > capacity, "deviator_capacity_exceeded"),
         (radius_ratio < 20.0, "bend_radius_too_tight"),
         (radial / capacity > 0.85, "deviator_share_high"),
-    )
-    return state_result(
-        state, radial_force_kn=round(radial, 4), radius_ratio=round(radius_ratio, 4)
+        radial_force_kn=round(radial, 4),
+        radius_ratio=round(radius_ratio, 4),
     )
 
 
@@ -122,14 +121,11 @@ def strand_bending_at_saddle(
     modulus = require_positive(elastic_modulus_gpa, "elastic_modulus_gpa", max_value=500.0)
     bending = modulus * 1_000.0 * diameter / (2.0 * radius)
     combined = tensile + bending
-    state = first_failure_state(
+    return verdict_result(
         (combined > strength, "combined_stress_beyond_wire_strength"),
         (bending > 0.25 * strength, "saddle_radius_taxes_wires"),
         (combined > 0.85 * strength, "combined_stress_margin_thin"),
         ok_state="strand_bending_workable",
-    )
-    return state_result(
-        state,
         bending_stress_mpa=round(bending, 3),
         combined_stress_mpa=round(combined, 3),
         utilisation=round(combined / strength, 4),

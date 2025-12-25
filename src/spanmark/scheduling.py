@@ -9,7 +9,6 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
@@ -17,6 +16,7 @@ from spanmark.validation import (
     require_text,
     require_window,
     state_result,
+    verdict_result,
 )
 
 
@@ -203,14 +203,11 @@ def crew_day_capacity(
     total_minutes = work_minutes + travel_minutes + breaks
     slack = shift - total_minutes
     utilisation = total_minutes / shift if shift else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (slack < 0, "day_overruns_the_shift"),
         (utilisation >= 0.9, "day_fits_with_no_contingency"),
         (utilisation >= 0.6, "day_well_loaded"),
         ok_state="day_underloaded_add_visits",
-    )
-    return state_result(
-        verdict,
         visits=stops,
         work_minutes=round(work_minutes, 1),
         travel_minutes=round(travel_minutes, 1),
@@ -340,15 +337,12 @@ def schedule_slack(
     float_total = require_finite_range(float_days_total, "float_days_total", 0.0, 100_000.0)
     count = require_finite_range(float(tasks), "tasks", 1.0, 1_000_000.0)
     margin = window - project
-    verdict = first_failure_state(
+    return verdict_result(
         (margin < 0, "programme_exceeds_window"),
         (margin < weather, "weather_alone_overruns_window"),
         (critical >= 0.7, "most_tasks_critical_no_absorption"),
         (margin >= weather * 2.0, "schedule_slack_healthy"),
         ok_state="schedule_slack_thin",
-    )
-    return state_result(
-        verdict,
         margin_days=round(margin, 2),
         weather_lost_days_expected=weather,
         float_per_task_days=round(float_total / count, 2),
@@ -384,7 +378,7 @@ def schedule_adherence(
     rescheduled = require_share(rescheduled_share, "rescheduled_share")
     start_share = started / planned
     finish_share = finished / planned
-    verdict = first_failure_state(
+    return verdict_result(
         (rescheduled >= 0.5, "plan_rewritten_more_than_met"),
         (start_share < 0.5, "readiness_fails_starts_late"),
         (
@@ -393,9 +387,6 @@ def schedule_adherence(
         ),
         (finish_share >= 0.9, "schedule_predicts_well"),
         ok_state="schedule_adherence_partial",
-    )
-    return state_result(
-        verdict,
         started_on_time_share=round(start_share, 4),
         finished_on_time_share=round(finish_share, 4),
         median_slip_days=slip,
