@@ -13,7 +13,6 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_choice,
     require_int_range,
     require_nonnegative,
@@ -21,7 +20,7 @@ from spanmark.validation import (
     require_share,
     require_whole,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 STRUCTURE_TYPES = ("beam", "truss", "arch", "cable_stayed", "suspension", "slab", "culvert")
@@ -194,15 +193,12 @@ def condition_state_balance(
     total = good + fair + poor + severe
     tail_growth = severe - previous
     weighted_index = 100.0 * (good + 0.75 * fair + 0.4 * poor)
-    verdict = first_failure_state(
+    return verdict_result(
         (abs(total - 1.0) > 0.02, "condition_shares_do_not_sum"),
         (tail_growth >= 0.05, "severe_tail_growing_fast"),
         (severe >= 0.15, "severe_tail_large_but_stable"),
         (poor + severe >= 0.3, "element_mostly_poor_or_worse"),
         ok_state="condition_balance_sound",
-    )
-    return state_result(
-        verdict,
         shares_total=round(total, 4),
         weighted_condition_index=round(weighted_index, 2),
         severe_tail_share=severe,
@@ -247,15 +243,12 @@ def element_coverage(
     spans = require_whole(spans_total, "spans_total", max_value=1_000_000.0, min_value=1.0)
     bridge_coverage = with_elements / bridges
     bare_share = bare_spans / spans
-    verdict = first_failure_state(
+    return verdict_result(
         (bridge_coverage < 0.7, "third_of_bridges_have_no_elements"),
         (never >= 0.3, "elements_recorded_but_never_inspected"),
         (bare_share >= 0.2, "spans_without_elements_blind_spots"),
         (bridge_coverage >= 0.95 and never < 0.1, "element_coverage_sound"),
         ok_state="element_coverage_partial",
-    )
-    return state_result(
-        verdict,
         bridge_coverage_share=round(bridge_coverage, 4),
         elements_per_bridge=round(elements / bridges, 2),
         bare_span_share=round(bare_share, 4),
@@ -286,15 +279,12 @@ def element_granularity(
     )
     merged = require_share(elements_merged_share, "elements_merged_share")
     states = require_share(condition_states_recorded_share, "condition_states_recorded_share")
-    verdict = first_failure_state(
+    return verdict_result(
         (median <= 1.0, "one_element_per_span_failures_hidden"),
         (quantity < 0.5, "half_the_elements_unquantified"),
         (states < 0.5, "condition_states_missing_forecast_blind"),
         (median >= 50.0, "grain_so_fine_bookkeeping_dominates"),
         ok_state="element_granularity_actionable",
-    )
-    return state_result(
-        verdict,
         elements_total=int(total),
         median_elements_per_span=median,
         merged_share=merged,

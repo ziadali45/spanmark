@@ -15,10 +15,9 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Below this remaining bearing length, edge spalling under
@@ -80,12 +79,9 @@ def seat_assessment(
         expansion_per_c=expansion_per_c,
     )
     remaining = seat - shaking - skew - contraction - tolerance
-    state = first_failure_state(
+    return verdict_result(
         (remaining <= 0.0, "unseating_expected"),
         (remaining < MINIMUM_REMAINING_MM, "remaining_bearing_low"),
-    )
-    return state_result(
-        state,
         skew_loss_mm=skew,
         thermal_shortening_mm=contraction,
         seismic_displacement_mm=round(shaking, 2),
@@ -116,12 +112,13 @@ def extender_assessment(
     drop = require_finite_range(drop_height_mm, "drop_height_mm", 0.0, 1_000.0)
     total = existing + extender
     impact = reaction * (1.0 + drop / 100.0)
-    state = first_failure_state(
+    return verdict_result(
         (total < required, "extended_seat_still_short"),
         (impact > anchors, "anchor_capacity_exceeded"),
         (drop > 50.0, "drop_height_excessive"),
+        total_seat_mm=round(total, 4),
+        impact_load_kn=round(impact, 4),
     )
-    return state_result(state, total_seat_mm=round(total, 4), impact_load_kn=round(impact, 4))
 
 
 def bearing_seat_pressure(
@@ -148,15 +145,12 @@ def bearing_seat_pressure(
     limit = require_positive(pressure_limit_mpa, "pressure_limit_mpa", max_value=1_000.0)
     mean_mpa = reaction * 1_000.0 / (length * width)
     peak_mpa = mean_mpa * (1.0 + 6.0 * eccentricity / length)
-    state = first_failure_state(
+    return verdict_result(
         (eccentricity >= length / 2.0, "reaction_outside_bearing_length"),
         (peak_mpa > limit, "seat_peak_pressure_exceeded"),
         (eccentricity > length / 6.0, "reaction_outside_middle_third"),
         (peak_mpa > 0.85 * limit, "seat_pressure_margin_thin"),
         ok_state="seat_pressure_workable",
-    )
-    return state_result(
-        state,
         mean_pressure_mpa=round(mean_mpa, 4),
         peak_pressure_mpa=round(peak_mpa, 4),
         peak_utilisation=round(peak_mpa / limit, 4),
