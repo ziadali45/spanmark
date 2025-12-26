@@ -12,11 +12,10 @@ from typing import Any
 from spanmark import planning, quality
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_int_range,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 
@@ -88,15 +87,12 @@ def digest_burden(
     repeat = require_share(repeat_items_share, "repeat_items_share")
     interval = require_finite_range(digest_interval_days, "digest_interval_days", 0.0, 366.0)
     audience = require_int_range(recipients, "recipients", 0, 100_000)
-    verdict = first_failure_state(
+    return verdict_result(
         (repeat >= 0.7, "digest_repeating_unactioned_items"),
         (actioned < 0.3 and items > 0, "digest_not_changing_behaviour"),
         (interval > 31.0, "digest_too_infrequent_for_its_items"),
         (audience == 0, "digest_has_no_recipients"),
         ok_state="digest_earning_its_send",
-    )
-    return state_result(
-        verdict,
         attention_items=items,
         actioned_share=actioned,
         repeat_share=repeat,
@@ -136,15 +132,12 @@ def alert_escalation(
     )
     ack_share = acked / sent
     escalation_share = escalated / sent
-    verdict = first_failure_state(
+    return verdict_result(
         (critical > 0, "critical_alerts_unacknowledged"),
         (ack_share < 0.5, "majority_of_alerts_unanswered"),
         (median >= 24.0, "alerts_acknowledged_next_day_reports_not_alerts"),
         (escalation_share >= 0.3, "first_human_often_does_not_answer"),
         ok_state="alerts_reach_a_human",
-    )
-    return state_result(
-        verdict,
         acknowledgement_share=round(ack_share, 4),
         escalation_share=round(escalation_share, 4),
         median_ack_hours=median,
@@ -179,15 +172,12 @@ def alert_signal_quality(
     muted = require_share(alerts_muted_share, "alerts_muted_share")
     actioned_share = actioned / sent
     false_share = false_positive / sent
-    verdict = first_failure_state(
+    return verdict_result(
         (muted >= 0.3, "recipients_muting_the_alerts"),
         (false_share >= 0.5, "half_the_alerts_false"),
         (weekly >= 50.0, "alert_volume_exceeds_attention"),
         (actioned_share >= 0.8, "alerts_mostly_actioned_signal"),
         ok_state="alert_signal_partial",
-    )
-    return state_result(
-        verdict,
         actioned_share=round(actioned_share, 4),
         false_positive_share=round(false_share, 4),
         alerts_muted_share=muted,

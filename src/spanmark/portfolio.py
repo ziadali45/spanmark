@@ -7,12 +7,12 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     parse_date,
     require_finite_range,
     require_share,
     rows_with_state,
     state_result,
+    verdict_result,
 )
 
 
@@ -239,15 +239,12 @@ def age_profile(
     planning_life = require_finite_range(planning_life_years, "planning_life_years", 10.0, 300.0)
     skew_years = mean_age - median_age
     life_spent_share = mean_age / planning_life
-    verdict = first_failure_state(
+    return verdict_result(
         (old_share >= 0.4, "stock_dominated_by_old_cohort"),
         (skew_years >= 10.0, "old_tail_pulls_the_average"),
         (young_share < 0.05, "renewal_has_stalled"),
         (life_spent_share >= 0.6, "mean_bridge_past_mid_life"),
         ok_state="age_profile_balanced",
-    )
-    return state_result(
-        verdict,
         mean_age_years=mean_age,
         median_age_years=median_age,
         skew_years=round(skew_years, 2),
@@ -287,15 +284,12 @@ def owner_concentration(
     )
     network_health = require_finite_range(network_mean_health, "network_mean_health", 0.0, 100.0)
     health_gap = owner_health - network_health
-    verdict = first_failure_state(
+    return verdict_result(
         (unowned >= 0.05, "bridges_without_recorded_owner"),
         (largest >= 0.6 and health_gap < -5.0, "dominant_owner_lags_network"),
         (largest >= 0.6, "dominant_owner_carries_network"),
         (owners >= 50, "ownership_fragmented_coordination_cost"),
         ok_state="ownership_spread_manageable",
-    )
-    return state_result(
-        verdict,
         largest_owner_share=largest,
         owners_total=int(owners),
         health_gap_points=round(health_gap, 2),
@@ -325,15 +319,12 @@ def portfolio_diversity(
     material_count = require_finite_range(float(materials), "materials", 0.0, 10_000.0)
     material_share = require_share(largest_material_share, "largest_material_share")
     median_age = require_finite_range(median_age_years, "median_age_years", 0.0, 1_000.0)
-    verdict = first_failure_state(
+    return verdict_result(
         (type_share >= 0.8 and material_share >= 0.8, "one_type_one_material_lockstep_stock"),
         (type_share >= 0.8, "single_type_dominates_stock"),
         (material_share >= 0.8, "single_material_dominates_stock"),
         (types >= 8 and material_count >= 5, "stock_genuinely_diverse"),
         ok_state="portfolio_diversity_ordinary",
-    )
-    return state_result(
-        verdict,
         structure_types=int(types),
         largest_type_share=type_share,
         materials=int(material_count),
