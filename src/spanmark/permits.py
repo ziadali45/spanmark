@@ -14,7 +14,6 @@ from spanmark import ratings
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     optional_choice,
     require_below,
     require_cents,
@@ -28,7 +27,7 @@ from spanmark.validation import (
     require_whole,
     require_window,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 PERMIT_STATUSES = ("issued", "used", "expired", "revoked")
@@ -164,14 +163,11 @@ def permit_burden(
     excess_tonne_crossings = permits * excess
     headroom_share = excess / operating
     fee_coverage = fees / (permits * inspection) if permits and inspection else None
-    verdict = first_failure_state(
+    return verdict_result(
         (permits >= 52 and headroom_share >= 0.1, "permit_route_not_exception_rerate"),
         (fee_coverage is not None and fee_coverage < 1.0, "permit_fees_below_inspection_cost"),
         (permits >= 26, "permit_frequency_material"),
         ok_state="permits_remain_exceptions",
-    )
-    return state_result(
-        verdict,
         excess_tonne_crossings=round(excess_tonne_crossings, 2),
         mean_headroom_share=round(headroom_share, 4),
         escorted_crossings=round(permits * escort, 2),
@@ -216,15 +212,12 @@ def permit_compliance(
         median_processing_days, "median_processing_days", max_value=10_000.0
     )
     deviation_share = deviated / issued
-    verdict = first_failure_state(
+    return verdict_result(
         (expired > 0, "crossings_made_on_expired_permits"),
         (deviation_share >= 0.1, "route_deviation_common_unassessed_crossings"),
         (unescorted > 0, "escorted_crossings_made_alone"),
         (processing >= 60.0, "permit_office_slow_teaches_evasion"),
         ok_state="permit_compliance_sound",
-    )
-    return state_result(
-        verdict,
         route_deviation_share=round(deviation_share, 4),
         expired_crossings=int(expired),
         unescorted_crossings=int(unescorted),
@@ -255,15 +248,12 @@ def permit_fee_adequacy(
     waived = require_share(fee_waived_share, "fee_waived_share")
     cost = assessment + wear
     coverage = fees / cost if cost else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (issued == 0, "no_permits_issued"),
         (coverage < 0.5, "fees_cover_half_the_cost_subsidy"),
         (waived >= 0.3, "third_of_fees_waived"),
         (coverage >= 1.0, "fees_cover_assessment_and_wear"),
         ok_state="fees_partially_cover_cost",
-    )
-    return state_result(
-        verdict,
         fee_coverage_ratio=round(coverage, 4),
         total_cost_cents=cost,
         fee_waived_share=waived,
