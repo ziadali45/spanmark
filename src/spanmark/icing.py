@@ -16,11 +16,10 @@ from typing import Any
 from spanmark.galloping import SCRUTON_ALERT
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 ICE_DENSITY_KG_M3 = 900.0
@@ -101,16 +100,13 @@ def accretion_assessment(
         cable_diameter_mm, precipitation_mm_h, duration_h, collection_efficiency
     )
     load_share = ice_load / dead
-    state = first_failure_state(
+    return verdict_result(
         (temperature > 2.0 and thickness > 0, "shedding_imminent"),
         (load_share > 1.0, "ice_load_exceeds_dead"),
         (thickness > DESIGN_ICE_MM and height > SHED_HEIGHT_ALERT_M, "shed_hazard"),
         (thickness > DESIGN_ICE_MM, "design_ice_exceeded"),
         (load_share > 0.5, "ice_load_significant"),
         ok_state="ice_acceptable",
-    )
-    return state_result(
-        state,
         ice_thickness_mm=thickness,
         ice_load_kn_m=ice_load,
         ice_load_share=round(load_share, 4),
@@ -143,14 +139,11 @@ def deicing_assessment(
     energy_kwh = mass_kg_m * length * latent_kj_kg / 3600.0
     available_kwh = power * length * window
     melt_hours = energy_kwh / (power * length) if power * length else float("inf")
-    state = first_failure_state(
+    return verdict_result(
         (thickness == 0, "no_ice_to_melt"),
         (melt_hours > window, "heater_undersized"),
         (melt_hours > window * 0.8, "melt_window_tight"),
         ok_state="deicing_adequate",
-    )
-    return state_result(
-        state,
         ice_mass_kg=round(mass_kg_m * length, 1),
         melt_energy_kwh=round(energy_kwh, 2),
         available_energy_kwh=round(available_kwh, 2),
@@ -181,14 +174,11 @@ def galloping_assessment(
     )
     iced_diameter = cable_diameter_mm + 2.0 * thickness
     reduced_velocity = wind / max(iced_diameter / 1000.0, 0.01)
-    state = first_failure_state(
+    return verdict_result(
         (thickness == 0, "no_ice_no_galloping"),
         (scruton < SCRUTON_ALERT and wind > 8.0, "galloping_likely"),
         (scruton < 20.0 and wind > 12.0, "galloping_possible"),
         ok_state="galloping_unlikely",
-    )
-    return state_result(
-        state,
         ice_thickness_mm=thickness,
         iced_diameter_mm=round(iced_diameter, 1),
         reduced_velocity=round(reduced_velocity, 2),
