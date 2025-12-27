@@ -14,13 +14,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_cents,
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Gland strain beyond this at full opening tears the
@@ -77,13 +76,10 @@ def modular_joint_assessment(
     opening = installed + per_gap / 2.0
     strain = gland_strain(gap_opening_mm=opening, gland_free_width_mm=gland_free_width_mm)
     beam_load = wheel * span / 4.0
-    state = first_failure_state(
+    return verdict_result(
         (opening > GAP_OPENING_LIMIT_MM, "gap_opening_excessive"),
         (strain > GLAND_STRAIN_LIMIT, "gland_strain_high"),
         (beam_load > capacity, "centre_beam_overloaded"),
-    )
-    return state_result(
-        state,
         movement_per_gap_mm=per_gap,
         maximum_gap_opening_mm=round(opening, 4),
         gland_strain=strain,
@@ -117,13 +113,10 @@ def plough_assessment(
     deflection = require_positive(deflection_mm, "deflection_mm", max_value=500.0)
     trip_force = spring * deflection
     kinetic = 0.5 * mass * (speed / 3.6) ** 2 / 1_000.0
-    state = first_failure_state(
+    return verdict_result(
         (height > 10.0, "beam_proud_of_deck"),
         (trip_force > capacity, "trip_force_exceeds_capacity"),
         (kinetic > capacity * deflection / 1_000.0, "impact_energy_excessive"),
-    )
-    return state_result(
-        state,
         trip_force_kn=round(trip_force, 4),
         blade_kinetic_energy_kj=round(kinetic, 4),
     )
@@ -171,16 +164,13 @@ def support_bar_assessment(
     predicted_wear_mm = rate * passages_millions
     wear_per_year_mm = rate * axles * 365.0 / 1_000_000.0
     remaining_years = (allowable - play) / wear_per_year_mm if wear_per_year_mm > 0 else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (not known, "bearing_material_unknown_steel_assumed"),
         (play >= allowable, "centre_beam_play_excessive"),
         (play > CENTRE_BEAM_PLAY_ALERT_MM, "centre_beam_hammering"),
         (remaining_years < 2.0, "support_bars_due_within_two_years"),
         (predicted_wear_mm > play * 2.0 and play > 0, "wear_faster_than_measured_play"),
         ok_state="support_bars_serviceable",
-    )
-    return state_result(
-        state,
         bearing_material=bearing_material,
         predicted_wear_mm=round(predicted_wear_mm, 3),
         measured_play_mm=play,

@@ -17,13 +17,13 @@ from spanmark import registers
 from spanmark.store import Store
 from spanmark.thermal import EXPANSION_PER_C
 from spanmark.validation import (
-    first_failure_state,
     parse_date,
     require_below,
     require_finite_range,
     require_percent,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 JOINT_TYPES = ("strip_seal", "modular", "finger", "sliding_plate", "asphaltic_plug", "open")
@@ -103,15 +103,12 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     )
     measured = parse_date(str(row["measured_on"]), "measured_on")
     age_days = (parse_date(as_of, "as_of") - measured).days
-    state = first_failure_state(
-        (reference <= MARGIN_ALERT_MM, "closure_risk"),
-        (reference >= capacity - MARGIN_ALERT_MM, "over_open"),
-        (age_days > STALE_READING_DAYS, "stale_reading"),
-        ok_state="moving",
-    )
     result.update(
-        state_result(
-            state,
+        verdict_result(
+            (reference <= MARGIN_ALERT_MM, "closure_risk"),
+            (reference >= capacity - MARGIN_ALERT_MM, "over_open"),
+            (age_days > STALE_READING_DAYS, "stale_reading"),
+            ok_state="moving",
             measured_on=row["measured_on"],
             gap_mm=float(row["gap_mm"]),
             temperature_c=float(row["temperature_c"]),
@@ -231,12 +228,9 @@ def seal_assessment(
     )
     compression_widest = (width - widest) / width
     compression_narrowest = (width - narrowest) / width
-    state = first_failure_state(
+    return verdict_result(
         (compression_widest < SEAL_MIN_COMPRESSION, "seal_loses_contact"),
         (compression_narrowest > SEAL_MAX_COMPRESSION, "seal_overcompressed"),
-    )
-    return state_result(
-        state,
         compression_at_widest_pct=round(compression_widest * 100.0, 2),
         compression_at_narrowest_pct=round(compression_narrowest * 100.0, 2),
     )
@@ -276,16 +270,13 @@ def finger_joint_assessment(
     clear_engagement = engagement * (1.0 - debris / 100.0)
     engagement_share = clear_engagement / tooth
     remaining_travel = tooth - clear_engagement
-    state = first_failure_state(
+    return verdict_result(
         (engagement_share < TOOTH_ENGAGEMENT_MIN_SHARE, "teeth_disengaging"),
         (engagement_share > TOOTH_ENGAGEMENT_MAX_SHARE, "teeth_butting_at_closure"),
         (demand > remaining_travel, "movement_demand_exceeds_travel"),
         (step > FINGER_STEP_ALERT_MM, "finger_step_hammering"),
         (debris >= 40.0, "debris_packed_between_teeth"),
         ok_state="finger_joint_sound",
-    )
-    return state_result(
-        state,
         engagement_share=round(engagement_share, 3),
         clear_engagement_mm=round(clear_engagement, 2),
         remaining_travel_mm=round(remaining_travel, 2),
