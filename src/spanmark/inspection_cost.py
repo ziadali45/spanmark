@@ -14,12 +14,12 @@ from typing import Any
 from spanmark.inspections import INSPECTION_KINDS
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
     require_share,
     state_result,
+    verdict_result,
 )
 
 # Base cost in cents plus cents per metre of bridge length.
@@ -101,15 +101,12 @@ def rate_card_age(
     )
     ratio = require_finite_range(actual_to_estimated_ratio, "actual_to_estimated_ratio", 0.0, 10.0)
     priced = require_share(kinds_priced_share, "kinds_priced_share")
-    verdict = first_failure_state(
+    return verdict_result(
         (ratio >= 1.25, "market_prices_above_rate_card"),
         (years >= 5.0, "rate_card_unreviewed_five_years"),
         (priced < 1.0, "some_inspection_kinds_unpriced"),
         (inflation >= 0.15, "inflation_has_moved_the_card"),
         ok_state="rate_card_current",
-    )
-    return state_result(
-        verdict,
         years_since_review=years,
         implied_uplift_share=round(max(ratio - 1.0, inflation), 4),
         actual_to_estimated_ratio=ratio,
@@ -144,15 +141,12 @@ def access_cost_share(
     repeat = require_share(repeat_access_share, "repeat_access_share")
     total = inspection + access + traffic
     access_share = (access + traffic) / total
-    verdict = first_failure_state(
+    return verdict_result(
         (repeat >= 0.4 and access_share >= 0.5, "repeat_access_bundling_opportunity"),
         (access_share >= 0.7, "budget_buys_access_not_inspection"),
         (findings > 0 and total > findings * 3, "inspection_cost_dwarfs_findings_value"),
         (access_share >= 0.5, "access_dominates_inspection_cost"),
         ok_state="inspection_cost_balanced",
-    )
-    return state_result(
-        verdict,
         access_and_traffic_share=round(access_share, 4),
         total_cost_cents=total,
         repeat_access_share=repeat,
@@ -187,15 +181,12 @@ def inspection_value_ratio(
     coverage = inspected / total
     total_value = found + avoided
     ratio = total_value / spend
-    verdict = first_failure_state(
+    return verdict_result(
         (coverage < 0.5, "value_ratio_describes_half_the_network"),
         (ratio < 1.0, "inspection_spend_exceeds_stated_value"),
         (avoided > found * 5, "value_mostly_invisible_failures_avoided"),
         (ratio >= 5.0, "inspection_pays_many_times_over"),
         ok_state="inspection_value_positive",
-    )
-    return state_result(
-        verdict,
         value_to_spend_ratio=round(ratio, 2),
         coverage_share=round(coverage, 4),
         total_value_cents=total_value,

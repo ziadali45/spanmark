@@ -10,12 +10,12 @@ from spanmark.errors import EnvironmentError_
 from spanmark.schema import MIGRATIONS
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_int_range,
     require_share,
     require_whole,
     state_result,
+    verdict_result,
 )
 
 
@@ -88,14 +88,11 @@ def database_growth(
     audit_share = require_finite_range(audit_share_of_database, "audit_share_of_database", 0.0, 1.0)
     count = require_int_range(bridges, "bridges", 0, 10_000_000)
     years_left = free / growth if growth else None
-    verdict = first_failure_state(
+    return verdict_result(
         (years_left is not None and years_left < 2.0, "disk_exhausted_within_two_years"),
         (audit_share >= 0.6, "audit_trail_dominates_database"),
         (years_left is not None and years_left < 5.0, "storage_planning_due"),
         ok_state="database_growth_comfortable",
-    )
-    return state_result(
-        verdict,
         database_mb=size,
         years_of_disk_left=round(years_left, 2) if years_left is not None else None,
         mb_per_bridge=round(size / count, 3) if count else None,
@@ -133,15 +130,12 @@ def migration_posture(
     backup = require_share(backup_before_migration_share, "backup_before_migration_share")
     downgrade = require_share(downgrade_tested_share, "downgrade_tested_share")
     lag = int(expected - applied)
-    verdict = first_failure_state(
+    return verdict_result(
         (lag > 0, "schema_behind_code_migrations_pending"),
         (backup < 0.9, "migrations_run_without_backup"),
         (downgrade < 0.5, "rollback_untested_hope_not_plan"),
         (quiet >= 730.0, "schema_untouched_two_years"),
         ok_state="migration_posture_controlled",
-    )
-    return state_result(
-        verdict,
         migrations_applied=int(applied),
         migrations_pending=lag,
         backup_before_migration_share=backup,
@@ -178,16 +172,13 @@ def backup_cadence(
     )
     locations = require_whole(backup_locations, "backup_locations", max_value=10_000.0)
     verified_share = verified / taken if taken else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (taken == 0, "no_backups_at_all"),
         (age > objective * 2.0, "recovery_point_double_objective"),
         (verified == 0, "backups_never_restored_hope_only"),
         (locations < 2, "backups_share_fate_with_register"),
         (verified_share < 0.5, "most_backups_unverified"),
         ok_state="backup_cadence_sound",
-    )
-    return state_result(
-        verdict,
         verified_share=round(verified_share, 4),
         hours_since_last_backup=age,
         recovery_point_objective_hours=objective,

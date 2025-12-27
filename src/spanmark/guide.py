@@ -14,11 +14,10 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Guide gap beyond this lets lateral impact build before
@@ -57,12 +56,12 @@ def guide_assessment(
     force = guide_force_kn(
         wind_load_kn=wind_load_kn, centrifugal_kn=centrifugal_kn, guide_count=guide_count
     )
-    state = first_failure_state(
+    return verdict_result(
         (force > capacity, "guide_capacity_exceeded"),
         (thermal > anchor, "anchor_capacity_exceeded"),
         (gap > GAP_LIMIT_MM, "guide_gap_excessive"),
+        guide_force_kn=force,
     )
-    return state_result(state, guide_force_kn=force)
 
 
 def seismic_stop_assessment(
@@ -91,13 +90,10 @@ def seismic_stop_assessment(
     )
     seismic_force = mass * acceleration * GRAVITY_M_S2
     impact = stiffness * max(gap - thermal, 0.0)
-    state = first_failure_state(
+    return verdict_result(
         (gap < thermal, "stop_gap_below_thermal"),
         (seismic_force > capacity, "stop_capacity_exceeded"),
         (impact > capacity, "bumper_impact_exceeded"),
-    )
-    return state_result(
-        state,
         seismic_force_kn=round(seismic_force, 4),
         impact_force_kn=round(impact, 4),
     )
@@ -127,15 +123,12 @@ def guide_wear_clearance(
     replacement = require_positive(replacement_gap_mm, "replacement_gap_mm", max_value=1_000.0)
     current_gap = installed + wear * years
     years_to_replacement = max(replacement - current_gap, 0.0) / wear if wear > 0.0 else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (current_gap >= replacement, "guide_gap_at_replacement_threshold"),
         (demand > current_gap + GAP_LIMIT_MM, "lateral_travel_beyond_guide_control"),
         (current_gap > GAP_LIMIT_MM, "guide_gap_excessive_impact_loading"),
         (years_to_replacement < 5.0, "guide_replacement_within_five_years"),
         ok_state="guide_clearance_serviceable",
-    )
-    return state_result(
-        state,
         current_gap_mm=round(current_gap, 3),
         wear_consumed_mm=round(wear * years, 3),
         years_to_replacement=round(years_to_replacement, 2),
