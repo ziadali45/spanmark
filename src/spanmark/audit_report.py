@@ -6,14 +6,13 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_int_range,
     require_share,
     require_window,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 
@@ -92,14 +91,11 @@ def audit_coverage(
     largest = require_share(largest_actor_share, "largest_actor_share")
     actor_share = with_actor / total
     detail_share = with_detail / total
-    verdict = first_failure_state(
+    return verdict_result(
         (actor_share < 0.95, "mutations_without_actor_present"),
         (largest >= 0.9 and actors <= 2, "audit_actor_is_a_shared_login"),
         (detail_share < 0.8, "audit_detail_too_thin_to_reconstruct"),
         ok_state="audit_trail_can_answer",
-    )
-    return state_result(
-        verdict,
         actor_coverage_share=round(actor_share, 4),
         detail_coverage_share=round(detail_share, 4),
         distinct_actors=actors,
@@ -138,14 +134,11 @@ def audit_retention(
     )
     storage = require_finite_range(storage_mb, "storage_mb", 0.0, 1_000_000.0)
     years_kept = rows / mutations if mutations else oldest
-    verdict = first_failure_state(
+    return verdict_result(
         (oldest < required, "audit_retention_shorter_than_required"),
         (mutations > 0 and years_kept < required, "audit_growth_will_breach_retention"),
         (storage >= 10_000.0, "audit_storage_material_archive_cold_years"),
         ok_state="audit_retention_sound",
-    )
-    return state_result(
-        verdict,
         oldest_audit_years=oldest,
         retention_years_required=required,
         implied_years_kept=round(years_kept, 2),
@@ -178,15 +171,12 @@ def audit_actor_concentration(
     dormant = require_finite_range(
         float(dormant_actors_with_access), "dormant_actors_with_access", 0.0, 1_000_000.0
     )
-    verdict = first_failure_state(
+    return verdict_result(
         (shared >= 0.3, "shared_accounts_dissolve_attribution"),
         (largest >= 0.7, "one_actor_makes_most_changes"),
         (dormant >= actors * 0.5, "half_the_access_dormant"),
         (mutations == 0, "no_mutations_to_attribute"),
         ok_state="attribution_healthy",
-    )
-    return state_result(
-        verdict,
         largest_actor_share=largest,
         shared_account_share=shared,
         dormant_actors=int(dormant),

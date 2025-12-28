@@ -18,13 +18,13 @@ from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     deviation_state,
-    first_failure_state,
     lookup_table_value,
     percent_change,
     require_count,
     require_finite_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 from spanmark.wind import scruton_number as _scruton_number
 
@@ -111,14 +111,11 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
         high_state="over_tensioned",
         ok_state="within_tolerance",
     )
-    state = first_failure_state(
-        (broken >= BROKEN_WIRE_ALERT, "wire_breaks"),
-        (broken > 0 and state == "within_tolerance", "monitor"),
-        ok_state=state,
-    )
     result.update(
-        state_result(
-            state,
+        verdict_result(
+            (broken >= BROKEN_WIRE_ALERT, "wire_breaks"),
+            (broken > 0 and state == "within_tolerance", "monitor"),
+            ok_state=state,
             latest_tension_kn=measured,
             deviation_pct=deviation,
             broken_wires=broken,
@@ -304,11 +301,12 @@ def vibration_assessment(
     scruton = cable_scruton_number(
         mass_per_m_kg=mass_per_m_kg, log_decrement=log_decrement, diameter_m=diameter_m
     )
-    state = first_failure_state(
+    return verdict_result(
         (scruton < CABLE_SCRUTON_ALERT and has_damper, "damper_required_and_fitted"),
         (scruton < CABLE_SCRUTON_ALERT, "vibration_susceptible"),
+        scruton_number=scruton,
+        has_damper=has_damper,
     )
-    return state_result(state, scruton_number=scruton, has_damper=has_damper)
 
 
 # Anchorage protection system and the corrosion rate it
@@ -354,16 +352,13 @@ def socket_corrosion_assessment(
     broken_share = broken / total if total else 0.0
     section_loss_share = 1.0 - (1.0 - corrosion_loss_share) * (1.0 - broken_share)
     effective_utilisation = utilisation / max(1.0 - section_loss_share, 0.01)
-    state = first_failure_state(
+    return verdict_result(
         (not known, "protection_unknown_unprotected_assumed"),
         (effective_utilisation >= 1.0, "remaining_section_overloaded"),
         (broken >= BROKEN_WIRE_ALERT, "wire_breaks_clustering"),
         (section_loss_share >= SECTION_LOSS_ALERT_SHARE, "section_loss_significant"),
         (socket_protection == "unprotected", "socket_unprotected"),
         ok_state="socket_protection_holding",
-    )
-    return state_result(
-        state,
         socket_protection=socket_protection,
         corrosion_depth_mm=round(corrosion_depth_mm, 3),
         section_loss_share=round(section_loss_share, 4),
