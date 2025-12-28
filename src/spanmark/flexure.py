@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 
@@ -40,12 +41,9 @@ def moment_capacity_knm(
     lever = depth - block_depth / 2.0
     moment = round(tension_n * lever / 1_000_000.0, 2)
     axis_ratio = round(block_depth / 0.8 / depth, 4)
-    state = first_failure_state(
+    return verdict_result(
         (axis_ratio > 0.45, "over_reinforced_brittle"),
         (axis_ratio > 0.35, "ductility_marginal"),
-    )
-    return state_result(
-        state,
         moment_capacity_knm=moment,
         neutral_axis_ratio=axis_ratio,
     )
@@ -134,15 +132,12 @@ def cfrp_strengthening(
     base_moment = float(base["moment_capacity_knm"])
     strengthened_moment = base_moment + laminate_moment_knm
     gain_share = laminate_moment_knm / base_moment if base_moment else 0.0
-    cfrp_verdict = first_failure_state(
+    cfrp_result = verdict_result(
         (not substrate_known, "substrate_unknown_microcracked_assumed"),
         (str(base["state"]) == "over_reinforced_brittle", "section_brittle_before_strengthening"),
         (strengthened_moment < required, "cfrp_gain_short_of_required_moment"),
         (efficiency <= 0.3, "substrate_too_weak_for_bonded_laminate"),
         ok_state="cfrp_strengthening_adequate",
-    )
-    cfrp_result = state_result(
-        cfrp_verdict,
         substrate_condition=substrate_condition,
         bond_efficiency=efficiency,
         base_moment_knm=base_moment,
