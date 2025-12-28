@@ -7,7 +7,6 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     optional_choice,
     parse_date,
     require_cents,
@@ -17,7 +16,7 @@ from spanmark.validation import (
     require_share,
     require_text,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 DEFECT_CATEGORIES = (
@@ -148,15 +147,12 @@ def recurrence_risk(
     residual_rate = historical_rate * (1.0 - addressed)
     expected_returns = residual_rate * horizon
     expected_cost = expected_returns * repair_cost
-    verdict = first_failure_state(
+    return verdict_result(
         (occurrences < 2, "no_recurrence_history_yet"),
         (addressed >= 0.9, "root_cause_addressed_cycle_broken"),
         (expected_returns >= 2.0, "recurrence_cycle_will_continue"),
         (expected_returns >= 0.5, "recurrence_likely_within_horizon"),
         ok_state="recurrence_unlikely_within_horizon",
-    )
-    return state_result(
-        verdict,
         historical_rate_per_year=round(historical_rate, 4),
         residual_rate_per_year=round(residual_rate, 4),
         expected_returns_in_horizon=round(expected_returns, 3),
@@ -200,15 +196,12 @@ def defect_ageing_profile(
     median = require_finite_range(median_age_days, "median_age_days", 0.0, 100_000.0)
     over_year_share = over_year / total
     over_five_share = over_five / total
-    verdict = first_failure_state(
+    return verdict_result(
         (severe > 0 and median >= 365.0, "severe_defects_ageing_with_the_rest"),
         (over_five_share >= 0.2, "backlog_is_archaeology_rescope_or_close"),
         (over_year_share >= 0.5, "majority_of_backlog_over_a_year"),
         (median <= 90.0, "backlog_turning_over"),
         ok_state="backlog_ageing_watch",
-    )
-    return state_result(
-        verdict,
         over_year_share=round(over_year_share, 4),
         over_five_years_share=round(over_five_share, 4),
         severe_open_defects=int(severe),
@@ -241,15 +234,12 @@ def defect_triage_quality(
     upgraded = require_share(severity_upgraded_share, "severity_upgraded_share")
     duplicates = require_share(duplicates_share, "duplicates_share")
     confirmation_share = confirmed / reported
-    verdict = first_failure_state(
+    return verdict_result(
         (upgraded >= 0.2 and triage >= 30.0, "severe_defects_wait_in_ordinary_queue"),
         (confirmation_share < 0.5, "half_of_reports_not_defects"),
         (duplicates >= 0.2, "register_rediscovers_known_defects"),
         (triage >= 90.0, "triage_quarter_behind_reporting"),
         ok_state="defect_triage_sound",
-    )
-    return state_result(
-        verdict,
         confirmation_share=round(confirmation_share, 4),
         median_triage_days=triage,
         severity_upgraded_share=upgraded,

@@ -13,7 +13,6 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     parse_date,
     require_active,
     require_cents,
@@ -23,7 +22,7 @@ from spanmark.validation import (
     require_share,
     require_text,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 
@@ -109,14 +108,11 @@ def workload_concentration(
     )
     money_share = committed / network
     order_share = orders / network_orders
-    verdict = first_failure_state(
+    return verdict_result(
         (insurance < 3.0, "insurance_expiring_under_committed_work"),
         (money_share >= 0.5, "half_the_programme_on_one_contractor"),
         (money_share >= 0.3, "contractor_concentration_material"),
         ok_state="workload_spread_across_contractors",
-    )
-    return state_result(
-        verdict,
         committed_share=round(money_share, 4),
         open_order_share=round(order_share, 4),
         committed_cents=committed,
@@ -155,15 +151,12 @@ def contractor_capacity(
     open_count = require_finite_range(float(open_orders), "open_orders", 0.0, 1_000_000.0)
     crew_utilisation = committed / available
     overdue_share = overdue / open_count if open_count else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (crew_utilisation > 1.0, "crews_overcommitted_beyond_roster"),
         (overdue_share >= 0.3, "overdue_share_shows_capacity_crossed"),
         (span >= 6.0, "supervision_stretched_thin"),
         (crew_utilisation >= 0.9, "crews_full_no_room_for_urgent_work"),
         ok_state="contractor_has_honest_capacity",
-    )
-    return state_result(
-        verdict,
         crew_utilisation=round(crew_utilisation, 4),
         overdue_share=round(overdue_share, 4),
         concurrent_sites=int(sites),
@@ -195,15 +188,12 @@ def contractor_dependence(
     )
     rework = require_share(rework_rate_share, "rework_rate_share")
     payment = require_finite_range(payment_days_median, "payment_days_median", 0.0, 10_000.0)
-    verdict = first_failure_state(
+    return verdict_result(
         (largest >= 0.6 and active <= 2, "single_contractor_no_alternative"),
         (rework >= 0.1, "rework_rate_prices_the_dependence"),
         (payment >= 90.0, "slow_payment_erodes_market"),
         (framework >= 5.0 and largest >= 0.5, "dependence_locked_in_for_years"),
         ok_state="contractor_market_healthy",
-    )
-    return state_result(
-        verdict,
         largest_spend_share=largest,
         active_contractors=int(active),
         framework_years_remaining=framework,
