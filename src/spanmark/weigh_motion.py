@@ -13,12 +13,11 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Gross weight error beyond this share fails enforcement
@@ -53,14 +52,11 @@ def weigh_motion_assessment(
     speed = require_positive(speed_kmh, "speed_kmh", max_value=200.0)
     limit = require_positive(speed_limit_kmh, "speed_limit_kmh", max_value=200.0)
     error = calibration_error_share(measured_kn=measured_kn, reference_kn=reference_kn)
-    state = first_failure_state(
+    return verdict_result(
         (abs(error) > ERROR_LIMIT_SHARE, "calibration_error_high"),
         (abs(drift) > ERROR_LIMIT_SHARE, "drift_high"),
         (capture < 0.95, "capture_rate_low"),
         (speed > limit, "speed_beyond_calibration"),
-    )
-    return state_result(
-        state,
         error_share=error,
         drift_share=drift,
         capture_share=capture,
@@ -96,14 +92,11 @@ def axle_damage_spectrum(
     mean_damage = (1.0 - overloaded) * legal_damage + overloaded * overload_damage
     equivalent_per_day = trucks * mean_damage
     overload_contribution = overloaded * overload_damage / mean_damage if mean_damage else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (equivalent_per_day > design, "measured_spectrum_beyond_design"),
         (overload_contribution >= 0.5, "overloads_do_most_of_the_damage"),
         (equivalent_per_day > 0.85 * design, "spectrum_approaching_design"),
         ok_state="load_spectrum_within_design",
-    )
-    return state_result(
-        state,
         equivalent_standard_axles_per_day=round(equivalent_per_day, 2),
         mean_damage_per_truck=round(mean_damage, 4),
         overload_damage_share=round(overload_contribution, 4),

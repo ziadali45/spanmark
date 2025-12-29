@@ -14,11 +14,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Openness below this deters large mammals whatever the
@@ -55,14 +54,14 @@ def wildlife_assessment(
     fence = require_share(fence_share, "fence_share")
     cover = require_share(cover_share, "cover_share")
     openness = openness_ratio(width_m=width_m, height_m=height_m, length_m=length_m)
-    state = first_failure_state(
+    return verdict_result(
         (openness < OPENNESS_MIN, "openness_too_low"),
         (flood >= height_m, "structure_flooded"),
         (dry < 1.0, "no_dry_path"),
         (fence < 0.9, "fencing_incomplete"),
         (cover < 0.3, "entrance_cover_sparse"),
+        openness_ratio=openness,
     )
-    return state_result(state, openness_ratio=openness)
 
 
 def fence_assessment(
@@ -90,10 +89,10 @@ def fence_assessment(
     gap = require_nonnegative(gap_length_m, "gap_length_m", max_value=100_000.0)
     length = require_positive(fence_length_m, "fence_length_m", max_value=1_000_000.0)
     completeness = 1.0 - gap / length
-    state = first_failure_state(
+    return verdict_result(
         (height < required, "fence_height_insufficient"),
         (aperture > max_aperture, "mesh_aperture_too_wide"),
         (buried < 0.3, "burial_depth_insufficient"),
         (completeness < 0.99, "fence_gaps_excessive"),
+        completeness_share=round(completeness, 4),
     )
-    return state_result(state, completeness_share=round(completeness, 4))
