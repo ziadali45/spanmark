@@ -14,7 +14,6 @@ from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.transitions import require_transition
 from spanmark.validation import (
-    first_failure_state,
     optional_choice,
     parse_date,
     require_cents,
@@ -26,7 +25,7 @@ from spanmark.validation import (
     require_text,
     require_whole,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 PRIORITIES = ("emergency", "high", "normal", "low")
@@ -258,14 +257,11 @@ def estimate_maturity(
     maturity = 0.4 * scope + 0.35 * quantities + 0.25 * rates
     implied_contingency = 0.5 * (1.0 - maturity)
     contingency_gap = implied_contingency - contingency
-    verdict = first_failure_state(
+    return verdict_result(
         (maturity >= 0.85, "estimate_mature_for_approval"),
         (contingency_gap > 0.1, "contingency_thin_for_estimate_maturity"),
         (maturity >= 0.6, "estimate_approvable_with_contingency"),
         ok_state="estimate_too_immature_to_approve",
-    )
-    return state_result(
-        verdict,
         maturity_score=round(maturity, 4),
         implied_contingency_share=round(implied_contingency, 4),
         contingency_share=contingency,
@@ -305,16 +301,13 @@ def estimate_accuracy(
     within = require_share(share_within_ten_percent, "share_within_ten_percent")
     largest = require_finite_range(largest_overrun_share, "largest_overrun_share", -10.0, 100.0)
     bias_ratio = abs(bias) / absolute if absolute else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (completed < 20, "too_few_completed_orders_to_judge"),
         (bias_ratio >= 0.8 and bias > 0, "estimates_systematically_low_apply_factor"),
         (largest >= 1.0 and within >= 0.8, "usually_accurate_with_a_doubling_tail"),
         (within >= 0.8, "estimates_predict_outturn"),
         (within < 0.5, "estimates_do_not_predict_outturn"),
         ok_state="estimate_accuracy_partial",
-    )
-    return state_result(
-        verdict,
         bias_ratio=round(bias_ratio, 4),
         mean_estimate_error_share=bias,
         share_within_ten_percent=within,
