@@ -20,10 +20,10 @@ from spanmark import bridges, structure
 from spanmark.errors import EnvironmentError_, SpanError, ValidationError
 from spanmark.store import TABLES, Store
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_int_range,
     state_result,
+    verdict_result,
 )
 
 EXPORT_TABLES = (
@@ -292,15 +292,12 @@ def backup_posture(
     offsite = require_int_range(offsite_copies, "offsite_copies", 0, 1_000)
     mutations = require_finite_range(mutations_per_day, "mutations_per_day", 0.0, 1_000_000.0)
     exposed = mutations * hours / 24.0
-    verdict = first_failure_state(
+    return verdict_result(
         (retained == 0, "no_backups_retained"),
         (offsite == 0, "backups_share_the_building_risk"),
         (tested > 90.0, "restore_never_recently_tested"),
         (exposed > 500.0, "backup_interval_exposes_too_much_work"),
         ok_state="backup_posture_sound",
-    )
-    return state_result(
-        verdict,
         mutations_exposed=round(exposed, 2),
         backups_retained=retained,
         offsite_copies=offsite,
@@ -334,15 +331,12 @@ def migration_rehearsal(
     window = require_finite_range(cutover_window_hours, "cutover_window_hours", 0.0, 100_000.0)
     coverage = rehearsal / production
     projected = duration / coverage if coverage else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (rehearsals == 0, "migration_never_rehearsed"),
         (coverage < 0.5, "rehearsal_at_fraction_of_scale"),
         (projected > window, "projected_cutover_exceeds_window"),
         (rehearsals >= 2 and coverage >= 0.9, "migration_rehearsed_at_scale"),
         ok_state="migration_partially_rehearsed",
-    )
-    return state_result(
-        verdict,
         rehearsal_coverage_share=round(coverage, 4),
         projected_duration_hours=round(projected, 2),
         cutover_window_hours=window,

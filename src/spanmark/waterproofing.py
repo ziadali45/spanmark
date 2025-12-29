@@ -13,11 +13,10 @@ from typing import Any
 
 from spanmark.drainage import orifice_flow_l_s
 from spanmark.validation import (
-    first_failure_state,
     lookup_named_row,
     require_choice,
     require_finite_range,
-    state_result,
+    verdict_result,
 )
 
 # Design life by membrane class, years, under trafficked
@@ -52,13 +51,10 @@ def membrane_remaining_life_years(
     defect_factor = 1.0 / (1.0 + 0.25 * defects)
     effective_life = design_life * defect_factor
     remaining = round(effective_life - age, 2)
-    state = first_failure_state(
+    return verdict_result(
         (remaining <= 0, "renewal_overdue"),
         (defects > LAP_DEFECT_ALERT, "workmanship_limited"),
         (remaining <= 5.0, "renewal_due_soon"),
-    )
-    return state_result(
-        state,
         membrane_class=membrane_class,
         design_life_years=design_life,
         effective_life_years=round(effective_life, 2),
@@ -135,16 +131,13 @@ def membrane_renewal_plan(
     remaining = float(life["remaining_life_years"])
     works_cost_cents = area * method_rate
     delay_cost_cents = possession * delay_rate
-    renewal_verdict = first_failure_state(
+    renewal_result = verdict_result(
         (not method_known, "renewal_method_unknown_strip_assumed"),
         (remaining <= 0.0 and renewal_method == "local_patch_repair", "patching_expired_membrane"),
         (remaining <= 0.0, "renewal_overdue_programme_now"),
         (remaining > 10.0, "renewal_a_decade_early"),
         (delay_cost_cents > works_cost_cents, "possession_delay_dominates_cost"),
         ok_state="renewal_plan_timely",
-    )
-    renewal_result = state_result(
-        renewal_verdict,
         membrane_class=membrane_class,
         renewal_method=renewal_method,
         remaining_life_years=remaining,
