@@ -14,11 +14,10 @@ from typing import Any
 from spanmark.validation import (
     cylindrical_area_m2,
     elastic_extension_mm,
-    first_failure_state,
     lookup_named_row,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Creep rate ceiling at proof load, millimetres per log
@@ -72,14 +71,11 @@ def anchor_test_assessment(
         area_mm2=strand_area_mm2,
         modulus_gpa=modulus_gpa,
     )
-    state = first_failure_state(
+    return verdict_result(
         (proof < 1.25 * working, "proof_load_insufficient"),
         (stress > ultimate, "bond_stress_exceeded"),
         (creep > CREEP_LIMIT_MM, "creep_rate_high"),
         (displacement < 0.8 * extension, "load_not_reaching_bond"),
-    )
-    return state_result(
-        state,
         proof_ratio=round(proof / working, 3),
         bond_stress_kpa=stress,
         elastic_extension_mm=extension,
@@ -132,16 +128,13 @@ def anchor_group_capacity(
     group_efficiency = min(1.0, 0.55 + 0.45 * spacing_ratio)
     group_capacity_kn = count * working * group_efficiency
     long_term_creep = creep * creep_factor
-    group_verdict = first_failure_state(
+    return verdict_result(
         (not ground_known, "ground_type_unknown_stiff_clay_assumed"),
         (stress > bond_kpa, "working_bond_stress_over_ground_ultimate"),
         (group_capacity_kn < required, "group_capacity_below_required"),
         (long_term_creep > CREEP_LIMIT_MM, "long_term_creep_over_limit"),
         (spacing_ratio < 0.3, "anchors_too_close_block_failure_risk"),
         ok_state="anchor_group_capacity_adequate",
-    )
-    group_result = state_result(
-        group_verdict,
         ground_type=ground_type,
         bond_stress_kpa=stress,
         ultimate_bond_kpa=bond_kpa,
@@ -149,4 +142,3 @@ def anchor_group_capacity(
         group_capacity_kn=round(group_capacity_kn, 2),
         long_term_creep_mm=round(long_term_creep, 3),
     )
-    return group_result

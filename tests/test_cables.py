@@ -200,3 +200,58 @@ def test_socket_corrosion_section_loss() -> None:
     )
     assert overloaded["effective_utilisation"] >= 1.0
     assert overloaded["state"] == "remaining_section_overloaded"
+
+
+def test_cross_tie_network() -> None:
+    # A full net gains 55% frequency: 0.8 Hz becomes
+    # 1.24 Hz and 300 mm amplitude falls by 1.55 squared
+    # to about 125 mm.
+    net = cables.cross_tie_assessment(
+        tie_arrangement="full_net",
+        cable_length_m=200.0,
+        tie_spacing_m=40.0,
+        fundamental_frequency_hz=0.8,
+        amplitude_mm=300.0,
+        allowable_amplitude_mm=200.0,
+        tie_force_capacity_kn=500.0,
+        tie_force_demand_kn=200.0,
+    )
+    assert net["tied_frequency_hz"] == pytest.approx(1.24, abs=0.001)
+    assert net["tied_amplitude_mm"] == pytest.approx(124.87, abs=0.5)
+    assert net["spacing_share"] == 0.2
+    assert net["state"] == "cross_ties_effective"
+    sparse = cables.cross_tie_assessment(
+        tie_arrangement="single_tie",
+        cable_length_m=200.0,
+        tie_spacing_m=100.0,
+        fundamental_frequency_hz=0.8,
+        amplitude_mm=300.0,
+        allowable_amplitude_mm=200.0,
+        tie_force_capacity_kn=500.0,
+        tie_force_demand_kn=200.0,
+    )
+    assert sparse["spacing_share"] == 0.5
+    assert sparse["state"] == "free_segment_too_long"
+    overloaded = cables.cross_tie_assessment(
+        tie_arrangement="double_tie",
+        cable_length_m=200.0,
+        tie_spacing_m=40.0,
+        fundamental_frequency_hz=0.8,
+        amplitude_mm=300.0,
+        allowable_amplitude_mm=200.0,
+        tie_force_capacity_kn=150.0,
+        tie_force_demand_kn=200.0,
+    )
+    assert overloaded["tie_utilisation"] == pytest.approx(1.3333, abs=0.001)
+    assert overloaded["state"] == "tie_clamp_overloaded"
+    unknown = cables.cross_tie_assessment(
+        tie_arrangement="rope",
+        cable_length_m=200.0,
+        tie_spacing_m=40.0,
+        fundamental_frequency_hz=0.8,
+        amplitude_mm=100.0,
+        allowable_amplitude_mm=200.0,
+        tie_force_capacity_kn=500.0,
+        tie_force_demand_kn=100.0,
+    )
+    assert unknown["state"] == "tie_arrangement_unknown_rigid_assumed"
