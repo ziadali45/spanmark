@@ -17,7 +17,7 @@ from spanmark.validation import (
     first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
     weight_moment_knm,
 )
 from spanmark.wind import dynamic_pressure_pa as wind_dynamic_pressure_pa
@@ -160,12 +160,9 @@ def platform_wind_assessment(
         weight_moment_knm(mass_tonnes=mass / 1_000.0, centre_distance_m=half_width) * 1_000.0
     )
     margin = restoring / overturning if overturning else float("inf")
-    state = first_failure_state(
+    return verdict_result(
         (speed >= WIND_STOP_M_S, "stop_work_wind"),
         (margin < OVERTURNING_MARGIN, "overturning_margin_low"),
-    )
-    return state_result(
-        state,
         wind_speed_m_s=speed,
         wind_force_n=round(wind_force_n, 2),
         overturning_margin=round(margin, 3) if margin != float("inf") else None,

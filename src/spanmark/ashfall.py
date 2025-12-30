@@ -15,12 +15,11 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_deck_area_m2,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Dry ash bulk density, kilograms per cubic metre;
@@ -77,15 +76,12 @@ def ashfall_assessment(
     load = ash_load_kpa(depth_mm=depth_mm, wet_share=wet_share)
     spare = require_positive(spare_capacity_kpa, "spare_capacity_kpa", max_value=100.0)
     share = round(load / spare, 4)
-    state = first_failure_state(
+    return verdict_result(
         (share > 1.0, "ash_load_exceeds_spare_capacity"),
         (share > LOAD_SHARE_LIMIT, "restrict_to_light_traffic"),
         (wet_share > 0.5 and depth_mm >= GRIP_LOSS_MM, "grip_lost_wet_ash"),
         (depth_mm >= GRIP_LOSS_MM, "removal_due"),
         ok_state="ash_light",
-    )
-    return state_result(
-        state,
         ash_load_kpa=load,
         spare_capacity_share=share,
         removal_volume_m3=removal_volume_m3(depth_mm=depth_mm, deck_area_m2=deck_area_m2),
