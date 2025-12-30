@@ -14,12 +14,11 @@ from typing import Any
 
 from spanmark.validation import (
     HOURS_PER_YEAR,
-    first_failure_state,
     require_count,
     require_design_life_years,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Anode utilisation beyond this share means the shape
@@ -69,12 +68,13 @@ def anode_assessment(
         utilisation=utilisation,
     )
     total_output = count * output
-    state = first_failure_state(
+    return verdict_result(
         (installed < required, "anode_mass_insufficient"),
         (total_output < current_demand_a, "current_output_insufficient"),
         (utilisation > UTILISATION_LIMIT, "utilisation_assumed_high"),
+        required_mass_kg=required,
+        total_output_a=round(total_output, 4),
     )
-    return state_result(state, required_mass_kg=required, total_output_a=round(total_output, 4))
 
 
 def anode_remaining_life(
@@ -107,14 +107,11 @@ def anode_remaining_life(
     remaining_mass = mass * (1.0 - consumed)
     usable_charge_ah = remaining_mass * capacity * util
     years = usable_charge_ah / (current * HOURS_PER_YEAR)
-    state = first_failure_state(
+    return verdict_result(
         (years < interval, "protection_expires_before_next_inspection"),
         (consumed > UTILISATION_LIMIT, "anode_shape_spent_replace_now"),
         (years < 2.0 * interval, "plan_replacement_within_two_intervals"),
         ok_state="anode_life_ample",
-    )
-    return state_result(
-        state,
         remaining_mass_kg=round(remaining_mass, 3),
         usable_charge_ah=round(usable_charge_ah, 1),
         remaining_life_years=round(years, 3),

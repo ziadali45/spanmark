@@ -17,6 +17,7 @@ from spanmark import registers
 from spanmark.store import Store
 from spanmark.thermal import EXPANSION_PER_C
 from spanmark.validation import (
+    lookup_table_value,
     parse_date,
     require_below,
     require_finite_range,
@@ -281,4 +282,67 @@ def finger_joint_assessment(
         clear_engagement_mm=round(clear_engagement, 2),
         remaining_travel_mm=round(remaining_travel, 2),
         vertical_step_mm=step,
+    )
+
+
+# Leakage share a joint seal passes at design movement,
+# by seal condition: a sound strip seal is a roof, a torn
+# one is a funnel aimed at the bearing shelf below.
+SEAL_LEAKAGE_SHARE = {
+    "sound": 0.02,
+    "aged": 0.15,
+    "split": 0.55,
+    "missing": 1.0,
+}
+# Trough utilisation above which the drainage trough
+# under the joint spills onto the pier cap in a storm.
+TROUGH_UTILISATION_ALERT = 0.85
+
+
+def joint_drainage_assessment(
+    *,
+    seal_condition: str,
+    rainfall_mm_per_hour: float,
+    deck_catchment_m2: float,
+    trough_capacity_litres_s: float,
+    downpipe_capacity_litres_s: float,
+    debris_blockage_pct: float,
+) -> dict[str, Any]:
+    """Screen joint leakage against trough and downpipe.
+
+    Rain that crosses a failed seal does not vanish: it
+    lands in the trough, and a trough or downpipe too
+    small for the storm spills chloride water over the
+    bearing shelf the seal was protecting. Debris in
+    the trough takes capacity before the rain arrives,
+    so blockage is priced as lost section, not as a
+    maintenance note.
+    """
+    leakage, known = lookup_table_value(SEAL_LEAKAGE_SHARE, seal_condition, "missing")
+    rain = require_finite_range(rainfall_mm_per_hour, "rainfall_mm_per_hour", 0.0, 500.0)
+    catchment = require_positive(deck_catchment_m2, "deck_catchment_m2", max_value=1_000_000.0)
+    trough = require_positive(
+        trough_capacity_litres_s, "trough_capacity_litres_s", max_value=100_000.0
+    )
+    downpipe = require_positive(
+        downpipe_capacity_litres_s, "downpipe_capacity_litres_s", max_value=100_000.0
+    )
+    blockage = require_percent(debris_blockage_pct, "debris_blockage_pct")
+    # Millimetres per hour over square metres is litres
+    # per hour; divide by 3,600 for litres per second.
+    inflow = rain * catchment * leakage / 3_600.0
+    effective_trough = trough * (1.0 - blockage / 100.0)
+    governing = min(effective_trough, downpipe)
+    utilisation = inflow / governing if governing else 0.0
+    return verdict_result(
+        (not known, "seal_condition_unknown_missing_assumed"),
+        (utilisation > 1.0, "joint_drainage_overwhelmed"),
+        (seal_condition in ("split", "missing"), "seal_failed_replace_before_winter"),
+        (utilisation > TROUGH_UTILISATION_ALERT, "trough_margin_low"),
+        (blockage >= 50.0, "trough_half_blocked_clean_now"),
+        ok_state="joint_drainage_adequate",
+        seal_condition=seal_condition,
+        leakage_inflow_litres_s=round(inflow, 3),
+        effective_trough_litres_s=round(effective_trough, 3),
+        utilisation=round(utilisation, 4),
     )
