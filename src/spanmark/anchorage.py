@@ -11,12 +11,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_concrete_strength_mpa,
     require_finite_range,
     require_positive,
     state_result,
     utilisation_state,
+    verdict_result,
 )
 
 
@@ -96,14 +96,11 @@ def socket_fatigue_life(
     exponent = require_finite_range(sn_exponent, "sn_exponent", 1.0, 10.0)
     allowable_cycles = cycles_ref * (reference / stress) ** exponent
     life_years = allowable_cycles / (per_day * 365.25)
-    state = first_failure_state(
+    return verdict_result(
         (life_years < 25.0, "socket_fatigue_life_short"),
         (stress > reference, "stress_range_above_socket_reference"),
         (life_years < 75.0, "socket_fatigue_life_watch"),
         ok_state="socket_fatigue_life_ample",
-    )
-    return state_result(
-        state,
         allowable_cycles=round(allowable_cycles),
         fatigue_life_years=round(life_years, 2),
         stress_range_mpa=stress,

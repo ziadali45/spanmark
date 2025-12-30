@@ -175,3 +175,51 @@ def test_finger_joint_engagement() -> None:
         movement_demand_mm=50.0,
     )
     assert stepped["state"] == "finger_step_hammering"
+
+
+def test_joint_drainage_trough() -> None:
+    # 36 mm/h over 1,000 m2 through a sound seal (2%
+    # leakage) is 36,000 * 0.02 / 3,600 = 0.2 litres/s.
+    sound = joints.joint_drainage_assessment(
+        seal_condition="sound",
+        rainfall_mm_per_hour=36.0,
+        deck_catchment_m2=1000.0,
+        trough_capacity_litres_s=5.0,
+        downpipe_capacity_litres_s=4.0,
+        debris_blockage_pct=0.0,
+    )
+    assert sound["leakage_inflow_litres_s"] == 0.2
+    assert sound["utilisation"] == 0.05
+    assert sound["state"] == "joint_drainage_adequate"
+    # A missing seal passes all of it: 10 litres/s into a
+    # 5 litre trough half blocked to 2.5 effective.
+    missing = joints.joint_drainage_assessment(
+        seal_condition="missing",
+        rainfall_mm_per_hour=36.0,
+        deck_catchment_m2=1000.0,
+        trough_capacity_litres_s=5.0,
+        downpipe_capacity_litres_s=4.0,
+        debris_blockage_pct=50.0,
+    )
+    assert missing["leakage_inflow_litres_s"] == 10.0
+    assert missing["effective_trough_litres_s"] == 2.5
+    assert missing["utilisation"] == 4.0
+    assert missing["state"] == "joint_drainage_overwhelmed"
+    split = joints.joint_drainage_assessment(
+        seal_condition="split",
+        rainfall_mm_per_hour=10.0,
+        deck_catchment_m2=500.0,
+        trough_capacity_litres_s=50.0,
+        downpipe_capacity_litres_s=40.0,
+        debris_blockage_pct=0.0,
+    )
+    assert split["state"] == "seal_failed_replace_before_winter"
+    unknown = joints.joint_drainage_assessment(
+        seal_condition="patched",
+        rainfall_mm_per_hour=10.0,
+        deck_catchment_m2=500.0,
+        trough_capacity_litres_s=50.0,
+        downpipe_capacity_litres_s=40.0,
+        debris_blockage_pct=0.0,
+    )
+    assert unknown["state"] == "seal_condition_unknown_missing_assumed"

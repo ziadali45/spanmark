@@ -12,11 +12,11 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     state_result,
     utilisation_state,
+    verdict_result,
 )
 
 # Step at the joint above which impact loading and ride
@@ -91,14 +91,11 @@ def transition_taper_length(
     speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 200.0)
     required_m = settlement / 1_000.0 / (gradient / 100.0)
     actual_gradient_pct = settlement / (existing * 1_000.0) * 100.0
-    state = first_failure_state(
+    return verdict_result(
         (existing < required_m, "taper_too_short_bump_will_return"),
         (speed >= 80.0 and actual_gradient_pct > 0.8 * gradient, "taper_marginal_at_speed"),
         (existing < 1.2 * required_m, "taper_margin_thin"),
         ok_state="taper_length_adequate",
-    )
-    return state_result(
-        state,
         required_taper_m=round(required_m, 3),
         actual_gradient_pct=round(actual_gradient_pct, 4),
         taper_ratio=round(existing / required_m, 4) if required_m else 999.0,
