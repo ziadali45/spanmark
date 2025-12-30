@@ -706,6 +706,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("debris-screen", culvert.debris_screen_assessment),
     ("raft", foundation.raft_settlement_assessment),
     ("anchor-pullout", retaining.anchor_pullout_assessment),
+    ("bearing-uplift", bearings.bearing_uplift_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -758,6 +759,7 @@ _CHOICE_FIELDS = {
     "screen_kind": tuple(culvert.SCREEN_BLOCKAGE_SHARE),
     "raft_ground": tuple(foundation.SUBGRADE_MODULUS),
     "anchor_ground": tuple(retaining.ANCHOR_BOND_KPA),
+    "restraint_detail": tuple(bearings.HOLD_DOWN_RETENTION),
 }
 
 

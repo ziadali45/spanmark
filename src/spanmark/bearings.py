@@ -337,3 +337,65 @@ def bearing_friction_assessment(
         pier_utilisation=round(pier_utilisation, 3),
         movement_margin_mm=round(capacity - demand, 2),
     )
+
+
+# Hold-down capacity retained after corrosion and fatigue,
+# by restraint detail: a cast-in anchor keeps most of its
+# grip, a bolted keeper plate loses it at the bolt holes
+# first, and a loose keeper is a stop, not a restraint.
+HOLD_DOWN_RETENTION = {
+    "cast_in_anchor": 0.9,
+    "bolted_keeper": 0.75,
+    "welded_keeper": 0.85,
+    "loose_keeper": 0.4,
+}
+# Uplift demand above this share of retained capacity
+# leaves no room for the gust that has not been measured.
+UPLIFT_UTILISATION_ALERT = 0.8
+
+
+def bearing_uplift_assessment(
+    *,
+    restraint_detail: str,
+    dead_load_kn: float,
+    wind_uplift_kn: float,
+    traffic_uplift_kn: float,
+    hold_down_capacity_kn: float,
+    gap_mm: float,
+) -> dict[str, Any]:
+    """Screen a bearing against net uplift and keeper duty.
+
+    Bearings are seated by dead load; wind suction and
+    eccentric traffic try to lift the girder off its
+    plinth, and the keeper detail is all that answers
+    once dead load is beaten. The gap already open at
+    the bearing says whether uplift is a calculation or
+    a measurement, and retained capacity after corrosion
+    decides whether the keeper is a restraint or a
+    witness. A loose keeper is reported as its own
+    state because tightening it is cheaper than any
+    strengthening that follows.
+    """
+    retention, known = lookup_table_value(HOLD_DOWN_RETENTION, restraint_detail, "loose_keeper")
+    dead = require_positive(dead_load_kn, "dead_load_kn", max_value=200_000.0)
+    wind = require_finite_range(wind_uplift_kn, "wind_uplift_kn", 0.0, 200_000.0)
+    traffic = require_finite_range(traffic_uplift_kn, "traffic_uplift_kn", 0.0, 200_000.0)
+    capacity = require_positive(hold_down_capacity_kn, "hold_down_capacity_kn", max_value=200_000.0)
+    gap = require_finite_range(gap_mm, "gap_mm", 0.0, 500.0)
+    net_uplift = max(0.0, wind + traffic - dead)
+    retained = capacity * retention
+    utilisation = net_uplift / retained if retained else 0.0
+    return verdict_result(
+        (not known, "restraint_detail_unknown_loose_assumed"),
+        (gap > 0.0 and net_uplift > 0.0, "bearing_lifting_gap_open"),
+        (utilisation > 1.0, "hold_down_overloaded"),
+        (restraint_detail == "loose_keeper" and net_uplift > 0.0, "loose_keeper_on_uplift_duty"),
+        (utilisation > UPLIFT_UTILISATION_ALERT, "uplift_margin_low"),
+        (gap > 0.0, "gap_open_without_uplift_check_seating"),
+        ok_state="bearing_seated",
+        restraint_detail=restraint_detail,
+        net_uplift_kn=round(net_uplift, 2),
+        retained_capacity_kn=round(retained, 2),
+        utilisation=round(utilisation, 4),
+        seating_margin_kn=round(dead - wind - traffic, 2),
+    )
