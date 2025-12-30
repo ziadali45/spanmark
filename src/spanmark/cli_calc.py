@@ -707,6 +707,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("raft", foundation.raft_settlement_assessment),
     ("anchor-pullout", retaining.anchor_pullout_assessment),
     ("bearing-uplift", bearings.bearing_uplift_assessment),
+    ("cable-cross-tie", cables.cross_tie_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -760,6 +761,7 @@ _CHOICE_FIELDS = {
     "raft_ground": tuple(foundation.SUBGRADE_MODULUS),
     "anchor_ground": tuple(retaining.ANCHOR_BOND_KPA),
     "restraint_detail": tuple(bearings.HOLD_DOWN_RETENTION),
+    "tie_arrangement": tuple(cables.CROSS_TIE_FREQUENCY_GAIN),
 }
 
 

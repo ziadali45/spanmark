@@ -365,3 +365,70 @@ def socket_corrosion_assessment(
         effective_utilisation=round(effective_utilisation, 3),
         broken_wires=broken,
     )
+
+
+# Frequency gain a cross-tie network gives a stay, by tie
+# arrangement: a single tie to a neighbour couples two
+# cables, a full net couples the fan, and a rigid spacer
+# mostly moves the problem to its own connections.
+CROSS_TIE_FREQUENCY_GAIN = {
+    "single_tie": 1.15,
+    "double_tie": 1.3,
+    "full_net": 1.55,
+    "rigid_spacer": 1.05,
+}
+# Tie spacing beyond this share of cable length leaves the
+# longest free segment free to gallop on its own.
+TIE_SPACING_SHARE_LIMIT = 0.4
+
+
+def cross_tie_assessment(
+    *,
+    tie_arrangement: str,
+    cable_length_m: float,
+    tie_spacing_m: float,
+    fundamental_frequency_hz: float,
+    amplitude_mm: float,
+    allowable_amplitude_mm: float,
+    tie_force_capacity_kn: float,
+    tie_force_demand_kn: float,
+) -> dict[str, Any]:
+    """Screen a cross-tie network against stay vibration.
+
+    Ties raise the cable's effective frequency and split
+    its free length, but only where they actually are: a
+    net tied near the deck leaves the upper segment to
+    gallop alone, and a tie asked for more force than
+    its clamps hold becomes debris in the first storm.
+    Amplitude after tying is estimated from the frequency
+    gain, because response falls as the cable stiffens
+    out of the wind's preferred band.
+    """
+    gain, known = lookup_table_value(CROSS_TIE_FREQUENCY_GAIN, tie_arrangement, "rigid_spacer")
+    length = require_positive(cable_length_m, "cable_length_m", max_value=2_000.0)
+    spacing = require_positive(tie_spacing_m, "tie_spacing_m", max_value=2_000.0)
+    frequency = require_positive(
+        fundamental_frequency_hz, "fundamental_frequency_hz", max_value=50.0
+    )
+    amplitude = require_finite_range(amplitude_mm, "amplitude_mm", 0.0, 5_000.0)
+    allowable = require_positive(
+        allowable_amplitude_mm, "allowable_amplitude_mm", max_value=5_000.0
+    )
+    capacity = require_positive(tie_force_capacity_kn, "tie_force_capacity_kn", max_value=100_000.0)
+    demand = require_finite_range(tie_force_demand_kn, "tie_force_demand_kn", 0.0, 100_000.0)
+    spacing_share = spacing / length
+    tied_frequency = frequency * gain
+    tied_amplitude = amplitude / gain**2
+    return verdict_result(
+        (not known, "tie_arrangement_unknown_rigid_assumed"),
+        (demand > capacity, "tie_clamp_overloaded"),
+        (spacing_share > TIE_SPACING_SHARE_LIMIT, "free_segment_too_long"),
+        (tied_amplitude > allowable, "amplitude_still_excessive"),
+        (tied_amplitude > 0.8 * allowable, "amplitude_margin_thin"),
+        ok_state="cross_ties_effective",
+        tie_arrangement=tie_arrangement,
+        tied_frequency_hz=round(tied_frequency, 4),
+        tied_amplitude_mm=round(tied_amplitude, 2),
+        spacing_share=round(spacing_share, 4),
+        tie_utilisation=round(demand / capacity, 4),
+    )

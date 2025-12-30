@@ -11,12 +11,11 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_choice,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 REACTIVITY_CLASSES = ("non_reactive", "slowly_reactive", "reactive", "highly_reactive")
@@ -44,14 +43,11 @@ def alkali_silica_assessment(
     wet = require_share(wet_share, "wet_share")
     alkali_load = round(alkali / 100.0 * content, 3)
     reactive = checked in ("reactive", "highly_reactive")
-    state = first_failure_state(
+    return verdict_result(
         (reactive and expansion > EXPANSION_ALERT_PCT and wet > 0.5, "reaction_likely"),
         (reactive and alkali > ALKALI_ALERT_PCT, "alkali_load_high"),
         (checked == "slowly_reactive" and wet > 0.8, "slow_reaction_wet"),
         (expansion > EXPANSION_ALERT_PCT, "expansion_measured"),
-    )
-    return state_result(
-        state,
         reactivity=checked,
         alkali_load_kg_m3=alkali_load,
         expansion_pct=expansion,
@@ -88,15 +84,12 @@ def expansion_movement_forecast(
     years_to_gap = (
         max(gap - movement_now_mm, 0.0) / annual_movement_mm if annual_movement_mm > 0.0 else 999.0
     )
-    state = first_failure_state(
+    return verdict_result(
         (movement_now_mm >= gap, "expansion_has_closed_the_joint"),
         (movement_horizon_mm >= gap, "joint_closes_within_forecast"),
         (expansion > EXPANSION_ALERT_PCT and rate > 0.0, "expansion_active_and_growing"),
         (years_to_gap < 25.0, "joint_gap_consumed_within_25_years"),
         ok_state="expansion_movement_absorbable",
-    )
-    return state_result(
-        state,
         movement_now_mm=round(movement_now_mm, 3),
         movement_at_horizon_mm=round(movement_horizon_mm, 3),
         annual_movement_mm=round(annual_movement_mm, 3),
