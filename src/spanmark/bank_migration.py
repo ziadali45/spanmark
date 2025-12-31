@@ -13,12 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.validation import (
-    first_failure_state,
-    require_finite_range,
-    require_positive,
-    state_result,
-)
+from spanmark.validation import require_finite_range, require_positive, verdict_result
 
 # Years of setback below which bank protection is
 # designed now rather than monitored.
@@ -82,14 +77,11 @@ def bank_migration_assessment(
         years_between=years_between,
     )
     years = years_of_setback(setback_m=setback_m, rate_m_year=rate)
-    state = first_failure_state(
+    return verdict_result(
         (years <= 0.0, "bank_at_access_setback"),
         (years < PROTECT_WITHIN_YEARS, "design_bank_protection_now"),
         (years < REALIGN_WITHIN_YEARS, "plan_realignment_or_relief_span"),
         ok_state="monitor_migration",
-    )
-    return state_result(
-        state,
         migration_rate_m_year=rate,
         years_of_setback=years,
     )

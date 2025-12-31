@@ -167,3 +167,54 @@ def test_riprap_apron_against_placed_work() -> None:
         layer_thickness_m=1.6,
     )
     assert stripped["state"] == "stone_loss_exposes_bed"
+
+
+def test_debris_raft_scour() -> None:
+    # A lodged tree widens a 2 m pier by 2.2 to 4.4 m;
+    # scour scales by 2.2**0.65, about 1.67, so 2 m of
+    # clear-water scour becomes about 3.34 m.
+    tree = scour.debris_raft_scour_assessment(
+        raft_kind="lodged_tree",
+        pier_width_m=2.0,
+        flow_depth_m=4.0,
+        velocity_m_s=2.0,
+        clear_water_scour_m=2.0,
+        foundation_depth_m=6.0,
+        waterway_width_m=50.0,
+    )
+    assert tree["effective_pier_width_m"] == 4.4
+    assert tree["raft_scour_m"] == pytest.approx(3.34, abs=0.05)
+    assert tree["waterway_blockage_share"] == pytest.approx(0.088, abs=0.001)
+    assert tree["state"] == "raft_scour_tolerable_monitor"
+    jam = scour.debris_raft_scour_assessment(
+        raft_kind="log_jam",
+        pier_width_m=2.0,
+        flow_depth_m=4.0,
+        velocity_m_s=2.0,
+        clear_water_scour_m=3.0,
+        foundation_depth_m=5.0,
+        waterway_width_m=50.0,
+    )
+    assert jam["raft_scour_m"] == pytest.approx(6.13, abs=0.1)
+    assert jam["state"] == "raft_scour_reaches_foundation"
+    blocked = scour.debris_raft_scour_assessment(
+        raft_kind="branch_raft",
+        pier_width_m=3.0,
+        flow_depth_m=4.0,
+        velocity_m_s=2.0,
+        clear_water_scour_m=1.0,
+        foundation_depth_m=8.0,
+        waterway_width_m=15.0,
+    )
+    assert blocked["waterway_blockage_share"] == pytest.approx(0.32, abs=0.001)
+    assert blocked["state"] == "waterway_blockage_afflux_risk"
+    unknown = scour.debris_raft_scour_assessment(
+        raft_kind="car",
+        pier_width_m=2.0,
+        flow_depth_m=4.0,
+        velocity_m_s=2.0,
+        clear_water_scour_m=1.0,
+        foundation_depth_m=8.0,
+        waterway_width_m=50.0,
+    )
+    assert unknown["state"] == "raft_kind_unknown_log_jam_assumed"
