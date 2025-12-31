@@ -15,11 +15,10 @@ from typing import Any
 
 from spanmark.validation import (
     dynamic_pressure_kpa,
-    first_failure_state,
     require_finite_range,
     require_positive,
     runout_distance_m,
-    state_result,
+    verdict_result,
 )
 
 # Powder-cloud density in the dilute layer, kilograms per
@@ -91,15 +90,12 @@ def avalanche_assessment(
     # across a nominal 20 m road corridor.
     deposit_depth = volume / max(runout * 0.1 * 20.0, 1.0) if runout > distance else 0.0
     pressure = powder_pressure_kpa(front_speed_m_s=front_speed_m_s)
-    state = first_failure_state(
+    return verdict_result(
         (runout > distance and deposit_depth > capacity, "road_buried"),
         (runout > distance, "deposit_on_road"),
         (pressure > FURNITURE_PRESSURE_KPA, "powder_reaches_road"),
         (runout > 0.8 * distance, "runout_close"),
         ok_state="path_clear_of_road",
-    )
-    return state_result(
-        state,
         release_volume_m3=volume,
         runout_m=round(runout, 1),
         runout_margin_m=round(distance - runout, 1),
