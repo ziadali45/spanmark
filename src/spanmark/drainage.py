@@ -17,7 +17,6 @@ from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     lookup_table_value,
     require_count,
     require_deck_width_m,
@@ -27,6 +26,7 @@ from spanmark.validation import (
     require_share,
     state_result,
     utilisation_state,
+    verdict_result,
 )
 
 DRAINAGE_KINDS = ("gully", "scupper", "carrier_pipe", "channel", "outfall")
@@ -74,14 +74,11 @@ def _assess(asset: dict[str, Any], blockage_pct: float | None) -> dict[str, Any]
     design = design_flow_l_s(float(asset["catchment_m2"]), float(asset["runoff_coefficient"]))
     blockage = blockage_pct or 0.0
     effective = round(float(asset["capacity_l_s"]) * (1.0 - blockage / 100.0), 3)
-    state = first_failure_state(
+    return verdict_result(
         (blockage >= BLOCKAGE_ALERT_PCT, "blocked"),
         (effective < design, "undersized"),
         (effective < design * 1.25, "marginal"),
         ok_state="adequate",
-    )
-    return state_result(
-        state,
         drainage_id=asset["id"],
         bridge_id=asset["bridge_id"],
         code=asset["code"],
@@ -272,19 +269,80 @@ def carrier_pipe_assessment(
     full_capacity = velocity * area * 1000.0
     clear_capacity = full_capacity * (1.0 - blockage / 100.0)
     utilisation = design_flow / clear_capacity if clear_capacity > 0 else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (not known, "pipe_material_unknown_cast_iron_assumed"),
         (blockage >= BLOCKAGE_ALERT_PCT, "carrier_pipe_blocked_clean_first"),
         (utilisation > 1.0, "carrier_pipe_undersized"),
         (velocity > SCOUR_VELOCITY_M_S, "invert_scour_velocity"),
         (velocity < SELF_CLEANSING_M_S, "silting_velocity"),
         ok_state="carrier_pipe_adequate",
-    )
-    return state_result(
-        state,
         pipe_material=pipe_material,
         velocity_m_s=round(velocity, 3),
         full_capacity_l_s=round(full_capacity, 2),
         clear_capacity_l_s=round(clear_capacity, 2),
         utilisation=round(utilisation, 3),
+    )
+
+
+# Runoff coefficient by deck surface: open-graded asphalt
+# drinks the first rain, polished concrete sheds it all
+# toward the gully line at once.
+SURFACE_RUNOFF = {
+    "open_graded_asphalt": 0.55,
+    "dense_asphalt": 0.85,
+    "concrete": 0.95,
+    "steel_plate": 1.0,
+}
+# Ponding spread beyond this share of lane width puts
+# standing water where tyres, not kerbs, must cross it.
+PONDING_SPREAD_SHARE_LIMIT = 0.5
+
+
+def ponding_spread_assessment(
+    *,
+    deck_surface: str,
+    rainfall_mm_per_hour: float,
+    deck_width_m: float,
+    crossfall_pct: float,
+    gully_spacing_m: float,
+    gully_capacity_litres_s: float,
+    blockage_pct: float,
+) -> dict[str, Any]:
+    """Screen ponding spread between gullies on a deck.
+
+    Crossfall is the deck's first drain: too flat and
+    water spreads across the lane before it finds a
+    gully, too steep and the gully line takes the whole
+    catchment as a river. Flow per gully is the rational
+    method over its spacing; spread width is stated
+    from flow against crossfall, because the same storm
+    ponds twice as wide on half the fall.
+    """
+    runoff, known = lookup_table_value(SURFACE_RUNOFF, deck_surface, "concrete")
+    rain = require_finite_range(rainfall_mm_per_hour, "rainfall_mm_per_hour", 0.0, 500.0)
+    width = require_deck_width_m(deck_width_m)
+    fall = require_finite_range(crossfall_pct, "crossfall_pct", 0.0, 20.0)
+    spacing = require_positive(gully_spacing_m, "gully_spacing_m", max_value=1_000.0)
+    capacity = require_positive(
+        gully_capacity_litres_s, "gully_capacity_litres_s", max_value=100_000.0
+    )
+    blockage = require_percent(blockage_pct, "blockage_pct")
+    flow = rain * width * spacing * runoff / 3_600.0
+    effective = capacity * (1.0 - blockage / 100.0)
+    utilisation = flow / effective if effective else 0.0
+    spread_m = min(width, flow / (2.0 + 4.0 * fall)) if fall > 0.0 else width
+    spread_share = spread_m / width
+    return verdict_result(
+        (not known, "deck_surface_unknown_concrete_assumed"),
+        (utilisation > 1.0, "gully_capacity_exceeded"),
+        (fall < 0.5, "crossfall_too_flat_to_drain"),
+        (spread_share > PONDING_SPREAD_SHARE_LIMIT, "ponding_spreads_across_lane"),
+        (blockage >= BLOCKAGE_ALERT_PCT, "gully_blockage_alert"),
+        ok_state="deck_drains_clear",
+        deck_surface=deck_surface,
+        flow_per_gully_litres_s=round(flow, 3),
+        effective_capacity_litres_s=round(effective, 3),
+        utilisation=round(utilisation, 4),
+        ponding_spread_m=round(spread_m, 3),
+        spread_share=round(spread_share, 4),
     )
