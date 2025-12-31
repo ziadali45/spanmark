@@ -710,6 +710,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("cable-cross-tie", cables.cross_tie_assessment),
     ("joint-drainage", joints.joint_drainage_assessment),
     ("ponding-spread", drainage.ponding_spread_assessment),
+    ("debris-raft-scour", scour.debris_raft_scour_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -766,6 +767,7 @@ _CHOICE_FIELDS = {
     "tie_arrangement": tuple(cables.CROSS_TIE_FREQUENCY_GAIN),
     "seal_condition": tuple(joints.SEAL_LEAKAGE_SHARE),
     "deck_surface": tuple(drainage.SURFACE_RUNOFF),
+    "raft_kind": tuple(scour.DEBRIS_RAFT_WIDTH_FACTOR),
 }
 
 

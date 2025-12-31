@@ -24,6 +24,7 @@ from spanmark.validation import (
     require_positive,
     require_text,
     state_result,
+    verdict_result,
 )
 
 SCOUR_METHODS = ("diver", "sonar", "rod", "survey")
@@ -257,4 +258,67 @@ def riprap_apron_assessment(
         required_thickness_m=required_thickness,
         effective_thickness_m=round(effective_thickness, 3),
         stone_loss_pct=loss,
+    )
+
+
+# Effective pier width multiplier from a debris raft, by
+# raft kind: floating trash mats widen the pier a little,
+# a lodged tree with root plate widens it like a second
+# pier, and a full log jam is a dam with a bridge in it.
+DEBRIS_RAFT_WIDTH_FACTOR = {
+    "trash_mat": 1.2,
+    "branch_raft": 1.6,
+    "lodged_tree": 2.2,
+    "log_jam": 3.0,
+}
+# Blockage share of the waterway beyond which afflux,
+# not local scour, becomes the flood problem.
+WATERWAY_BLOCKAGE_ALERT = 0.25
+
+
+def debris_raft_scour_assessment(
+    *,
+    raft_kind: str,
+    pier_width_m: float,
+    flow_depth_m: float,
+    velocity_m_s: float,
+    clear_water_scour_m: float,
+    foundation_depth_m: float,
+    waterway_width_m: float,
+) -> dict[str, Any]:
+    """Screen scour deepened by a debris raft on a pier.
+
+    Debris does not scour; it widens the pier the river
+    sees, and scour depth follows effective width. A
+    raft that doubles the width deepens the hole toward
+    the foundation while also blocking the waterway and
+    raising afflux upstream. Removal urgency is stated
+    against foundation depth, because a raft on a deep
+    foundation is housekeeping and the same raft on a
+    shallow one is an emergency.
+    """
+    factor, known = lookup_table_value(DEBRIS_RAFT_WIDTH_FACTOR, raft_kind, "log_jam")
+    pier = require_positive(pier_width_m, "pier_width_m", max_value=100.0)
+    depth = require_positive(flow_depth_m, "flow_depth_m", max_value=200.0)
+    velocity = require_positive(velocity_m_s, "velocity_m_s", max_value=30.0)
+    clear = require_finite_range(clear_water_scour_m, "clear_water_scour_m", 0.0, 100.0)
+    foundation = require_positive(foundation_depth_m, "foundation_depth_m", max_value=200.0)
+    waterway = require_positive(waterway_width_m, "waterway_width_m", max_value=10_000.0)
+    effective_width = pier * factor
+    raft_scour = clear * factor**0.65
+    blockage = effective_width / waterway
+    froude = velocity / math.sqrt(GRAVITY_M_S2 * depth)
+    return verdict_result(
+        (not known, "raft_kind_unknown_log_jam_assumed"),
+        (raft_scour >= foundation, "raft_scour_reaches_foundation"),
+        (blockage > WATERWAY_BLOCKAGE_ALERT, "waterway_blockage_afflux_risk"),
+        (raft_scour > 0.8 * foundation, "remove_raft_before_next_flood"),
+        (froude > 0.8, "near_critical_flow_debris_mobile"),
+        ok_state="raft_scour_tolerable_monitor",
+        raft_kind=raft_kind,
+        effective_pier_width_m=round(effective_width, 3),
+        raft_scour_m=round(raft_scour, 3),
+        foundation_margin_m=round(foundation - raft_scour, 3),
+        waterway_blockage_share=round(blockage, 4),
+        froude_number=round(froude, 4),
     )
