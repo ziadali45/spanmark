@@ -711,6 +711,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("joint-drainage", joints.joint_drainage_assessment),
     ("ponding-spread", drainage.ponding_spread_assessment),
     ("debris-raft-scour", scour.debris_raft_scour_assessment),
+    ("joint-noise", modular_joint.joint_noise_assessment),
 )
 
 _ALSO_REQUIRED: dict[str, tuple[str, ...]] = {
@@ -768,6 +769,7 @@ _CHOICE_FIELDS = {
     "seal_condition": tuple(joints.SEAL_LEAKAGE_SHARE),
     "deck_surface": tuple(drainage.SURFACE_RUNOFF),
     "raft_kind": tuple(scour.DEBRIS_RAFT_WIDTH_FACTOR),
+    "furniture_condition": tuple(modular_joint.JOINT_NOISE_RISE_DB),
 }
 
 

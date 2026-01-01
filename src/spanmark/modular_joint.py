@@ -177,3 +177,63 @@ def support_bar_assessment(
         remaining_years=round(min(remaining_years, 999.0), 2),
         replacement_cost_cents=cost,
     )
+
+
+# Impact noise rise over smooth deck, decibels, by joint
+# furniture condition: a flush gland is a thump, a raised
+# centre beam is a drum every axle plays.
+JOINT_NOISE_RISE_DB = {
+    "flush_gland": 2.0,
+    "aged_gland": 5.0,
+    "raised_beam": 9.0,
+    "loose_beam": 14.0,
+}
+# Night noise at the nearest facade beyond this level
+# brings complaints that end in speed restrictions.
+NIGHT_NOISE_LIMIT_DB = 55.0
+
+
+def joint_noise_assessment(
+    *,
+    furniture_condition: str,
+    speed_kmh: float,
+    axles_per_hour_night: int,
+    distance_to_facade_m: float,
+    background_db: float,
+    vertical_step_mm: float,
+) -> dict[str, Any]:
+    """Screen expansion joint impact noise at night.
+
+    A joint is the loudest metre of the bridge: each
+    axle strikes the gap, and at night the thump carries
+    to facades that daytime traffic masks. Speed raises
+    impact energy, distance softens it by spreading,
+    and a vertical step turns rolling into hammering
+    regardless of the gland's age. Axle count states
+    how often the facade is woken, not just how loud
+    each waking is.
+    """
+    rise, known = lookup_table_value(JOINT_NOISE_RISE_DB, furniture_condition, "loose_beam")
+    speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 200.0)
+    axles = require_count(axles_per_hour_night, "axles_per_hour_night", max_count=100_000)
+    distance = require_positive(distance_to_facade_m, "distance_to_facade_m", max_value=10_000.0)
+    background = require_finite_range(background_db, "background_db", 0.0, 120.0)
+    step = require_finite_range(vertical_step_mm, "vertical_step_mm", 0.0, 200.0)
+    speed_term = 20.0 * (speed / 80.0 - 1.0) if speed > 0.0 else -20.0
+    distance_term = -20.0 * (distance / 25.0) ** 0.5 + 20.0
+    step_term = min(step * 0.8, 12.0)
+    facade_db = background + rise + speed_term + distance_term + step_term
+    events_per_minute = axles / 60.0
+    return verdict_result(
+        (not known, "furniture_condition_unknown_loose_assumed"),
+        (step >= 10.0, "vertical_step_hammering_repair_first"),
+        (facade_db > NIGHT_NOISE_LIMIT_DB + 10.0, "night_noise_severe_restrict_speed"),
+        (facade_db > NIGHT_NOISE_LIMIT_DB, "night_noise_over_limit"),
+        (events_per_minute > 20.0 and facade_db > 50.0, "frequent_night_impacts"),
+        ok_state="joint_noise_tolerable",
+        furniture_condition=furniture_condition,
+        facade_noise_db=round(facade_db, 2),
+        noise_rise_db=rise,
+        step_term_db=round(step_term, 2),
+        events_per_minute=round(events_per_minute, 2),
+    )

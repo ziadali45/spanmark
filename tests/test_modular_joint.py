@@ -100,3 +100,59 @@ def test_support_bar_wear_counts_passages() -> None:
     assert excessive["state"] == "centre_beam_play_excessive"
     unknown = _support(bearing_material="cardboard")
     assert unknown["state"] == "bearing_material_unknown_steel_assumed"
+
+
+def test_joint_noise_at_facade() -> None:
+    # Flush gland at 80 km/h, facade 25 m away, background
+    # 40 dB: rise 2 dB and no speed or distance term gives
+    # 42 dB at the facade.
+    quiet = modular_joint.joint_noise_assessment(
+        furniture_condition="flush_gland",
+        speed_kmh=80.0,
+        axles_per_hour_night=600,
+        distance_to_facade_m=25.0,
+        background_db=40.0,
+        vertical_step_mm=0.0,
+    )
+    assert quiet["facade_noise_db"] == 42.0
+    assert quiet["events_per_minute"] == 10.0
+    assert quiet["state"] == "joint_noise_tolerable"
+    loose = modular_joint.joint_noise_assessment(
+        furniture_condition="loose_beam",
+        speed_kmh=80.0,
+        axles_per_hour_night=600,
+        distance_to_facade_m=25.0,
+        background_db=40.0,
+        vertical_step_mm=0.0,
+    )
+    assert loose["facade_noise_db"] == 54.0
+    assert loose["state"] == "joint_noise_tolerable"
+    stepped = modular_joint.joint_noise_assessment(
+        furniture_condition="aged_gland",
+        speed_kmh=80.0,
+        axles_per_hour_night=600,
+        distance_to_facade_m=25.0,
+        background_db=40.0,
+        vertical_step_mm=12.0,
+    )
+    assert stepped["step_term_db"] == 9.6
+    assert stepped["state"] == "vertical_step_hammering_repair_first"
+    loud = modular_joint.joint_noise_assessment(
+        furniture_condition="raised_beam",
+        speed_kmh=120.0,
+        axles_per_hour_night=1800,
+        distance_to_facade_m=25.0,
+        background_db=45.0,
+        vertical_step_mm=0.0,
+    )
+    assert loud["facade_noise_db"] == 64.0
+    assert loud["state"] == "night_noise_over_limit"
+    unknown = modular_joint.joint_noise_assessment(
+        furniture_condition="carpet",
+        speed_kmh=80.0,
+        axles_per_hour_night=60,
+        distance_to_facade_m=25.0,
+        background_db=40.0,
+        vertical_step_mm=0.0,
+    )
+    assert unknown["state"] == "furniture_condition_unknown_loose_assumed"
