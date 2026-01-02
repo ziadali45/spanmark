@@ -13,13 +13,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_below,
     require_choice,
     require_finite_range,
     require_int_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # First-year corrosion loss by environment class, micrometres,
@@ -112,12 +111,9 @@ def corrosion_assessment(
         faces_exposed=faces_exposed,
     )
     years_left = round(total_years - years_exposed, 2)
-    state = first_failure_state(
+    return verdict_result(
         (remaining <= minimum_thickness_mm, "below_minimum"),
         (years_left <= 10.0, "intervention_due"),
-    )
-    return state_result(
-        state,
         environment=environment,
         remaining_thickness_mm=remaining,
         minimum_thickness_mm=minimum_thickness_mm,

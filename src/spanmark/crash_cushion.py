@@ -14,13 +14,12 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     kmh_to_m_s,
     lookup_table_value,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Average deceleration ceiling in g for a survivable
@@ -66,14 +65,11 @@ def crash_cushion_assessment(
     redirect = require_share(redirective, "redirective")
     energy = kinetic_energy_kj(mass_kg=mass_kg, speed_kmh=speed_kmh)
     deceleration = average_deceleration_g(speed_kmh=speed_kmh, stroke_m=stroke_m)
-    state = first_failure_state(
+    return verdict_result(
         (energy > capacity, "energy_capacity_exceeded"),
         (backup < hazard, "hazard_wider_than_backup"),
         (deceleration > DECELERATION_LIMIT_G, "deceleration_high"),
         (redirect < 1.0, "not_redirective"),
-    )
-    return state_result(
-        state,
         kinetic_energy_kj=energy,
         average_deceleration_g=deceleration,
     )
@@ -120,20 +116,16 @@ def test_level_adequacy(
     required_stroke_m = velocity * velocity / (2.0 * DECELERATION_LIMIT_G * GRAVITY_M_S2)
     usable_stroke_m = stroke * (1.0 - damaged)
     energy_ratio_at_posted = (posted / certified_speed) ** 2 if certified_speed else 999.0
-    cushion_verdict = first_failure_state(
+    return verdict_result(
         (not level_known, "certified_level_unknown"),
         (certified_speed < posted, "cushion_underrated_for_posted_speed"),
         (usable_stroke_m < required_stroke_m, "usable_stroke_below_ride_down_need"),
         (damaged >= 0.25, "cartridge_damage_spends_stroke"),
         (age >= 15.0 and heavy >= 0.2, "ageing_cushion_heavy_traffic_review"),
         ok_state="cushion_test_level_adequate",
-    )
-    cushion_result = state_result(
-        cushion_verdict,
         certified_level=certified_level,
         certified_speed_kmh=certified_speed,
         energy_ratio_posted_to_certified=round(energy_ratio_at_posted, 4),
         required_stroke_m=round(required_stroke_m, 3),
         usable_stroke_m=round(usable_stroke_m, 3),
     )
-    return cushion_result

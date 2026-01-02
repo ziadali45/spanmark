@@ -12,10 +12,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Creep coefficient above which long-term deflection and
@@ -75,12 +74,9 @@ def creep_assessment(
     prestress = require_positive(prestress_mpa, "prestress_mpa", max_value=2_000.0)
     loss_mpa = round(strain * 1e-6 * steel * 1_000.0, 3)
     loss_share = round(loss_mpa / prestress, 4)
-    state = first_failure_state(
+    return verdict_result(
         (loss_share > LOSS_SHARE_ALERT, "prestress_loss_high"),
         (coefficient > COEFFICIENT_ALERT, "creep_coefficient_high"),
-    )
-    return state_result(
-        state,
         creep_coefficient=coefficient,
         creep_strain_microstrain=strain,
         prestress_loss_mpa=loss_mpa,
