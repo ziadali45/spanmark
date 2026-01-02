@@ -12,12 +12,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_design_life_years,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Chloride threshold at the bar, percent by cement mass,
@@ -68,13 +67,10 @@ def chloride_assessment(
     age = require_finite_range(age_years, "age_years", 0.0, 200.0)
     life = require_design_life_years(design_life_years)
     remaining = round(years - age, 3)
-    state = first_failure_state(
+    return verdict_result(
         (remaining <= 0, "initiation_reached"),
         (years < INITIATION_ALERT_YEARS, "initiation_soon"),
         (years < life, "initiation_within_life"),
-    )
-    return state_result(
-        state,
         years_to_initiation=years,
         remaining_years=remaining,
         design_life_years=life,
@@ -127,15 +123,12 @@ def treatment_life_extension(
     years_bought = treated_remaining - base_remaining
     total_cost_cents = cost_rate * area
     cost_per_year_cents = total_cost_cents / years_bought if years_bought > 0.0 else 0.0
-    treatment_verdict = first_failure_state(
+    return verdict_result(
         (not treatment_known, "treatment_unknown_no_extension_credited"),
         (base_remaining <= 0.0, "initiation_already_reached_treatment_too_late"),
         (age + treated_remaining < life, "treated_life_still_short_of_design"),
         (years_bought < 5.0, "treatment_buys_under_five_years"),
         ok_state="treatment_extends_life_worthwhile",
-    )
-    treatment_result = state_result(
-        treatment_verdict,
         treatment=treatment,
         multiplier=multiplier,
         base_remaining_years=round(base_remaining, 3),
@@ -144,4 +137,3 @@ def treatment_life_extension(
         total_cost_cents=round(total_cost_cents, 2),
         cost_per_year_bought_cents=round(cost_per_year_cents, 2),
     )
-    return treatment_result
