@@ -13,11 +13,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_named_row,
     require_finite_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 # Datum temperature below which hydration effectively stops,
@@ -135,15 +135,12 @@ def mix_carbon_assessment(
     total_per_m3 = binder_carbon_per_m3 + transport_carbon_per_m3 + 12.0
     pour_carbon_kg = total_per_m3 * volume
     effective_strength = characteristic * strength_factor
-    mix_state = first_failure_state(
+    return verdict_result(
         (not binder_known, "binder_type_unknown_portland_assumed"),
         (effective_strength < required, "effective_strength_below_required"),
         (pour_carbon_kg > budget, "pour_carbon_over_budget"),
         (binder > 450.0, "binder_content_excessive_for_strength"),
         ok_state="mix_carbon_within_budget",
-    )
-    carbon_verdict = state_result(
-        mix_state,
         binder_type=binder_type,
         carbon_kg_per_m3=round(total_per_m3, 2),
         pour_carbon_kg=round(pour_carbon_kg, 2),
@@ -152,4 +149,3 @@ def mix_carbon_assessment(
         if effective_strength
         else 0.0,
     )
-    return carbon_verdict
