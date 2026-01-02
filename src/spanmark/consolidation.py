@@ -12,11 +12,10 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_design_life_years,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Settlement beyond this, millimetres, defeats approach slab
@@ -75,13 +74,10 @@ def consolidation_assessment(
         drainage_path_m=drainage_path_m, coefficient_m2_year=coefficient_m2_year
     )
     life = require_design_life_years(design_life_years)
-    state = first_failure_state(
+    return verdict_result(
         (settlement > SETTLEMENT_ALERT_MM and years < life, "settlement_during_life"),
         (settlement > SETTLEMENT_ALERT_MM, "settlement_large_slow"),
         (years > life, "settlement_outlives_design"),
-    )
-    return state_result(
-        state,
         final_settlement_mm=settlement,
         years_to_ninety_percent=years,
         design_life_years=life,
