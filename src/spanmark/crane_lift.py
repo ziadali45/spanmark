@@ -13,11 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Load-chart utilisation beyond this leaves no room for
@@ -69,13 +68,10 @@ def crane_lift_assessment(
     )
     pressure = reaction / mat
     utilisation = load_kn / chart
-    state = first_failure_state(
+    return verdict_result(
         (wind > limit, "wind_above_limit"),
         (utilisation > CHART_UTILISATION_LIMIT, "chart_utilisation_high"),
         (pressure > deck, "deck_pressure_exceeded"),
-    )
-    return state_result(
-        state,
         worst_outrigger_kn=reaction,
         mat_pressure_kpa=round(pressure, 3),
         chart_utilisation=round(utilisation, 4),
@@ -106,9 +102,10 @@ def tandem_lift_assessment(
     )
     share_a = load * offset * (1.0 + error)
     share_b = load * (1.0 - offset) * (1.0 + error)
-    state = first_failure_state(
+    return verdict_result(
         (share_a > capacity_a, "crane_a_capacity_exceeded"),
         (share_b > capacity_b, "crane_b_capacity_exceeded"),
         (max(share_a / capacity_a, share_b / capacity_b) > 0.85, "tandem_utilisation_high"),
+        crane_a_load_kn=round(share_a, 4),
+        crane_b_load_kn=round(share_b, 4),
     )
-    return state_result(state, crane_a_load_kn=round(share_a, 4), crane_b_load_kn=round(share_b, 4))

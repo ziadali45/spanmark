@@ -13,10 +13,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Tie force beyond this share of anchor capacity leaves
@@ -57,12 +56,12 @@ def crane_tie_assessment(
         tie_spacing_m=tie_spacing_m,
         wind_share=wind_share,
     )
-    state = first_failure_state(
+    return verdict_result(
         (force > capacity, "anchor_capacity_exceeded"),
         (free > limit, "free_height_exceeded"),
         (force / capacity > TIE_SHARE_LIMIT, "tie_force_share_high"),
+        tie_force_kn=force,
     )
-    return state_result(state, tie_force_kn=force)
 
 
 def anchor_group_load(
@@ -88,14 +87,11 @@ def anchor_group_load(
     proof = require_share(proof_tested_share, "proof_tested_share")
     mean_load = force / anchors
     peak_load = mean_load * (1.0 + eccentricity)
-    state = first_failure_state(
+    return verdict_result(
         (peak_load > capacity, "peak_anchor_beyond_capacity"),
         (proof < 0.25, "anchor_group_barely_proof_tested"),
         (peak_load > 0.85 * capacity, "peak_anchor_margin_thin"),
         ok_state="anchor_group_load_workable",
-    )
-    return state_result(
-        state,
         mean_anchor_load_kn=round(mean_load, 3),
         peak_anchor_load_kn=round(peak_load, 3),
         peak_utilisation=round(peak_load / capacity, 4),
