@@ -12,13 +12,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_below,
     require_finite_range,
     require_int_range,
     require_positive,
     require_span_m,
-    state_result,
+    verdict_result,
 )
 
 
@@ -77,12 +76,13 @@ def distribution_assessment(
         span_m=span_m,
         lanes_loaded=lanes_loaded,
     )
-    state = first_failure_state(
+    return verdict_result(
         (load > capacity, "girder_overloaded"),
         (factor > 0.75, "distribution_concentrated"),
         (load > 0.85 * capacity, "girder_margin_low"),
+        distribution_factor=factor,
+        girder_load_kn=load,
     )
-    return state_result(state, distribution_factor=factor, girder_load_kn=load)
 
 
 def slab_strip_width_m(
@@ -118,8 +118,9 @@ def crossbeam_share(
     span = require_span_m(span_m)
     bays = span / spacing
     share = round(min(0.9, 0.25 + 0.08 * bays + 0.02 * girders), 4)
-    state = first_failure_state(
+    return verdict_result(
         (spacing > span / 3.0, "crossbeams_too_sparse"),
         (share < 0.5, "sharing_limited"),
+        crossbeam_bays=round(bays, 2),
+        sharing_share=share,
     )
-    return state_result(state, crossbeam_bays=round(bays, 2), sharing_share=share)

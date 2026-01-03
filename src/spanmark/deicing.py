@@ -14,13 +14,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_deck_area_m2,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Spread rate beyond this wastes salt to traffic throw-off
@@ -68,13 +67,10 @@ def deicing_assessment(
     required = salt_required_kg(
         deck_area_m2=deck_area_m2, spread_rate_g_m2=spread_rate_g_m2, passes=passes
     )
-    state = first_failure_state(
+    return verdict_result(
         (freezing > temperature, "brine_refreezes"),
         (required > stock, "salt_stock_insufficient"),
         (spread_rate_g_m2 > SPREAD_RATE_LIMIT_G_M2, "spread_rate_excessive"),
-    )
-    return state_result(
-        state,
         freezing_point_c=freezing,
         salt_required_kg=required,
         effective_rate_g_m2=round(effective_rate, 4),
@@ -131,19 +127,15 @@ def winter_salt_budget(
         peak_month_kg = max(peak_month_kg, month_demand)
     deliveries_needed = season_kg / capacity if capacity else 999.0
     season_cost_cents = season_kg / 1_000.0 * price
-    budget_verdict = first_failure_state(
+    return verdict_result(
         (season_kg > stock + capacity, "season_demand_exceeds_stock_and_storage"),
         (peak_month_kg > capacity, "peak_month_exceeds_storage"),
         (season_kg > stock * 2.0, "stock_covers_under_half_the_season"),
         (severity >= 1.5 and residual < 0.1, "severe_season_no_residual_credit"),
         ok_state="winter_salt_budget_covered",
-    )
-    budget_result = state_result(
-        budget_verdict,
         monthly_demand_kg=monthly_kg,
         season_demand_kg=round(season_kg, 2),
         peak_month_kg=round(peak_month_kg, 2),
         deliveries_needed=round(deliveries_needed, 3),
         season_cost_cents=round(season_cost_cents, 2),
     )
-    return budget_result
