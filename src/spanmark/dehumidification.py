@@ -16,7 +16,7 @@ import math
 from typing import Any
 
 from spanmark import registers
-from spanmark.validation import first_failure_state, require_finite_range, state_result
+from spanmark.validation import first_failure_state, require_finite_range, verdict_result
 
 PROTECTED_SPACES = ("box_girder", "cable_anchorage", "tower_interior", "saddle_chamber")
 # Above this relative humidity, corrosion of enclosed steel
@@ -139,13 +139,10 @@ def condensation_assessment(
     steel = require_finite_range(steel_temperature_c, "steel_temperature_c", -40.0, 80.0)
     dew = dew_point_c(temperature_c=air_temperature_c, relative_humidity_pct=relative_humidity_pct)
     margin = round(steel - dew, 2)
-    state = first_failure_state(
+    return verdict_result(
         (margin <= 0, "condensing"),
         (margin < 3.0, "condensation_risk"),
         ok_state="dry",
-    )
-    return state_result(
-        state,
         dew_point_c=dew,
         steel_temperature_c=steel,
         margin_c=margin,

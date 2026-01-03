@@ -14,11 +14,10 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_deck_area_m2,
     require_finite_range,
-    state_result,
+    verdict_result,
 )
 
 # Hollow share beyond which patching chases its own tail:
@@ -61,15 +60,12 @@ def delamination_assessment(
     share = hollow_share(hollow_area_m2=hollow_area_m2, deck_area_m2=deck_area_m2)
     spalls = require_finite_range(float(spall_count), "spall_count", 0.0, 100_000.0)
     years = require_finite_range(years_since_survey, "years_since_survey", 0.0, 50.0)
-    state = first_failure_state(
+    return verdict_result(
         (spalls > 0 and share >= PATCH_SHARE, "spalling_repair_now"),
         (share >= REPLACE_SHARE, "deck_replacement_candidate"),
         (share >= PATCH_SHARE, "programme_patch_repairs"),
         (years > 5.0, "resurvey_due"),
         ok_state="monitor",
-    )
-    return state_result(
-        state,
         hollow_share=share,
         repair_area_m2=repair_area_m2(hollow_area_m2=hollow_area_m2),
         spall_count=int(spalls),
@@ -122,15 +118,12 @@ def delamination_growth_forecast(
     years_to_replacement = 0.0
     if true_share_now < REPLACE_SHARE and growth > 0.0:
         years_to_replacement = _years_to_share(true_share_now, REPLACE_SHARE, growth)
-    growth_verdict = first_failure_state(
+    return verdict_result(
         (not method_known, "survey_method_unknown_detection_assumed"),
         (true_share_now >= REPLACE_SHARE, "true_hollow_share_at_replacement"),
         (share_at_horizon >= REPLACE_SHARE, "replacement_share_reached_in_horizon"),
         (share_at_horizon >= PATCH_SHARE, "patch_programme_growing"),
         ok_state="delamination_contained",
-    )
-    growth_result = state_result(
-        growth_verdict,
         survey_method=survey_method,
         detection_share=detection,
         true_hollow_share=round(true_share_now, 4),
@@ -140,7 +133,6 @@ def delamination_growth_forecast(
         patch_cost_at_horizon_cents=round(breakout_horizon_m2 * unit_cost),
         years_to_replacement_share=round(years_to_replacement, 2),
     )
-    return growth_result
 
 
 def _years_to_share(current_share: float, target_share: float, growth: float) -> float:

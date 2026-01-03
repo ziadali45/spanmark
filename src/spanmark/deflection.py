@@ -12,12 +12,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_modulus_gpa,
     require_positive,
     require_span_m,
-    state_result,
+    verdict_result,
 )
 
 
@@ -55,12 +54,9 @@ def deflection_assessment(
         second_moment_m4=second_moment_m4,
     )
     limit_mm = round(span * 1000.0 / ratio_limit, 2)
-    state = first_failure_state(
+    return verdict_result(
         (deflection > limit_mm, "deflection_exceeded"),
         (deflection > 0.8 * limit_mm, "deflection_marginal"),
-    )
-    return state_result(
-        state,
         deflection_mm=deflection,
         limit_mm=limit_mm,
     )

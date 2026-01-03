@@ -18,13 +18,12 @@ from spanmark.hydraulics import manning_discharge_m3_s
 from spanmark.validation import (
     GRAVITY_M_S2,
     circle_area,
-    first_failure_state,
     lookup_table_value,
     require_count,
     require_finite_range,
     require_percent,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Headwater above this multiple of barrel diameter puts the
@@ -100,14 +99,11 @@ def culvert_assessment(
     )
     governing = min(inlet, outlet)
     velocity = round(flow / barrel_area_m2(diameter), 3)
-    state = first_failure_state(
+    return verdict_result(
         (governing < flow, "undersized"),
         (headwater / diameter > HEADWATER_RATIO_LIMIT, "headwater_high"),
         (velocity > OUTLET_VELOCITY_LIMIT_M_S, "outlet_scour_risk"),
         ok_state="adequate",
-    )
-    return state_result(
-        state,
         inlet_capacity_m3_s=inlet,
         outlet_capacity_m3_s=outlet,
         governing_capacity_m3_s=governing,
@@ -159,7 +155,7 @@ def debris_screen_assessment(
     open_share = (1.0 - clean) * (1.0 - debris / 100.0)
     open_area = barrel_area_m2(diameter) * open_share
     approach_velocity = flow / open_area if open_area > 0 else 99.0
-    state = first_failure_state(
+    return verdict_result(
         (not known, "screen_type_unknown_no_screen_assumed"),
         (open_share < 0.5, "screen_and_debris_halve_barrel"),
         (approach_velocity > OUTLET_VELOCITY_LIMIT_M_S, "screen_velocity_pins_debris"),
@@ -167,9 +163,6 @@ def debris_screen_assessment(
         (interval > 12, "cleaning_interval_over_a_year"),
         (debris >= 30.0, "debris_mat_needs_clearing"),
         ok_state="screen_trade_holds",
-    )
-    return state_result(
-        state,
         screen_kind=screen_kind,
         open_area_share=round(open_share, 4),
         open_area_m2=round(open_area, 3),
