@@ -11,12 +11,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_modulus_gpa,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Slenderness beyond this, a scaffold leg's capacity is
@@ -84,13 +83,10 @@ def falsework_assessment(
     governing = min(stated, buckling)
     slenderness = effective_length_mm / radius
     pressure = worst / plate
-    state = first_failure_state(
+    return verdict_result(
         (worst > governing, "leg_overloaded"),
         (slenderness > SLENDERNESS_LIMIT, "leg_too_slender"),
         (pressure > BEARING_PRESSURE_LIMIT_KPA, "foundation_pressure_high"),
-    )
-    return state_result(
-        state,
         worst_leg_load_kn=worst,
         buckling_capacity_kn=buckling,
         governing_capacity_kn=round(governing, 3),

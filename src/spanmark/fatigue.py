@@ -25,13 +25,13 @@ from spanmark import registers, trends
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
-    first_failure_state,
     parse_date,
     require_choice,
     require_count,
     require_finite_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 # category -> (A constant in MPa^3, fatigue limit in MPa)
@@ -137,15 +137,12 @@ def _assess(detail: dict[str, Any], readings: list[dict[str, Any]], as_of: str) 
         remaining = round(max(allowable / cycles - age_years, 0.0), 2)
     growth, crack_years = _crack_growth(readings, float(detail["critical_crack_mm"]))
     latest_crack = float(readings[-1]["crack_length_mm"]) if readings else None
-    state = first_failure_state(
+    return verdict_result(
         (crack_years == 0.0 or remaining == 0.0, "life_exhausted"),
         (crack_years is not None and crack_years <= RETROFIT_HORIZON_YEARS, "crack_growing"),
         (remaining is not None and remaining <= RETROFIT_HORIZON_YEARS, "retrofit_due"),
         (allowable is None, "below_fatigue_limit"),
         ok_state="in_life",
-    )
-    return state_result(
-        state,
         detail_id=int(detail["id"]),
         bridge_id=int(detail["bridge_id"]),
         code=detail["code"],
