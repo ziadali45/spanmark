@@ -13,13 +13,12 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_deck_width_m,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Critical speed below this multiple of design wind leaves
@@ -66,13 +65,10 @@ def flutter_assessment(
     )
     wind = require_positive(design_wind_m_s, "design_wind_m_s", max_value=120.0)
     margin = round(critical / wind, 4) if wind else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (critical <= wind, "flutter_below_design_wind"),
         (margin < MARGIN_RATIO_MIN, "flutter_margin_thin"),
         (ratio < FREQUENCY_RATIO_MIN, "frequencies_coupled"),
-    )
-    return state_result(
-        state,
         frequency_ratio=ratio,
         critical_wind_m_s=critical,
         design_wind_m_s=wind,
@@ -122,15 +118,12 @@ def flutter_upgrade_assessment(
     base_margin = base_critical / wind if wind else 0.0
     upgraded_margin = upgraded_critical / wind if wind else 0.0
     required_gain = target / base_margin if base_margin > 0.0 else 999.0
-    upgrade_verdict = first_failure_state(
+    return verdict_result(
         (not treatment_known, "edge_treatment_unknown_no_gain_credited"),
         (upgraded_critical <= wind, "flutter_still_below_design_wind"),
         (upgraded_margin < target, "upgrade_short_of_target_margin"),
         (ratio < FREQUENCY_RATIO_MIN and gain < 1.25, "coupled_frequencies_need_more_than_vanes"),
         ok_state="flutter_upgrade_reaches_target",
-    )
-    upgrade_result = state_result(
-        upgrade_verdict,
         edge_treatment=edge_treatment,
         treatment_gain=gain,
         base_critical_wind_m_s=base_critical,
@@ -139,4 +132,3 @@ def flutter_upgrade_assessment(
         upgraded_margin_ratio=round(upgraded_margin, 4),
         required_gain_for_target=round(required_gain, 4),
     )
-    return upgrade_result

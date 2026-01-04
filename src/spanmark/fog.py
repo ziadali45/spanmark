@@ -21,11 +21,10 @@ from spanmark.geometry import (
 )
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_finite_range,
     require_int_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Below this advisory speed traffic is crawling blind;
@@ -75,16 +74,13 @@ def fog_assessment(
     if working > total:
         raise ValidationError("fog_signs_working must not exceed fog_signs_total")
     signs_dark = total > 0 and working == 0
-    state = first_failure_state(
+    return verdict_result(
         (visibility < DENSE_FOG_VISIBILITY_M and signs_dark, "close_no_signs"),
         (advisory < CLOSURE_ADVISORY_KMH, "closure_advised"),
         (visibility < required and signs_dark, "advisory_untellable"),
         (visibility < required, "speed_reduction_required"),
         (visibility < DENSE_FOG_VISIBILITY_M, "dense_fog_passable"),
         ok_state="visibility_adequate",
-    )
-    return state_result(
-        state,
         required_sight_m=required,
         sight_margin_m=round(visibility - required, 2),
         advisory_speed_kmh=min(advisory, posted),
