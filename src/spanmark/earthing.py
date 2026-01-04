@@ -13,12 +13,11 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Touch voltage ceiling for publicly accessible steelwork
@@ -66,13 +65,10 @@ def earthing_assessment(
     )
     touch = fault * resistance
     density = stray * (1.0 - isolation) / area
-    state = first_failure_state(
+    return verdict_result(
         (touch > TOUCH_VOLTAGE_LIMIT_V, "touch_voltage_exceeded"),
         (resistance > 10.0, "earth_resistance_high"),
         (density > 0.01, "stray_current_density_high"),
-    )
-    return state_result(
-        state,
         earth_resistance_ohm=resistance,
         touch_voltage_v=round(touch, 4),
         stray_density_a_m2=round(density, 6),
@@ -102,9 +98,9 @@ def down_conductor_assessment(
     required = require_positive(required_separation_m, "required_separation_m", max_value=100.0)
     bend = require_positive(bend_radius_mm, "bend_radius_mm", max_value=10_000.0)
     per_conductor = strike / count
-    state = first_failure_state(
+    return verdict_result(
         (per_conductor > capacity, "conductor_capacity_exceeded"),
         (separation < required, "separation_distance_insufficient"),
         (bend < 200.0, "bend_radius_too_tight"),
+        current_per_conductor_ka=round(per_conductor, 4),
     )
-    return state_result(state, current_per_conductor_ka=round(per_conductor, 4))
