@@ -15,12 +15,11 @@ from itertools import pairwise
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_choice,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Ambient temperature the fire curves rise from, in Celsius.
@@ -129,13 +128,10 @@ def fire_assessment(
         gas_temperature_c=gas, minutes=minutes, section_factor_per_m=section_factor_per_m
     )
     retained = steel_strength_retained_pct(steel)
-    state = first_failure_state(
+    return verdict_result(
         (retained / 100.0 < ratio, "strength_insufficient"),
         (steel > STEEL_CRITICAL_C, "critical_temperature_reached"),
         ok_state="survives_screening",
-    )
-    return state_result(
-        state,
         fire_kind=fire_kind,
         gas_temperature_c=gas,
         steel_temperature_c=steel,
