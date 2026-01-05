@@ -13,11 +13,10 @@ from typing import Any
 
 from spanmark.validation import (
     circle_area,
-    first_failure_state,
     require_below,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 
@@ -62,12 +61,9 @@ def grout_take_assessment(
         strand_area_mm2=strand_area_mm2,
     )
     ratio = pumped / theoretical if theoretical else float("inf")
-    state = first_failure_state(
+    return verdict_result(
         (ratio < 0.95, "under_grouted"),
         (ratio > 1.3, "excess_take_investigate"),
-    )
-    return state_result(
-        state,
         theoretical_litres=theoretical,
         pumped_litres=pumped,
         take_ratio=round(ratio, 3),
@@ -88,9 +84,10 @@ def bleed_assessment(*, bleed_pct: float, fluidity_seconds: float) -> dict[str, 
     """
     bleed = require_finite_range(bleed_pct, "bleed_pct", 0.0, 50.0)
     fluidity = require_finite_range(fluidity_seconds, "fluidity_seconds", 0.0, 300.0)
-    state = first_failure_state(
+    return verdict_result(
         (bleed > BLEED_LIMIT_PCT, "bleed_excessive"),
         (fluidity > 25.0, "too_stiff_to_pump"),
         (fluidity < 8.0, "over_fluid_segregation_risk"),
+        bleed_pct=bleed,
+        fluidity_seconds=fluidity,
     )
-    return state_result(state, bleed_pct=bleed, fluidity_seconds=fluidity)

@@ -15,13 +15,13 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_below,
     require_finite_range,
     require_pier_width_m,
     require_positive,
     state_result,
     utilisation_state,
+    verdict_result,
 )
 
 # Freeboard below this at the design flood leaves no room for
@@ -101,14 +101,11 @@ def freeboard_assessment(
     rise = afflux_m(approach_velocity_m_s, contracted)
     nominal = soffit - flood
     effective = nominal - rise
-    state = first_failure_state(
+    return verdict_result(
         (effective <= 0, "deck_submerged"),
         (effective < MIN_FREEBOARD_M, "freeboard_inadequate"),
         (blockage > BLOCKAGE_ALERT_PCT, "blockage_alert"),
         ok_state="clear",
-    )
-    return state_result(
-        state,
         nominal_freeboard_m=round(nominal, 3),
         afflux_m=round(rise, 3),
         effective_freeboard_m=round(effective, 3),

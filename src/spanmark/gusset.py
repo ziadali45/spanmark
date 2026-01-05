@@ -15,10 +15,9 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_modulus_gpa,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Remaining thickness below this share of original, section
@@ -77,13 +76,10 @@ def gusset_assessment(
     buckling = strip_buckling_mpa(
         modulus_gpa=modulus_gpa, thickness_mm=thickness, unbraced_length_mm=unbraced_length_mm
     )
-    state = first_failure_state(
+    return verdict_result(
         (stress > yield_strength, "whitmore_yielding"),
         (stress > buckling, "strip_buckling"),
         (thickness / original < THICKNESS_SHARE_LIMIT, "section_loss_high"),
-    )
-    return state_result(
-        state,
         whitmore_width_mm=width,
         plate_stress_mpa=round(stress, 3),
         buckling_stress_mpa=buckling,
@@ -115,9 +111,9 @@ def block_shear_assessment(
     edge = require_positive(edge_distance_mm, "edge_distance_mm", max_value=1_000.0)
     bolt = require_positive(bolt_diameter_mm, "bolt_diameter_mm", max_value=200.0)
     capacity = (ultimate * tension + 0.6 * yielding * shear) / 1_000.0
-    state = first_failure_state(
+    return verdict_result(
         (applied > capacity, "block_shear_capacity_exceeded"),
         (edge < 1.5 * bolt, "edge_distance_insufficient"),
         (applied / capacity > 0.85, "block_shear_share_high"),
+        block_shear_capacity_kn=round(capacity, 4),
     )
-    return state_result(state, block_shear_capacity_kn=round(capacity, 4))
