@@ -13,13 +13,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_count,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Neighbour overload beyond this share of capacity turns
@@ -67,14 +66,11 @@ def hanger_assessment(
         neighbour_count=neighbour_count,
     )
     neighbour_total = neighbour + transferred
-    state = first_failure_state(
+    return verdict_result(
         (neighbour_total > capacity, "neighbour_capacity_exceeded"),
         (temporary_share * hanger_load_kn > temporary, "temporary_capacity_exceeded"),
         (lift > limit, "deck_lift_excessive"),
         (neighbour_total / capacity > NEIGHBOUR_SHARE_LIMIT, "neighbour_share_high"),
-    )
-    return state_result(
-        state,
         transferred_load_kn=transferred,
         neighbour_total_kn=round(neighbour_total, 4),
     )
@@ -122,19 +118,15 @@ def socket_corrosion_life(
     years_to_minimum = (
         max(remaining_wall_mm - minimum, 0.0) / effective_rate if effective_rate > 0.0 else 999.0
     )
-    socket_verdict = first_failure_state(
+    return verdict_result(
         (not system_known, "protection_system_unknown_painted_assumed"),
         (remaining_wall_mm <= minimum, "socket_wall_at_minimum_replace"),
         (age + years_to_minimum < life, "socket_life_short_of_design_life"),
         (ingress >= 0.75 and base_rate >= 0.05, "water_trap_defeats_protection"),
         ok_state="socket_life_adequate",
-    )
-    socket_result = state_result(
-        socket_verdict,
         protection_system=protection_system,
         effective_corrosion_mm_per_year=round(effective_rate, 5),
         wall_lost_mm=round(wall_lost_mm, 4),
         remaining_wall_mm=round(remaining_wall_mm, 4),
         remaining_years=round(years_to_minimum, 2),
     )
-    return socket_result
