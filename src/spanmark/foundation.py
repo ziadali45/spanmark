@@ -15,7 +15,6 @@ from spanmark.settlement import angular_distortion
 from spanmark.validation import (
     circle_area,
     cylindrical_area_m2,
-    first_failure_state,
     lookup_table_value,
     require_count,
     require_finite_range,
@@ -23,6 +22,7 @@ from spanmark.validation import (
     require_positive,
     state_result,
     utilisation_state,
+    verdict_result,
 )
 
 # Differential settlement between adjacent supports above
@@ -99,12 +99,9 @@ def differential_settlement_assessment(
     one_in_n = angular_distortion(differential_settlement_mm=differential, span_to_adjacent_m=span)[
         "one_in_n"
     ]
-    state = first_failure_state(
+    return verdict_result(
         (differential > DIFFERENTIAL_ALERT_MM * 2, "settlement_severe"),
         (differential > DIFFERENTIAL_ALERT_MM, "differential_alert"),
-    )
-    return state_result(
-        state,
         differential_mm=round(differential, 2),
         one_in_n=one_in_n,
     )
@@ -204,16 +201,13 @@ def raft_settlement_assessment(
     edge_pressure = mean_pressure * (1.0 + 6.0 * eccentricity / length)
     settlement_mm = mean_pressure / modulus * 1_000.0
     tilt_mm_per_m = (edge_pressure - mean_pressure) / modulus * 1_000.0 / (length / 2.0)
-    state = first_failure_state(
+    return verdict_result(
         (not known, "ground_type_unknown_soft_clay_assumed"),
         (eccentricity > length / 6.0, "load_outside_kern_edge_lifts"),
         (edge_pressure > allowable, "edge_pressure_over_allowable"),
         (settlement_mm > RAFT_SETTLEMENT_ALERT_MM, "settlement_governs_deck_levels"),
         (tilt_mm_per_m > 2.0, "raft_tilt_distorts_bearings"),
         ok_state="raft_spreads_load_soundly",
-    )
-    return state_result(
-        state,
         raft_ground=raft_ground,
         mean_pressure_kpa=round(mean_pressure, 2),
         edge_pressure_kpa=round(edge_pressure, 2),

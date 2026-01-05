@@ -11,11 +11,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Air content below which pore pressure has nowhere to go.
@@ -37,13 +36,10 @@ def freeze_thaw_assessment(
     cycles = require_positive(cycles_per_year, "cycles_per_year", max_value=365.0)
     salt = require_share(deicing_salt_share, "deicing_salt_share")
     severity = round(cycles * saturation * (1.0 + salt), 3)
-    state = first_failure_state(
+    return verdict_result(
         (air < AIR_CONTENT_MIN_PCT and saturation > SATURATION_ALERT, "scaling_likely"),
         (air < AIR_CONTENT_MIN_PCT and cycles > 50.0, "air_entrainment_low"),
         (saturation > SATURATION_ALERT and salt > 0.5, "salt_scaling_risk"),
-    )
-    return state_result(
-        state,
         air_content_pct=air,
         saturation_share=saturation,
         severity_index=severity,
@@ -74,14 +70,11 @@ def deicing_salt_balance(
     limit = require_positive(residual_limit_g_m2, "residual_limit_g_m2", max_value=1_000.0)
     seasonal_dose = dose * events
     residual = seasonal_dose * (1.0 - washout)
-    state = first_failure_state(
+    return verdict_result(
         (residual > 2.0 * limit, "salt_residual_high"),
         (residual > limit, "salt_residual_above_limit"),
         (washout < 0.3 and events > 0, "salt_persists_between_events"),
         ok_state="salt_balance_workable",
-    )
-    return state_result(
-        state,
         seasonal_dose_g_m2=round(seasonal_dose, 3),
         residual_g_m2=round(residual, 3),
         salt_spread_kg=round(seasonal_dose * area / 1_000.0, 3),

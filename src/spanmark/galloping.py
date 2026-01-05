@@ -11,11 +11,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_diameter_m,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 AIR_DENSITY_KG_M3 = 1.225
@@ -80,14 +79,11 @@ def galloping_assessment(
     )
     onset = onset_wind_speed_m_s(frequency_hz=frequency_hz, diameter_m=diameter_m, scruton=scruton)
     wind = require_positive(site_wind_m_s, "site_wind_m_s", max_value=120.0)
-    state = first_failure_state(
+    return verdict_result(
         (coefficient < 0 and wind >= onset and scruton < SCRUTON_ALERT, "galloping_risk"),
         (coefficient < 0 and wind >= onset, "galloping_possible"),
         (coefficient < 0, "unstable_section"),
         (scruton < SCRUTON_ALERT, "low_mass_damping"),
-    )
-    return state_result(
-        state,
         den_hartog_coefficient=coefficient,
         scruton_number=scruton,
         onset_wind_m_s=onset,
