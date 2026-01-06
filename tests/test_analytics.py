@@ -300,3 +300,36 @@ def test_traffic_growth_risk_saturation() -> None:
     )
     assert result["years_to_capacity"] == 7.55
     assert result["state"] == "saturation_before_planned_date"
+
+
+def test_recurrence_watch_interval_uses_posterior_uncertainty() -> None:
+    # Prior 0.2/year worth five years is one pseudo-event;
+    # three events in ten years give alpha 4 over beta 15.
+    # No event in two years is (15/17)^4, and the interval
+    # carrying a 20% predictive chance is 0.8606 years.
+    result = analytics.recurrence_watch_interval(
+        observed_events=3,
+        exposure_years=10.0,
+        prior_rate_per_year=0.2,
+        prior_strength_years=5.0,
+        target_probability_share=0.2,
+        horizon_years=2.0,
+    )
+    assert result["posterior_rate_per_year"] == 0.2667
+    assert result["probability_within_horizon_share"] == 0.3939
+    assert result["watch_interval_years"] == 0.8606
+    assert result["evidence_share"] == 0.6667
+    assert result["state"] == "watch_interval_from_recurrence_evidence"
+
+
+def test_recurrence_watch_interval_refuses_empty_evidence() -> None:
+    result = analytics.recurrence_watch_interval(
+        observed_events=0,
+        exposure_years=4.0,
+        prior_rate_per_year=0.0,
+        prior_strength_years=5.0,
+        target_probability_share=0.2,
+        horizon_years=2.0,
+    )
+    assert result["watch_interval_years"] is None
+    assert result["state"] == "no_prior_or_observed_recurrence_evidence"

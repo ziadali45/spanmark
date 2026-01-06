@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_positive,
     require_share,
     state_result,
+    verdict_result,
     weight_moment_knm,
 )
 
@@ -171,14 +172,11 @@ def vertical_lift_assessment(
     imbalance_share = abs(span - counter) / span
     rope_load = (span_weight + imbalance) / (ropes - 1)
     lift_minutes = height / speed
-    state = first_failure_state(
+    return verdict_result(
         (rope_load > rope_capacity, "rope_capacity_exceeded"),
         (wind > guides, "guide_capacity_exceeded"),
         (imbalance_share > MAXIMUM_LIFT_IMBALANCE_SHARE, "counterweight_imbalance_high"),
         (lift_minutes > 8.0, "lift_too_slow"),
-    )
-    return state_result(
-        state,
         span_weight_kn=round(span_weight, 4),
         imbalance_kn=round(imbalance, 4),
         imbalance_share=round(imbalance_share, 6),

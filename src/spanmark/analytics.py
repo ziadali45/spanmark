@@ -510,3 +510,63 @@ def latency_profile(
         share_over_target=over,
         oldest_open_days=oldest,
     )
+
+
+def recurrence_watch_interval(
+    *,
+    observed_events: int,
+    exposure_years: float,
+    prior_rate_per_year: float,
+    prior_strength_years: float,
+    target_probability_share: float,
+    horizon_years: float,
+) -> dict[str, Any]:
+    """Set a watch interval from a Gamma-Poisson recurrence rate.
+
+    A defect seen three times in ten years is not a rate
+    known to three decimal places. The prior carries what
+    comparable bridges taught before this one spoke, its
+    strength says how many exposure years that lesson is
+    worth, and the posterior keeps a short quiet record
+    from being read as immunity. The predictive chance
+    uses the whole posterior rather than its mean, so
+    uncertainty itself shortens the interval when the
+    evidence is thin.
+    """
+    events = require_count(observed_events, "observed_events", max_count=1_000_000, min_count=0)
+    exposure = require_positive(exposure_years, "exposure_years", max_value=10_000.0)
+    prior_rate = require_finite_range(prior_rate_per_year, "prior_rate_per_year", 0.0, 1_000.0)
+    prior_strength = require_positive(
+        prior_strength_years, "prior_strength_years", max_value=10_000.0
+    )
+    target = require_finite_range(
+        target_probability_share, "target_probability_share", 0.0001, 0.9999
+    )
+    horizon = require_positive(horizon_years, "horizon_years", max_value=1_000.0)
+    alpha = prior_rate * prior_strength + events
+    beta = prior_strength + exposure
+    if alpha <= 0.0:
+        return verdict_result(
+            (True, "no_prior_or_observed_recurrence_evidence"),
+            posterior_rate_per_year=0.0,
+            probability_within_horizon_share=0.0,
+            watch_interval_years=None,
+        )
+    posterior_rate = alpha / beta
+    no_event_share = (beta / (beta + horizon)) ** alpha
+    probability = 1.0 - no_event_share
+    watch_interval = beta * ((1.0 - target) ** (-1.0 / alpha) - 1.0)
+    evidence_share = exposure / beta
+    return verdict_result(
+        (probability >= 0.5, "recurrence_more_likely_than_not_in_horizon"),
+        (prior_rate > 0.0 and posterior_rate >= prior_rate * 2.0, "rate_double_the_prior"),
+        (watch_interval < 0.25, "watch_interval_under_a_quarter_year"),
+        (evidence_share < 0.25, "prior_still_dominates_the_evidence"),
+        ok_state="watch_interval_from_recurrence_evidence",
+        posterior_rate_per_year=round(posterior_rate, 4),
+        probability_within_horizon_share=round(probability, 4),
+        watch_interval_years=round(watch_interval, 4),
+        evidence_share=round(evidence_share, 4),
+        posterior_events=round(alpha, 4),
+        posterior_exposure_years=round(beta, 4),
+    )
