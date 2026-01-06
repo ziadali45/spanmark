@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 
@@ -102,8 +103,8 @@ def torsion_assessment(
     strength = require_concrete_strength_mpa(concrete_strength_mpa)
     tensile = 0.3 * float(strength) ** (2.0 / 3.0)
     cracking = round(float(tensile * width**2 * depth / 3.0 / 1_000_000.0), 2)
-    state = first_failure_state(
+    return verdict_result(
         (torque > cracking, "torsion_links_required"),
         (torque > 0.8 * cracking, "near_cracking_torque"),
+        cracking_torque_knm=cracking,
     )
-    return state_result(state, cracking_torque_knm=cracking)

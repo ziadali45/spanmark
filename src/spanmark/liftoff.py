@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 # Force below this share of design means losses have
@@ -84,10 +85,10 @@ def restress_assessment(
     tail = require_finite_range(tail_length_mm, "tail_length_mm", 0.0, 5_000.0)
     grip = require_positive(grip_length_mm, "grip_length_mm", max_value=5_000.0)
     deficit = target - current
-    state = first_failure_state(
+    return verdict_result(
         (tail < grip, "tail_too_short_to_grip"),
         (target > 0.8 * yield_force, "target_above_yield_share"),
         (target > jack, "jack_capacity_insufficient"),
         (deficit <= 0, "no_restress_needed"),
+        force_deficit_kn=round(deficit, 4),
     )
-    return state_result(state, force_deficit_kn=round(deficit, 4))

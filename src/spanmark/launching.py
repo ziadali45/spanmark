@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 # Sliding friction above this on PTFE pads means the pads
@@ -119,9 +120,9 @@ def lateral_guide_assessment(
     skew = require_finite_range(skew_angle_deg, "skew_angle_deg", 0.0, 90.0)
     length = require_deck_length_m(deck_length_m)
     drift_mm = length * 1_000.0 * math.tan(math.radians(skew)) * 0.01
-    state = first_failure_state(
+    return verdict_result(
         (wind > capacity, "guide_capacity_exceeded"),
         (offset > tolerance, "lateral_offset_excessive"),
         (drift_mm > tolerance, "skew_drift_excessive"),
+        skew_drift_mm=round(drift_mm, 4),
     )
-    return state_result(state, skew_drift_mm=round(drift_mm, 4))

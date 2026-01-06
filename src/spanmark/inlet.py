@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_positive,
     require_share,
     state_result,
+    verdict_result,
 )
 
 # Interception below this share leaves carryover flow
@@ -125,9 +126,9 @@ def clogging_assessment(
         cleaning_interval_months, "cleaning_interval_months", max_value=120.0
     )
     effective = capacity * (1.0 - blockage)
-    state = first_failure_state(
+    return verdict_result(
         (ponding > kerb, "ponding_overtops_kerb"),
         (effective < arriving, "clogged_capacity_insufficient"),
         (interval > 12.0 and blockage > 0.3, "cleaning_interval_excessive"),
+        effective_capacity_l_s=round(effective, 4),
     )
-    return state_result(state, effective_capacity_l_s=round(effective, 4))
