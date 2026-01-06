@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_positive,
     require_share,
     state_result,
+    verdict_result,
 )
 
 # Abutment movement beyond this needs compressible
@@ -122,9 +123,9 @@ def ratcheting_soil_assessment(
     slab = require_positive(slab_length_m, "slab_length_m", max_value=100.0)
     limit = require_positive(settlement_limit_mm, "settlement_limit_mm", max_value=5_000.0)
     accumulated = count * movement * share
-    state = first_failure_state(
+    return verdict_result(
         (void > limit, "void_settlement_excessive"),
         (accumulated > slab * 100.0, "ratcheting_accumulation_high"),
         (share > 0.5, "densification_share_high"),
+        accumulated_movement_mm=round(accumulated, 4),
     )
-    return state_result(state, accumulated_movement_mm=round(accumulated, 4))
