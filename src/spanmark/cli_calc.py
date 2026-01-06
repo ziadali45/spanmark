@@ -557,6 +557,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("schedule-slack", scheduling.schedule_slack),
     ("trend-agreement", trends.trend_agreement),
     ("latency-profile", analytics.latency_profile),
+    ("recurrence-watch", analytics.recurrence_watch_interval),
     ("candidate-pool-health", allocation.candidate_pool_health),
     ("budget-burn-profile", budgets.budget_burn_profile),
     ("diversion-capacity", closures.diversion_capacity),
