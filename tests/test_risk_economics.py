@@ -284,3 +284,41 @@ def test_discount_rate_sign_flip() -> None:
     )
     assert result["spread_cents"] == 25_000_000
     assert result["state"] == "discount_rate_chooses_the_answer"
+
+
+def test_correlated_risk_portfolio_independent_risks_diversify() -> None:
+    # Four independent risks: mean 400,000, spread twice
+    # one risk's 50,000, and 95% reserve 400,000 plus
+    # 1.645 times 100,000.
+    result = risk.correlated_risk_portfolio(
+        risk_count=4,
+        mean_loss_cents=100_000,
+        loss_std_cents=50_000,
+        correlation_share=0.0,
+        confidence_pct=95,
+        reserve_cents=600_000,
+    )
+    assert result["expected_loss_cents"] == 400_000
+    assert result["correlated_std_cents"] == 100_000
+    assert result["required_reserve_cents"] == 564_500
+    assert result["diversification_benefit_cents"] == 100_000
+    assert result["state"] == "reserve_covers_correlated_losses"
+
+
+def test_risk_reserve_drawdown_minimum_is_the_shock_year() -> None:
+    result = risk.risk_reserve_drawdown(
+        reserve_cents=500_000,
+        expected_loss_cents=100_000,
+        shock_loss_cents=350_000,
+        shock_year=2,
+        replenishment_cents=120_000,
+        horizon_years=4,
+    )
+    assert [row["balance_cents"] for row in result["years"]] == [
+        520_000,
+        290_000,
+        310_000,
+        330_000,
+    ]
+    assert result["minimum_balance_cents"] == 290_000
+    assert result["state"] == "single_shock_takes_half_the_reserve"

@@ -15,7 +15,6 @@ from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
     GRAVITY_M_S2,
-    first_failure_state,
     lookup_table_value,
     parse_date,
     require_choice,
@@ -187,13 +186,10 @@ def foundation_scour_assessment(
         pier_width_m=pier_width_m, flow_depth_m=flow_depth_m, velocity_m_s=velocity_m_s
     )
     margin = foundation - scour
-    state = first_failure_state(
+    return verdict_result(
         (margin < 0, "foundation_undermined"),
         (margin < 1.0, "scour_critical"),
         (margin < 2.0, "margin_low"),
-    )
-    return state_result(
-        state,
         predicted_scour_m=scour,
         foundation_depth_m=foundation,
         embedment_margin_m=round(margin, 3),
@@ -242,16 +238,13 @@ def riprap_apron_assessment(
     required_extent = factor * width
     required_thickness = riprap_layer_thickness_m(velocity_m_s=velocity)
     effective_thickness = thickness * (1.0 - loss / 100.0)
-    state = first_failure_state(
+    return verdict_result(
         (not known, "countermeasure_unknown_flat_apron_assumed"),
         (placed < required_stone, "stone_undersized_for_flood"),
         (extent < required_extent, "apron_too_short_to_launch"),
         (loss >= STONE_LOSS_ALERT_PCT, "stone_loss_exposes_bed"),
         (effective_thickness < required_thickness, "layer_too_thin_after_loss"),
         ok_state="apron_countermeasure_sound",
-    )
-    return state_result(
-        state,
         countermeasure_type=countermeasure_type,
         required_stone_size_m=required_stone,
         required_extent_m=round(required_extent, 2),

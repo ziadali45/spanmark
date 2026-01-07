@@ -12,6 +12,7 @@ bridge.
 from __future__ import annotations
 
 import json
+import math
 from datetime import date
 from typing import Any
 
@@ -20,6 +21,7 @@ from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
+    require_cents,
     require_count,
     require_finite_range,
     require_positive,
@@ -404,4 +406,101 @@ def risk_appetite_gap(
         above_tolerance_share=round(above_share, 4),
         median_years_above=years,
         funded_reduction_share=funded,
+    )
+
+
+# One-sided normal quantiles for reserve sizing; the same
+# confidence words the contingency allowance argues at.
+RESERVE_Z = {80: 0.842, 90: 1.282, 95: 1.645}
+
+
+def correlated_risk_portfolio(
+    *,
+    risk_count: int,
+    mean_loss_cents: int,
+    loss_std_cents: int,
+    correlation_share: float,
+    confidence_pct: int,
+    reserve_cents: int,
+) -> dict[str, Any]:
+    """Reserve for losses that arrive together, not alone.
+
+    Independent risks diversify: four equal risks have
+    twice one risk's spread, not four times. Flood,
+    freeze, and a single contractor's failure correlate
+    the register, and correlation hands the diversification
+    back. The reserve is therefore priced from the
+    correlated spread, with the benefit still remaining
+    stated so nobody spends it twice.
+    """
+    count = require_count(risk_count, "risk_count", max_count=1_000_000)
+    mean = require_cents(mean_loss_cents, "mean_loss_cents")
+    std = require_cents(loss_std_cents, "loss_std_cents")
+    correlation = require_share(correlation_share, "correlation_share")
+    confidence = require_count(confidence_pct, "confidence_pct", max_count=100)
+    if confidence not in RESERVE_Z:
+        raise ValidationError("confidence_pct must be one of: 80, 90, 95")
+    reserve = require_cents(reserve_cents, "reserve_cents")
+    total_mean = count * mean
+    total_std = std * math.sqrt(count + count * (count - 1) * correlation)
+    required = round(total_mean + RESERVE_Z[confidence] * total_std)
+    perfect_std = count * std
+    return verdict_result(
+        (correlation >= 0.75, "risks_move_together_diversification_gone"),
+        (reserve < total_mean, "reserve_below_expected_loss"),
+        (reserve < required, "reserve_below_correlated_requirement"),
+        ok_state="reserve_covers_correlated_losses",
+        expected_loss_cents=total_mean,
+        correlated_std_cents=round(total_std),
+        required_reserve_cents=required,
+        reserve_gap_cents=reserve - required,
+        diversification_benefit_cents=round(perfect_std - total_std),
+    )
+
+
+def risk_reserve_drawdown(
+    *,
+    reserve_cents: int,
+    expected_loss_cents: int,
+    shock_loss_cents: int,
+    shock_year: int,
+    replenishment_cents: int,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Walk a risk reserve through a stated shock year.
+
+    A reserve adequate on average can still empty in the
+    year the flood and the bearing failures coincide.
+    The walk charges expected losses in ordinary years,
+    the shock in its year, and replenishment every year,
+    so the minimum balance — not the ending one — states
+    whether the reserve survives its own story.
+    """
+    balance = require_cents(reserve_cents, "reserve_cents")
+    expected = require_cents(expected_loss_cents, "expected_loss_cents")
+    shock = require_cents(shock_loss_cents, "shock_loss_cents")
+    shock_at = require_count(shock_year, "shock_year", max_count=100)
+    replenishment = require_cents(replenishment_cents, "replenishment_cents")
+    horizon = require_count(horizon_years, "horizon_years", max_count=100)
+    if shock_at > horizon:
+        raise ValidationError("shock_year must fall inside the horizon")
+    rows: list[dict[str, Any]] = []
+    minimum = balance
+    depleted_year: int | None = None
+    for year in range(1, horizon + 1):
+        loss = shock if year == shock_at else expected
+        balance += replenishment - loss
+        minimum = min(minimum, balance)
+        if balance < 0 and depleted_year is None:
+            depleted_year = year
+        rows.append({"year": year, "loss_cents": loss, "balance_cents": balance})
+    return verdict_result(
+        (depleted_year is not None, "reserve_depleted_in_shock_story"),
+        (shock > reserve_cents // 2, "single_shock_takes_half_the_reserve"),
+        (balance < reserve_cents, "reserve_ends_below_where_it_started"),
+        ok_state="reserve_survives_the_shock_story",
+        minimum_balance_cents=minimum,
+        ending_balance_cents=balance,
+        depleted_year=depleted_year,
+        years=rows,
     )
