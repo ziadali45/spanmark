@@ -11,11 +11,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 
@@ -51,13 +50,10 @@ def ponding_assessment(
     inflow_l_s = rainfall * area * runoff / 3_600.0
     shortfall_l_s = max(0.0, inflow_l_s - capacity)
     depth_mm = round(shortfall_l_s * hours * 3_600.0 / area, 3)
-    state = first_failure_state(
+    return verdict_result(
         (depth_mm > DEPTH_LIMIT_MM, "ponding_deep"),
         (depth_mm > DEPTH_ALERT_MM, "ponding_standing"),
         (shortfall_l_s > 0.0, "drainage_short"),
-    )
-    return state_result(
-        state,
         inflow_l_s=round(inflow_l_s, 3),
         shortfall_l_s=round(shortfall_l_s, 3),
         ponding_depth_mm=depth_mm,
@@ -95,14 +91,11 @@ def ponding_recovery(
     inflow_l_s = rainfall * area * runoff / 3_600.0
     net_outflow = effective_capacity - inflow_l_s
     hours = round(stored_litres / (net_outflow * 3_600.0), 4) if net_outflow > 0.0 else None
-    state = first_failure_state(
+    return verdict_result(
         (net_outflow <= 0.0, "ponding_not_draining"),
         (hours is not None and hours > 6.0, "ponding_recovery_slow"),
         (blocked > 0.5, "scuppers_mostly_blocked"),
         ok_state="ponding_recovers",
-    )
-    return state_result(
-        state,
         stored_litres=round(stored_litres, 1),
         effective_capacity_l_s=round(effective_capacity, 3),
         net_outflow_l_s=round(net_outflow, 3),

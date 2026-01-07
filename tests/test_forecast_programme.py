@@ -321,3 +321,34 @@ def test_forecast_calibration_gap_beyond_binomial_weather() -> None:
     assert result["calibration_z"] == 2.5
     assert result["brier_score"] == 0.22
     assert result["state"] == "forecast_probabilities_miscalibrated"
+
+
+def test_inspection_backlog_clears_at_net_rate() -> None:
+    # 120 backlogged, net clearance 15 a month: eight
+    # months to clear, nothing left at a year.
+    result = programme.inspection_backlog_clearance(
+        backlog_count=120,
+        arrivals_per_month=10.0,
+        completions_per_month=25.0,
+        horizon_months=12,
+    )
+    assert result["net_clearance_per_month"] == 15.0
+    assert result["months_to_clear"] == 8.0
+    assert result["backlog_at_horizon"] == 0.0
+    assert result["state"] == "backlog_clears_inside_horizon"
+
+
+def test_access_window_capacity_after_setup() -> None:
+    # Ten 8-hour windows less 2 hours setup leave 60
+    # usable hours; at 1.5 hours each, exactly 40
+    # inspections fit.
+    result = programme.access_window_capacity(
+        required_inspections=40,
+        windows_per_year=10,
+        hours_per_window=8.0,
+        setup_hours_per_window=2.0,
+        hours_per_inspection=1.5,
+    )
+    assert result["usable_hours"] == 60.0
+    assert result["inspection_capacity"] == 40
+    assert result["state"] == "windows_exactly_full_no_slack"

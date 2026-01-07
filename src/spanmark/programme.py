@@ -240,3 +240,80 @@ def inspection_seasonality(
         weather_lost_days_per_year=weather,
         daylight_limited_months=int(daylight),
     )
+
+
+def inspection_backlog_clearance(
+    *,
+    backlog_count: int,
+    arrivals_per_month: float,
+    completions_per_month: float,
+    horizon_months: int,
+) -> dict[str, Any]:
+    """When an inspection backlog actually clears.
+
+    A backlog is a queue, not a number: new inspections
+    arrive while old ones complete, and only the net
+    rate clears anything. When completions merely match
+    arrivals the backlog is permanent, whatever the
+    programme document promises, and the horizon figure
+    says so in bridges rather than adjectives.
+    """
+    backlog = require_count(backlog_count, "backlog_count", max_count=10_000_000, min_count=0)
+    arrivals = require_nonnegative(arrivals_per_month, "arrivals_per_month", max_value=100_000.0)
+    completions = require_nonnegative(
+        completions_per_month, "completions_per_month", max_value=100_000.0
+    )
+    horizon = require_count(horizon_months, "horizon_months", max_count=600)
+    net = completions - arrivals
+    months_to_clear = backlog / net if net > 0 else None
+    at_horizon = max(backlog - net * horizon, 0.0)
+    return verdict_result(
+        (backlog > 0 and net <= 0, "backlog_never_clears_at_current_rates"),
+        (months_to_clear is not None and months_to_clear > horizon, "backlog_outlives_horizon"),
+        (completions > 0 and arrivals / completions >= 0.9, "arrivals_nearly_match_completions"),
+        ok_state="backlog_clears_inside_horizon",
+        net_clearance_per_month=round(net, 4),
+        months_to_clear=round(months_to_clear, 2) if months_to_clear is not None else None,
+        backlog_at_horizon=round(at_horizon, 2),
+        arrival_share_of_completions=round(arrivals / completions, 4) if completions else None,
+    )
+
+
+def access_window_capacity(
+    *,
+    required_inspections: int,
+    windows_per_year: int,
+    hours_per_window: float,
+    setup_hours_per_window: float,
+    hours_per_inspection: float,
+) -> dict[str, Any]:
+    """Whether possession windows can hold the inspections.
+
+    Track and lane possessions are bought by the hour
+    and spent first on setup: barriers, platforms, and
+    safety briefings consume the window before an
+    inspector touches steel. Capacity is therefore
+    usable hours divided by hours per inspection, and
+    a plan that ignores setup overstates itself by
+    exactly the setup share.
+    """
+    required = require_count(required_inspections, "required_inspections", max_count=10_000_000)
+    windows = require_count(windows_per_year, "windows_per_year", max_count=10_000)
+    hours = require_finite_range(hours_per_window, "hours_per_window", 0.0, 168.0)
+    setup = require_finite_range(setup_hours_per_window, "setup_hours_per_window", 0.0, 168.0)
+    per_inspection = require_finite_range(
+        hours_per_inspection, "hours_per_inspection", 0.01, 1_000.0
+    )
+    usable = windows * max(hours - setup, 0.0)
+    capacity = int(usable // per_inspection)
+    return verdict_result(
+        (setup >= hours, "setup_consumes_the_whole_window"),
+        (capacity < required, "windows_cannot_hold_required_inspections"),
+        (capacity == required, "windows_exactly_full_no_slack"),
+        (hours > 0 and setup / hours >= 0.4, "setup_eats_two_fifths_of_windows"),
+        ok_state="access_windows_hold_the_programme",
+        usable_hours=round(usable, 2),
+        inspection_capacity=capacity,
+        shortfall=required - capacity,
+        setup_share=round(setup / hours, 4) if hours else 0.0,
+    )
