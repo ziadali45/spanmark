@@ -601,6 +601,7 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("risk-appetite-gap", risk.risk_appetite_gap),
     ("outlook-scenario-spread", outlook.outlook_scenario_spread),
     ("plan-dependency-risk", planning.plan_dependency_risk),
+    ("budget-rephasing", planning.budget_rephasing_plan),
     ("inspection-seasonality", programme.inspection_seasonality),
     ("portfolio-diversity", portfolio.portfolio_diversity),
     ("budget-flexibility", budgets.budget_flexibility),

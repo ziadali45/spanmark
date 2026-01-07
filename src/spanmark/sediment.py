@@ -11,10 +11,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 WATER_DENSITY_KG_M3 = 1_000.0
@@ -42,13 +41,10 @@ def sediment_assessment(
     )
     mobility = round(shear_pa / critical_pa, 4)
     contraction = round(opening / channel, 4)
-    state = first_failure_state(
+    return verdict_result(
         (mobility > 3.0 and contraction < 0.7, "bed_stripping"),
         (mobility > 1.0, "bed_mobile"),
         (mobility < 0.5 and contraction < 0.7, "deposition_risk"),
-    )
-    return state_result(
-        state,
         bed_shear_pa=round(shear_pa, 3),
         critical_shear_pa=round(critical_pa, 3),
         mobility_ratio=mobility,
@@ -82,14 +78,11 @@ def sediment_trap_cleanout(
     usable = require_share(usable_capacity_share, "usable_capacity_share")
     captured_volume = load * capture / density
     interval = capacity * usable / captured_volume if captured_volume else None
-    state = first_failure_state(
+    return verdict_result(
         (capture < 0.4, "trap_captures_little_of_load"),
         (interval is not None and interval < 2.0, "cleanout_frequent_dredging_programme"),
         (interval is not None and interval < 5.0, "cleanout_interval_short"),
         ok_state="trap_interval_workable",
-    )
-    return state_result(
-        state,
         captured_volume_m3_per_year=round(captured_volume, 3),
         passing_tonnes_per_year=round(load * (1.0 - capture), 3),
         cleanout_interval_years=round(interval, 4) if interval is not None else None,
