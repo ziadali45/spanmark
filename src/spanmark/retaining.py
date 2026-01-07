@@ -12,12 +12,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_finite_range,
     require_percent,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 
@@ -86,12 +85,9 @@ def wall_stability_assessment(
     overturning_factor = (
         restoring_moment / overturning_moment if overturning_moment else float("inf")
     )
-    state = first_failure_state(
+    return verdict_result(
         (sliding_factor < 1.5, "sliding_risk"),
         (overturning_factor < 2.0, "overturning_risk"),
-    )
-    return state_result(
-        state,
         earth_thrust_kn_per_m=thrust,
         sliding_factor=round(sliding_factor, 3),
         overturning_factor=round(overturning_factor, 3),
@@ -142,7 +138,7 @@ def anchor_pullout_assessment(
     tendon_remaining = tendon * (1.0 - loss / 100.0)
     proof_load = working * ANCHOR_PROOF_FACTOR
     governing = min(bond_capacity, tendon_remaining)
-    state = first_failure_state(
+    return verdict_result(
         (not known, "anchor_ground_unknown_soft_clay_assumed"),
         (working > governing, "anchor_overloaded"),
         (proof_load > governing, "proof_load_would_fail_anchor"),
@@ -152,9 +148,6 @@ def anchor_pullout_assessment(
         ),
         (loss >= 20.0, "tendon_corrosion_governs"),
         ok_state="anchor_holds_with_margin",
-    )
-    return state_result(
-        state,
         anchor_ground=anchor_ground,
         bond_capacity_kn=round(bond_capacity, 2),
         tendon_remaining_kn=round(tendon_remaining, 2),

@@ -286,3 +286,38 @@ def test_inspection_seasonality_crunch() -> None:
     )
     assert result["peak_quarter_share"] == 0.55
     assert result["state"] == "summer_crunch_staffed_by_overtime"
+
+
+def test_severe_share_uncertainty_at_the_threshold() -> None:
+    # From 10% severe with 10% of the remainder entering
+    # each year, two years give 1 - 0.9 * 0.81 = 27.1%.
+    # A threshold at the expectation is a coin toss.
+    result = forecast.severe_share_uncertainty(
+        initial_severe_share=0.1,
+        annual_entry_share=0.1,
+        years=2,
+        effective_elements=100,
+        rate_uncertainty_share=0.0,
+        threshold_share=0.271,
+    )
+    assert result["expected_severe_share"] == 0.271
+    assert result["sampling_std_share"] == 0.0444
+    assert result["probability_over_threshold_share"] == 0.5
+    assert result["state"] == "severe_share_more_likely_than_not_over_threshold"
+
+
+def test_forecast_calibration_gap_beyond_binomial_weather() -> None:
+    # Predicted 20%, observed 30% over 100 outcomes: the
+    # binomial spread is 4 points, so the gap is 2.5
+    # standard deviations, not luck.
+    result = forecast.forecast_calibration(
+        predicted_event_share=0.2,
+        observed_event_share=0.3,
+        sample_count=100,
+        tolerance_share=0.05,
+    )
+    assert result["calibration_error_share"] == 0.1
+    assert result["binomial_std_share"] == 0.04
+    assert result["calibration_z"] == 2.5
+    assert result["brier_score"] == 0.22
+    assert result["state"] == "forecast_probabilities_miscalibrated"
