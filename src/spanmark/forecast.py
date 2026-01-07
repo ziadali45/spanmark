@@ -9,6 +9,7 @@ this deck cross 10% severe?"), not safety questions.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark.errors import ValidationError
@@ -429,4 +430,93 @@ def forecast_horizon_honesty(
         inspection_intervals_spanned=round(intervals_spanned, 2),
         compounded_uncertainty_share=round(compounded, 4),
         treatments_funded_share=funded,
+    )
+
+
+def severe_share_uncertainty(
+    *,
+    initial_severe_share: float,
+    annual_entry_share: float,
+    years: int,
+    effective_elements: int,
+    rate_uncertainty_share: float,
+    threshold_share: float,
+) -> dict[str, Any]:
+    """Severe-condition share with its uncertainty kept visible.
+
+    The expected share compounds the annual entry rate
+    over the sound remainder. Two uncertainties then
+    widen it: the entry rate is itself an estimate, and
+    a finite element count means the realised share
+    scatters around the expectation. Reporting only the
+    expectation would let a threshold crossing look
+    certain when it is merely likely.
+    """
+    initial = require_share(initial_severe_share, "initial_severe_share")
+    entry = require_share(annual_entry_share, "annual_entry_share")
+    horizon = require_count(years, "years", max_count=200, min_count=0)
+    elements = require_count(effective_elements, "effective_elements", max_count=10_000_000)
+    uncertainty = require_share(rate_uncertainty_share, "rate_uncertainty_share")
+    threshold = require_share(threshold_share, "threshold_share")
+
+    def expected(rate: float) -> float:
+        return 1.0 - (1.0 - initial) * (1.0 - rate) ** horizon
+
+    mean = expected(entry)
+    low = expected(entry * (1.0 - uncertainty))
+    high = expected(min(entry * (1.0 + uncertainty), 1.0))
+    std = math.sqrt(mean * (1.0 - mean) / elements)
+    if std == 0.0:
+        probability = 1.0 if mean > threshold else 0.0
+    else:
+        z = (threshold - mean) / (std * math.sqrt(2.0))
+        probability = 0.5 * (1.0 - math.erf(z))
+    return verdict_result(
+        (low > threshold, "severe_share_above_threshold_even_at_low_rate"),
+        (probability >= 0.5 - 1e-9, "severe_share_more_likely_than_not_over_threshold"),
+        (high > threshold, "severe_share_crosses_threshold_at_high_rate"),
+        ok_state="severe_share_below_threshold_with_uncertainty",
+        expected_severe_share=round(mean, 4),
+        low_rate_severe_share=round(low, 4),
+        high_rate_severe_share=round(high, 4),
+        sampling_std_share=round(std, 4),
+        probability_over_threshold_share=round(probability, 4),
+    )
+
+
+def forecast_calibration(
+    *,
+    predicted_event_share: float,
+    observed_event_share: float,
+    sample_count: int,
+    tolerance_share: float,
+) -> dict[str, Any]:
+    """Whether forecast probabilities meant what they said.
+
+    A forecast of twenty percent should happen about
+    twenty percent of the time. Calibration error states
+    the gap; the binomial spread states whether a gap
+    that size is evidence or weather; the Brier score
+    keeps sharpness honest, because always forecasting
+    the base rate is calibrated and useless.
+    """
+    predicted = require_share(predicted_event_share, "predicted_event_share")
+    observed = require_share(observed_event_share, "observed_event_share")
+    sample = require_count(sample_count, "sample_count", max_count=10_000_000)
+    tolerance = require_share(tolerance_share, "tolerance_share")
+    error = observed - predicted
+    std = math.sqrt(predicted * (1.0 - predicted) / sample)
+    z = error / std if std else 0.0
+    brier = observed * (1.0 - predicted) ** 2 + (1.0 - observed) * predicted**2
+    return verdict_result(
+        (sample < 30, "too_few_outcomes_to_judge_calibration"),
+        (abs(z) >= 2.0, "forecast_probabilities_miscalibrated"),
+        (abs(error) > tolerance, "calibration_error_beyond_tolerance"),
+        ok_state="forecast_probabilities_calibrated",
+        calibration_error_share=round(error, 4),
+        binomial_std_share=round(std, 4),
+        calibration_z=round(z, 4),
+        brier_score=round(brier, 4),
+        expected_events=round(predicted * sample, 2),
+        observed_events=round(observed * sample, 2),
     )

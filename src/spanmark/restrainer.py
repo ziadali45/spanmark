@@ -13,10 +13,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Cable strain beyond this share of ultimate leaves no
@@ -56,14 +55,11 @@ def restrainer_assessment(
     strain = cable_strain(
         displacement_mm=displacement_mm, slack_mm=slack_mm, cable_length_mm=cable_length_mm
     )
-    state = first_failure_state(
+    return verdict_result(
         (slack_mm < thermal, "slack_below_thermal_movement"),
         (strain > ultimate, "cable_strain_exceeded"),
         (anchor < cable, "anchor_weaker_than_cable"),
         (strain / ultimate > STRAIN_SHARE_LIMIT, "strain_share_high"),
-    )
-    return state_result(
-        state,
         cable_strain=strain,
         strain_share=round(strain / ultimate, 4),
     )
@@ -97,15 +93,12 @@ def restrainer_energy_absorption(
     usable_stretch = peak_force / stiffness
     energy_per_cable_kj = 0.5 * peak_force * usable_stretch / 1_000.0
     total_energy_kj = energy_per_cable_kj * count
-    state = first_failure_state(
+    return verdict_result(
         (stretch == 0.0, "restrainers_never_engage"),
         (stiffness * stretch > capacity, "cable_force_beyond_capacity"),
         (total_energy_kj < demand, "energy_absorption_below_demand"),
         (total_energy_kj < 1.25 * demand, "energy_absorption_margin_thin"),
         ok_state="restrainer_energy_adequate",
-    )
-    return state_result(
-        state,
         stretch_mm=round(stretch, 3),
         peak_force_per_cable_kn=round(peak_force, 3),
         total_energy_kj=round(total_energy_kj, 3),
