@@ -12,11 +12,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 
@@ -47,13 +46,10 @@ def rain_wind_assessment(
     treated = require_share(surface_treated_share, "surface_treated_share")
     in_band = BAND_LOW_M_S <= wind <= BAND_HIGH_M_S
     susceptible = frequency < FREQUENCY_LIMIT_HZ and treated < 0.5
-    state = first_failure_state(
+    return verdict_result(
         (in_band and susceptible and damping < 0.01, "rain_wind_risk"),
         (in_band and susceptible, "rain_wind_possible"),
         (susceptible and treated < 0.2, "surface_untreated"),
-    )
-    return state_result(
-        state,
         cable_frequency_hz=frequency,
         site_wind_m_s=wind,
         in_wind_band=in_band,
@@ -84,14 +80,11 @@ def scruton_damper_requirement(
     air = 1.225 * diameter**2
     scruton = mass * damping / air
     required = target * air / mass
-    state = first_failure_state(
+    return verdict_result(
         (scruton < 5.0, "scruton_severely_low_damper_essential"),
         (scruton < target, "damper_required_to_reach_target"),
         (damping < 0.005, "inherent_damping_very_low"),
         ok_state="scruton_adequate",
-    )
-    return state_result(
-        state,
         scruton_number=round(scruton, 4),
         required_log_decrement=round(required, 6),
         damping_shortfall=round(max(required - damping, 0.0), 6),

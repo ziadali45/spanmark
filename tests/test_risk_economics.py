@@ -322,3 +322,34 @@ def test_risk_reserve_drawdown_minimum_is_the_shock_year() -> None:
     ]
     assert result["minimum_balance_cents"] == 290_000
     assert result["state"] == "single_shock_takes_half_the_reserve"
+
+
+def test_residual_value_scales_remaining_life_by_condition() -> None:
+    # 70 of 100 years remain at 80% condition on a
+    # 10,000,000 replacement: 5,600,000 of service value
+    # plus 5% scrap.
+    result = economics.residual_value_at_horizon(
+        replacement_cents=10_000_000,
+        age_years=30.0,
+        design_life_years=100.0,
+        condition_index_pct=80.0,
+        scrap_share=0.05,
+    )
+    assert result["remaining_life_years"] == 70.0
+    assert result["service_value_cents"] == 5_600_000
+    assert result["residual_value_cents"] == 6_100_000
+    assert result["state"] == "residual_value_carried_by_service_life"
+
+
+def test_equivalent_annual_cost_without_discounting() -> None:
+    result = economics.equivalent_annual_cost(
+        capital_cents=1_000_000,
+        annual_maintenance_cents=50_000,
+        residual_cents=100_000,
+        discount_rate_pct=0.0,
+        life_years=20,
+    )
+    assert result["present_cost_cents"] == 1_900_000
+    assert result["equivalent_annual_cents"] == 95_000
+    # Lifetime upkeep equals capital exactly, not beyond it.
+    assert result["state"] == "annual_cost_comparable_across_options"
