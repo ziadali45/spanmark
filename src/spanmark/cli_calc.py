@@ -613,6 +613,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("contractor-dependence", contractors.contractor_dependence),
     ("defect-triage-quality", defects.defect_triage_quality),
     ("discount-rate-sensitivity", economics.discount_rate_sensitivity),
+    ("residual-value", economics.residual_value_at_horizon),
+    ("equivalent-annual-cost", economics.equivalent_annual_cost),
     ("optimism-bias-check", whole_life.optimism_bias_check),
     ("common-cause-exposure", reliability.common_cause_exposure),
     ("compound-event-exposure", climate.compound_event_exposure),

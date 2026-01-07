@@ -406,3 +406,81 @@ def discount_rate_sensitivity(
         spread_share_of_base=round(spread_share, 4),
         base_discount_rate_pct=rate,
     )
+
+
+def residual_value_at_horizon(
+    *,
+    replacement_cents: int,
+    age_years: float,
+    design_life_years: float,
+    condition_index_pct: float,
+    scrap_share: float,
+) -> dict[str, Any]:
+    """What a bridge is still worth at an appraisal horizon.
+
+    Age alone flatters a neglected structure and insults
+    a maintained one, so remaining life is scaled by
+    condition before scrap is added back. A bridge past
+    design life keeps only its scrap unless condition
+    evidence argues the life itself was understated.
+    """
+    replacement = require_cents(replacement_cents, "replacement_cents")
+    age = require_finite_range(age_years, "age_years", 0.0, 500.0)
+    life = require_finite_range(design_life_years, "design_life_years", 1.0, 500.0)
+    condition = require_percent(condition_index_pct, "condition_index_pct")
+    scrap = require_finite_range(scrap_share, "scrap_share", 0.0, 1.0)
+    remaining = max(life - age, 0.0)
+    service_value = replacement * (remaining / life) * (condition / 100.0)
+    scrap_value = replacement * scrap
+    residual = round(service_value + scrap_value)
+    return verdict_result(
+        (age >= life, "past_design_life_scrap_only"),
+        (condition < 40.0, "condition_consumes_remaining_life"),
+        (remaining / life < 0.2, "little_service_life_left_to_value"),
+        ok_state="residual_value_carried_by_service_life",
+        remaining_life_years=round(remaining, 2),
+        service_value_cents=round(service_value),
+        scrap_value_cents=round(scrap_value),
+        residual_value_cents=residual,
+        residual_share=round(residual / replacement, 4) if replacement else 0.0,
+    )
+
+
+def equivalent_annual_cost(
+    *,
+    capital_cents: int,
+    annual_maintenance_cents: int,
+    residual_cents: int,
+    discount_rate_pct: float,
+    life_years: int,
+) -> dict[str, Any]:
+    """Capital and upkeep as one comparable annual figure.
+
+    Options with different lives cannot be compared on
+    capital alone: a cheap deck renewed twice is not
+    cheap. Discounting maintenance and residual, then
+    spreading the present cost as an annuity over the
+    life, puts short and long options on one line.
+    """
+    capital = require_cents(capital_cents, "capital_cents")
+    maintenance = require_cents(annual_maintenance_cents, "annual_maintenance_cents")
+    residual = require_cents(residual_cents, "residual_cents")
+    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0) / 100.0
+    life = require_count(life_years, "life_years", max_count=500)
+    present: float
+    if rate == 0.0:
+        present = capital + maintenance * life - residual
+        annual = present / life
+    else:
+        annuity_factor = (1.0 - (1.0 + rate) ** -life) / rate
+        present = capital + maintenance * annuity_factor - residual / (1.0 + rate) ** life
+        annual = present / annuity_factor
+    return verdict_result(
+        (residual > capital, "residual_exceeds_capital_check_inputs"),
+        (maintenance * life > capital, "upkeep_outweighs_capital_over_life"),
+        (life < 15, "short_life_annualises_harshly"),
+        ok_state="annual_cost_comparable_across_options",
+        present_cost_cents=round(present),
+        equivalent_annual_cents=round(annual),
+        maintenance_share_of_present=round(maintenance * life / present, 4) if present else 0.0,
+    )
