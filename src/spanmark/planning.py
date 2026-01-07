@@ -488,3 +488,66 @@ def plan_dependency_risk(
         critical_path_slack_days=slack,
         shared_resource_share=round(shared_share, 4),
     )
+
+
+def budget_rephasing_plan(
+    *,
+    total_work_cents: int,
+    annual_cap_cents: int,
+    inflation_pct: float,
+    deferral_penalty_pct: float,
+    horizon_years: int,
+    protected_share: float,
+) -> dict[str, Any]:
+    """Rephase a work backlog under an annual spending cap.
+
+    A cap does not make deferred work cheaper. Each year
+    spends up to the cap, then the untouched balance is
+    repriced by inflation and by the deterioration penalty
+    that waiting itself causes: a bearing deferred is not
+    the same bearing next year. Protected work is the part
+    that cannot move at all, so it is tested against the
+    first year's cap before any smoothing is promised.
+    The year rows are returned because a completion year
+    without the path hides which year breaks.
+    """
+    total = require_cents(total_work_cents, "total_work_cents", allow_zero=False)
+    cap = require_cents(annual_cap_cents, "annual_cap_cents", allow_zero=False)
+    inflation = require_percent(inflation_pct, "inflation_pct")
+    penalty = require_percent(deferral_penalty_pct, "deferral_penalty_pct")
+    horizon = require_count(horizon_years, "horizon_years", max_count=100)
+    protected = require_share(protected_share, "protected_share")
+    protected_cents = round(total * protected)
+    balance = float(total)
+    rows: list[dict[str, Any]] = []
+    total_spend = 0
+    completion_year: int | None = None
+    for year in range(1, horizon + 1):
+        spend = min(cap, round(balance))
+        balance -= spend
+        total_spend += spend
+        if balance > 0:
+            balance *= 1.0 + (inflation + penalty) / 100.0
+        rows.append(
+            {
+                "year": year,
+                "spend_cents": spend,
+                "cap_utilisation_share": round(spend / cap, 4),
+                "balance_after_cents": round(balance),
+            }
+        )
+        if balance <= 0:
+            completion_year = year
+            break
+    return verdict_result(
+        (protected_cents > cap, "protected_work_exceeds_first_year_cap"),
+        (completion_year is None, "backlog_outlives_the_horizon"),
+        (total_spend > total * 1.25, "deferral_cost_exceeds_a_quarter_of_the_work"),
+        ok_state="rephasing_completes_within_horizon",
+        protected_cents=protected_cents,
+        completion_year=completion_year,
+        total_spend_cents=total_spend,
+        deferral_extra_cents=total_spend - total,
+        remaining_cents=round(balance),
+        years=rows,
+    )

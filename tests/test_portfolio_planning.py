@@ -253,3 +253,36 @@ def test_portfolio_diversity_lockstep() -> None:
     )
     assert result["structure_types"] == 3
     assert result["state"] == "one_type_one_material_lockstep_stock"
+
+
+def test_budget_rephasing_reprices_the_deferred_balance() -> None:
+    # 1,000,000 under a 400,000 cap at 10% repricing:
+    # year 1 leaves 660,000, year 2 leaves 286,000, and
+    # year 3 clears it for 1,086,000 in total.
+    result = planning.budget_rephasing_plan(
+        total_work_cents=1_000_000,
+        annual_cap_cents=400_000,
+        inflation_pct=10.0,
+        deferral_penalty_pct=0.0,
+        horizon_years=5,
+        protected_share=0.2,
+    )
+    assert result["protected_cents"] == 200_000
+    assert result["completion_year"] == 3
+    assert result["total_spend_cents"] == 1_086_000
+    assert result["deferral_extra_cents"] == 86_000
+    assert [row["spend_cents"] for row in result["years"]] == [400_000, 400_000, 286_000]
+    assert result["state"] == "rephasing_completes_within_horizon"
+
+
+def test_budget_rephasing_protected_work_can_break_the_cap() -> None:
+    result = planning.budget_rephasing_plan(
+        total_work_cents=1_000_000,
+        annual_cap_cents=400_000,
+        inflation_pct=0.0,
+        deferral_penalty_pct=0.0,
+        horizon_years=5,
+        protected_share=0.5,
+    )
+    assert result["protected_cents"] == 500_000
+    assert result["state"] == "protected_work_exceeds_first_year_cap"

@@ -22,6 +22,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 SUPPORT_TYPES = ("pier", "abutment", "pile_cap", "spread_footing", "retaining_wall")
@@ -184,12 +185,9 @@ def angular_distortion(
     if differential == 0:
         return state_result("level", differential_mm=0.0, one_in_n=None)
     one_in_n = span * 1000.0 / abs(differential)
-    state = first_failure_state(
+    return verdict_result(
         (one_in_n < DISTORTION_STRUCTURAL, "structural_distress"),
         (one_in_n < DISTORTION_SERVICEABILITY, "serviceability_damage"),
-    )
-    return state_result(
-        state,
         differential_mm=differential,
         span_to_adjacent_m=span,
         one_in_n=round(one_in_n, 1),
