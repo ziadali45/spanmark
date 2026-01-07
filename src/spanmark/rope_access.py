@@ -15,10 +15,9 @@ from typing import Any
 
 from spanmark.validation import (
     bend_resultant,
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Anchor capacity floor per line for rope access work,
@@ -55,13 +54,13 @@ def rope_access_assessment(
     rescue = require_finite_range(rescue_minutes, "rescue_minutes", 0.0, 1_440.0)
     limit = require_positive(rescue_limit_minutes, "rescue_limit_minutes", max_value=1_440.0)
     load = edge_load_kn(climber_load_kn=climber_load_kn, rope_angle_deg=rope_angle_deg)
-    state = first_failure_state(
+    return verdict_result(
         (working < ANCHOR_CAPACITY_MIN_KN, "working_anchor_weak"),
         (backup < ANCHOR_CAPACITY_MIN_KN, "backup_anchor_weak"),
         (load > edge, "edge_load_exceeded"),
         (rescue > limit, "rescue_time_excessive"),
+        edge_load_kn=load,
     )
-    return state_result(state, edge_load_kn=load)
 
 
 def clearance_assessment(
@@ -89,9 +88,9 @@ def clearance_assessment(
         obstruction_distance_m, "obstruction_distance_m", max_value=1_000.0
     )
     required = fall + length * stretch + 1.8
-    state = first_failure_state(
+    return verdict_result(
         (required > clearance, "clearance_insufficient"),
         (swing > obstruction, "swing_strike_expected"),
         (required / clearance > 0.85, "clearance_margin_low"),
+        required_clearance_m=round(required, 4),
     )
-    return state_result(state, required_clearance_m=round(required, 4))
