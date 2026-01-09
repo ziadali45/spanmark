@@ -622,6 +622,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("compound-event-exposure", climate.compound_event_exposure),
     ("graceful-degradation", resilience.graceful_degradation),
     ("trend-break-detection", trends.trend_break_detection),
+    ("cusum-drift", trends.cusum_drift),
+    ("seasonal-adjustment", trends.seasonal_adjustment_check),
     ("data-freshness-profile", quality.data_freshness_profile),
     ("schedule-adherence", scheduling.schedule_adherence),
     ("allocation-fairness", allocation.allocation_fairness),

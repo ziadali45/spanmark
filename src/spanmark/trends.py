@@ -679,3 +679,78 @@ def trend_break_detection(
         years_since_break=years,
         observations=int(count),
     )
+
+
+def cusum_drift(
+    *,
+    baseline_mean: float,
+    observed_mean: float,
+    std_dev: float,
+    observations: int,
+    decision_interval: float,
+) -> dict[str, Any]:
+    """Cumulative drift from a baseline, in standard errors.
+
+    Single readings scatter; a sustained shift accumulates.
+    Dividing the mean shift by its standard error states
+    how many sigmas of evidence the series carries, so a
+    small shift seen many times outranks a large shift
+    seen once — which is how bearings actually announce
+    themselves.
+    """
+    baseline = require_finite_range(baseline_mean, "baseline_mean", -1_000_000.0, 1_000_000.0)
+    observed = require_finite_range(observed_mean, "observed_mean", -1_000_000.0, 1_000_000.0)
+    std = require_positive(std_dev, "std_dev", max_value=1_000_000.0)
+    count = require_count(observations, "observations", max_count=10_000_000)
+    interval = require_positive(decision_interval, "decision_interval", max_value=100.0)
+    shift = observed - baseline
+    standard_error = std / math.sqrt(count)
+    statistic = shift / standard_error
+    return verdict_result(
+        (count < 5, "too_few_observations_for_cusum"),
+        (abs(statistic) >= interval, "sustained_drift_beyond_decision_interval"),
+        (abs(statistic) >= interval / 2.0, "drift_accumulating_watch_closely"),
+        ok_state="no_sustained_drift_from_baseline",
+        mean_shift=round(shift, 4),
+        standard_error=round(standard_error, 4),
+        cusum_statistic=round(statistic, 4),
+        observations=count,
+    )
+
+
+def seasonal_adjustment_check(
+    *,
+    seasonal_amplitude: float,
+    trend_slope_per_year: float,
+    observations_per_year: int,
+    years_observed: float,
+    residual_std: float,
+) -> dict[str, Any]:
+    """Whether seasonality is hiding or faking the trend.
+
+    Thermal movement breathes with the year; fitted raw,
+    a series sampled mostly in summer invents a trend
+    out of weather. Amplitude against residual spread
+    states whether the seasonal term is real, and whole
+    cycles observed state whether it can be separated
+    from the slope at all.
+    """
+    amplitude = require_finite_range(seasonal_amplitude, "seasonal_amplitude", 0.0, 1_000_000.0)
+    slope = require_finite_range(trend_slope_per_year, "trend_slope_per_year", -1_000.0, 1_000.0)
+    per_year = require_count(observations_per_year, "observations_per_year", max_count=366)
+    years = require_finite_range(years_observed, "years_observed", 0.0, 200.0)
+    residual = require_positive(residual_std, "residual_std", max_value=1_000_000.0)
+    cycles = years
+    signal_ratio = amplitude / residual
+    annual_swing = 2.0 * amplitude
+    return verdict_result(
+        (per_year < 4, "too_sparse_to_separate_season_from_trend"),
+        (cycles < 2.0, "under_two_cycles_season_and_trend_confounded"),
+        (signal_ratio >= 2.0 and abs(slope) < amplitude, "seasonal_swing_dwarfs_trend"),
+        (signal_ratio >= 1.0, "seasonal_term_real_adjust_before_fitting"),
+        ok_state="seasonality_small_against_residuals",
+        signal_ratio=round(signal_ratio, 4),
+        annual_swing=round(annual_swing, 4),
+        cycles_observed=round(cycles, 2),
+        observations_total=round(per_year * years, 2),
+    )

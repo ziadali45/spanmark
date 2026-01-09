@@ -11,12 +11,11 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 
@@ -57,16 +56,13 @@ def overturning_assessment(
     sliding_safety = round(weight * friction / thrust, 4)
     resultant_m = round((restoring - overturning) / weight, 4)
     eccentricity_m = round(width / 2.0 - resultant_m, 4)
-    state = first_failure_state(
+    return verdict_result(
         (overturning_safety < 1.0, "overturning"),
         (sliding_safety < 1.0, "sliding"),
         (resultant_m < 0, "resultant_off_base"),
         (overturning_safety < OVERTURNING_SAFETY_MIN, "overturning_safety_thin"),
         (sliding_safety < SLIDING_SAFETY_MIN, "sliding_safety_thin"),
         (eccentricity_m > width / 6.0, "resultant_outside_middle_third"),
-    )
-    return state_result(
-        state,
         overturning_safety=overturning_safety,
         sliding_safety=sliding_safety,
         resultant_from_toe_m=resultant_m,
@@ -105,15 +101,12 @@ def sliding_resistance_balance(
     safety = total_resistance / thrust
     friction_only_safety = friction_resistance / thrust
     deficit = max(target * thrust - total_resistance, 0.0)
-    state = first_failure_state(
+    return verdict_result(
         (safety < 1.0, "sliding_expected"),
         (friction_only_safety < 1.0 and reliance > 0.5, "sliding_held_by_passive_soil_only"),
         (safety < target, "sliding_safety_below_target"),
         (deficit > 0.0, "additional_resistance_required"),
         ok_state="sliding_resistance_adequate",
-    )
-    return state_result(
-        state,
         friction_resistance_kn=round(friction_resistance, 3),
         credited_passive_kn=round(credited_passive, 3),
         sliding_safety=round(safety, 4),
