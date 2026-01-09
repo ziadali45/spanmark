@@ -333,3 +333,32 @@ def test_recurrence_watch_interval_refuses_empty_evidence() -> None:
     )
     assert result["watch_interval_years"] is None
     assert result["state"] == "no_prior_or_observed_recurrence_evidence"
+
+
+def test_estimate_bias_correction_contingency_short() -> None:
+    # Actuals run 1.2x estimates; a 10% contingency on a
+    # 1,000,000 proposal budgets 1,100,000 against a
+    # corrected 1,200,000.
+    result = analytics.estimate_bias_correction(
+        estimates_count=25,
+        mean_actual_to_estimate_ratio=1.2,
+        ratio_std=0.1,
+        proposed_estimate_cents=1_000_000,
+        contingency_share=0.1,
+    )
+    assert result["corrected_estimate_cents"] == 1_200_000
+    assert result["upper_outcome_cents"] == 1_364_500
+    assert result["shortfall_against_corrected_cents"] == 100_000
+    assert result["state"] == "contingency_does_not_cover_known_bias"
+
+
+def test_defect_concentration_effective_bridges() -> None:
+    result = analytics.defect_concentration(
+        herfindahl_share=0.25,
+        largest_bridge_share=0.4,
+        bridges_with_defects=20,
+        total_defects=100,
+    )
+    assert result["effective_bridge_count"] == 4.0
+    assert result["largest_bridge_defects"] == 40.0
+    assert result["state"] == "defects_concentrated_on_few_bridges"

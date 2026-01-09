@@ -15,6 +15,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
     state_result,
     verdict_result,
 )
@@ -569,4 +570,78 @@ def recurrence_watch_interval(
         evidence_share=round(evidence_share, 4),
         posterior_events=round(alpha, 4),
         posterior_exposure_years=round(beta, 4),
+    )
+
+
+def estimate_bias_correction(
+    *,
+    estimates_count: int,
+    mean_actual_to_estimate_ratio: float,
+    ratio_std: float,
+    proposed_estimate_cents: int,
+    contingency_share: float,
+) -> dict[str, Any]:
+    """Correct a new estimate by the house track record.
+
+    Estimates that historically land twenty percent
+    under actuals will do so again unless corrected.
+    The mean ratio reprices the proposal; the ratio
+    spread prices the contingency honestly, because a
+    flat ten percent against a known bias is not
+    prudence but arithmetic denial.
+    """
+    count = require_count(estimates_count, "estimates_count", max_count=10_000_000)
+    mean_ratio = require_finite_range(
+        mean_actual_to_estimate_ratio, "mean_actual_to_estimate_ratio", 0.0, 100.0
+    )
+    std = require_finite_range(ratio_std, "ratio_std", 0.0, 100.0)
+    proposed = require_cents(proposed_estimate_cents, "proposed_estimate_cents")
+    contingency = require_share(contingency_share, "contingency_share")
+    corrected = proposed * mean_ratio
+    upper = proposed * (mean_ratio + 1.645 * std)
+    budget = proposed * (1.0 + contingency)
+    return verdict_result(
+        (count < 10, "too_few_estimates_to_correct_from"),
+        (mean_ratio >= 1.25, "estimates_systematically_a_quarter_light"),
+        (budget < corrected, "contingency_does_not_cover_known_bias"),
+        (budget < upper, "contingency_below_upper_outcome"),
+        ok_state="estimate_corrected_and_contingency_holds",
+        corrected_estimate_cents=round(corrected),
+        upper_outcome_cents=round(upper),
+        budget_with_contingency_cents=round(budget),
+        shortfall_against_corrected_cents=round(max(corrected - budget, 0.0)),
+    )
+
+
+def defect_concentration(
+    *,
+    herfindahl_share: float,
+    largest_bridge_share: float,
+    bridges_with_defects: int,
+    total_defects: int,
+) -> dict[str, Any]:
+    """Whether defects are a fleet problem or a few bridges.
+
+    The Herfindahl sum of squared shares converts to an
+    effective bridge count: defects spread evenly over
+    twenty bridges behave like twenty, defects piled on
+    four behave like four however long the register is.
+    Concentration decides whether money goes to a
+    programme or to named structures.
+    """
+    herfindahl = require_share(herfindahl_share, "herfindahl_share")
+    largest = require_share(largest_bridge_share, "largest_bridge_share")
+    bridges = require_count(bridges_with_defects, "bridges_with_defects", max_count=10_000_000)
+    defects = require_count(total_defects, "total_defects", max_count=10_000_000)
+    effective = 1.0 / herfindahl if herfindahl else float(bridges)
+    even_share = 1.0 / bridges
+    return verdict_result(
+        (largest >= 0.5, "one_bridge_holds_half_the_defects"),
+        (effective <= bridges / 4.0, "defects_concentrated_on_few_bridges"),
+        (herfindahl <= even_share * 1.5, "defects_spread_evenly_fleet_wide"),
+        ok_state="defect_concentration_moderate",
+        effective_bridge_count=round(effective, 2),
+        even_share=round(even_share, 4),
+        defects_per_bridge=round(defects / bridges, 2),
+        largest_bridge_defects=round(largest * defects, 2),
     )
