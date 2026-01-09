@@ -394,3 +394,31 @@ def test_trend_break_reversed() -> None:
     )
     assert result["slope_change_per_year"] == 0.8
     assert result["state"] == "trend_reversed_without_intervention_find_cause"
+
+
+def test_cusum_drift_sustained_shift() -> None:
+    # Mean shift 2 with std 2 over 16 observations: the
+    # standard error is 0.5, so the evidence is 4 sigmas.
+    result = trends.cusum_drift(
+        baseline_mean=10.0,
+        observed_mean=12.0,
+        std_dev=2.0,
+        observations=16,
+        decision_interval=4.0,
+    )
+    assert result["standard_error"] == 0.5
+    assert result["cusum_statistic"] == 4.0
+    assert result["state"] == "sustained_drift_beyond_decision_interval"
+
+
+def test_seasonal_swing_dwarfs_trend() -> None:
+    result = trends.seasonal_adjustment_check(
+        seasonal_amplitude=3.0,
+        trend_slope_per_year=0.5,
+        observations_per_year=4,
+        years_observed=5.0,
+        residual_std=1.0,
+    )
+    assert result["signal_ratio"] == 3.0
+    assert result["annual_swing"] == 6.0
+    assert result["state"] == "seasonal_swing_dwarfs_trend"
