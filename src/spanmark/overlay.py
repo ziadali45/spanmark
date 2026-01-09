@@ -14,11 +14,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Interface shear beyond this share of pull-off strength
@@ -82,13 +81,10 @@ def overlay_assessment(
         modulus_gpa=modulus_gpa,
     )
     demand = shrinkage + thermal
-    state = first_failure_state(
+    return verdict_result(
         (delaminated > 0.1, "delamination_widespread"),
         (demand / pull_off > SHEAR_SHARE_LIMIT, "interface_shear_high"),
         (thickness < MINIMUM_THICKNESS_MM, "overlay_too_thin"),
-    )
-    return state_result(
-        state,
         shrinkage_shear_mpa=shrinkage,
         thermal_shear_mpa=thermal,
         shear_share=round(demand / pull_off, 4),
@@ -117,11 +113,11 @@ def preparation_assessment(
     roughness = require_nonnegative(roughness_mm, "roughness_mm", max_value=50.0)
     moisture = require_share(moisture_share, "moisture_share")
     laitance = require_share(laitance_share, "laitance_share")
-    state = first_failure_state(
+    return verdict_result(
         (removal < chloride, "chloride_left_in_place"),
         (removal > cover + 20.0, "reinforcement_exposed_excessively"),
         (roughness < 3.0, "surface_too_smooth"),
         (moisture < 0.5 or moisture > 0.95, "surface_moisture_wrong"),
         (laitance > 0.05, "laitance_remaining"),
+        removal_margin_mm=round(removal - chloride, 4),
     )
-    return state_result(state, removal_margin_mm=round(removal - chloride, 4))
