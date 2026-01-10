@@ -352,3 +352,32 @@ def test_access_window_capacity_after_setup() -> None:
     assert result["usable_hours"] == 60.0
     assert result["inspection_capacity"] == 40
     assert result["state"] == "windows_exactly_full_no_slack"
+
+
+def test_deterioration_half_life_proportional() -> None:
+    # Losing 10% a year from 80: halving to the 40 floor
+    # takes ln(0.5)/ln(0.9) = 6.5788 years.
+    result = forecast.deterioration_half_life(
+        annual_loss_share=0.1,
+        current_index=80.0,
+        floor_index=40.0,
+        inspection_interval_years=6.0,
+    )
+    assert result["half_life_years"] == 6.5788
+    assert result["years_to_floor"] == 6.5788
+    assert result["state"] == "deterioration_pace_visible_to_inspections"
+
+
+def test_ensemble_spread_adds_in_quadrature() -> None:
+    # Between 3 and within 4 give total std 5; threshold
+    # 60 is two sigmas under the mean of 70.
+    result = forecast.ensemble_forecast_spread(
+        model_count=5,
+        mean_index=70.0,
+        between_model_std=3.0,
+        within_model_std=4.0,
+        threshold_index=60.0,
+    )
+    assert result["total_std"] == 5.0
+    assert result["probability_below_threshold_share"] == 0.0228
+    assert result["state"] == "ensemble_forecast_above_threshold"

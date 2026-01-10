@@ -12,12 +12,12 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_concrete_strength_mpa,
     require_positive,
     require_slab_thickness_mm,
     state_result,
     utilisation_state,
+    verdict_result,
 )
 
 # Punching shear strength as a share of sqrt(concrete
@@ -100,14 +100,11 @@ def two_way_slab_moment(
     coefficient = 0.10 * aspect**2 / (1.0 + aspect**2)
     moment = coefficient * load * min(short, long) ** 2 * support
     utilisation = moment / capacity
-    state = first_failure_state(
+    return verdict_result(
         (utilisation > 1.0, "two_way_moment_beyond_capacity"),
         (aspect >= 2.0 and utilisation > 0.8, "panel_behaves_one_way_check_strip"),
         (utilisation > 0.85, "two_way_moment_margin_thin"),
         ok_state="two_way_slab_moment_workable",
-    )
-    return state_result(
-        state,
         aspect_ratio=round(aspect, 4),
         moment_coefficient=round(coefficient, 4),
         design_moment_knm_m=round(moment, 3),

@@ -15,10 +15,9 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Sound-section ratio below which the member is replaced
@@ -86,13 +85,10 @@ def termite_assessment(
     ratio = capacity_ratio(
         member_depth_mm=member_depth_mm, gallery_depth_mm=gallery_depth_mm, faces=faces
     )
-    state = first_failure_state(
+    return verdict_result(
         (ratio < REPLACE_RATIO, "replace_member"),
         (ratio < TREAT_RATIO, "treat_and_probe_annually"),
         ok_state="sound_enough",
-    )
-    return state_result(
-        state,
         sound_depth_mm=sound_depth_mm(
             member_depth_mm=member_depth_mm, gallery_depth_mm=gallery_depth_mm, faces=faces
         ),
