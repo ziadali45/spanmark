@@ -14,11 +14,10 @@ from typing import Any
 
 from spanmark.validation import (
     classify_band,
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Factor of safety below this against triggering is
@@ -62,14 +61,11 @@ def liquefaction_assessment(
         effective_stress_kpa=effective_stress_kpa,
     )
     factor = resistance / demand
-    state = first_failure_state(
+    return verdict_result(
         (saturation < 0.9, "not_saturated"),
         (factor < 1.0, "liquefaction_triggered"),
         (factor < FACTOR_MIN, "factor_of_safety_low"),
         (fines > 0.35, "fines_content_high"),
-    )
-    return state_result(
-        state,
         cyclic_stress_ratio=demand,
         factor_of_safety=round(factor, 4),
         layer_depth_m=depth,
@@ -115,15 +111,12 @@ def lateral_spreading_displacement(
     displacement_m = 0.08 * thickness * slope_factor * proximity_factor * acceleration * 4.0
     band = classify_band(displacement_m, SPREADING_BANDS, "catastrophic_spreading")
     diameter_ratio = displacement_m / diameter
-    state = first_failure_state(
+    return verdict_result(
         (diameter_ratio > 2.0, "spreading_shears_piles"),
         (displacement_m > 1.0, "spreading_major_mitigation_required"),
         (diameter_ratio > 0.5, "spreading_bends_piles_check_moment"),
         (displacement_m > 0.3, "spreading_minor_cracking_expected"),
         ok_state="spreading_negligible",
-    )
-    return state_result(
-        state,
         predicted_displacement_m=round(displacement_m, 4),
         spreading_band=band,
         displacement_to_diameter_ratio=round(diameter_ratio, 4),

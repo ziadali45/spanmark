@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import math
 from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
@@ -550,4 +551,82 @@ def budget_rephasing_plan(
         deferral_extra_cents=total_spend - total,
         remaining_cents=round(balance),
         years=rows,
+    )
+
+
+def crew_allocation_waterfill(
+    *,
+    priority_demand_hours: float,
+    standard_demand_hours: float,
+    capacity_hours: float,
+    overtime_cap_hours: float,
+) -> dict[str, Any]:
+    """Fill priority work first, then see what is left.
+
+    Crew hours poured evenly across priority and
+    standard work starve both. Water-filling serves
+    priority demand in full, gives standard work the
+    remainder, and only then asks overtime to cover
+    the shortfall — so the uncovered hours are named
+    before the season starts, not discovered in it.
+    """
+    priority = require_nonnegative(priority_demand_hours, "priority_demand_hours", max_value=1e7)
+    standard = require_nonnegative(standard_demand_hours, "standard_demand_hours", max_value=1e7)
+    capacity = require_nonnegative(capacity_hours, "capacity_hours", max_value=1e7)
+    overtime_cap = require_nonnegative(overtime_cap_hours, "overtime_cap_hours", max_value=1e7)
+    priority_met = min(priority, capacity)
+    remaining = capacity - priority_met
+    standard_met = min(standard, remaining)
+    shortfall = (priority - priority_met) + (standard - standard_met)
+    overtime_used = min(shortfall, overtime_cap)
+    uncovered = shortfall - overtime_used
+    return verdict_result(
+        (priority_met < priority, "priority_work_itself_uncovered"),
+        (uncovered > 0, "demand_uncovered_after_overtime"),
+        (overtime_used > 0, "overtime_needed_to_cover_demand"),
+        ok_state="crew_capacity_covers_demand",
+        priority_met_hours=round(priority_met, 2),
+        standard_met_hours=round(standard_met, 2),
+        overtime_used_hours=round(overtime_used, 2),
+        uncovered_hours=round(uncovered, 2),
+        standard_coverage_share=round(standard_met / standard, 4) if standard else 1.0,
+    )
+
+
+def procurement_lead_time_risk(
+    *,
+    mean_lead_weeks: float,
+    lead_std_weeks: float,
+    need_by_weeks: float,
+    expedite_premium_share: float,
+    order_value_cents: int,
+) -> dict[str, Any]:
+    """Chance a bearing or joint arrives after it is needed.
+
+    Lead times scatter around their mean; ordering to
+    the mean is late half the time. The normal tail
+    past the need-by date states the late probability,
+    and the expedite premium priced against it states
+    whether insurance is cheaper than the gamble.
+    """
+    mean = require_nonnegative(mean_lead_weeks, "mean_lead_weeks", max_value=520.0)
+    std = require_nonnegative(lead_std_weeks, "lead_std_weeks", max_value=520.0)
+    need = require_nonnegative(need_by_weeks, "need_by_weeks", max_value=520.0)
+    premium = require_share(expedite_premium_share, "expedite_premium_share")
+    value = require_cents(order_value_cents, "order_value_cents")
+    if std == 0.0:
+        late = 1.0 if mean > need else 0.0
+    else:
+        z = (need - mean) / (std * math.sqrt(2.0))
+        late = 0.5 * (1.0 - math.erf(z))
+    expedite_cost = round(value * premium)
+    return verdict_result(
+        (late >= 0.5, "more_likely_late_than_on_time"),
+        (late >= 0.2, "late_probability_warrants_expedite_or_buffer"),
+        (need < mean, "need_by_inside_mean_lead_time"),
+        ok_state="lead_time_buffer_adequate",
+        late_probability_share=round(late, 4),
+        buffer_weeks=round(need - mean, 2),
+        expedite_cost_cents=expedite_cost,
+        expected_late_share_of_value_cents=round(late * value),
     )

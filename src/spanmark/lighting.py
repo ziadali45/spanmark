@@ -22,7 +22,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 LAMP_TYPES = ("led", "sodium", "metal_halide", "fluorescent")
@@ -152,12 +152,9 @@ def survey_statistics(readings_lux: list[float], required_lux: float) -> dict[st
     average = float(summary["mean"])
     uniformity = float(summary["minimum"]) / average if average > 0 else 0.0
     dark = sum(1 for reading in readings if reading < required / 2.0)
-    state = first_failure_state(
+    return verdict_result(
         (average < required, "under_lit"),
         (uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
-    )
-    return state_result(
-        state,
         readings=summary["readings"],
         required_lux=required,
         average_lux=summary["mean"],

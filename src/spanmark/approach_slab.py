@@ -13,11 +13,10 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Rotation beyond this grade change is felt as a bump
@@ -50,13 +49,10 @@ def approach_slab_assessment(
     capacity = require_positive(joint_capacity_kn, "joint_capacity_kn", max_value=10_000.0)
     rot = rotation(settlement_mm=settlement_mm, slab_length_m=slab_length_m)
     joint_load = axle * impact
-    state = first_failure_state(
+    return verdict_result(
         (void > thickness, "void_exceeds_slab_thickness"),
         (joint_load > capacity, "joint_impact_exceeded"),
         (rot > ROTATION_LIMIT, "rotation_bump"),
-    )
-    return state_result(
-        state,
         rotation=rot,
         grade_change_deg=round(math.degrees(math.atan(rot)), 4),
         joint_load_kn=round(joint_load, 4),
@@ -89,14 +85,11 @@ def slab_grout_relevelling(
     grout_m3 = void / 1_000.0 * length * width * fill
     residual_mm = max(settlement - lift, 0.0)
     residual_rotation = rotation(settlement_mm=residual_mm, slab_length_m=length)
-    state = first_failure_state(
+    return verdict_result(
         (lift > settlement and settlement > 0.0, "lift_overshoots_grade"),
         (residual_rotation > ROTATION_LIMIT, "bump_remains_after_lift"),
         (fill < 0.5, "void_mostly_unfilled"),
         ok_state="relevelling_restores_grade",
-    )
-    return state_result(
-        state,
         grout_volume_m3=round(grout_m3, 4),
         residual_settlement_mm=round(residual_mm, 3),
         residual_rotation=residual_rotation,
