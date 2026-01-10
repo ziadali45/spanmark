@@ -15,10 +15,9 @@ from typing import Any
 from spanmark.validation import (
     bend_resultant,
     circle_area,
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Hanger load beyond this share of bracket capacity leaves
@@ -81,13 +80,10 @@ def utility_pipe_assessment(
         temperature_swing_c=temperature_swing_c,
         expansion_per_c=expansion_per_c,
     )
-    state = first_failure_state(
+    return verdict_result(
         (thrust > thrust_capacity, "thrust_capacity_exceeded"),
         (expansion > loop, "expansion_loop_insufficient"),
         (hanger_load / hanger_capacity > HANGER_SHARE_LIMIT, "hanger_load_high"),
-    )
-    return state_result(
-        state,
         pressure_thrust_kn=thrust,
         hanger_load_kn=round(hanger_load, 4),
         thermal_expansion_mm=expansion,

@@ -17,10 +17,9 @@ from typing import Any
 from spanmark.validation import (
     GRAVITY_M_S2,
     dynamic_pressure_kpa,
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Seawater density for hydrodynamic load, kilograms per
@@ -84,15 +83,12 @@ def tsunami_assessment(
     deck_submergence = max(wave - (deck - girder), 0.0)
     speed = bore_speed_m_s(water_depth_m=max(wave, 0.01))
     load = deck_load_kn_per_m(flow_depth_m=min(deck_submergence, girder), flow_speed_m_s=speed)
-    state = first_failure_state(
+    return verdict_result(
         (load > capacity, "deck_swept"),
         (wave > deck, "deck_overtopped"),
         (deck_submergence > 0.0, "girders_submerged"),
         (approach_depth > 0.5, "approach_inundated"),
         ok_state="crossing_dry",
-    )
-    return state_result(
-        state,
         bore_speed_m_s=speed,
         approach_depth_m=round(approach_depth, 2),
         deck_load_kn_per_m=load,
