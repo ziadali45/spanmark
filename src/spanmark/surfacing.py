@@ -18,11 +18,11 @@ from spanmark import registers
 from spanmark.geometry import braking_distance_m
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_finite_range,
     require_positive,
     state_result,
     utilisation_state,
+    verdict_result,
 )
 
 SURFACE_TYPES = (
@@ -97,21 +97,21 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     skid = row["skid_resistance"]
     rut = float(row["rut_depth_mm"]) if row["rut_depth_mm"] is not None else None
     delamination = float(row["delamination_pct"]) if row["delamination_pct"] is not None else None
-    state = first_failure_state(
-        (skid is not None and float(skid) < required, "skid_deficient"),
-        (rut is not None and rut > RUT_ALERT_MM, "rutting_alert"),
-        (delamination is not None and delamination > DELAMINATION_ALERT_PCT, "delamination_alert"),
-        (age_years > design_life, "life_expired"),
-        (skid is None, "no_reading"),
-        (skid is not None and float(skid) < required + SKID_WATCH_MARGIN, "polishing_watch"),
-        ok_state="sound",
-    )
     return registers.identity_result(
         row,
         "layer_id",
         "surface_type",
-        state_result(
-            state,
+        verdict_result(
+            (skid is not None and float(skid) < required, "skid_deficient"),
+            (rut is not None and rut > RUT_ALERT_MM, "rutting_alert"),
+            (
+                delamination is not None and delamination > DELAMINATION_ALERT_PCT,
+                "delamination_alert",
+            ),
+            (age_years > design_life, "life_expired"),
+            (skid is None, "no_reading"),
+            (skid is not None and float(skid) < required + SKID_WATCH_MARGIN, "polishing_watch"),
+            ok_state="sound",
             location=row["location"],
             area_m2=float(row["area_m2"]),
             thickness_mm=float(row["thickness_mm"]),

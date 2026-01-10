@@ -520,3 +520,83 @@ def forecast_calibration(
         expected_events=round(predicted * sample, 2),
         observed_events=round(observed * sample, 2),
     )
+
+
+def deterioration_half_life(
+    *,
+    annual_loss_share: float,
+    current_index: float,
+    floor_index: float,
+    inspection_interval_years: float,
+) -> dict[str, Any]:
+    """Years for condition to halve at a proportional rate.
+
+    Proportional deterioration slows as there is less
+    left to lose, so linear extrapolation reaches zero
+    while the bridge is still standing. Half-life states
+    the pace in years a planner can compare with the
+    inspection interval: a half-life inside one interval
+    means condition can halve unseen.
+    """
+    rate = require_share(annual_loss_share, "annual_loss_share")
+    current = require_finite_range(current_index, "current_index", 0.0, 100.0)
+    floor = require_finite_range(floor_index, "floor_index", 0.0, 100.0)
+    interval = require_positive(
+        inspection_interval_years, "inspection_interval_years", max_value=100.0
+    )
+    if rate == 0.0 or current == 0.0:
+        return verdict_result(
+            (True, "no_proportional_deterioration_to_project"),
+            half_life_years=None,
+            years_to_floor=None,
+        )
+    decay = math.log(1.0 - rate)
+    half_life = math.log(0.5) / decay
+    years_to_floor = math.log(floor / current) / decay if 0.0 < floor < current else 0.0
+    return verdict_result(
+        (floor >= current, "already_at_or_below_floor"),
+        (half_life < interval, "condition_can_halve_between_inspections"),
+        (years_to_floor < interval, "floor_reached_before_next_inspection"),
+        ok_state="deterioration_pace_visible_to_inspections",
+        half_life_years=round(half_life, 4),
+        years_to_floor=round(years_to_floor, 4),
+        index_after_interval=round(current * (1.0 - rate) ** interval, 4),
+    )
+
+
+def ensemble_forecast_spread(
+    *,
+    model_count: int,
+    mean_index: float,
+    between_model_std: float,
+    within_model_std: float,
+    threshold_index: float,
+) -> dict[str, Any]:
+    """Forecast spread from model disagreement plus noise.
+
+    One model's interval hides the argument between
+    models. Between-model spread and within-model noise
+    add in quadrature, and the chance of crossing a
+    threshold follows from the total — a forecast whose
+    models disagree is wider than any of them admits.
+    """
+    models = require_count(model_count, "model_count", max_count=10_000)
+    mean = require_finite_range(mean_index, "mean_index", 0.0, 100.0)
+    between = require_finite_range(between_model_std, "between_model_std", 0.0, 100.0)
+    within = require_finite_range(within_model_std, "within_model_std", 0.0, 100.0)
+    threshold = require_finite_range(threshold_index, "threshold_index", 0.0, 100.0)
+    total_std = math.sqrt(between**2 + within**2)
+    if total_std == 0.0:
+        probability = 1.0 if mean < threshold else 0.0
+    else:
+        z = (threshold - mean) / (total_std * math.sqrt(2.0))
+        probability = 0.5 * (1.0 + math.erf(z))
+    return verdict_result(
+        (models < 3, "too_few_models_to_call_an_ensemble"),
+        (between > within, "models_disagree_more_than_they_scatter"),
+        (probability >= 0.5, "more_likely_below_threshold_than_above"),
+        ok_state="ensemble_forecast_above_threshold",
+        total_std=round(total_std, 4),
+        probability_below_threshold_share=round(probability, 4),
+        between_share_of_variance=round(between**2 / total_std**2, 4) if total_std else 0.0,
+    )
