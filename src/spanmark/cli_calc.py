@@ -608,6 +608,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("outlook-scenario-spread", outlook.outlook_scenario_spread),
     ("plan-dependency-risk", planning.plan_dependency_risk),
     ("budget-rephasing", planning.budget_rephasing_plan),
+    ("crew-waterfill", planning.crew_allocation_waterfill),
+    ("lead-time-risk", planning.procurement_lead_time_risk),
     ("inspection-seasonality", programme.inspection_seasonality),
     ("backlog-clearance", programme.inspection_backlog_clearance),
     ("access-window-capacity", programme.access_window_capacity),

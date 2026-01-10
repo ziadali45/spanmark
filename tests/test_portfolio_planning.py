@@ -286,3 +286,33 @@ def test_budget_rephasing_protected_work_can_break_the_cap() -> None:
     )
     assert result["protected_cents"] == 500_000
     assert result["state"] == "protected_work_exceeds_first_year_cap"
+
+
+def test_crew_waterfill_priority_first_then_overtime() -> None:
+    # Capacity 100 covers priority 60 and 40 of standard
+    # 80; overtime cap 20 leaves 20 hours uncovered.
+    result = planning.crew_allocation_waterfill(
+        priority_demand_hours=60.0,
+        standard_demand_hours=80.0,
+        capacity_hours=100.0,
+        overtime_cap_hours=20.0,
+    )
+    assert result["standard_met_hours"] == 40.0
+    assert result["overtime_used_hours"] == 20.0
+    assert result["uncovered_hours"] == 20.0
+    assert result["state"] == "demand_uncovered_after_overtime"
+
+
+def test_procurement_lead_time_late_probability() -> None:
+    # Need-by one standard deviation past the mean:
+    # late about 15.87% of the time.
+    result = planning.procurement_lead_time_risk(
+        mean_lead_weeks=10.0,
+        lead_std_weeks=2.0,
+        need_by_weeks=12.0,
+        expedite_premium_share=0.1,
+        order_value_cents=1_000_000,
+    )
+    assert result["late_probability_share"] == 0.1587
+    assert result["expedite_cost_cents"] == 100_000
+    assert result["state"] == "lead_time_buffer_adequate"
