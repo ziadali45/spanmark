@@ -504,3 +504,77 @@ def risk_reserve_drawdown(
         depleted_year=depleted_year,
         years=rows,
     )
+
+
+def competing_hazard_share(
+    *,
+    flood_annual_share: float,
+    seismic_annual_share: float,
+    deterioration_annual_share: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Combined annual hazard when perils compete.
+
+    Flood, earthquake, and deterioration do not queue
+    politely: the bridge fails to whichever arrives
+    first, so combined probability is one minus the
+    chance all three miss. Adding the three rates
+    double-counts the years they coincide and overstates
+    the hazard exactly where it is already worst.
+    """
+    flood = require_share(flood_annual_share, "flood_annual_share")
+    seismic = require_share(seismic_annual_share, "seismic_annual_share")
+    deterioration = require_share(deterioration_annual_share, "deterioration_annual_share")
+    horizon = require_count(horizon_years, "horizon_years", max_count=500)
+    combined = 1.0 - (1.0 - flood) * (1.0 - seismic) * (1.0 - deterioration)
+    naive_sum = flood + seismic + deterioration
+    horizon_share = 1.0 - (1.0 - combined) ** horizon
+    dominant = max(
+        ("flood", flood), ("seismic", seismic), ("deterioration", deterioration), key=lambda p: p[1]
+    )[0]
+    return verdict_result(
+        (combined >= 0.1, "combined_annual_hazard_above_a_tenth"),
+        (horizon_share >= 0.5, "more_likely_than_not_inside_horizon"),
+        (naive_sum - combined >= 0.05, "overlap_material_do_not_add_rates"),
+        ok_state="combined_hazard_workable",
+        combined_annual_share=round(combined, 4),
+        naive_sum_share=round(naive_sum, 4),
+        horizon_probability_share=round(horizon_share, 4),
+        dominant_hazard=dominant,
+    )
+
+
+def mitigation_payback(
+    *,
+    mitigation_cost_cents: int,
+    annual_risk_reduction_cents: int,
+    discount_rate_pct: float,
+    life_years: int,
+) -> dict[str, Any]:
+    """Whether a mitigation earns its cost back in risk.
+
+    Scour protection, restrainers, and fenders buy
+    expected-loss reduction by the year. Discounting
+    that stream over the mitigation life and dividing
+    by cost states the benefit ratio; simple payback
+    states how long the money is exposed before the
+    risk reduction has repaid it.
+    """
+    cost = require_cents(mitigation_cost_cents, "mitigation_cost_cents", allow_zero=False)
+    annual = require_cents(annual_risk_reduction_cents, "annual_risk_reduction_cents")
+    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0) / 100.0
+    life = require_count(life_years, "life_years", max_count=500)
+    benefit = annual * life if rate == 0.0 else annual * (1.0 - (1.0 + rate) ** -life) / rate
+    ratio = benefit / cost
+    payback = cost / annual if annual else None
+    return verdict_result(
+        (annual == 0, "mitigation_reduces_no_priced_risk"),
+        (ratio < 1.0, "risk_reduction_does_not_repay_cost"),
+        (payback is not None and payback > life, "payback_beyond_mitigation_life"),
+        (ratio >= 2.0, "risk_reduction_repays_cost_twice"),
+        ok_state="mitigation_pays_back_inside_life",
+        present_benefit_cents=round(benefit),
+        benefit_cost_ratio=round(ratio, 4),
+        payback_years=round(payback, 2) if payback is not None else None,
+        net_benefit_cents=round(benefit - cost),
+    )

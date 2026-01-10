@@ -353,3 +353,30 @@ def test_equivalent_annual_cost_without_discounting() -> None:
     assert result["equivalent_annual_cents"] == 95_000
     # Lifetime upkeep equals capital exactly, not beyond it.
     assert result["state"] == "annual_cost_comparable_across_options"
+
+
+def test_competing_hazards_do_not_add() -> None:
+    # 1 - 0.9 * 0.8 * 0.7 = 0.496, not the naive 0.6.
+    result = risk.competing_hazard_share(
+        flood_annual_share=0.1,
+        seismic_annual_share=0.2,
+        deterioration_annual_share=0.3,
+        horizon_years=1,
+    )
+    assert result["combined_annual_share"] == 0.496
+    assert result["naive_sum_share"] == 0.6
+    assert result["dominant_hazard"] == "deterioration"
+    assert result["state"] == "combined_annual_hazard_above_a_tenth"
+
+
+def test_mitigation_payback_without_discounting() -> None:
+    result = risk.mitigation_payback(
+        mitigation_cost_cents=1_000_000,
+        annual_risk_reduction_cents=200_000,
+        discount_rate_pct=0.0,
+        life_years=10,
+    )
+    assert result["present_benefit_cents"] == 2_000_000
+    assert result["benefit_cost_ratio"] == 2.0
+    assert result["payback_years"] == 5.0
+    assert result["state"] == "risk_reduction_repays_cost_twice"
