@@ -14,10 +14,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Drift depth at which a lane is effectively closed to
@@ -84,14 +83,11 @@ def sand_drift_assessment(
     width = require_positive(deck_width_m, "deck_width_m", max_value=200.0)
     encroachment = require_finite_range(drift_encroachment_m, "drift_encroachment_m", 0.0, 200.0)
     remaining = round(width - encroachment, 2)
-    state = first_failure_state(
+    return verdict_result(
         (depth >= LANE_CLOSED_DEPTH_M, "lane_closed_by_drift"),
         (remaining < MIN_LANE_WIDTH_M, "lane_too_narrow"),
         (depth >= CLEAR_DEPTH_M, "clearing_due"),
         ok_state="drift_light",
-    )
-    return state_result(
-        state,
         drift_depth_m=depth,
         remaining_width_m=remaining,
         days_to_clear_depth=days_to_clear_depth(

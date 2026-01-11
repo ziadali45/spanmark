@@ -484,3 +484,78 @@ def equivalent_annual_cost(
         equivalent_annual_cents=round(annual),
         maintenance_share_of_present=round(maintenance * life / present, 4) if present else 0.0,
     )
+
+
+def cost_overrun_forecast(
+    *,
+    budget_cents: int,
+    spent_cents: int,
+    percent_complete: float,
+    contingency_cents: int,
+) -> dict[str, Any]:
+    """Forecast final cost from earned value so far.
+
+    Spending sixty percent of budget to earn fifty
+    percent of work is a cost performance index below
+    one, and remaining work repriced at that index is
+    the honest forecast. Contingency is then judged
+    against the forecast overrun, not against hope
+    that efficiency recovers unaided.
+    """
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    spent = require_cents(spent_cents, "spent_cents")
+    complete = require_percent(percent_complete, "percent_complete")
+    contingency = require_cents(contingency_cents, "contingency_cents")
+    earned = budget * complete / 100.0
+    cpi = earned / spent if spent else 1.0
+    remaining = budget - earned
+    forecast = spent + (remaining / cpi if cpi else remaining)
+    overrun = forecast - budget
+    return verdict_result(
+        (complete >= 100.0, "work_complete_forecast_is_actual"),
+        (overrun > contingency, "forecast_overrun_exceeds_contingency"),
+        (cpi < 0.9, "cost_efficiency_below_ninety_percent"),
+        (overrun > 0, "forecast_overrun_inside_contingency"),
+        ok_state="forecast_inside_budget",
+        earned_value_cents=round(earned),
+        cost_performance_index=round(cpi, 4),
+        forecast_final_cents=round(forecast),
+        forecast_overrun_cents=round(overrun),
+        contingency_remaining_cents=round(contingency - max(overrun, 0.0)),
+    )
+
+
+def whole_life_carbon_cost(
+    *,
+    embodied_tonnes: float,
+    annual_operational_tonnes: float,
+    life_years: int,
+    carbon_price_cents_per_tonne: int,
+    replacement_tonnes: float,
+) -> dict[str, Any]:
+    """Carbon over a life, priced at a stated rate.
+
+    Embodied carbon is spent on day one; operational
+    carbon — detours, lighting, maintenance traffic —
+    accrues every year and quietly overtakes it on
+    long lives. Pricing both at one stated rate keeps
+    the comparison honest and challengeable.
+    """
+    embodied = require_finite_range(embodied_tonnes, "embodied_tonnes", 0.0, 1e9)
+    annual = require_finite_range(annual_operational_tonnes, "annual_operational_tonnes", 0.0, 1e9)
+    life = require_count(life_years, "life_years", max_count=500)
+    price = require_cents(carbon_price_cents_per_tonne, "carbon_price_cents_per_tonne")
+    replacement = require_finite_range(replacement_tonnes, "replacement_tonnes", 0.0, 1e9)
+    operational = annual * life
+    total = embodied + operational
+    return verdict_result(
+        (replacement > 0 and embodied > replacement, "embodied_exceeds_replacement_option"),
+        (operational > embodied, "operational_carbon_overtakes_embodied"),
+        (life < 25, "short_life_embodied_carbon_dominates"),
+        ok_state="whole_life_carbon_priced",
+        operational_tonnes=round(operational, 2),
+        total_tonnes=round(total, 2),
+        carbon_cost_cents=round(total * price),
+        operational_share=round(operational / total, 4) if total else 0.0,
+        tonnes_per_year_of_life=round(total / life, 4),
+    )

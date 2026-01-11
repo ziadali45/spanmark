@@ -12,11 +12,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Factor of safety against piping below which filters and
@@ -62,13 +61,10 @@ def seepage_assessment(
     flow = seepage_flow_l_s(permeability_m_s=permeability_m_s, gradient=exit_g, area_m2=area_m2)
     drain = require_positive(drain_capacity_l_s, "drain_capacity_l_s", max_value=1_000_000.0)
     safety = round(critical / exit_g, 4) if exit_g else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (safety < 1.0, "piping_imminent"),
         (safety < PIPING_SAFETY_MIN, "piping_safety_thin"),
         (flow > drain, "drain_overwhelmed"),
-    )
-    return state_result(
-        state,
         critical_gradient=critical,
         exit_gradient=exit_g,
         piping_safety=safety,
@@ -120,19 +116,15 @@ def cutoff_wall_design(
     required_depth_m = path_deficit_m / (2.0 * effectiveness)
     achieved_path_m = existing_path + 2.0 * proposed_depth * effectiveness
     achieved_safety = critical / (head / achieved_path_m)
-    cutoff_verdict = first_failure_state(
+    return verdict_result(
         (not founding_known, "founding_layer_unknown_assumed_sand"),
         (achieved_safety < 1.0, "piping_imminent_even_with_cutoff"),
         (proposed_depth < required_depth_m, "cutoff_too_shallow_for_target"),
         (effectiveness < 0.6, "cutoff_toe_poorly_founded"),
         ok_state="cutoff_depth_adequate",
-    )
-    cutoff_result = state_result(
-        cutoff_verdict,
         founding_layer=founding_layer,
         founding_effectiveness=effectiveness,
         required_path_length_m=round(required_path_m, 3),
         required_cutoff_depth_m=round(required_depth_m, 3),
         achieved_safety_factor=round(achieved_safety, 4),
     )
-    return cutoff_result
