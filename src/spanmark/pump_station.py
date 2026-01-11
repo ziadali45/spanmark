@@ -13,11 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Motor starts beyond this per hour cook windings and
@@ -65,14 +64,11 @@ def pump_station_assessment(
         pump_rate_m3_s=pump_rate_m3_s,
     )
     starts = round(60.0 / cycle, 4) if cycle > 0 else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (pump_rate_m3_s <= inflow_m3_s, "pump_cannot_draw_down"),
         (standby < design, "standby_capacity_insufficient"),
         (storage < outage, "outage_storage_insufficient"),
         (starts > STARTS_LIMIT_PER_HOUR, "starts_per_hour_high"),
-    )
-    return state_result(
-        state,
         cycle_time_minutes=cycle,
         starts_per_hour=starts,
     )
@@ -120,15 +116,12 @@ def pumping_energy_cost(
         hydraulic_power_kw / EFFICIENCY_BY_CONDITION["new"] * (hours + test_hours)
     )
     waste_share = 1.0 - new_efficiency_energy_kwh / annual_energy_kwh if annual_energy_kwh else 0.0
-    energy_verdict = first_failure_state(
+    return verdict_result(
         (not condition_known, "pump_condition_unknown_assumed_worn"),
         (efficiency <= 0.45, "pump_severely_worn_overhaul"),
         (waste_share >= 0.25, "quarter_of_energy_wasted_on_wear"),
         (test_hours == 0.0, "standby_never_tested"),
         ok_state="pumping_energy_reasonable",
-    )
-    energy_result = state_result(
-        energy_verdict,
         condition=condition,
         efficiency_share=efficiency,
         shaft_power_kw=round(shaft_power_kw, 3),
@@ -136,4 +129,3 @@ def pumping_energy_cost(
         annual_cost_cents=round(annual_energy_kwh * tariff),
         waste_share_vs_new=round(waste_share, 4),
     )
-    return energy_result

@@ -617,6 +617,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("inspection-seasonality", programme.inspection_seasonality),
     ("backlog-clearance", programme.inspection_backlog_clearance),
     ("access-window-capacity", programme.access_window_capacity),
+    ("inspector-utilisation", programme.inspector_utilisation_queue),
+    ("report-turnaround", programme.report_review_turnaround),
     ("portfolio-diversity", portfolio.portfolio_diversity),
     ("budget-flexibility", budgets.budget_flexibility),
     ("closure-notice-adequacy", closures.closure_notice_adequacy),

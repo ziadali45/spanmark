@@ -317,3 +317,76 @@ def access_window_capacity(
         shortfall=required - capacity,
         setup_share=round(setup / hours, 4) if hours else 0.0,
     )
+
+
+def inspector_utilisation_queue(
+    *,
+    inspectors: int,
+    inspections_per_inspector_year: float,
+    demand_per_year: float,
+    absence_share: float,
+) -> dict[str, Any]:
+    """Utilisation where queues start to bite.
+
+    Capacity after absence against demand gives
+    utilisation, and waiting grows with utilisation
+    over its complement: at eighty percent the queue
+    factor is four, at ninety it is nine. A team
+    planned at full utilisation has planned a queue
+    that never drains.
+    """
+    team = require_count(inspectors, "inspectors", max_count=100_000)
+    rate = require_nonnegative(
+        inspections_per_inspector_year, "inspections_per_inspector_year", max_value=100_000.0
+    )
+    demand = require_nonnegative(demand_per_year, "demand_per_year", max_value=10_000_000.0)
+    absence = require_share(absence_share, "absence_share")
+    capacity = team * rate * (1.0 - absence)
+    utilisation = demand / capacity if capacity else 0.0
+    queue_factor = utilisation / (1.0 - utilisation) if utilisation < 1.0 else None
+    return verdict_result(
+        (capacity == 0, "no_effective_inspector_capacity"),
+        (utilisation >= 1.0, "demand_exceeds_effective_capacity"),
+        (utilisation >= 0.9, "utilisation_where_queues_explode"),
+        (utilisation >= 0.8, "utilisation_leaves_little_slack"),
+        ok_state="inspector_utilisation_workable",
+        effective_capacity_per_year=round(capacity, 2),
+        utilisation_share=round(utilisation, 4),
+        queue_factor=round(queue_factor, 4) if queue_factor is not None else None,
+        spare_capacity_per_year=round(capacity - demand, 2),
+    )
+
+
+def report_review_turnaround(
+    *,
+    reports_pending: int,
+    arrivals_per_week: float,
+    reviewers: int,
+    review_hours_each: float,
+    hours_per_week_each: float,
+) -> dict[str, Any]:
+    """Weeks for the report review queue to clear.
+
+    Inspections finished but unreviewed are findings
+    nobody can act on. Reviewer hours divided by hours
+    per report is the true completion rate; against
+    arrivals it states whether the pile shrinks or is
+    a permanent feature with a rota.
+    """
+    pending = require_count(reports_pending, "reports_pending", max_count=10_000_000, min_count=0)
+    arrivals = require_nonnegative(arrivals_per_week, "arrivals_per_week", max_value=100_000.0)
+    team = require_count(reviewers, "reviewers", max_count=100_000)
+    per_report = require_finite_range(review_hours_each, "review_hours_each", 0.01, 1_000.0)
+    hours = require_finite_range(hours_per_week_each, "hours_per_week_each", 0.0, 168.0)
+    capacity = team * hours / per_report
+    net = capacity - arrivals
+    weeks = pending / net if net > 0 else None
+    return verdict_result(
+        (pending > 0 and net <= 0, "review_queue_never_clears"),
+        (weeks is not None and weeks > 13.0, "review_backlog_beyond_a_quarter"),
+        (capacity > 0 and arrivals / capacity >= 0.9, "arrivals_nearly_match_review_capacity"),
+        ok_state="review_queue_clears",
+        review_capacity_per_week=round(capacity, 4),
+        net_clearance_per_week=round(net, 4),
+        weeks_to_clear=round(weeks, 2) if weeks is not None else None,
+    )

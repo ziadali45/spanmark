@@ -16,13 +16,13 @@ from typing import Any
 
 from spanmark.validation import (
     classify_band,
-    first_failure_state,
     require_count,
     require_deck_length_m,
     require_deck_width_m,
     require_finite_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 # Vertical pacing band where walking crowds can synchronise with
@@ -131,14 +131,11 @@ def pedestrian_assessment(
         modal_mass_kg_value=mass,
         damping_ratio=damping_ratio,
     )
-    state = first_failure_state(
+    return verdict_result(
         (in_lateral_band and acceleration > COMFORT_LIMIT_M_S2, "lateral_synchronisation_risk"),
         (in_walking_band and acceleration > ALARM_LIMIT_M_S2, "comfort_alarm"),
         (in_walking_band and acceleration > COMFORT_LIMIT_M_S2, "comfort_exceeded"),
         (in_walking_band or in_lateral_band, "resonance_possible_damped"),
-    )
-    return state_result(
-        state,
         vertical_frequency_hz=vertical,
         lateral_frequency_hz=lateral,
         in_walking_band=in_walking_band,
