@@ -380,3 +380,31 @@ def test_mitigation_payback_without_discounting() -> None:
     assert result["benefit_cost_ratio"] == 2.0
     assert result["payback_years"] == 5.0
     assert result["state"] == "risk_reduction_repays_cost_twice"
+
+
+def test_cost_overrun_forecast_earned_value() -> None:
+    # Half the work earned for 600,000 of a 1,000,000
+    # budget: CPI 0.8333, forecast 1,200,000.
+    result = economics.cost_overrun_forecast(
+        budget_cents=1_000_000,
+        spent_cents=600_000,
+        percent_complete=50.0,
+        contingency_cents=100_000,
+    )
+    assert result["cost_performance_index"] == 0.8333
+    assert result["forecast_final_cents"] == 1_200_000
+    assert result["state"] == "forecast_overrun_exceeds_contingency"
+
+
+def test_whole_life_carbon_operational_overtakes() -> None:
+    result = economics.whole_life_carbon_cost(
+        embodied_tonnes=1000.0,
+        annual_operational_tonnes=50.0,
+        life_years=40,
+        carbon_price_cents_per_tonne=5000,
+        replacement_tonnes=0.0,
+    )
+    assert result["total_tonnes"] == 3000.0
+    assert result["carbon_cost_cents"] == 15_000_000
+    assert result["operational_share"] == 0.6667
+    assert result["state"] == "operational_carbon_overtakes_embodied"
