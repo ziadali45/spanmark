@@ -381,3 +381,35 @@ def test_ensemble_spread_adds_in_quadrature() -> None:
     assert result["total_std"] == 5.0
     assert result["probability_below_threshold_share"] == 0.0228
     assert result["state"] == "ensemble_forecast_above_threshold"
+
+
+def test_inspector_utilisation_queue_factor() -> None:
+    # Ten inspectors at 100 a year less 10% absence give
+    # 900 capacity; demand 720 is 80% utilisation and a
+    # queue factor of four.
+    result = programme.inspector_utilisation_queue(
+        inspectors=10,
+        inspections_per_inspector_year=100.0,
+        demand_per_year=720.0,
+        absence_share=0.1,
+    )
+    assert result["effective_capacity_per_year"] == 900.0
+    assert result["utilisation_share"] == 0.8
+    assert result["queue_factor"] == 4.0
+    assert result["state"] == "utilisation_leaves_little_slack"
+
+
+def test_report_review_turnaround_weeks() -> None:
+    # Three reviewers at 16 hours, 4 hours a report:
+    # capacity 12 a week against 10 arrivals clears 60
+    # pending in 30 weeks.
+    result = programme.report_review_turnaround(
+        reports_pending=60,
+        arrivals_per_week=10.0,
+        reviewers=3,
+        review_hours_each=4.0,
+        hours_per_week_each=16.0,
+    )
+    assert result["review_capacity_per_week"] == 12.0
+    assert result["weeks_to_clear"] == 30.0
+    assert result["state"] == "review_backlog_beyond_a_quarter"

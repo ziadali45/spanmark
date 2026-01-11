@@ -15,10 +15,9 @@ from typing import Any
 
 from spanmark.validation import (
     circle_area,
-    first_failure_state,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 
@@ -81,14 +80,11 @@ def root_intrusion_assessment(
     bore = remaining_bore_mm(
         pipe_diameter_mm=pipe_diameter_mm, root_occupancy_share=root_occupancy_share
     )
-    state = first_failure_state(
+    return verdict_result(
         (share < PONDING_SHARE and root_occupancy_share >= RELINE_OCCUPANCY, "reline_pipe"),
         (share < PONDING_SHARE, "cut_roots_and_seal_joints"),
         (root_occupancy_share >= RELINE_OCCUPANCY, "reline_before_ponding"),
         ok_state="drainage_adequate",
-    )
-    return state_result(
-        state,
         remaining_bore_mm=bore,
         flow_share=share,
         remaining_flow_l_s=round(design * share, 2),
