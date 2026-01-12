@@ -422,3 +422,32 @@ def test_seasonal_swing_dwarfs_trend() -> None:
     assert result["signal_ratio"] == 3.0
     assert result["annual_swing"] == 6.0
     assert result["state"] == "seasonal_swing_dwarfs_trend"
+
+
+def test_outlier_influence_cook_distance() -> None:
+    # Residual 2 sigmas at leverage 0.5: distance is
+    # (4/2) * (0.5/0.25) = 4, well past influential.
+    result = trends.outlier_influence(
+        observations=20,
+        leverage_share=0.5,
+        residual_std_multiple=2.0,
+        slope_with_per_year=0.8,
+        slope_without_per_year=0.3,
+    )
+    assert result["cook_distance"] == 4.0
+    assert result["slope_change_per_year"] == 0.5
+    assert result["state"] == "influential_reading_investigate_before_fitting"
+
+
+def test_measurement_reliability_averaging_buys_it_back() -> None:
+    # True variance 9, error 4 averaged over 4 readings
+    # leaves error 1: reliability 9/10.
+    result = trends.measurement_reliability(
+        true_variance=9.0,
+        error_variance=4.0,
+        readings_per_visit=4,
+        visits=12,
+    )
+    assert result["reliability_share"] == 0.9
+    assert result["attenuation_factor"] == 0.9487
+    assert result["state"] == "measurement_reliability_adequate"

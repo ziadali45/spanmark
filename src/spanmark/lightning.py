@@ -14,11 +14,10 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Collection area of a structure is taken as the footprint plus
@@ -119,13 +118,10 @@ def lightning_assessment(
         rod_count=rod_count,
     )
     poor_earth = resistance > EARTH_RESISTANCE_ALERT_OHM
-    state = first_failure_state(
+    return verdict_result(
         (poor_earth and strikes >= 0.1, "earthing_inadequate"),
         (poor_earth, "earthing_marginal"),
         (strikes >= 1.0, "frequent_strikes_well_earthed"),
-    )
-    return state_result(
-        state,
         collection_area_m2=collection_area_m2(length_m, width_m, height_m),
         expected_strikes_per_year=strikes,
         earth_resistance_ohm=resistance,
