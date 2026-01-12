@@ -14,11 +14,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Differential lift beyond this across one bearing line
@@ -79,13 +78,10 @@ def jacking_assessment(
         span_weight_kn=span_weight_kn, jack_count=jack_count, load_factor=load_factor
     )
     pressure = worst / support / 1_000.0
-    state = first_failure_state(
+    return verdict_result(
         (worst > capacity, "jack_overloaded"),
         (differential > DIFFERENTIAL_LIFT_LIMIT_MM, "lift_out_of_sync"),
         (pressure > SUPPORT_PRESSURE_LIMIT_MPA, "support_pressure_high"),
-    )
-    return state_result(
-        state,
         worst_jack_load_kn=worst,
         jack_utilisation=round(worst / capacity, 4),
         oil_volume_litres=lift_volume_litres(

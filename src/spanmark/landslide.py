@@ -14,13 +14,12 @@ from typing import Any
 
 from spanmark.validation import (
     dynamic_pressure_kpa,
-    first_failure_state,
     lookup_named_row,
     require_finite_range,
     require_positive,
     require_share,
     runout_distance_m,
-    state_result,
+    verdict_result,
 )
 
 # Debris-flow runout ratio, horizontal reach per unit drop;
@@ -68,15 +67,12 @@ def landslide_assessment(
     overshoot = max(runout - distance, 0.0)
     deposit_depth = volume / (overshoot * width) if overshoot else 0.0
     pressure = impact_pressure_kpa(flow_speed_m_s=flow_speed_m_s)
-    state = first_failure_state(
+    return verdict_result(
         (overshoot > 0 and pressure > PARAPET_PRESSURE_KPA, "parapet_overturned"),
         (overshoot > 0 and deposit_depth > CLEARABLE_DEPTH_M, "road_blocked_deep"),
         (overshoot > 0, "deposit_on_road"),
         (runout > 0.85 * distance, "runout_close"),
         ok_state="slope_clear_of_road",
-    )
-    return state_result(
-        state,
         runout_m=round(runout, 1),
         runout_margin_m=round(distance - runout, 1),
         deposit_depth_m=round(deposit_depth, 2),
@@ -124,15 +120,12 @@ def rainfall_trigger_assessment(
     day_ratio = (rain_day + forecast) / trigger_day
     three_ratio = (rain_three + forecast) / trigger_three
     governing_ratio = max(day_ratio, three_ratio)
-    rain_verdict = first_failure_state(
+    return verdict_result(
         (not wetness_known, "wetness_class_unknown_moist_assumed"),
         (governing_ratio >= 1.0 and exposed >= 0.5, "trigger_crossed_close_approach"),
         (governing_ratio >= 1.0, "trigger_crossed_watch_slope"),
         (governing_ratio >= 0.8 and angle >= 30.0, "near_trigger_steep_slope_alert"),
         ok_state="rainfall_below_trigger",
-    )
-    rain_result = state_result(
-        rain_verdict,
         antecedent_wetness=antecedent_wetness,
         trigger_24h_mm=trigger_day,
         trigger_72h_mm=trigger_three,
@@ -140,4 +133,3 @@ def rainfall_trigger_assessment(
         three_day_ratio=round(three_ratio, 4),
         governing_ratio=round(governing_ratio, 4),
     )
-    return rain_result
