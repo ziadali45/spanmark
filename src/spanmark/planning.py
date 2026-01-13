@@ -630,3 +630,75 @@ def procurement_lead_time_risk(
         expedite_cost_cents=expedite_cost,
         expected_late_share_of_value_cents=round(late * value),
     )
+
+
+def critical_path_float(
+    *,
+    critical_path_weeks: float,
+    parallel_path_weeks: float,
+    deadline_weeks: float,
+    delay_weeks: float,
+) -> dict[str, Any]:
+    """Float left before delay becomes lateness.
+
+    The critical path sets the finish; the parallel
+    path sets how soon a second path becomes critical
+    too. Float against the deadline, minus delay already
+    spent, states whether the programme is managing
+    risk or merely describing it.
+    """
+    critical = require_nonnegative(critical_path_weeks, "critical_path_weeks", max_value=10_000.0)
+    parallel = require_nonnegative(parallel_path_weeks, "parallel_path_weeks", max_value=10_000.0)
+    deadline = require_nonnegative(deadline_weeks, "deadline_weeks", max_value=10_000.0)
+    delay = require_nonnegative(delay_weeks, "delay_weeks", max_value=10_000.0)
+    total_float = deadline - critical
+    remaining_float = total_float - delay
+    parallel_float = critical - parallel
+    return verdict_result(
+        (parallel > critical, "parallel_path_is_actually_critical"),
+        (remaining_float < 0, "delay_exceeds_float_deadline_missed"),
+        (parallel_float <= delay, "second_path_becomes_critical"),
+        (remaining_float < 2.0, "float_nearly_spent"),
+        ok_state="float_healthy",
+        total_float_weeks=round(total_float, 2),
+        remaining_float_weeks=round(remaining_float, 2),
+        parallel_float_weeks=round(parallel_float, 2),
+        forecast_finish_weeks=round(critical + delay, 2),
+    )
+
+
+def resource_levelling_peak(
+    *,
+    peak_demand: float,
+    average_demand: float,
+    capacity: float,
+    weeks_over_capacity: int,
+    total_weeks: int,
+) -> dict[str, Any]:
+    """Whether demand peaks can be levelled into capacity.
+
+    A programme whose average fits capacity but whose
+    peak does not is a hiring-and-firing plan. Peak to
+    average ratio and weeks over capacity state whether
+    levelling work across the year is possible or the
+    peak must be staffed, subcontracted, or slipped.
+    """
+    peak = require_nonnegative(peak_demand, "peak_demand", max_value=1e9)
+    average = require_nonnegative(average_demand, "average_demand", max_value=1e9)
+    cap = require_nonnegative(capacity, "capacity", max_value=1e9)
+    over = require_count(weeks_over_capacity, "weeks_over_capacity", max_count=10_000, min_count=0)
+    total = require_count(total_weeks, "total_weeks", max_count=10_000)
+    if over > total:
+        raise ValidationError("weeks_over_capacity cannot exceed total_weeks")
+    peak_ratio = peak / average if average else 0.0
+    return verdict_result(
+        (average > cap, "average_demand_exceeds_capacity_levelling_cannot_save"),
+        (peak > cap and over > total / 4, "peak_over_capacity_a_quarter_of_the_year"),
+        (peak_ratio >= 1.5, "peak_half_again_the_average"),
+        (peak > cap, "peak_above_capacity_level_or_subcontract"),
+        ok_state="demand_within_capacity",
+        peak_to_average_ratio=round(peak_ratio, 4),
+        peak_over_capacity=round(max(peak - cap, 0.0), 2),
+        over_capacity_share=round(over / total, 4),
+        average_utilisation_share=round(average / cap, 4) if cap else None,
+    )
