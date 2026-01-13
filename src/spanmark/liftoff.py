@@ -14,10 +14,8 @@ from typing import Any
 
 from spanmark.validation import (
     elastic_extension_mm,
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
     verdict_result,
 )
 
@@ -49,13 +47,10 @@ def liftoff_assessment(
         force_kn=measured, length_m=length_m, area_mm2=area_mm2, modulus_gpa=modulus_gpa
     )
     deviation = abs(elongation - expected - seating) / expected
-    state = first_failure_state(
+    return verdict_result(
         (measured / design < FORCE_SHARE_MIN, "force_below_design_share"),
         (deviation > 0.1, "elongation_deviation_high"),
         (seating > 6.0, "wedge_seating_excessive"),
-    )
-    return state_result(
-        state,
         force_share=round(measured / design, 4),
         expected_elongation_mm=expected,
         elongation_deviation=round(deviation, 4),

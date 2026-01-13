@@ -600,3 +600,73 @@ def ensemble_forecast_spread(
         probability_below_threshold_share=round(probability, 4),
         between_share_of_variance=round(between**2 / total_std**2, 4) if total_std else 0.0,
     )
+
+
+def weibull_failure_forecast(
+    *,
+    shape: float,
+    scale_years: float,
+    age_years: float,
+    horizon_years: float,
+) -> dict[str, Any]:
+    """Failure chance over a horizon, given survival to now.
+
+    Weibull shape above one means wear-out: hazard
+    rises with age, so a survivor's next decade is
+    riskier than its first. Conditioning on survival
+    to current age states the chance that matters for
+    the plan, not the chance from birth.
+    """
+    shape_value = require_positive(shape, "shape", max_value=20.0)
+    scale = require_positive(scale_years, "scale_years", max_value=10_000.0)
+    age = require_finite_range(age_years, "age_years", 0.0, 10_000.0)
+    horizon = require_positive(horizon_years, "horizon_years", max_value=10_000.0)
+    survived = math.exp(-((age / scale) ** shape_value))
+    conditional = 1.0 - math.exp(
+        -(((age + horizon) / scale) ** shape_value) + (age / scale) ** shape_value
+    )
+    hazard_now = (shape_value / scale) * (age / scale) ** (shape_value - 1.0) if age else 0.0
+    return verdict_result(
+        (conditional >= 0.5, "more_likely_to_fail_than_survive_horizon"),
+        (shape_value > 1.5 and age > scale / 2.0, "wear_out_hazard_rising_fast"),
+        (conditional >= 0.2, "failure_chance_material_inside_horizon"),
+        ok_state="failure_chance_low_inside_horizon",
+        conditional_failure_share=round(conditional, 4),
+        survival_to_now_share=round(survived, 4),
+        hazard_per_year=round(hazard_now, 6),
+        median_life_years=round(scale * math.log(2.0) ** (1.0 / shape_value), 2),
+    )
+
+
+def prediction_interval_coverage(
+    *,
+    intervals_issued: int,
+    outcomes_covered: int,
+    nominal_coverage_share: float,
+) -> dict[str, Any]:
+    """Whether forecast intervals cover at their stated rate.
+
+    A ninety percent interval that covers eighty
+    percent of outcomes is overconfident by a measured
+    amount. Binomial spread states whether the shortfall
+    is evidence or weather, so interval width can be
+    corrected by fact rather than taste.
+    """
+    issued = require_count(intervals_issued, "intervals_issued", max_count=10_000_000)
+    covered = require_count(outcomes_covered, "outcomes_covered", max_count=10_000_000, min_count=0)
+    nominal = require_share(nominal_coverage_share, "nominal_coverage_share")
+    if covered > issued:
+        raise ValidationError("outcomes_covered cannot exceed intervals_issued")
+    coverage = covered / issued
+    std = math.sqrt(nominal * (1.0 - nominal) / issued)
+    z = (coverage - nominal) / std if std else 0.0
+    return verdict_result(
+        (issued < 30, "too_few_intervals_to_judge_coverage"),
+        (z <= -2.0, "intervals_overconfident_cover_too_rarely"),
+        (z >= 2.0, "intervals_wider_than_needed"),
+        ok_state="interval_coverage_as_stated",
+        coverage_share=round(coverage, 4),
+        coverage_gap_share=round(coverage - nominal, 4),
+        coverage_z=round(z, 4),
+        expected_covered=round(nominal * issued, 2),
+    )
