@@ -578,3 +578,75 @@ def mitigation_payback(
         payback_years=round(payback, 2) if payback is not None else None,
         net_benefit_cents=round(benefit - cost),
     )
+
+
+def expected_shortfall_tail(
+    *,
+    value_at_risk_cents: int,
+    tail_mean_cents: int,
+    tail_probability_share: float,
+    reserve_cents: int,
+) -> dict[str, Any]:
+    """Average loss in the tail, not just its threshold.
+
+    Value at risk states the loss that is exceeded with
+    stated probability and says nothing about how bad
+    beyond it gets. Expected shortfall averages the
+    tail itself, so a reserve set to VaR can be judged
+    against the losses it will actually meet there.
+    """
+    var = require_cents(value_at_risk_cents, "value_at_risk_cents")
+    tail_mean = require_cents(tail_mean_cents, "tail_mean_cents")
+    probability = require_share(tail_probability_share, "tail_probability_share")
+    reserve = require_cents(reserve_cents, "reserve_cents")
+    excess = tail_mean - var
+    return verdict_result(
+        (tail_mean < var, "tail_mean_below_var_check_inputs"),
+        (reserve < var, "reserve_below_value_at_risk"),
+        (reserve < tail_mean, "reserve_covers_var_not_the_tail"),
+        (excess > var, "tail_excess_exceeds_var_itself"),
+        ok_state="reserve_covers_expected_shortfall",
+        expected_shortfall_cents=tail_mean,
+        tail_excess_over_var_cents=excess,
+        reserve_gap_to_tail_cents=reserve - tail_mean,
+        annual_tail_expectation_cents=round(probability * tail_mean),
+    )
+
+
+def risk_transfer_insurance(
+    *,
+    premium_cents: int,
+    loss_probability_share: float,
+    severity_cents: int,
+    deductible_cents: int,
+    limit_cents: int,
+) -> dict[str, Any]:
+    """Insurance priced against retaining the risk.
+
+    Premium buys the layer between deductible and
+    limit; losses below the deductible and above the
+    limit stay home. Expected retained loss plus
+    premium against expected uninsured loss states
+    whether transfer is value or merely comfort, and
+    the worst retained case states what comfort costs.
+    """
+    premium = require_cents(premium_cents, "premium_cents")
+    probability = require_share(loss_probability_share, "loss_probability_share")
+    severity = require_cents(severity_cents, "severity_cents")
+    deductible = require_cents(deductible_cents, "deductible_cents")
+    limit = require_cents(limit_cents, "limit_cents")
+    retained_per_loss = min(deductible, severity) + max(severity - deductible - limit, 0)
+    expected_retained = probability * retained_per_loss
+    insured_total = premium + expected_retained
+    uninsured = probability * severity
+    return verdict_result(
+        (limit == 0, "policy_limit_zero_transfers_nothing"),
+        (severity > deductible + limit, "severity_breaches_policy_limit"),
+        (insured_total > uninsured, "transfer_costs_more_than_retaining_in_expectation"),
+        ok_state="risk_transfer_pays_in_expectation",
+        retained_per_loss_cents=retained_per_loss,
+        expected_retained_cents=round(expected_retained),
+        insured_expected_total_cents=round(insured_total),
+        uninsured_expected_cents=round(uninsured),
+        worst_retained_cents=premium + retained_per_loss,
+    )

@@ -408,3 +408,32 @@ def test_whole_life_carbon_operational_overtakes() -> None:
     assert result["carbon_cost_cents"] == 15_000_000
     assert result["operational_share"] == 0.6667
     assert result["state"] == "operational_carbon_overtakes_embodied"
+
+
+def test_expected_shortfall_beyond_var() -> None:
+    result = risk.expected_shortfall_tail(
+        value_at_risk_cents=1_000_000,
+        tail_mean_cents=1_400_000,
+        tail_probability_share=0.05,
+        reserve_cents=1_200_000,
+    )
+    assert result["tail_excess_over_var_cents"] == 400_000
+    assert result["annual_tail_expectation_cents"] == 70_000
+    assert result["state"] == "reserve_covers_var_not_the_tail"
+
+
+def test_risk_transfer_insurance_layers() -> None:
+    # Severity 1,000,000, deductible 100,000, limit
+    # 800,000: 200,000 retained per loss, 20,000 in
+    # expectation at 10% probability.
+    result = risk.risk_transfer_insurance(
+        premium_cents=50_000,
+        loss_probability_share=0.1,
+        severity_cents=1_000_000,
+        deductible_cents=100_000,
+        limit_cents=800_000,
+    )
+    assert result["retained_per_loss_cents"] == 200_000
+    assert result["insured_expected_total_cents"] == 70_000
+    assert result["uninsured_expected_cents"] == 100_000
+    assert result["state"] == "severity_breaches_policy_limit"
