@@ -645,3 +645,76 @@ def defect_concentration(
         defects_per_bridge=round(defects / bridges, 2),
         largest_bridge_defects=round(largest * defects, 2),
     )
+
+
+def survival_estimate(
+    *,
+    at_risk_start: int,
+    failures: int,
+    censored: int,
+    interval_years: float,
+) -> dict[str, Any]:
+    """Survival over one interval with censoring stated.
+
+    Components still in service at the interval end are
+    censored, not immortal: Kaplan-Meier survival counts
+    failures against those at risk, and Greenwood's
+    variance states how thin the evidence is. Treating
+    censored units as survivors forever flatters every
+    cohort that was merely young.
+    """
+    at_risk = require_count(at_risk_start, "at_risk_start", max_count=10_000_000)
+    failed = require_count(failures, "failures", max_count=10_000_000, min_count=0)
+    censored_count = require_count(censored, "censored", max_count=10_000_000, min_count=0)
+    interval = require_positive(interval_years, "interval_years", max_value=500.0)
+    if failed + censored_count > at_risk:
+        raise ValidationError("failures plus censored cannot exceed those at risk")
+    survival = 1.0 - failed / at_risk
+    if failed and at_risk > failed:
+        variance = survival**2 * failed / (at_risk * (at_risk - failed))
+    else:
+        variance = 0.0
+    std = math.sqrt(variance)
+    hazard = failed / (at_risk * interval)
+    return verdict_result(
+        (at_risk < 30, "too_few_at_risk_for_survival_estimate"),
+        (survival < 0.8, "survival_below_eighty_percent_in_interval"),
+        (censored_count > at_risk / 2, "most_of_cohort_censored_evidence_thin"),
+        ok_state="survival_estimate_workable",
+        survival_share=round(survival, 4),
+        greenwood_std=round(std, 4),
+        annual_hazard_share=round(hazard, 4),
+        still_at_risk=at_risk - failed - censored_count,
+    )
+
+
+def regression_to_mean_check(
+    *,
+    selected_mean_index: float,
+    population_mean_index: float,
+    reliability_share: float,
+    threshold_index: float,
+) -> dict[str, Any]:
+    """How much improvement is just regression to the mean.
+
+    Bridges selected for being worst will look better at
+    re-inspection even if nothing was done, because part
+    of their score was noise. Reliability states the
+    share that persists; the expected retest mean keeps
+    treatment claims honest against that baseline.
+    """
+    selected = require_finite_range(selected_mean_index, "selected_mean_index", 0.0, 100.0)
+    population = require_finite_range(population_mean_index, "population_mean_index", 0.0, 100.0)
+    reliability = require_share(reliability_share, "reliability_share")
+    threshold = require_finite_range(threshold_index, "threshold_index", 0.0, 100.0)
+    expected = population + reliability * (selected - population)
+    free_gain = expected - selected
+    return verdict_result(
+        (reliability < 0.5, "selection_mostly_noise_expect_large_rebound"),
+        (expected >= threshold and selected < threshold, "crosses_threshold_on_noise_alone"),
+        (free_gain >= 5.0, "five_points_of_free_improvement_expected"),
+        ok_state="regression_effect_small",
+        expected_retest_index=round(expected, 4),
+        free_gain_points=round(free_gain, 4),
+        persistent_gap_points=round(population - expected, 4),
+    )
