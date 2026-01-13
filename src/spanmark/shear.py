@@ -12,11 +12,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_concrete_strength_mpa,
     require_finite_range,
     require_positive,
-    state_result,
     verdict_result,
 )
 
@@ -72,12 +70,9 @@ def shear_assessment(
         effective_depth_mm=effective_depth_mm,
     )
     capacity = round(concrete + links, 2)
-    state = first_failure_state(
+    return verdict_result(
         (applied > capacity, "shear_capacity_exceeded"),
         (applied > 0.85 * capacity, "shear_margin_low"),
-    )
-    return state_result(
-        state,
         concrete_capacity_kn=concrete,
         link_capacity_kn=links,
         total_capacity_kn=capacity,

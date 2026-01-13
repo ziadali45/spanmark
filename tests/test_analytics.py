@@ -362,3 +362,32 @@ def test_defect_concentration_effective_bridges() -> None:
     assert result["effective_bridge_count"] == 4.0
     assert result["largest_bridge_defects"] == 40.0
     assert result["state"] == "defects_concentrated_on_few_bridges"
+
+
+def test_survival_estimate_with_censoring() -> None:
+    # 10 failures among 200 at risk: survival 95%, and
+    # 170 remain at risk after 20 censored.
+    result = analytics.survival_estimate(
+        at_risk_start=200,
+        failures=10,
+        censored=20,
+        interval_years=5.0,
+    )
+    assert result["survival_share"] == 0.95
+    assert result["greenwood_std"] == 0.0154
+    assert result["still_at_risk"] == 170
+    assert result["state"] == "survival_estimate_workable"
+
+
+def test_regression_to_mean_free_gain() -> None:
+    # Selected at 50 against population 70 with 80%
+    # reliability: expected retest 54 with no treatment.
+    result = analytics.regression_to_mean_check(
+        selected_mean_index=50.0,
+        population_mean_index=70.0,
+        reliability_share=0.8,
+        threshold_index=60.0,
+    )
+    assert result["expected_retest_index"] == 54.0
+    assert result["free_gain_points"] == 4.0
+    assert result["state"] == "regression_effect_small"

@@ -13,13 +13,13 @@ from typing import Any
 
 from spanmark.validation import (
     band_value,
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
     require_share,
     state_result,
     utilisation_state,
+    verdict_result,
 )
 
 # Modular ratio steel to concrete for short-term loading.
@@ -118,19 +118,15 @@ def creep_redistribution(
     width_loss_share = 1.0 - long_term_width / short_term_width
     migrated_stress = stress * (1.0 + width_loss_share * sustained)
     creep_utilisation = migrated_stress / capacity
-    creep_verdict = first_failure_state(
+    return verdict_result(
         (creep_utilisation > 1.0, "creep_migration_overstresses_steel"),
         (age < 28.0 and sustained > 0.7, "early_loading_high_creep"),
         (creep_utilisation > 0.85, "long_term_steel_margin_thin"),
         (width_loss_share > 0.5, "deck_contribution_halved_by_creep"),
         ok_state="creep_redistribution_workable",
-    )
-    creep_result = state_result(
-        creep_verdict,
         creep_coefficient=creep_coefficient,
         long_term_modular_ratio=round(long_term_ratio, 4),
         transformed_width_loss_share=round(width_loss_share, 4),
         migrated_steel_stress_mpa=round(migrated_stress, 3),
         long_term_utilisation=round(creep_utilisation, 4),
     )
-    return creep_result
