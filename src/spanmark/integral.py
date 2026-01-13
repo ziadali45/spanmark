@@ -15,12 +15,10 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -87,13 +85,10 @@ def integral_assessment(
         friction_angle_deg=friction_angle_deg,
     )
     pile_strain = 3.0 * movement * diameter / (flexible * 1_000.0) ** 2
-    state = first_failure_state(
+    return verdict_result(
         (movement > MOVEMENT_LIMIT_MM, "movement_excessive"),
         (pressure > capacity, "passive_pressure_exceeded"),
         (pile_strain > 0.002, "pile_bending_yield"),
-    )
-    return state_result(
-        state,
         abutment_movement_mm=movement,
         passive_pressure_kpa=pressure,
         pile_bending_strain=round(pile_strain, 6),
