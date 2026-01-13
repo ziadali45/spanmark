@@ -316,3 +316,31 @@ def test_procurement_lead_time_late_probability() -> None:
     assert result["late_probability_share"] == 0.1587
     assert result["expedite_cost_cents"] == 100_000
     assert result["state"] == "lead_time_buffer_adequate"
+
+
+def test_critical_path_float_remaining() -> None:
+    # Deadline 45, critical path 40: five weeks float,
+    # three spent on delay, two remain.
+    result = planning.critical_path_float(
+        critical_path_weeks=40.0,
+        parallel_path_weeks=35.0,
+        deadline_weeks=45.0,
+        delay_weeks=3.0,
+    )
+    assert result["total_float_weeks"] == 5.0
+    assert result["remaining_float_weeks"] == 2.0
+    assert result["forecast_finish_weeks"] == 43.0
+    assert result["state"] == "float_healthy"
+
+
+def test_resource_peak_above_capacity() -> None:
+    result = planning.resource_levelling_peak(
+        peak_demand=120.0,
+        average_demand=80.0,
+        capacity=100.0,
+        weeks_over_capacity=6,
+        total_weeks=52,
+    )
+    assert result["peak_to_average_ratio"] == 1.5
+    assert result["peak_over_capacity"] == 20.0
+    assert result["state"] == "peak_half_again_the_average"
