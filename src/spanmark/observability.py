@@ -16,7 +16,7 @@ import sentry_sdk
 import structlog
 from prometheus_client import CollectorRegistry, Counter, generate_latest
 
-from spanmark.validation import first_failure_state, require_finite_range, state_result
+from spanmark.validation import require_finite_range, verdict_result
 
 REGISTRY = CollectorRegistry()
 COMMANDS = Counter(
@@ -103,7 +103,7 @@ def error_profile(
     total_errors = sum(counts.values())
     error_share = total_errors / commands
     dominant = max(counts, key=lambda name: counts[name]) if total_errors else "none"
-    verdict = first_failure_state(
+    return verdict_result(
         (counts["environment"] / commands >= 0.01, "environment_errors_operations_failure"),
         (error_share >= 0.2, f"error_rate_high_dominated_by_{dominant}"),
         (dominant == "validation" and total_errors > 0, "input_shapes_fight_users"),
@@ -112,9 +112,6 @@ def error_profile(
             "lifecycle_table_disagrees_with_workflow",
         ),
         ok_state="error_mix_ordinary",
-    )
-    return state_result(
-        verdict,
         error_share=round(error_share, 4),
         dominant_error=dominant,
         total_errors=int(total_errors),

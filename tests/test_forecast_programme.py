@@ -413,3 +413,30 @@ def test_report_review_turnaround_weeks() -> None:
     assert result["review_capacity_per_week"] == 12.0
     assert result["weeks_to_clear"] == 30.0
     assert result["state"] == "review_backlog_beyond_a_quarter"
+
+
+def test_weibull_exponential_special_case() -> None:
+    # Shape 1 is exponential: over one scale life from
+    # birth, failure chance is 1 - e^-1 = 63.21%.
+    result = forecast.weibull_failure_forecast(
+        shape=1.0,
+        scale_years=50.0,
+        age_years=0.0,
+        horizon_years=50.0,
+    )
+    assert result["conditional_failure_share"] == 0.6321
+    assert result["median_life_years"] == 34.66
+    assert result["state"] == "more_likely_to_fail_than_survive_horizon"
+
+
+def test_prediction_interval_overconfident() -> None:
+    # 80 covered of 100 at nominal 90%: binomial std is
+    # 3 points, so the gap is over three sigmas.
+    result = forecast.prediction_interval_coverage(
+        intervals_issued=100,
+        outcomes_covered=80,
+        nominal_coverage_share=0.9,
+    )
+    assert result["coverage_share"] == 0.8
+    assert result["coverage_z"] == -3.3333
+    assert result["state"] == "intervals_overconfident_cover_too_rarely"

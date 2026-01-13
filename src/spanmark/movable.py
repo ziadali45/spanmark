@@ -13,12 +13,10 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
     verdict_result,
     weight_moment_knm,
 )
@@ -28,14 +26,16 @@ from spanmark.validation import (
 BALANCE_LIMIT_SHARE = 0.05
 
 
-def _drive_state(demand: float, drive: float, *middle: tuple[bool, str]) -> str:
+def _drive_conditions(
+    demand: float, drive: float, *middle: tuple[bool, str]
+) -> tuple[tuple[bool, str], ...]:
     """Drive verdict shared by bascule and swing spans.
 
     Capacity failure outranks every span-specific fault,
     and low margin is reported only when nothing worse
     binds; the middle checks keep each span's own order.
     """
-    return first_failure_state(
+    return (
         (demand > drive, "drive_capacity_exceeded"),
         *middle,
         (demand > 0.85 * drive, "drive_margin_low"),
@@ -69,9 +69,8 @@ def bascule_assessment(
     imbalance = leaf - counter
     demand = abs(imbalance) + wind + friction
     share = abs(imbalance) / leaf
-    state = _drive_state(demand, drive, (share > BALANCE_LIMIT_SHARE, "leaf_out_of_balance"))
-    return state_result(
-        state,
+    return verdict_result(
+        *_drive_conditions(demand, drive, (share > BALANCE_LIMIT_SHARE, "leaf_out_of_balance")),
         leaf_moment_knm=leaf,
         counterweight_moment_knm=counter,
         imbalance_knm=round(imbalance, 4),
@@ -118,14 +117,13 @@ def swing_assessment(
     wind_torque = wind * lever
     demand = friction_torque + wind_torque
     opening_minutes = angle / speed
-    state = _drive_state(
-        demand,
-        drive,
-        (share < MINIMUM_RIM_SHARE, "rim_bearing_unloaded"),
-        (opening_minutes > 10.0, "opening_too_slow"),
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        *_drive_conditions(
+            demand,
+            drive,
+            (share < MINIMUM_RIM_SHARE, "rim_bearing_unloaded"),
+            (opening_minutes > 10.0, "opening_too_slow"),
+        ),
         rim_load_kn=round(rim_load, 4),
         friction_torque_knm=round(friction_torque, 4),
         wind_torque_knm=round(wind_torque, 4),
