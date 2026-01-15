@@ -437,3 +437,32 @@ def test_risk_transfer_insurance_layers() -> None:
     assert result["insured_expected_total_cents"] == 70_000
     assert result["uninsured_expected_cents"] == 100_000
     assert result["state"] == "severity_breaches_policy_limit"
+
+
+def test_inflation_indexation_gap_compounds() -> None:
+    # Five years at 10% construction inflation on
+    # 1,000,000 is 1,610,510 against an unindexed budget.
+    result = economics.inflation_indexation_gap(
+        base_cost_cents=1_000_000,
+        years=5.0,
+        construction_inflation_pct=10.0,
+        budget_indexation_pct=0.0,
+        contingency_share=0.1,
+    )
+    assert result["future_cost_cents"] == 1_610_510
+    assert result["gap_cents"] == 610_510
+    assert result["state"] == "indexation_gap_exceeds_contingency"
+
+
+def test_option_value_of_waiting() -> None:
+    result = economics.option_value_of_waiting(
+        cost_now_cents=100_000,
+        benefit_now_cents=150_000,
+        cost_later_cents=100_000,
+        benefit_later_cents=160_000,
+        wait_years=2.0,
+        discount_rate_pct=0.0,
+    )
+    assert result["npv_now_cents"] == 50_000
+    assert result["option_value_cents"] == 10_000
+    assert result["state"] == "waiting_worth_more_than_investing_now"

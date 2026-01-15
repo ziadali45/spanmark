@@ -637,6 +637,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("equivalent-annual-cost", economics.equivalent_annual_cost),
     ("cost-overrun-forecast", economics.cost_overrun_forecast),
     ("whole-life-carbon", economics.whole_life_carbon_cost),
+    ("indexation-gap", economics.inflation_indexation_gap),
+    ("option-value-waiting", economics.option_value_of_waiting),
     ("optimism-bias-check", whole_life.optimism_bias_check),
     ("common-cause-exposure", reliability.common_cause_exposure),
     ("compound-event-exposure", climate.compound_event_exposure),

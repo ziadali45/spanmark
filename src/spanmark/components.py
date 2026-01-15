@@ -47,6 +47,7 @@ from spanmark.validation import (
     require_int_range,
     require_share,
     state_result,
+    verdict_result,
 )
 
 # States that need action before the next routine cycle, per register.
@@ -418,15 +419,12 @@ def register_breadth(
         median_components_per_bridge, "median_components_per_bridge", 0.0, 100_000.0
     )
     populated_share = populated / total_registers
-    verdict = first_failure_state(
+    return verdict_result(
         (bridge_share < 0.5, "half_the_network_unenrolled"),
         (populated_share < 0.7, "registers_defined_but_empty"),
         (median_depth < 3.0, "enrolment_shallow_per_bridge"),
         (populated_share >= 0.95 and bridge_share >= 0.9, "register_breadth_sound"),
         ok_state="register_breadth_partial",
-    )
-    return state_result(
-        verdict,
         populated_register_share=round(populated_share, 4),
         components_total=components,
         bridges_with_components_share=bridge_share,
