@@ -559,3 +559,79 @@ def whole_life_carbon_cost(
         operational_share=round(operational / total, 4) if total else 0.0,
         tonnes_per_year_of_life=round(total / life, 4),
     )
+
+
+def inflation_indexation_gap(
+    *,
+    base_cost_cents: int,
+    years: float,
+    construction_inflation_pct: float,
+    budget_indexation_pct: float,
+    contingency_share: float,
+) -> dict[str, Any]:
+    """Budget indexed one way, costs inflating another.
+
+    Construction inflation outruns general indexation
+    for years at a stretch; a budget uprated by the
+    smaller number arrives short by the compounded
+    difference. The gap against contingency states
+    whether prudence covers the drift or the scope
+    quietly shrinks to fit.
+    """
+    base = require_cents(base_cost_cents, "base_cost_cents", allow_zero=False)
+    horizon = require_finite_range(years, "years", 0.0, 100.0)
+    construction = require_percent(construction_inflation_pct, "construction_inflation_pct")
+    indexation = require_percent(budget_indexation_pct, "budget_indexation_pct")
+    contingency = require_finite_range(contingency_share, "contingency_share", 0.0, 1.0)
+    future_cost = base * (1.0 + construction / 100.0) ** horizon
+    indexed_budget = base * (1.0 + indexation / 100.0) ** horizon
+    gap = future_cost - indexed_budget
+    contingency_cents = indexed_budget * contingency
+    return verdict_result(
+        (gap > contingency_cents, "indexation_gap_exceeds_contingency"),
+        (construction > indexation + 2.0, "construction_inflation_well_above_indexation"),
+        (gap > 0, "budget_arrives_short_by_indexation_gap"),
+        ok_state="indexation_keeps_pace_with_costs",
+        future_cost_cents=round(future_cost),
+        indexed_budget_cents=round(indexed_budget),
+        gap_cents=round(gap),
+        contingency_cents=round(contingency_cents),
+        gap_share_of_budget=round(gap / indexed_budget, 4) if indexed_budget else 0.0,
+    )
+
+
+def option_value_of_waiting(
+    *,
+    cost_now_cents: int,
+    benefit_now_cents: int,
+    cost_later_cents: int,
+    benefit_later_cents: int,
+    wait_years: float,
+    discount_rate_pct: float,
+) -> dict[str, Any]:
+    """Invest now against waiting for better information.
+
+    Waiting is an option with a price: benefits forgone
+    and costs inflated, against uncertainty resolved.
+    Discounting the later option to today and comparing
+    net values states whether patience is strategy or
+    procrastination wearing a spreadsheet.
+    """
+    cost_now = require_cents(cost_now_cents, "cost_now_cents")
+    benefit_now = require_cents(benefit_now_cents, "benefit_now_cents")
+    cost_later = require_cents(cost_later_cents, "cost_later_cents")
+    benefit_later = require_cents(benefit_later_cents, "benefit_later_cents")
+    wait = require_finite_range(wait_years, "wait_years", 0.0, 100.0)
+    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0) / 100.0
+    npv_now = benefit_now - cost_now
+    npv_later = (benefit_later - cost_later) / (1.0 + rate) ** wait
+    option_value = npv_later - npv_now
+    return verdict_result(
+        (npv_now < 0 and npv_later < 0, "neither_option_pays"),
+        (option_value > 0, "waiting_worth_more_than_investing_now"),
+        (wait >= 5.0 and option_value <= 0, "long_wait_destroys_value"),
+        ok_state="invest_now_beats_waiting",
+        npv_now_cents=npv_now,
+        npv_later_present_cents=round(npv_later),
+        option_value_cents=round(option_value),
+    )
