@@ -20,6 +20,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_nonnegative,
+    require_positive,
     require_share,
     require_text,
     require_whole,
@@ -389,4 +390,81 @@ def report_review_turnaround(
         review_capacity_per_week=round(capacity, 4),
         net_clearance_per_week=round(net, 4),
         weeks_to_clear=round(weeks, 2) if weeks is not None else None,
+    )
+
+
+def training_competency_pipeline(
+    *,
+    trainees: int,
+    months_to_competent: float,
+    attrition_share: float,
+    mentors: int,
+    trainees_per_mentor_cap: float,
+) -> dict[str, Any]:
+    """Inspectors the pipeline actually delivers.
+
+    Trainees are not inspectors until competent, and
+    attrition plus mentor capacity decide how many
+    arrive. Graduates per year against mentor load
+    states whether the pipeline is a succession plan
+    or a waiting room with coursework.
+    """
+    cohort = require_count(trainees, "trainees", max_count=100_000, min_count=0)
+    months = require_positive(months_to_competent, "months_to_competent", max_value=120.0)
+    attrition = require_share(attrition_share, "attrition_share")
+    mentor_count = require_count(mentors, "mentors", max_count=100_000, min_count=0)
+    cap = require_positive(trainees_per_mentor_cap, "trainees_per_mentor_cap", max_value=100.0)
+    graduates = cohort * (1.0 - attrition)
+    mentor_load = cohort / mentor_count if mentor_count else None
+    return verdict_result(
+        (cohort > 0 and mentor_count == 0, "trainees_without_mentors"),
+        (mentor_load is not None and mentor_load > cap, "mentor_load_above_cap"),
+        (attrition >= 0.3, "attrition_eats_the_pipeline"),
+        (months > 24.0, "competency_beyond_two_years"),
+        ok_state="training_pipeline_delivers",
+        expected_graduates=round(graduates, 2),
+        graduates_per_year=round(graduates / (months / 12.0), 2),
+        trainees_per_mentor=round(mentor_load, 2) if mentor_load is not None else None,
+    )
+
+
+def equipment_calibration_due(
+    *,
+    instruments: int,
+    calibration_interval_months: float,
+    overdue_count: int,
+    lab_capacity_per_month: float,
+) -> dict[str, Any]:
+    """Calibration backlog against laboratory capacity.
+
+    Instruments due each month are the fleet divided
+    by interval; lab capacity beyond that clears the
+    overdue pile. An uncalibrated instrument does not
+    stop being used, it stops being believed — usually
+    after the reading that mattered.
+    """
+    fleet = require_count(instruments, "instruments", max_count=10_000_000)
+    interval = require_positive(
+        calibration_interval_months, "calibration_interval_months", max_value=120.0
+    )
+    overdue = require_count(overdue_count, "overdue_count", max_count=10_000_000, min_count=0)
+    capacity = require_nonnegative(
+        lab_capacity_per_month, "lab_capacity_per_month", max_value=100_000.0
+    )
+    due_per_month = fleet / interval
+    net = capacity - due_per_month
+    months_to_clear = overdue / net if net > 0 else None
+    return verdict_result(
+        (overdue > fleet, "overdue_exceeds_fleet_check_inputs"),
+        (overdue > 0 and net <= 0, "calibration_backlog_never_clears"),
+        (
+            months_to_clear is not None and months_to_clear > 6.0,
+            "overdue_instruments_beyond_six_months",
+        ),
+        (overdue / fleet >= 0.2, "fifth_of_fleet_overdue"),
+        ok_state="calibration_keeps_pace",
+        due_per_month=round(due_per_month, 4),
+        net_clearance_per_month=round(net, 4),
+        months_to_clear=round(months_to_clear, 2) if months_to_clear is not None else None,
+        overdue_share=round(overdue / fleet, 4),
     )
