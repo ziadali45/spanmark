@@ -451,3 +451,31 @@ def test_measurement_reliability_averaging_buys_it_back() -> None:
     assert result["reliability_share"] == 0.9
     assert result["attenuation_factor"] == 0.9487
     assert result["state"] == "measurement_reliability_adequate"
+
+
+def test_autocorrelation_effective_sample() -> None:
+    # Correlation 0.5: 100 readings argue like 33.33,
+    # standard errors inflate by sqrt(3).
+    result = trends.autocorrelation_effective_sample(
+        observations=100,
+        lag1_correlation=0.5,
+        slope_std_error=0.1,
+    )
+    assert result["effective_observations"] == 33.33
+    assert result["std_error_inflation"] == 1.7321
+    assert result["state"] == "standard_errors_understated_by_half_again"
+
+
+def test_changepoint_evidence_strong_shift() -> None:
+    # Shift 4 with pooled std 2 and 25 a side: standard
+    # error 0.5657, t about 7.07.
+    result = trends.changepoint_evidence(
+        mean_before=10.0,
+        mean_after=14.0,
+        pooled_std=2.0,
+        observations_before=25,
+        observations_after=25,
+    )
+    assert result["effect_size_std"] == 2.0
+    assert result["t_statistic"] == 7.0711
+    assert result["state"] == "level_shift_evidence_strong"
