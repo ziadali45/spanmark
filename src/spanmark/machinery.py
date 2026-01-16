@@ -16,7 +16,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import first_failure_state, state_result
+from spanmark.validation import first_failure_state, verdict_result
 
 UNIT_TYPES = (
     "main_drive",
@@ -159,22 +159,20 @@ def opening_verdict(bridge_id: int, assessed: list[dict[str, Any]], as_of: str) 
     blockers = [row for row in assessed if row["state"] in BLOCKING_STATES]
     unknown = [row for row in assessed if row["state"] == "no_reading"]
     warnings = [row for row in assessed if row["state"] in ("current_margin_low", "end_of_life")]
-    verdict = first_failure_state(
+    result = verdict_result(
         (not assessed, "no_units"),
         (bool(blockers), "blocked"),
         (bool(unknown), "unproven"),
         ok_state="ready",
-    )
-    return state_result(
-        verdict,
         bridge_id=bridge_id,
         as_of=as_of,
-        verdict=verdict,
         units_checked=len(assessed),
         blockers=registers.code_state_rows(blockers),
         unknown=[row["code"] for row in unknown],
         warnings=registers.code_state_rows(warnings),
     )
+    result["verdict"] = result["state"]
+    return result
 
 
 def fleet_readiness(store: Store, *, as_of: str) -> dict[str, Any]:

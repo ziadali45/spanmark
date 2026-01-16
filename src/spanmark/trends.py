@@ -827,3 +827,69 @@ def measurement_reliability(
         attenuation_factor=round(math.sqrt(reliability), 4),
         averaged_error_variance=round(averaged_error, 4),
     )
+
+
+def autocorrelation_effective_sample(
+    *,
+    observations: int,
+    lag1_correlation: float,
+    slope_std_error: float,
+) -> dict[str, Any]:
+    """Effective sample size when readings remember yesterday.
+
+    Serially correlated readings carry less information
+    than their count claims: at lag-one correlation of
+    a half, a hundred readings argue like thirty-three.
+    Standard errors fitted as if independent understate
+    uncertainty by the square root of that ratio.
+    """
+    count = require_count(observations, "observations", max_count=10_000_000)
+    correlation = require_finite_range(lag1_correlation, "lag1_correlation", -0.99, 0.99)
+    std_error = require_finite_range(slope_std_error, "slope_std_error", 0.0, 1_000_000.0)
+    effective = count * (1.0 - correlation) / (1.0 + correlation)
+    inflation = math.sqrt(count / effective) if effective else 0.0
+    return verdict_result(
+        (correlation >= 0.7, "readings_strongly_autocorrelated"),
+        (effective < 10, "effective_sample_under_ten"),
+        (inflation >= 1.5, "standard_errors_understated_by_half_again"),
+        ok_state="autocorrelation_mild",
+        effective_observations=round(effective, 2),
+        std_error_inflation=round(inflation, 4),
+        corrected_std_error=round(std_error * inflation, 4),
+    )
+
+
+def changepoint_evidence(
+    *,
+    mean_before: float,
+    mean_after: float,
+    pooled_std: float,
+    observations_before: int,
+    observations_after: int,
+) -> dict[str, Any]:
+    """Evidence that a level actually shifted at a point.
+
+    Before-and-after means differ by weather as often
+    as by intervention. Effect size in pooled standard
+    deviations and the t statistic against sample sizes
+    state whether the shift is a finding or a story
+    told around two noisy averages.
+    """
+    before = require_finite_range(mean_before, "mean_before", -1_000_000.0, 1_000_000.0)
+    after = require_finite_range(mean_after, "mean_after", -1_000_000.0, 1_000_000.0)
+    std = require_positive(pooled_std, "pooled_std", max_value=1_000_000.0)
+    count_before = require_count(observations_before, "observations_before", max_count=10_000_000)
+    count_after = require_count(observations_after, "observations_after", max_count=10_000_000)
+    shift = after - before
+    standard_error = std * math.sqrt(1.0 / count_before + 1.0 / count_after)
+    statistic = shift / standard_error
+    return verdict_result(
+        (min(count_before, count_after) < 5, "too_few_observations_either_side"),
+        (abs(statistic) >= 3.0, "level_shift_evidence_strong"),
+        (abs(statistic) >= 2.0, "level_shift_evidence_moderate"),
+        ok_state="no_convincing_level_shift",
+        shift=round(shift, 4),
+        effect_size_std=round(shift / std, 4),
+        t_statistic=round(statistic, 4),
+        standard_error=round(standard_error, 4),
+    )

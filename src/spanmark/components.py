@@ -42,7 +42,6 @@ from spanmark import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_int_range,
     require_share,
@@ -305,22 +304,20 @@ def _channel_verdict(
     """Channel verdict over judged machinery and marks, no queries."""
     dark = [row for row in marks if row["state"] in ("lamp_dark", "range_short")]
     unread = [row["code"] for row in marks if row["state"] == "no_reading"]
-    verdict = first_failure_state(
+    result = verdict_result(
         (opening["verdict"] == "no_units" and not marks, "not_applicable"),
         (opening["verdict"] == "blocked" or bool(dark), "blocked"),
         (opening["verdict"] == "unproven" or bool(unread), "unproven"),
         ok_state="ready",
-    )
-    return state_result(
-        verdict,
         bridge_id=bridge_id,
         as_of=as_of,
-        verdict=verdict,
         machinery_verdict=opening["verdict"],
         marks_checked=len(marks),
         dark_marks=registers.code_state_rows(dark),
         unread_marks=unread,
     )
+    result["verdict"] = result["state"]
+    return result
 
 
 def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
