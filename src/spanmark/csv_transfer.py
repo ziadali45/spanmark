@@ -16,11 +16,10 @@ from spanmark import bridges
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_int_range,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 BRIDGE_COLUMNS = bridges.BRIDGE_FIELDS
@@ -161,16 +160,13 @@ def import_readiness(
     duplicates = require_int_range(duplicate_codes, "duplicate_codes", 0, 10_000_000)
     columns = require_share(columns_recognised_share, "columns_recognised_share")
     units = require_int_range(units_declared, "units_declared", 0, 1)
-    verdict = first_failure_state(
+    return verdict_result(
         (duplicates > 0, "duplicate_codes_resolve_before_import"),
         (units == 0, "units_undeclared_confirm_before_import"),
         (columns < 0.8, "columns_unrecognised_map_first"),
         (valid >= 0.95, "import_ready_after_row_repairs"),
         (valid >= 0.7, "import_repairable_with_effort"),
         ok_state="file_not_worth_repairing",
-    )
-    return state_result(
-        verdict,
         rows_offered=offered,
         rows_needing_repair=round(offered * (1.0 - valid)),
         duplicate_codes=duplicates,
@@ -200,15 +196,12 @@ def export_fidelity(
     loss = require_share(round_trip_loss_share, "round_trip_loss_share")
     errors = require_finite_range(float(encoding_errors), "encoding_errors", 0.0, 10_000_000.0)
     coverage = exported / register
-    verdict = first_failure_state(
+    return verdict_result(
         (loss >= 0.2, "round_trip_loses_a_fifth_summary_not_transfer"),
         (coverage < 0.9, "export_omits_tenth_of_register"),
         (errors > 0, "encoding_mangles_names"),
         (columns < 0.8, "columns_left_behind"),
         ok_state="export_faithful",
-    )
-    return state_result(
-        verdict,
         row_coverage_share=round(coverage, 4),
         columns_exported_share=columns,
         round_trip_loss_share=loss,

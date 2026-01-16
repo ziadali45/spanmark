@@ -440,3 +440,30 @@ def test_prediction_interval_overconfident() -> None:
     assert result["coverage_share"] == 0.8
     assert result["coverage_z"] == -3.3333
     assert result["state"] == "intervals_overconfident_cover_too_rarely"
+
+
+def test_training_pipeline_graduates() -> None:
+    result = programme.training_competency_pipeline(
+        trainees=20,
+        months_to_competent=12.0,
+        attrition_share=0.1,
+        mentors=5,
+        trainees_per_mentor_cap=5.0,
+    )
+    assert result["expected_graduates"] == 18.0
+    assert result["trainees_per_mentor"] == 4.0
+    assert result["state"] == "training_pipeline_delivers"
+
+
+def test_equipment_calibration_backlog() -> None:
+    # 120 instruments on a 12-month interval need 10 a
+    # month; lab capacity 15 clears 24 overdue in 4.8.
+    result = programme.equipment_calibration_due(
+        instruments=120,
+        calibration_interval_months=12.0,
+        overdue_count=24,
+        lab_capacity_per_month=15.0,
+    )
+    assert result["due_per_month"] == 10.0
+    assert result["months_to_clear"] == 4.8
+    assert result["state"] == "fifth_of_fleet_overdue"

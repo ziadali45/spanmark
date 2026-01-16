@@ -12,12 +12,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_concrete_strength_mpa,
     require_finite_range,
     require_positive,
-    state_result,
     verdict_result,
 )
 
@@ -68,15 +66,13 @@ def flexure_assessment(
         concrete_strength_mpa=concrete_strength_mpa,
     )
     limit = float(capacity["moment_capacity_knm"])
-    if capacity["state"] != "acceptable":
-        state = str(capacity["state"])
-    else:
-        state = first_failure_state(
-            (applied > limit, "moment_capacity_exceeded"),
-            (applied > 0.85 * limit, "moment_margin_low"),
-        )
-    capacity.pop("state")
-    return state_result(state, **capacity)
+    capacity_state = str(capacity.pop("state"))
+    return verdict_result(
+        (capacity_state != "acceptable", capacity_state),
+        (applied > limit, "moment_capacity_exceeded"),
+        (applied > 0.85 * limit, "moment_margin_low"),
+        **capacity,
+    )
 
 
 # Bonded laminate efficiency by substrate condition: CFRP
