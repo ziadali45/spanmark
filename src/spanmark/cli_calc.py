@@ -624,6 +624,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("lead-time-risk", planning.procurement_lead_time_risk),
     ("critical-path-float", planning.critical_path_float),
     ("resource-levelling", planning.resource_levelling_peak),
+    ("schedule-risk", planning.schedule_risk_percentiles),
+    ("earned-schedule", planning.earned_schedule_forecast),
     ("inspection-seasonality", programme.inspection_seasonality),
     ("backlog-clearance", programme.inspection_backlog_clearance),
     ("access-window-capacity", programme.access_window_capacity),

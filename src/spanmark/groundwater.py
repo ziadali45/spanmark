@@ -17,8 +17,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 # Unit weight of water: density 1000 kg/m3 times gravity,
@@ -52,14 +51,9 @@ def buoyancy_assessment(
     buoyancy = WATER_UNIT_WEIGHT_KN_M3 * volume
     resisting = weight
     demand = max(uplift, buoyancy)
-    state = utilisation_state(
-        demand / resisting,
-        over_state="flotation_risk",
-        low_margin_state="buoyancy_margin_low",
-        alert=0.9,
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (demand / resisting > 1.0, "flotation_risk"),
+        (demand / resisting > 0.9, "buoyancy_margin_low"),
         uplift_kn=round(uplift, 2),
         buoyancy_kn=round(buoyancy, 2),
         factor_against_flotation=round(resisting / demand, 3) if demand else None,
@@ -139,20 +133,14 @@ def dewatering_neighbour_impact(
     effective_drawdown = drawdown * (1.0 - recharge)
     settlement_mm = effective_drawdown * sensitivity * 10.0
     pumped_volume_m3 = pumping_rate_l_s * 86.4 * days
-    impact_state = utilisation_state(
-        settlement_mm / limit if limit else 0.0,
-        over_state="neighbour_settlement_over_limit",
-        low_margin_state="neighbour_settlement_near_limit",
-        alert=0.8,
-    )
-    if not soil_known:
-        impact_state = "soil_type_unknown_silty_sand_assumed"
-    impact_result = state_result(
-        impact_state,
+    ratio = settlement_mm / limit if limit else 0.0
+    return verdict_result(
+        (not soil_known, "soil_type_unknown_silty_sand_assumed"),
+        (ratio > 1.0, "neighbour_settlement_over_limit"),
+        (ratio > 0.8, "neighbour_settlement_near_limit"),
         soil_type=soil_type,
         drawdown_m=drawdown,
         effective_drawdown_m=round(effective_drawdown, 3),
         neighbour_settlement_mm=round(settlement_mm, 2),
         pumped_volume_m3=round(pumped_volume_m3, 1),
     )
-    return impact_result
