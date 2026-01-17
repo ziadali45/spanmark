@@ -466,3 +466,32 @@ def test_option_value_of_waiting() -> None:
     assert result["npv_now_cents"] == 50_000
     assert result["option_value_cents"] == 10_000
     assert result["state"] == "waiting_worth_more_than_investing_now"
+
+
+def test_joint_exceedance_correlation_lifts() -> None:
+    # Marginals 0.1 and 0.2 at correlation 0.5: joint
+    # 0.02 + 0.5 * sqrt(0.09 * 0.16) = 0.08.
+    result = risk.joint_exceedance_probability(
+        first_probability_share=0.1,
+        second_probability_share=0.2,
+        correlation_share=0.5,
+        horizon_years=1,
+    )
+    assert result["joint_annual_share"] == 0.08
+    assert result["independent_share"] == 0.02
+    assert result["state"] == "correlation_doubles_joint_chance"
+
+
+def test_risk_reduction_value() -> None:
+    # Ten probability points off a 2,000,000 severity
+    # for ten years buys 2,000,000 expected benefit.
+    result = risk.risk_reduction_value(
+        intervention_cost_cents=1_000_000,
+        probability_before_share=0.2,
+        probability_after_share=0.1,
+        severity_cents=2_000_000,
+        life_years=10,
+    )
+    assert result["lifetime_benefit_cents"] == 2_000_000
+    assert result["benefit_cost_ratio"] == 2.0
+    assert result["state"] == "risk_bought_down_worth_twice_cost"

@@ -14,7 +14,6 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_span_m,
-    utilisation_state,
     verdict_result,
 )
 
@@ -57,11 +56,10 @@ def arch_assessment(
     thrust = arch_thrust_kn(span_m=span, rise_m=rise, uniform_load_kn_per_m=uniform_load_kn_per_m)
     ratio = rise / span
     utilisation = thrust / resistance
-    banded = utilisation_state(utilisation, over_state="abutment_overloaded", alert=0.8)
     return verdict_result(
-        (banded == "abutment_overloaded", banded),
+        (utilisation > 1.0, "abutment_overloaded"),
         (ratio < FLAT_ARCH_RATIO, "flat_arch_sensitive"),
-        ok_state=banded,
+        (utilisation > 0.8, "margin_low"),
         thrust_kn=thrust,
         rise_span_ratio=round(ratio, 4),
         utilisation=round(utilisation, 4),

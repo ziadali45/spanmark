@@ -650,3 +650,75 @@ def risk_transfer_insurance(
         uninsured_expected_cents=round(uninsured),
         worst_retained_cents=premium + retained_per_loss,
     )
+
+
+def joint_exceedance_probability(
+    *,
+    first_probability_share: float,
+    second_probability_share: float,
+    correlation_share: float,
+    horizon_years: int,
+) -> dict[str, Any]:
+    """Chance two hazards exceed together, correlation priced.
+
+    Independent multiplication understates joint
+    exceedance when flood and scour, or freeze and
+    overload, travel together. The correlation term
+    lifts the joint chance toward the smaller marginal,
+    which is the ceiling independence arguments forget.
+    """
+    first = require_share(first_probability_share, "first_probability_share")
+    second = require_share(second_probability_share, "second_probability_share")
+    correlation = require_finite_range(correlation_share, "correlation_share", -1.0, 1.0)
+    horizon = require_count(horizon_years, "horizon_years", max_count=500)
+    independent = first * second
+    joint = independent + correlation * math.sqrt(first * (1.0 - first) * second * (1.0 - second))
+    joint = min(max(joint, 0.0), min(first, second))
+    horizon_joint = 1.0 - (1.0 - joint) ** horizon
+    return verdict_result(
+        (correlation >= 0.7, "hazards_move_together_joint_risk_high"),
+        (horizon_joint >= 0.5, "joint_exceedance_more_likely_than_not_in_horizon"),
+        (joint >= independent * 2.0 and independent > 0, "correlation_doubles_joint_chance"),
+        ok_state="joint_exceedance_workable",
+        joint_annual_share=round(joint, 4),
+        independent_share=round(independent, 4),
+        horizon_joint_share=round(horizon_joint, 4),
+    )
+
+
+def risk_reduction_value(
+    *,
+    intervention_cost_cents: int,
+    probability_before_share: float,
+    probability_after_share: float,
+    severity_cents: int,
+    life_years: int,
+) -> dict[str, Any]:
+    """Expected loss bought down per unit of spend.
+
+    Interventions compete on probability reduction
+    times severity over life, not on how alarming the
+    hazard sounds. Benefit against cost, and cost per
+    probability point, rank scour protection against
+    restrainers on one line.
+    """
+    cost = require_cents(intervention_cost_cents, "intervention_cost_cents", allow_zero=False)
+    before = require_share(probability_before_share, "probability_before_share")
+    after = require_share(probability_after_share, "probability_after_share")
+    severity = require_cents(severity_cents, "severity_cents")
+    life = require_count(life_years, "life_years", max_count=500)
+    reduction = before - after
+    annual_benefit = reduction * severity
+    lifetime_benefit = annual_benefit * life
+    return verdict_result(
+        (reduction <= 0, "intervention_does_not_reduce_probability"),
+        (lifetime_benefit < cost, "risk_bought_down_worth_less_than_cost"),
+        (lifetime_benefit >= cost * 2, "risk_bought_down_worth_twice_cost"),
+        ok_state="risk_reduction_pays",
+        annual_benefit_cents=round(annual_benefit),
+        lifetime_benefit_cents=round(lifetime_benefit),
+        benefit_cost_ratio=round(lifetime_benefit / cost, 4),
+        cost_per_probability_point_cents=(
+            round(cost / (reduction * 100.0)) if reduction > 0 else None
+        ),
+    )
