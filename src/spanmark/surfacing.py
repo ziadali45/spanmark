@@ -21,7 +21,6 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -214,5 +213,9 @@ def aquaplaning_assessment(
     onset = aquaplaning_speed_kmh(
         tyre_pressure_kpa=tyre_pressure_kpa, water_depth_mm=water_depth_mm
     )
-    state = utilisation_state(speed / onset, over_state="aquaplaning_risk", alert=0.85)
-    return state_result(state, speed_kmh=speed, aquaplaning_speed_kmh=onset)
+    return verdict_result(
+        (speed / onset > 1.0, "aquaplaning_risk"),
+        (speed / onset > 0.85, "margin_low"),
+        speed_kmh=speed,
+        aquaplaning_speed_kmh=onset,
+    )

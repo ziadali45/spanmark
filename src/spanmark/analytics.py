@@ -718,3 +718,72 @@ def regression_to_mean_check(
         free_gain_points=round(free_gain, 4),
         persistent_gap_points=round(population - expected, 4),
     )
+
+
+def false_discovery_estimate(
+    *,
+    tests_run: int,
+    significant_results: int,
+    alpha_share: float,
+    true_effect_share: float,
+) -> dict[str, Any]:
+    """Share of significant findings expected to be false.
+
+    Screening a hundred defect patterns at five percent
+    significance manufactures false alarms by arithmetic.
+    Expected false positives against significant results
+    states the false discovery share, so a finding list
+    can be read with its contamination priced in.
+    """
+    tests = require_count(tests_run, "tests_run", max_count=10_000_000)
+    significant = require_count(
+        significant_results, "significant_results", max_count=10_000_000, min_count=0
+    )
+    alpha = require_share(alpha_share, "alpha_share")
+    true_share = require_share(true_effect_share, "true_effect_share")
+    if significant > tests:
+        raise ValidationError("significant_results cannot exceed tests_run")
+    expected_false = tests * (1.0 - true_share) * alpha
+    fdr = expected_false / significant if significant else 0.0
+    return verdict_result(
+        (significant == 0, "no_significant_results_to_judge"),
+        (fdr >= 0.5, "half_the_findings_expected_false"),
+        (fdr >= 0.2, "false_discovery_share_material"),
+        ok_state="false_discovery_share_low",
+        expected_false_positives=round(expected_false, 2),
+        false_discovery_share=round(min(fdr, 1.0), 4),
+        expected_true_positives=round(max(significant - expected_false, 0.0), 2),
+    )
+
+
+def inter_rater_agreement(
+    *,
+    observed_agreement_share: float,
+    chance_agreement_share: float,
+    ratings: int,
+) -> dict[str, Any]:
+    """Inspector agreement beyond chance, as kappa.
+
+    Two inspectors agreeing eighty-five percent sounds
+    strong until chance agreement on mostly-sound
+    elements is priced in. Kappa states the agreement
+    that remains, and ratings count states whether it
+    is measured or guessed.
+    """
+    observed = require_share(observed_agreement_share, "observed_agreement_share")
+    chance = require_share(chance_agreement_share, "chance_agreement_share")
+    count = require_count(ratings, "ratings", max_count=10_000_000)
+    if chance >= 1.0:
+        raise ValidationError("chance_agreement_share must be below one")
+    kappa = (observed - chance) / (1.0 - chance)
+    std_error = math.sqrt(observed * (1.0 - observed) / count) / (1.0 - chance)
+    return verdict_result(
+        (count < 30, "too_few_ratings_to_judge_agreement"),
+        (kappa < 0.4, "inspector_agreement_weak_beyond_chance"),
+        (kappa < 0.6, "inspector_agreement_moderate"),
+        (kappa >= 0.8, "inspector_agreement_strong"),
+        ok_state="inspector_agreement_substantial",
+        kappa=round(kappa, 4),
+        kappa_std_error=round(std_error, 4),
+        disagreement_share=round(1.0 - observed, 4),
+    )

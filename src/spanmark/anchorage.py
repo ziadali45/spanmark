@@ -14,8 +14,6 @@ from spanmark.validation import (
     require_concrete_strength_mpa,
     require_finite_range,
     require_positive,
-    state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -69,8 +67,13 @@ def anchorage_assessment(
     )
     # Local bearing may exceed cylinder strength under
     # confinement; 0.85 of strength screens without it.
-    state = utilisation_state(bearing / (0.85 * strength), over_state="bearing_overstressed")
-    return state_result(state, bearing_stress_mpa=bearing, bursting_force_kn=bursting)
+    ratio = bearing / (0.85 * strength)
+    return verdict_result(
+        (ratio > 1.0, "bearing_overstressed"),
+        (ratio > 0.85, "margin_low"),
+        bearing_stress_mpa=bearing,
+        bursting_force_kn=bursting,
+    )
 
 
 def socket_fatigue_life(
