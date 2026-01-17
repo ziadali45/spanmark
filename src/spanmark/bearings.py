@@ -21,8 +21,6 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -168,14 +166,9 @@ def movement_assessment(
         shrinkage_microstrain=shrinkage_microstrain,
     )
     usable = capacity * (1.0 - MOVEMENT_RESERVE_SHARE)
-    state = utilisation_state(
-        demand / capacity,
-        over_state="capacity_exceeded",
-        low_margin_state="reserve_consumed",
-        alert=1.0 - MOVEMENT_RESERVE_SHARE,
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (demand / capacity > 1.0, "capacity_exceeded"),
+        (demand / capacity > 1.0 - MOVEMENT_RESERVE_SHARE, "reserve_consumed"),
         movement_demand_mm=demand,
         movement_capacity_mm=capacity,
         usable_capacity_mm=round(usable, 2),
@@ -274,9 +267,9 @@ def pot_bearing_rotation_assessment(
     load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=200_000.0)
     diameter = require_positive(pot_diameter_mm, "pot_diameter_mm", max_value=3_000.0)
     pressure_mpa = load * 1000.0 / circle_area(diameter)
-    state = utilisation_state(rotation / capacity, over_state="rotation_capacity_exceeded")
-    return state_result(
-        state,
+    return verdict_result(
+        (rotation / capacity > 1.0, "rotation_capacity_exceeded"),
+        (rotation / capacity > 0.85, "margin_low"),
         rotation_rad=rotation,
         rotation_capacity_rad=capacity,
         contact_pressure_mpa=round(pressure_mpa, 2),

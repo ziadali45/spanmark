@@ -344,3 +344,30 @@ def test_resource_peak_above_capacity() -> None:
     assert result["peak_to_average_ratio"] == 1.5
     assert result["peak_over_capacity"] == 20.0
     assert result["state"] == "peak_half_again_the_average"
+
+
+def test_schedule_risk_percentiles() -> None:
+    # Mean 40, std 5, deadline 45: one sigma of buffer,
+    # late 15.87%, P80 finish 44.21.
+    result = planning.schedule_risk_percentiles(
+        mean_duration_weeks=40.0,
+        std_weeks=5.0,
+        deadline_weeks=45.0,
+    )
+    assert result["p80_finish_weeks"] == 44.21
+    assert result["late_probability_share"] == 0.1587
+    assert result["state"] == "deadline_robust_at_p80"
+
+
+def test_earned_schedule_forecast() -> None:
+    # 40% of a 50-week plan earned in 25 weeks: pace
+    # 0.8, forecast 62.5 weeks.
+    result = planning.earned_schedule_forecast(
+        planned_duration_weeks=50.0,
+        percent_complete=40.0,
+        elapsed_weeks=25.0,
+    )
+    assert result["earned_schedule_weeks"] == 20.0
+    assert result["schedule_pace"] == 0.8
+    assert result["forecast_duration_weeks"] == 62.5
+    assert result["state"] == "forecast_quarter_beyond_plan"

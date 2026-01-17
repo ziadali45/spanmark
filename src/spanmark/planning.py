@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_horizon_years,
     require_nonnegative,
     require_percent,
+    require_positive,
     require_share,
     require_whole,
     require_window,
@@ -701,4 +702,73 @@ def resource_levelling_peak(
         peak_over_capacity=round(max(peak - cap, 0.0), 2),
         over_capacity_share=round(over / total, 4),
         average_utilisation_share=round(average / cap, 4) if cap else None,
+    )
+
+
+def schedule_risk_percentiles(
+    *,
+    mean_duration_weeks: float,
+    std_weeks: float,
+    deadline_weeks: float,
+) -> dict[str, Any]:
+    """Finish percentiles from duration uncertainty.
+
+    A single finish date hides the spread that decides
+    whether a deadline is a plan or a wish. Percentile
+    finishes and late probability state the same
+    uncertainty in the units decisions use: commit at
+    P80, warn at P50, never promise the mean.
+    """
+    mean = require_nonnegative(mean_duration_weeks, "mean_duration_weeks", max_value=10_000.0)
+    std = require_nonnegative(std_weeks, "std_weeks", max_value=10_000.0)
+    deadline = require_nonnegative(deadline_weeks, "deadline_weeks", max_value=10_000.0)
+    if std == 0.0:
+        late = 1.0 if mean > deadline else 0.0
+    else:
+        z = (deadline - mean) / (std * math.sqrt(2.0))
+        late = 0.5 * (1.0 - math.erf(z))
+    return verdict_result(
+        (late >= 0.5, "deadline_more_likely_missed_than_met"),
+        (mean + 0.842 * std > deadline, "p80_finish_past_deadline"),
+        (late >= 0.2, "late_probability_material"),
+        ok_state="deadline_robust_at_p80",
+        p50_finish_weeks=round(mean, 2),
+        p80_finish_weeks=round(mean + 0.842 * std, 2),
+        p95_finish_weeks=round(mean + 1.645 * std, 2),
+        late_probability_share=round(late, 4),
+    )
+
+
+def earned_schedule_forecast(
+    *,
+    planned_duration_weeks: float,
+    percent_complete: float,
+    elapsed_weeks: float,
+) -> dict[str, Any]:
+    """Forecast duration from earned schedule, not spend.
+
+    Percent complete against elapsed time gives earned
+    schedule: how much planned time the work done was
+    worth. Dividing remaining planned duration by that
+    pace forecasts the finish without letting early
+    spending flatter a slow programme.
+    """
+    duration = require_positive(
+        planned_duration_weeks, "planned_duration_weeks", max_value=10_000.0
+    )
+    complete = require_percent(percent_complete, "percent_complete")
+    elapsed = require_positive(elapsed_weeks, "elapsed_weeks", max_value=10_000.0)
+    earned = duration * complete / 100.0
+    pace = earned / elapsed
+    forecast = elapsed + (duration - earned) / pace if pace else None
+    return verdict_result(
+        (complete >= 100.0, "work_complete"),
+        (pace == 0, "no_earned_schedule_to_forecast_from"),
+        (forecast is not None and forecast >= duration * 1.25, "forecast_quarter_beyond_plan"),
+        (pace < 0.9, "earning_schedule_slower_than_time_passes"),
+        ok_state="earned_schedule_on_pace",
+        earned_schedule_weeks=round(earned, 2),
+        schedule_pace=round(pace, 4),
+        forecast_duration_weeks=round(forecast, 2) if forecast is not None else None,
+        forecast_overrun_weeks=round(forecast - duration, 2) if forecast is not None else None,
     )

@@ -20,8 +20,6 @@ from spanmark.validation import (
     require_finite_range,
     require_pile_length_m,
     require_positive,
-    state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -71,9 +69,9 @@ def foundation_assessment(
         eccentricity_m=eccentricity_m,
     )
     utilisation = peak / allowable
-    state = utilisation_state(utilisation, over_state="bearing_exceeded")
-    return state_result(
-        state,
+    return verdict_result(
+        (utilisation > 1.0, "bearing_exceeded"),
+        (utilisation > 0.85, "margin_low"),
         peak_pressure_kpa=peak,
         allowable_pressure_kpa=allowable,
         utilisation=round(utilisation, 4),
@@ -149,9 +147,9 @@ def pile_group_assessment(
     load = require_positive(applied_load_kn, "applied_load_kn", max_value=1e8)
     capacity = piles * single * efficiency
     utilisation = load / capacity
-    state = utilisation_state(utilisation, over_state="group_overloaded")
-    return state_result(
-        state,
+    return verdict_result(
+        (utilisation > 1.0, "group_overloaded"),
+        (utilisation > 0.85, "margin_low"),
         group_capacity_kn=round(capacity, 2),
         applied_load_kn=load,
         utilisation=round(utilisation, 4),
