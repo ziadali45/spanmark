@@ -23,7 +23,6 @@ from spanmark.validation import (
     require_window,
     rows_with_state,
     state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -236,9 +235,9 @@ def working_width_assessment(
     clearance = require_finite_range(clearance_behind_m, "clearance_behind_m", 0.0, 50.0)
     width = WORKING_WIDTH_CLASSES_M[working_width_class]
     ratio = width / clearance if clearance else float("inf")
-    state = utilisation_state(ratio, over_state="working_width_exceeds_clearance")
-    return state_result(
-        state,
+    return verdict_result(
+        (ratio > 1.0, "working_width_exceeds_clearance"),
+        (ratio > 0.85, "margin_low"),
         working_width_class=working_width_class,
         working_width_m=width,
         clearance_behind_m=clearance,

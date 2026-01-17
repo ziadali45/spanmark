@@ -14,8 +14,6 @@ from typing import Any
 from spanmark.validation import (
     require_finite_range,
     require_positive,
-    state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -41,14 +39,9 @@ def approach_step_assessment(
     slab = require_positive(slab_length_m, "slab_length_m", max_value=50.0)
     speed = require_finite_range(speed_kmh, "speed_kmh", 0.0, 200.0)
     gradient_pct = settlement / (slab * 1000.0) * 100.0
-    state = utilisation_state(
-        settlement / STEP_SEVERE_MM,
-        over_state="step_severe",
-        low_margin_state="step_alert",
-        alert=STEP_ALERT_MM / STEP_SEVERE_MM,
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (settlement > STEP_SEVERE_MM, "step_severe"),
+        (settlement > STEP_ALERT_MM, "step_alert"),
         settlement_mm=settlement,
         gradient_pct=round(gradient_pct, 3),
         speed_kmh=speed,
