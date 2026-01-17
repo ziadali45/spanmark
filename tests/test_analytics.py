@@ -391,3 +391,28 @@ def test_regression_to_mean_free_gain() -> None:
     assert result["expected_retest_index"] == 54.0
     assert result["free_gain_points"] == 4.0
     assert result["state"] == "regression_effect_small"
+
+
+def test_false_discovery_estimate() -> None:
+    # 100 tests, 10% true effects, alpha 5%: expected
+    # false positives 4.5 among 20 significant.
+    result = analytics.false_discovery_estimate(
+        tests_run=100,
+        significant_results=20,
+        alpha_share=0.05,
+        true_effect_share=0.1,
+    )
+    assert result["expected_false_positives"] == 4.5
+    assert result["false_discovery_share"] == 0.225
+    assert result["state"] == "false_discovery_share_material"
+
+
+def test_inter_rater_agreement_kappa() -> None:
+    # Observed 85% against chance 50%: kappa 0.7.
+    result = analytics.inter_rater_agreement(
+        observed_agreement_share=0.85,
+        chance_agreement_share=0.5,
+        ratings=200,
+    )
+    assert result["kappa"] == 0.7
+    assert result["state"] == "inspector_agreement_substantial"
