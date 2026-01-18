@@ -467,3 +467,23 @@ def test_equipment_calibration_backlog() -> None:
     assert result["due_per_month"] == 10.0
     assert result["months_to_clear"] == 4.8
     assert result["state"] == "fifth_of_fleet_overdue"
+
+
+def test_brier_skill_score() -> None:
+    # Brier 0.12 against climatology 0.20: skill 0.4.
+    result = forecast.brier_skill_score(
+        brier_score=0.12,
+        climatology_brier=0.2,
+        cases=100,
+    )
+    assert result["skill_score"] == 0.4
+    assert result["state"] == "skill_strong_over_climatology"
+
+
+def test_ensemble_model_weights() -> None:
+    # RMSE 2 against 4: inverse-variance weights
+    # 0.8/0.2, combined RMSE 1.7889.
+    result = forecast.ensemble_model_weights(first_rmse=2.0, second_rmse=4.0)
+    assert result["first_weight_share"] == 0.8
+    assert result["combined_rmse"] == 1.7889
+    assert result["state"] == "blend_improves_on_both_models"

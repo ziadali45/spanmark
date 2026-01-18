@@ -25,7 +25,6 @@ from spanmark.validation import (
     require_positive,
     require_share,
     state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -217,9 +216,9 @@ def scupper_spacing_assessment(
         rainfall_mm_per_hour=rainfall_mm_per_hour, catchment_area_m2=length * width
     )
     total_capacity = capacity_each * scuppers
-    state = utilisation_state(runoff / total_capacity, over_state="scuppers_undersized")
-    return state_result(
-        state,
+    return verdict_result(
+        (runoff / total_capacity > 1.0, "scuppers_undersized"),
+        (runoff / total_capacity > 0.85, "margin_low"),
         runoff_l_s=runoff,
         total_capacity_l_s=round(total_capacity, 2),
         spacing_m=round(length / scuppers, 2),

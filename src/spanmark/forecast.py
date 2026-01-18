@@ -670,3 +670,63 @@ def prediction_interval_coverage(
         coverage_z=round(z, 4),
         expected_covered=round(nominal * issued, 2),
     )
+
+
+def brier_skill_score(
+    *,
+    brier_score: float,
+    climatology_brier: float,
+    cases: int,
+) -> dict[str, Any]:
+    """Probability forecast skill against climatology.
+
+    A Brier score alone says little; against the score
+    of always forecasting the base rate it states
+    whether the model knows anything. Negative skill
+    means the base rate would have beaten the forecast,
+    however sophisticated it looked.
+    """
+    score = require_share(brier_score, "brier_score")
+    climatology = require_share(climatology_brier, "climatology_brier")
+    count = require_count(cases, "cases", max_count=10_000_000)
+    if climatology == 0.0:
+        raise ValidationError("climatology_brier must be above zero")
+    skill = 1.0 - score / climatology
+    return verdict_result(
+        (count < 30, "too_few_cases_to_judge_skill"),
+        (skill < 0, "worse_than_forecasting_base_rate"),
+        (skill < 0.1, "skill_marginal_over_climatology"),
+        (skill >= 0.4, "skill_strong_over_climatology"),
+        ok_state="skill_useful_over_climatology",
+        skill_score=round(skill, 4),
+        brier_improvement=round(climatology - score, 4),
+    )
+
+
+def ensemble_model_weights(
+    *,
+    first_rmse: float,
+    second_rmse: float,
+) -> dict[str, Any]:
+    """Inverse-variance weights for two forecast models.
+
+    Weighting models equally wastes the better one's
+    accuracy; weighting by inverse error variance is
+    the minimum-variance blend when errors are
+    independent. The combined error states what the
+    blend buys over the best single model.
+    """
+    first = require_positive(first_rmse, "first_rmse", max_value=1e9)
+    second = require_positive(second_rmse, "second_rmse", max_value=1e9)
+    first_weight = (1.0 / first**2) / (1.0 / first**2 + 1.0 / second**2)
+    combined = math.sqrt(1.0 / (1.0 / first**2 + 1.0 / second**2))
+    best = min(first, second)
+    return verdict_result(
+        (max(first, second) >= best * 3.0, "weaker_model_barely_contributes"),
+        (combined >= best * 0.95, "blend_barely_beats_best_model"),
+        ok_state="blend_improves_on_both_models",
+        first_weight_share=round(first_weight, 4),
+        second_weight_share=round(1.0 - first_weight, 4),
+        combined_rmse=round(combined, 4),
+        improvement_share=round(1.0 - combined / best, 4),
+    )
