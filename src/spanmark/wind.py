@@ -21,8 +21,6 @@ from spanmark.validation import (
     require_finite_range,
     require_percent,
     require_positive,
-    state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -201,11 +199,9 @@ def buffeting_assessment(
     design = require_positive(design_load_kn_per_m, "design_load_kn_per_m", max_value=10_000.0)
     gust_load = deck_wind_load_kn_per_m(gust_speed_m_s_value, deck_depth_m, drag_coefficient)
     utilisation = gust_load / design
-    state = utilisation_state(
-        utilisation, over_state="gust_load_exceeds_design", low_margin_state="gust_margin_low"
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (utilisation > 1.0, "gust_load_exceeds_design"),
+        (utilisation > 0.85, "gust_margin_low"),
         turbulence_intensity=intensity,
         gust_load_kn_per_m=gust_load,
         design_load_kn_per_m=design,

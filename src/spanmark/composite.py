@@ -17,8 +17,6 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -70,9 +68,9 @@ def stud_assessment(
     spacing = require_positive(spacing_m, "spacing_m", max_value=10.0)
     demand_per_section = flow * spacing
     section_capacity = capacity * studs
-    state = utilisation_state(demand_per_section / section_capacity, over_state="studs_overloaded")
-    return state_result(
-        state,
+    return verdict_result(
+        (demand_per_section / section_capacity > 1.0, "studs_overloaded"),
+        (demand_per_section / section_capacity > 0.85, "margin_low"),
         demand_per_section_kn=round(demand_per_section, 2),
         section_capacity_kn=round(section_capacity, 2),
     )

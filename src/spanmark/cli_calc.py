@@ -664,6 +664,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("measurement-reliability", trends.measurement_reliability),
     ("autocorrelation-sample", trends.autocorrelation_effective_sample),
     ("changepoint-evidence", trends.changepoint_evidence),
+    ("rank-correlation", trends.rank_correlation_strength),
+    ("variance-change", trends.variance_change_check),
     ("data-freshness-profile", quality.data_freshness_profile),
     ("schedule-adherence", scheduling.schedule_adherence),
     ("allocation-fairness", allocation.allocation_fairness),

@@ -15,8 +15,7 @@ from typing import Any
 from spanmark.validation import (
     require_finite_range,
     require_positive,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 
@@ -71,14 +70,12 @@ def member_assessment(
     capacity = require_positive(member_capacity_kn, "member_capacity_kn", max_value=1e7)
     utilisation = abs(force) / capacity
     alert = 0.75 if fracture_critical else 0.9
-    state = utilisation_state(
-        utilisation,
-        over_state="member_overloaded",
-        low_margin_state="fracture_critical_alert" if fracture_critical else "margin_low",
-        alert=alert,
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (utilisation > 1.0, "member_overloaded"),
+        (
+            utilisation > alert,
+            "fracture_critical_alert" if fracture_critical else "margin_low",
+        ),
         member_force_kn=force,
         utilisation=round(utilisation, 4),
         fracture_critical=fracture_critical,

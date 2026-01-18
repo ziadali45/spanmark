@@ -893,3 +893,67 @@ def changepoint_evidence(
         t_statistic=round(statistic, 4),
         standard_error=round(standard_error, 4),
     )
+
+
+def rank_correlation_strength(
+    *,
+    concordant_pairs: int,
+    discordant_pairs: int,
+) -> dict[str, Any]:
+    """Kendall tau from concordant and discordant pairs.
+
+    Rank correlation survives outliers that wreck
+    Pearson on condition scores. Tau states the excess
+    of agreeing pairs, and the pair count states whether
+    the association is measured or anecdotal.
+    """
+    concordant = require_count(
+        concordant_pairs, "concordant_pairs", max_count=10_000_000, min_count=0
+    )
+    discordant = require_count(
+        discordant_pairs, "discordant_pairs", max_count=10_000_000, min_count=0
+    )
+    total = concordant + discordant
+    if total == 0:
+        raise ValidationError("at least one pair is required")
+    tau = (concordant - discordant) / total
+    return verdict_result(
+        (total < 45, "too_few_pairs_to_judge_association"),
+        (abs(tau) < 0.1, "rank_association_negligible"),
+        (abs(tau) >= 0.7, "rank_association_strong"),
+        (abs(tau) >= 0.4, "rank_association_moderate"),
+        ok_state="rank_association_weak",
+        kendall_tau=round(tau, 4),
+        concordant_share=round(concordant / total, 4),
+    )
+
+
+def variance_change_check(
+    *,
+    variance_before: float,
+    variance_after: float,
+    samples_each: int,
+) -> dict[str, Any]:
+    """Whether scatter changed, not just the mean.
+
+    A repair programme can hold average condition while
+    variance doubles, hiding a splitting fleet. The
+    variance ratio against its sampling spread states
+    whether the widening is real or noise.
+    """
+    before = require_positive(variance_before, "variance_before", max_value=1e12)
+    after = require_positive(variance_after, "variance_after", max_value=1e12)
+    samples = require_count(samples_each, "samples_each", max_count=10_000_000)
+    ratio = after / before
+    log_ratio = math.log(ratio)
+    std_error = math.sqrt(4.0 / max(samples - 1, 1))
+    z = log_ratio / std_error if std_error else 0.0
+    return verdict_result(
+        (samples < 20, "too_few_samples_to_judge_variance"),
+        (abs(z) >= 2.58, "variance_change_clearly_real"),
+        (abs(z) >= 1.96, "variance_change_likely_real"),
+        ok_state="variance_change_within_noise",
+        variance_ratio=round(ratio, 4),
+        std_deviation_ratio=round(math.sqrt(ratio), 4),
+        z_statistic=round(z, 3),
+    )
