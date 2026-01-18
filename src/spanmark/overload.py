@@ -18,8 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_span_m,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 # Dynamic allowance at crawl speed and at highway speed; impact
@@ -102,15 +101,10 @@ def crossing_assessment(
     share = girder_share(eccentricity_m, girder_spacing_m)
     demand = group * dynamic * share
     utilisation = demand / capacity
-    state = utilisation_state(
-        utilisation,
-        over_state="refuse",
-        low_margin_state="permit_with_conditions",
+    return verdict_result(
+        (utilisation > 1.0, "refuse"),
+        (utilisation > UTILISATION_ALERT, "permit_with_conditions"),
         ok_state="permit",
-        alert=UTILISATION_ALERT,
-    )
-    return state_result(
-        state,
         axle_group_load_kn=group,
         dynamic_allowance=dynamic,
         girder_share=share,
