@@ -371,3 +371,27 @@ def test_earned_schedule_forecast() -> None:
     assert result["schedule_pace"] == 0.8
     assert result["forecast_duration_weeks"] == 62.5
     assert result["state"] == "forecast_quarter_beyond_plan"
+
+
+def test_review_queue_delay() -> None:
+    # Eight arrivals against ten reviews a day:
+    # utilisation 0.8, mean wait 0.4 days.
+    result = planning.review_queue_delay(
+        arrivals_per_day=8.0,
+        reviews_per_day=10.0,
+    )
+    assert result["utilisation_share"] == 0.8
+    assert result["mean_wait_days"] == 0.4
+    assert result["state"] == "queue_wait_material"
+
+
+def test_learning_curve_hours() -> None:
+    # First unit 100 hours at an 80% learning rate:
+    # sixteenth unit takes 40.96 hours.
+    result = planning.learning_curve_hours(
+        first_unit_hours=100.0,
+        units=16,
+        learning_rate_share=0.8,
+    )
+    assert result["unit_hours_at_count"] == 40.96
+    assert result["state"] == "unit_hours_halved_by_repetition"

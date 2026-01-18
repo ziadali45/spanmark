@@ -772,3 +772,64 @@ def earned_schedule_forecast(
         forecast_duration_weeks=round(forecast, 2) if forecast is not None else None,
         forecast_overrun_weeks=round(forecast - duration, 2) if forecast is not None else None,
     )
+
+
+def review_queue_delay(
+    *,
+    arrivals_per_day: float,
+    reviews_per_day: float,
+) -> dict[str, Any]:
+    """Waiting time in a single-server review queue.
+
+    Report review delay explodes as utilisation
+    approaches one, long before arrivals exceed
+    capacity. Queue wait from arrival and service rates
+    states the cliff edge a staffing plan is walking
+    toward.
+    """
+    arrivals = require_positive(arrivals_per_day, "arrivals_per_day", max_value=1e6)
+    service = require_positive(reviews_per_day, "reviews_per_day", max_value=1e6)
+    utilisation = arrivals / service
+    wait_days = None if utilisation >= 1.0 else arrivals / (service * (service - arrivals))
+    return verdict_result(
+        (utilisation >= 1.0, "queue_grows_without_bound"),
+        (utilisation >= 0.9, "queue_wait_exploding_near_capacity"),
+        (utilisation >= 0.75, "queue_wait_material"),
+        ok_state="queue_wait_short",
+        utilisation_share=round(utilisation, 4),
+        mean_wait_days=round(wait_days, 4) if wait_days is not None else None,
+        mean_queue_length=round(arrivals * wait_days, 2) if wait_days is not None else None,
+    )
+
+
+def learning_curve_hours(
+    *,
+    first_unit_hours: float,
+    units: int,
+    learning_rate_share: float,
+) -> dict[str, Any]:
+    """Unit hours falling with repetition, Wright curve.
+
+    The tenth bearing replacement is not the first:
+    crews learn the access, the jacking, the paperwork.
+    Unit time at the planned count and the average
+    state the saving repetition buys, so estimates stop
+    pricing every unit as a first.
+    """
+    first = require_positive(first_unit_hours, "first_unit_hours", max_value=1e9)
+    count = require_count(units, "units", max_count=10_000_000)
+    rate = require_share(learning_rate_share, "learning_rate_share")
+    if rate == 0.0:
+        raise ValidationError("learning_rate_share must be above zero")
+    exponent = math.log(rate) / math.log(2.0)
+    unit_hours = first * count**exponent
+    total = first * (count ** (exponent + 1.0)) / (exponent + 1.0) if exponent > -1.0 else first
+    return verdict_result(
+        (rate >= 0.98, "almost_no_learning_between_units"),
+        (count == 1, "single_unit_no_repetition_to_learn_from"),
+        (unit_hours <= first * 0.5, "unit_hours_halved_by_repetition"),
+        ok_state="learning_saving_moderate",
+        unit_hours_at_count=round(unit_hours, 2),
+        total_hours_estimate=round(total, 2),
+        average_unit_hours=round(total / count, 2),
+    )

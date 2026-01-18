@@ -17,7 +17,6 @@ from typing import Any
 from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
-    deviation_state,
     lookup_table_value,
     percent_change,
     require_count,
@@ -104,13 +103,12 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
     measured = float(latest["tension_kn"])
     deviation = tension_deviation_pct(design, measured)
     broken = int(latest["broken_wires"])
-    state = deviation_state(
-        deviation,
-        tolerance_pct=TENSION_TOLERANCE_PCT,
-        low_state="under_tensioned",
-        high_state="over_tensioned",
-        ok_state="within_tolerance",
-    )
+    if deviation < -TENSION_TOLERANCE_PCT:
+        state = "under_tensioned"
+    elif deviation > TENSION_TOLERANCE_PCT:
+        state = "over_tensioned"
+    else:
+        state = "within_tolerance"
     result.update(
         verdict_result(
             (broken >= BROKEN_WIRE_ALERT, "wire_breaks"),
