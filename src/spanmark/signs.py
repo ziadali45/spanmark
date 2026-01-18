@@ -22,8 +22,7 @@ from spanmark.validation import (
     require_positive,
     require_text,
     rows_with_state,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 SIGN_KINDS = ("load_posting", "clearance", "speed", "warning", "information")
@@ -144,14 +143,9 @@ def retroreflectivity_assessment(
     age = require_finite_range(age_years, "age_years", 0.0, 50.0)
     current = initial * ANNUAL_RETENTION**age
     minimum = MIN_RETROREFLECTIVITY[sign_kind]
-    state = utilisation_state(
-        minimum / current,
-        over_state="replace",
-        low_margin_state="watch",
-        alert=1.0 / 1.25,
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (current < minimum, "replace"),
+        (current < minimum * 1.25, "watch"),
         sign_kind=sign_kind,
         current_retroreflectivity=round(current, 2),
         minimum_retroreflectivity=minimum,

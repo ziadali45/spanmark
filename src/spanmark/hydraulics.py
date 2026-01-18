@@ -19,8 +19,6 @@ from spanmark.validation import (
     require_finite_range,
     require_pier_width_m,
     require_positive,
-    state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -209,11 +207,9 @@ def channel_capacity_assessment(
         roughness_n=roughness_n,
     )
     utilisation = flood / capacity
-    state = utilisation_state(
-        utilisation, over_state="channel_undersized", low_margin_state="capacity_margin_low"
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (utilisation > 1.0, "channel_undersized"),
+        (utilisation > 0.85, "capacity_margin_low"),
         capacity_m3_s=capacity,
         design_flood_m3_s=flood,
         utilisation=round(utilisation, 4),
