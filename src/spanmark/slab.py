@@ -15,8 +15,6 @@ from spanmark.validation import (
     require_concrete_strength_mpa,
     require_positive,
     require_slab_thickness_mm,
-    state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -65,9 +63,9 @@ def wheel_load_assessment(
         contact_length_mm=contact_length_mm,
     )
     utilisation = load / capacity
-    state = utilisation_state(utilisation, over_state="punching_risk", alert=0.8)
-    return state_result(
-        state,
+    return verdict_result(
+        (utilisation > 1.0, "punching_risk"),
+        (utilisation > 0.8, "margin_low"),
         wheel_load_kn=load,
         punching_capacity_kn=capacity,
         utilisation=round(utilisation, 4),

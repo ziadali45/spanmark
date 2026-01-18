@@ -495,3 +495,32 @@ def test_risk_reduction_value() -> None:
     assert result["lifetime_benefit_cents"] == 2_000_000
     assert result["benefit_cost_ratio"] == 2.0
     assert result["state"] == "risk_bought_down_worth_twice_cost"
+
+
+def test_discounted_payback_years() -> None:
+    # 1,000,000 outlay, 200,000 a year at 5%: simple
+    # five years, discounted 5.9.
+    result = economics.discounted_payback_years(
+        initial_cost_cents=1_000_000,
+        annual_saving_cents=200_000,
+        discount_rate_pct=5.0,
+        life_years=20,
+    )
+    assert result["simple_payback_years"] == 5.0
+    assert result["discounted_payback_years"] == 5.9
+    assert result["state"] == "payback_well_within_life"
+
+
+def test_lease_vs_buy() -> None:
+    # Lease 150,000 a year for ten years at 5% against
+    # buying at 1,000,000 with 200,000 residual.
+    result = economics.lease_vs_buy(
+        purchase_cents=1_000_000,
+        annual_lease_cents=150_000,
+        years=10,
+        discount_rate_pct=5.0,
+        residual_cents=200_000,
+    )
+    assert result["lease_present_cents"] == 1_158_260
+    assert result["buy_present_cents"] == 877_217
+    assert result["state"] == "buying_clearly_cheaper"

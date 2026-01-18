@@ -11,6 +11,7 @@ three statements however many bridges it holds.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 from spanmark import reports
@@ -634,4 +635,74 @@ def option_value_of_waiting(
         npv_now_cents=npv_now,
         npv_later_present_cents=round(npv_later),
         option_value_cents=round(option_value),
+    )
+
+
+def discounted_payback_years(
+    *,
+    initial_cost_cents: int,
+    annual_saving_cents: int,
+    discount_rate_pct: float,
+    life_years: int,
+) -> dict[str, Any]:
+    """Payback with the time value of savings priced.
+
+    Simple payback flatters distant savings. Discounting
+    stretches the recovery year, and when annual saving
+    cannot cover the discount on the outlay the
+    investment never pays back at all, however long the
+    asset lasts.
+    """
+    initial = require_cents(initial_cost_cents, "initial_cost_cents", allow_zero=False)
+    saving = require_cents(annual_saving_cents, "annual_saving_cents", allow_zero=False)
+    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0) / 100.0
+    life = require_count(life_years, "life_years", max_count=500)
+    simple = initial / saving
+    if rate == 0.0:
+        discounted = simple
+    elif saving <= rate * initial:
+        discounted = None
+    else:
+        discounted = -math.log(1.0 - rate * initial / saving) / math.log(1.0 + rate)
+    return verdict_result(
+        (discounted is None, "never_pays_back_discounted"),
+        (discounted is not None and discounted > life, "payback_beyond_asset_life"),
+        (discounted is not None and discounted > life / 2.0, "payback_in_second_half_of_life"),
+        ok_state="payback_well_within_life",
+        simple_payback_years=round(simple, 2),
+        discounted_payback_years=round(discounted, 2) if discounted is not None else None,
+    )
+
+
+def lease_vs_buy(
+    *,
+    purchase_cents: int,
+    annual_lease_cents: int,
+    years: int,
+    discount_rate_pct: float,
+    residual_cents: int,
+) -> dict[str, Any]:
+    """Present cost of leasing plant against buying it.
+
+    Access plant and inspection rigs tempt lease
+    contracts that quietly outcost purchase. Present
+    values on one line, with residual credited to
+    buying, state which route the money prefers and by
+    how much.
+    """
+    purchase = require_cents(purchase_cents, "purchase_cents", allow_zero=False)
+    lease = require_cents(annual_lease_cents, "annual_lease_cents", allow_zero=False)
+    term = require_count(years, "years", max_count=500)
+    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0) / 100.0
+    residual = require_cents(residual_cents, "residual_cents")
+    annuity = term if rate == 0.0 else (1.0 - (1.0 + rate) ** -term) / rate
+    lease_pv = lease * annuity
+    buy_pv = purchase - residual / (1.0 + rate) ** term
+    return verdict_result(
+        (lease_pv < buy_pv * 0.95, "leasing_clearly_cheaper"),
+        (buy_pv < lease_pv * 0.95, "buying_clearly_cheaper"),
+        ok_state="lease_and_buy_within_five_percent",
+        lease_present_cents=round(lease_pv),
+        buy_present_cents=round(buy_pv),
+        difference_cents=round(abs(lease_pv - buy_pv)),
     )
