@@ -17,8 +17,6 @@ from spanmark.validation import (
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
-    utilisation_state,
     verdict_result,
 )
 
@@ -61,14 +59,9 @@ def cable_assessment(
         span_m=span_m, sag_m=sag_m, uniform_load_kn_per_m=uniform_load_kn_per_m
     )
     utilisation = tension / breaking
-    state = utilisation_state(
-        utilisation,
-        over_state="cable_overstressed",
-        alert=CABLE_UTILISATION_ALERT,
-        limit=0.5,
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (utilisation > 0.5, "cable_overstressed"),
+        (utilisation > CABLE_UTILISATION_ALERT, "margin_low"),
         tension_kn=tension,
         breaking_strength_kn=breaking,
         utilisation=round(utilisation, 4),

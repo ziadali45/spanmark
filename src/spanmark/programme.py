@@ -468,3 +468,69 @@ def equipment_calibration_due(
         months_to_clear=round(months_to_clear, 2) if months_to_clear is not None else None,
         overdue_share=round(overdue / fleet, 4),
     )
+
+
+def overtime_effective_hours(
+    *,
+    base_hours: float,
+    overtime_hours: float,
+    overtime_premium_share: float,
+    overtime_productivity_share: float,
+) -> dict[str, Any]:
+    """What overtime hours actually buy after fatigue.
+
+    Overtime is bought at a premium and delivered at a
+    discount: tired crews produce less per hour and
+    rework more. Effective hours against paid cost
+    states the real exchange rate before a possession
+    plan leans on it.
+    """
+    base = require_nonnegative(base_hours, "base_hours", max_value=10_000.0)
+    overtime = require_nonnegative(overtime_hours, "overtime_hours", max_value=10_000.0)
+    premium = require_share(overtime_premium_share, "overtime_premium_share")
+    productivity = require_share(overtime_productivity_share, "overtime_productivity_share")
+    effective = base + overtime * productivity
+    paid_units = base + overtime * (1.0 + premium)
+    return verdict_result(
+        (overtime > base * 0.5, "overtime_beyond_half_of_base_hours"),
+        (productivity < 0.6, "overtime_productivity_collapsed"),
+        (paid_units > effective * 1.25, "paying_quarter_more_than_hours_delivered"),
+        ok_state="overtime_exchange_acceptable",
+        effective_hours=round(effective, 2),
+        paid_hour_units=round(paid_units, 2),
+        cost_per_effective_hour=round(paid_units / effective, 4) if effective else None,
+    )
+
+
+def shift_coverage_staffing(
+    *,
+    posts: int,
+    hours_per_day: float,
+    days_per_week: int,
+    shift_hours: float,
+    relief_share: float,
+) -> dict[str, Any]:
+    """Staff needed to keep posts covered around the clock.
+
+    A post covered twenty-four hours needs more than
+    three people once weekends, leave, and sickness
+    enter. Required full-time equivalents with relief
+    stated stops rosters that work only in weeks when
+    nobody is ill.
+    """
+    post_count = require_count(posts, "posts", max_count=10_000)
+    hours = require_finite_range(hours_per_day, "hours_per_day", 0.0, 24.0)
+    days = require_count(days_per_week, "days_per_week", max_count=7)
+    shift = require_positive(shift_hours, "shift_hours", max_value=24.0)
+    relief = require_share(relief_share, "relief_share")
+    weekly_post_hours = post_count * hours * days
+    fte = weekly_post_hours / (shift * 5.0) * (1.0 + relief)
+    return verdict_result(
+        (relief < 0.1, "relief_allowance_too_thin_for_leave"),
+        (shift > 12.0, "shifts_beyond_twelve_hours"),
+        (fte > post_count * 5.0, "coverage_needs_five_staff_per_post"),
+        ok_state="coverage_staffing_workable",
+        weekly_post_hours=round(weekly_post_hours, 2),
+        required_fte=round(fte, 2),
+        shifts_per_week=round(weekly_post_hours / shift, 2),
+    )

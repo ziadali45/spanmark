@@ -16,8 +16,7 @@ from spanmark.validation import (
     GRAVITY_M_S2,
     require_finite_range,
     require_positive,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 # Corner periods of the screening spectrum, seconds: rising
@@ -77,14 +76,9 @@ def pier_demand_assessment(
         spectral_displacement_m(period_s=period_s, peak_ground_g=peak_ground_g) * 1000.0
     )
     base_shear_kn = acceleration * mass * GRAVITY_M_S2
-    state = utilisation_state(
-        displacement_mm / seat,
-        over_state="unseating_risk",
-        low_margin_state="seat_margin_low",
-        alert=0.75,
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (displacement_mm / seat > 1.0, "unseating_risk"),
+        (displacement_mm / seat > 0.75, "seat_margin_low"),
         spectral_acceleration_g=acceleration,
         base_shear_kn=round(base_shear_kn, 2),
         displacement_mm=round(displacement_mm, 2),
