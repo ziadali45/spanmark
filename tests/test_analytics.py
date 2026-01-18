@@ -416,3 +416,27 @@ def test_inter_rater_agreement_kappa() -> None:
     )
     assert result["kappa"] == 0.7
     assert result["state"] == "inspector_agreement_substantial"
+
+
+def test_effect_size_estimate() -> None:
+    # Eight points on a pooled std of ten: d 0.8.
+    result = analytics.effect_size_estimate(
+        mean_before=70.0,
+        mean_after=78.0,
+        pooled_std=10.0,
+        samples_each=50,
+    )
+    assert result["cohens_d"] == 0.8
+    assert result["state"] == "effect_large_in_standard_deviations"
+
+
+def test_multiple_comparison_threshold() -> None:
+    # Twenty tests at family 5%: Bonferroni 0.0025,
+    # uncorrected family error 64.15%.
+    result = analytics.multiple_comparison_threshold(
+        tests_run=20,
+        family_alpha_share=0.05,
+    )
+    assert result["bonferroni_alpha_share"] == 0.0025
+    assert result["uncorrected_family_error_share"] == 0.6415
+    assert result["state"] == "uncorrected_family_error_over_half"

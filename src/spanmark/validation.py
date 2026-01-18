@@ -311,28 +311,6 @@ def require_finite_range(value: float, field: str, low: float, high: float) -> f
     return number
 
 
-def utilisation_state(
-    utilisation: float,
-    *,
-    over_state: str,
-    low_margin_state: str = "margin_low",
-    ok_state: str = "acceptable",
-    alert: float = 0.85,
-    limit: float = 1.0,
-) -> str:
-    """Three-band screening state from a utilisation ratio.
-
-    Over the limit is the named failure, over the alert share
-    is low margin, otherwise acceptable. One definition so
-    every screening module bands demand the same way.
-    """
-    if utilisation > limit:
-        return over_state
-    if utilisation > alert:
-        return low_margin_state
-    return ok_state
-
-
 def paired_state(
     first_ok: bool,
     second_ok: bool,

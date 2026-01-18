@@ -14,7 +14,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import first_failure_state, state_result
+from spanmark.validation import first_failure_state, verdict_result
 
 GAUGE_TYPES = ("pressure", "radar", "float", "staff", "acoustic")
 _SPEC = registers.RegisterSpec("tide_gauges", "tide_readings", "tide gauge")
@@ -131,24 +131,22 @@ def _flood_verdict(bridge_id: int, assessed: list[dict[str, Any]], as_of: str) -
     margins = [
         float(row["level_margin_m"]) for row in assessed if row["level_margin_m"] is not None
     ]
-    verdict = first_failure_state(
+    result = verdict_result(
         (not assessed, "no_gauges"),
         (bool(alerting), "flood_alert"),
         (bool(dark), "unproven"),
         (bool(rising), "watch"),
         ok_state="clear",
-    )
-    return state_result(
-        verdict,
         bridge_id=bridge_id,
         as_of=as_of,
-        verdict=verdict,
         gauges_checked=len(assessed),
         alerting=[row["code"] for row in alerting],
         dark=[row["code"] for row in dark],
         warnings=registers.code_state_rows(rising),
         least_level_margin_m=min(margins) if margins else None,
     )
+    result["verdict"] = result["state"]
+    return result
 
 
 def fleet_flood_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
