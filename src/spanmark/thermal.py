@@ -19,8 +19,7 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 # Linear expansion coefficients per degree Celsius for the deck
@@ -155,15 +154,10 @@ def thermal_assessment(
         gradient_c=gradient,
         restraint_factor=0.5,
     )
-    state = utilisation_state(
-        travel / capacity,
-        over_state="joint_capacity_exceeded",
-        low_margin_state="joint_travel_high",
-    )
-    if state == "acceptable" and abs(gradient) > GRADIENT_ALERT_C:
-        state = "gradient_alert"
-    return state_result(
-        state,
+    return verdict_result(
+        (travel / capacity > 1.0, "joint_capacity_exceeded"),
+        (travel / capacity > 0.85, "joint_travel_high"),
+        (abs(gradient) > GRADIENT_ALERT_C, "gradient_alert"),
         movement_range_mm=travel,
         joint_capacity_mm=capacity,
         capacity_utilisation=round(travel / capacity, 3),

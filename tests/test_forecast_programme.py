@@ -487,3 +487,32 @@ def test_ensemble_model_weights() -> None:
     assert result["first_weight_share"] == 0.8
     assert result["combined_rmse"] == 1.7889
     assert result["state"] == "blend_improves_on_both_models"
+
+
+def test_overtime_effective_hours() -> None:
+    # 40 base plus 10 overtime at 75% productivity and
+    # 50% premium: 47.5 effective, 55 paid units.
+    result = programme.overtime_effective_hours(
+        base_hours=40.0,
+        overtime_hours=10.0,
+        overtime_premium_share=0.5,
+        overtime_productivity_share=0.75,
+    )
+    assert result["effective_hours"] == 47.5
+    assert result["paid_hour_units"] == 55.0
+    assert result["state"] == "overtime_exchange_acceptable"
+
+
+def test_shift_coverage_staffing() -> None:
+    # Two posts around the clock on 12-hour shifts with
+    # 15% relief need 6.44 FTE.
+    result = programme.shift_coverage_staffing(
+        posts=2,
+        hours_per_day=24.0,
+        days_per_week=7,
+        shift_hours=12.0,
+        relief_share=0.15,
+    )
+    assert result["weekly_post_hours"] == 336.0
+    assert result["required_fte"] == 6.44
+    assert result["state"] == "coverage_staffing_workable"
