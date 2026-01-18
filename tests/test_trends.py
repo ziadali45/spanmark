@@ -479,3 +479,26 @@ def test_changepoint_evidence_strong_shift() -> None:
     assert result["effect_size_std"] == 2.0
     assert result["t_statistic"] == 7.0711
     assert result["state"] == "level_shift_evidence_strong"
+
+
+def test_rank_correlation_strength() -> None:
+    # 80 concordant against 20 discordant: tau 0.6.
+    result = trends.rank_correlation_strength(
+        concordant_pairs=80,
+        discordant_pairs=20,
+    )
+    assert result["kendall_tau"] == 0.6
+    assert result["state"] == "rank_association_moderate"
+
+
+def test_variance_change_check() -> None:
+    # Variance 4 to 9 with 50 samples each: ratio
+    # 2.25, clearly beyond sampling noise.
+    result = trends.variance_change_check(
+        variance_before=4.0,
+        variance_after=9.0,
+        samples_each=50,
+    )
+    assert result["variance_ratio"] == 2.25
+    assert result["std_deviation_ratio"] == 1.5
+    assert result["state"] == "variance_change_clearly_real"
