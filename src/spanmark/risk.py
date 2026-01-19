@@ -722,3 +722,66 @@ def risk_reduction_value(
             round(cost / (reduction * 100.0)) if reduction > 0 else None
         ),
     )
+
+
+def probable_maximum_loss(
+    *,
+    return_period_years: int,
+    severity_cents: int,
+    deductible_cents: int,
+    limit_cents: int,
+) -> dict[str, Any]:
+    """Retained loss at a stated return period.
+
+    Probable maximum loss only means something with
+    its return period attached. Annual exceedance,
+    retained share after deductible and limit, and
+    expected retained loss state what the balance
+    sheet actually carries.
+    """
+    period = require_count(return_period_years, "return_period_years", max_count=100_000)
+    severity = require_cents(severity_cents, "severity_cents")
+    deductible = require_cents(deductible_cents, "deductible_cents")
+    limit = require_cents(limit_cents, "limit_cents")
+    exceedance = 1.0 / period
+    insured = min(max(severity - deductible, 0), limit)
+    retained = severity - insured
+    return verdict_result(
+        (retained >= severity * 0.5, "half_the_loss_retained_after_cover"),
+        (deductible >= severity, "deductible_swallows_the_whole_loss"),
+        (exceedance >= 0.1, "loss_expected_within_a_decade"),
+        ok_state="retained_loss_workable",
+        annual_exceedance_share=round(exceedance, 4),
+        insured_cents=insured,
+        retained_cents=retained,
+        expected_annual_retained_cents=round(retained * exceedance),
+    )
+
+
+def diversification_benefit(
+    *,
+    standalone_risk_cents: int,
+    portfolio_risk_cents: int,
+    largest_single_cents: int,
+) -> dict[str, Any]:
+    """Capital saved because risks do not all fire together.
+
+    Summing standalone risks overstates the portfolio
+    when hazards are imperfectly correlated. The
+    benefit share and the largest single share state
+    whether diversification is real or one risk wearing
+    a portfolio costume.
+    """
+    standalone = require_cents(standalone_risk_cents, "standalone_risk_cents", allow_zero=False)
+    portfolio = require_cents(portfolio_risk_cents, "portfolio_risk_cents", allow_zero=False)
+    largest = require_cents(largest_single_cents, "largest_single_cents")
+    benefit = standalone - portfolio
+    return verdict_result(
+        (portfolio >= standalone, "no_diversification_benefit_at_all"),
+        (largest >= portfolio * 0.8, "one_risk_dominates_the_portfolio"),
+        (benefit >= standalone * 0.4, "diversification_saves_over_forty_percent"),
+        ok_state="diversification_benefit_moderate",
+        benefit_cents=benefit,
+        benefit_share=round(benefit / standalone, 4),
+        largest_share_of_portfolio=round(largest / portfolio, 4),
+    )
