@@ -18,13 +18,13 @@ from spanmark.errors import ValidationError
 from spanmark.prestress import STRAND_MODULUS_GPA
 from spanmark.store import Store
 from spanmark.validation import (
-    deviation_state,
     first_failure_state,
     percent_change,
     require_finite_range,
     require_int_range,
     require_positive,
     state_result,
+    verdict_result,
 )
 
 DUCT_TYPES = ("corrugated_steel", "plastic", "external_hdpe", "unbonded_sheathed")
@@ -233,11 +233,9 @@ def elongation_assessment(
         steel_area_mm2=steel_area_mm2,
     )
     deviation_pct = (measured - predicted) / predicted * 100.0
-    state = deviation_state(
-        deviation_pct, tolerance_pct=7.0, low_state="short_extension", high_state="long_extension"
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (deviation_pct < -7.0, "short_extension"),
+        (deviation_pct > 7.0, "long_extension"),
         predicted_elongation_mm=predicted,
         measured_elongation_mm=measured,
         deviation_pct=round(deviation_pct, 2),

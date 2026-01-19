@@ -524,3 +524,29 @@ def test_lease_vs_buy() -> None:
     assert result["lease_present_cents"] == 1_158_260
     assert result["buy_present_cents"] == 877_217
     assert result["state"] == "buying_clearly_cheaper"
+
+
+def test_probable_maximum_loss() -> None:
+    # 1-in-100 severity 10,000,000 with 1,000,000
+    # deductible and 5,000,000 limit retains 5,000,000.
+    result = risk.probable_maximum_loss(
+        return_period_years=100,
+        severity_cents=10_000_000,
+        deductible_cents=1_000_000,
+        limit_cents=5_000_000,
+    )
+    assert result["insured_cents"] == 5_000_000
+    assert result["retained_cents"] == 5_000_000
+    assert result["state"] == "half_the_loss_retained_after_cover"
+
+
+def test_diversification_benefit() -> None:
+    # Standalone 5,000,000 against portfolio 3,500,000:
+    # benefit 30%.
+    result = risk.diversification_benefit(
+        standalone_risk_cents=5_000_000,
+        portfolio_risk_cents=3_500_000,
+        largest_single_cents=1_000_000,
+    )
+    assert result["benefit_share"] == 0.3
+    assert result["state"] == "diversification_benefit_moderate"
