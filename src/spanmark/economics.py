@@ -15,7 +15,7 @@ import math
 from typing import Any
 
 from spanmark import reports
-from spanmark.errors import NotFoundError
+from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     require_cents,
@@ -705,4 +705,69 @@ def lease_vs_buy(
         lease_present_cents=round(lease_pv),
         buy_present_cents=round(buy_pv),
         difference_cents=round(abs(lease_pv - buy_pv)),
+    )
+
+
+def break_even_utilisation(
+    *,
+    fixed_cost_cents: int,
+    price_per_unit_cents: int,
+    variable_cost_per_unit_cents: int,
+    capacity_units: int,
+) -> dict[str, Any]:
+    """Utilisation where a toll or service covers its costs.
+
+    Fixed costs spread over contribution per unit state
+    the traffic a crossing must carry before it stops
+    losing money. Break-even utilisation near capacity
+    leaves no room for a quiet year.
+    """
+    fixed = require_cents(fixed_cost_cents, "fixed_cost_cents", allow_zero=False)
+    price = require_cents(price_per_unit_cents, "price_per_unit_cents", allow_zero=False)
+    variable = require_cents(variable_cost_per_unit_cents, "variable_cost_per_unit_cents")
+    capacity = require_count(capacity_units, "capacity_units", max_count=10_000_000_000)
+    contribution = price - variable
+    if contribution <= 0:
+        raise ValidationError("price must exceed variable cost per unit")
+    break_even = fixed / contribution
+    utilisation = break_even / capacity
+    return verdict_result(
+        (utilisation > 1.0, "break_even_beyond_capacity"),
+        (utilisation > 0.85, "break_even_leaves_no_quiet_year_room"),
+        (utilisation < 0.4, "break_even_comfortably_below_capacity"),
+        ok_state="break_even_workable",
+        contribution_cents=contribution,
+        break_even_units=round(break_even, 2),
+        break_even_utilisation_share=round(utilisation, 4),
+    )
+
+
+def price_elasticity_revenue(
+    *,
+    price_change_share: float,
+    demand_change_share: float,
+    current_revenue_cents: int,
+) -> dict[str, Any]:
+    """Revenue effect of a toll change through elasticity.
+
+    Raising a toll does not raise revenue by the same
+    share when traffic diverts. Elasticity and the
+    combined revenue change state whether the increase
+    pays or merely empties the crossing.
+    """
+    price_change = require_finite_range(price_change_share, "price_change_share", -0.99, 10.0)
+    demand_change = require_finite_range(demand_change_share, "demand_change_share", -0.99, 10.0)
+    revenue = require_cents(current_revenue_cents, "current_revenue_cents", allow_zero=False)
+    if price_change == 0.0:
+        raise ValidationError("price_change_share must be non-zero")
+    elasticity = demand_change / price_change
+    revenue_factor = (1.0 + price_change) * (1.0 + demand_change)
+    return verdict_result(
+        (revenue_factor < 1.0, "price_rise_loses_revenue"),
+        (abs(elasticity) >= 1.0, "demand_elastic_to_price"),
+        (revenue_factor >= 1.05, "revenue_gain_material"),
+        ok_state="revenue_gain_modest",
+        elasticity=round(elasticity, 4),
+        revenue_change_share=round(revenue_factor - 1.0, 4),
+        new_revenue_cents=round(revenue * revenue_factor),
     )
