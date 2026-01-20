@@ -730,3 +730,68 @@ def ensemble_model_weights(
         combined_rmse=round(combined, 4),
         improvement_share=round(1.0 - combined / best, 4),
     )
+
+
+def forecast_bias_correction(
+    *,
+    mean_error: float,
+    rmse: float,
+    cases: int,
+) -> dict[str, Any]:
+    """How much forecast error is systematic bias.
+
+    A model that always overstates condition by three
+    points can be corrected for free; random scatter
+    cannot. Bias share of RMSE and the corrected error
+    state what recalibration buys before anyone funds
+    a new model.
+    """
+    bias = require_finite_range(mean_error, "mean_error", -1e9, 1e9)
+    error = require_positive(rmse, "rmse", max_value=1e9)
+    count = require_count(cases, "cases", max_count=10_000_000)
+    if abs(bias) > error:
+        raise ValidationError("mean_error cannot exceed rmse in magnitude")
+    corrected = math.sqrt(error**2 - bias**2)
+    return verdict_result(
+        (count < 30, "too_few_cases_to_judge_bias"),
+        (abs(bias) >= error * 0.8, "error_mostly_systematic_bias"),
+        (abs(bias) >= error * 0.4, "bias_material_share_of_error"),
+        ok_state="bias_small_share_of_error",
+        bias_share_of_rmse=round(abs(bias) / error, 4),
+        corrected_rmse=round(corrected, 4),
+        rmse_improvement_share=round(1.0 - corrected / error, 4),
+    )
+
+
+def damped_trend_forecast(
+    *,
+    level: float,
+    trend_per_year: float,
+    damping_share: float,
+    years: int,
+) -> dict[str, Any]:
+    """Trend forecast that flattens instead of running away.
+
+    Straight-line deterioration eventually predicts
+    negative condition or absurd cost. Damping decays
+    the trend each year, so long horizons approach a
+    floor the planner can defend.
+    """
+    base = require_finite_range(level, "level", -1e9, 1e9)
+    trend = require_finite_range(trend_per_year, "trend_per_year", -1e9, 1e9)
+    damping = require_share(damping_share, "damping_share")
+    horizon = require_count(years, "years", max_count=500)
+    if damping == 1.0:
+        factor = float(horizon)
+    else:
+        factor = damping * (1.0 - damping**horizon) / (1.0 - damping)
+    forecast = base + trend * factor
+    undamped = base + trend * horizon
+    return verdict_result(
+        (damping >= 0.98, "almost_no_damping_trend_runs_straight"),
+        (abs(undamped - forecast) >= abs(trend) * horizon * 0.5, "damping_halves_trend_effect"),
+        ok_state="damped_forecast_workable",
+        forecast_level=round(forecast, 2),
+        undamped_level=round(undamped, 2),
+        trend_factor=round(factor, 4),
+    )

@@ -516,3 +516,29 @@ def test_shift_coverage_staffing() -> None:
     assert result["weekly_post_hours"] == 336.0
     assert result["required_fte"] == 6.44
     assert result["state"] == "coverage_staffing_workable"
+
+
+def test_forecast_bias_correction() -> None:
+    # Bias 3 inside RMSE 5 corrects to RMSE 4.
+    result = forecast.forecast_bias_correction(
+        mean_error=3.0,
+        rmse=5.0,
+        cases=100,
+    )
+    assert result["corrected_rmse"] == 4.0
+    assert result["bias_share_of_rmse"] == 0.6
+    assert result["state"] == "bias_material_share_of_error"
+
+
+def test_damped_trend_forecast() -> None:
+    # Level 70 falling 2 a year at damping 0.8 over
+    # five years lands at 64.62, not 60.
+    result = forecast.damped_trend_forecast(
+        level=70.0,
+        trend_per_year=-2.0,
+        damping_share=0.8,
+        years=5,
+    )
+    assert result["forecast_level"] == 64.62
+    assert result["undamped_level"] == 60.0
+    assert result["state"] == "damped_forecast_workable"

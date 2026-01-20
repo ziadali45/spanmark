@@ -54,8 +54,9 @@ def _candidates(store: Store, bridge_id: int | None) -> list[dict[str, Any]]:
 def _candidate_fields(priority: str, severity: int, estimated_cents: int) -> dict[str, Any]:
     """Priority value and rounded-up budget units for one candidate."""
     value = PRIORITY_WEIGHT[priority] + severity * 25
-    return state_result(
-        "candidate_severe" if severity >= 4 else "candidate_ranked",
+    return verdict_result(
+        (severity >= 4, "candidate_severe"),
+        ok_state="candidate_ranked",
         value=value,
         units=max(1, -(-estimated_cents // UNIT_CENTS)),
     )
@@ -112,8 +113,9 @@ def allocate_budget(
     chosen_indexes, total_value = _knapsack(candidates, capacity)
     chosen = [candidates[index] for index in chosen_indexes]
     spent = sum(int(item["estimated_cents"]) for item in chosen)
-    return state_result(
-        "programme_selected" if chosen else "nothing_affordable_selected",
+    return verdict_result(
+        (bool(chosen), "programme_selected"),
+        ok_state="nothing_affordable_selected",
         budget_cents=budget,
         candidates=len(candidates),
         selected=len(chosen),
