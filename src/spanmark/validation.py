@@ -311,26 +311,6 @@ def require_finite_range(value: float, field: str, low: float, high: float) -> f
     return number
 
 
-def deviation_state(
-    deviation_pct: float,
-    *,
-    tolerance_pct: float,
-    low_state: str,
-    high_state: str,
-    ok_state: str = "acceptable",
-) -> str:
-    """Band a signed deviation against a symmetric tolerance.
-
-    Short and long, under and over: the sign names the
-    failure mode, the tolerance names how much is noise.
-    """
-    if deviation_pct < -tolerance_pct:
-        return low_state
-    if deviation_pct > tolerance_pct:
-        return high_state
-    return ok_state
-
-
 def median(values: Collection[float]) -> float:
     """Median of a non-empty collection, halves averaged.
 
