@@ -217,8 +217,9 @@ def fan_summary(store: Store, bridge_id: int) -> dict[str, Any]:
     for plane in planes.values():
         plane["design_tension_kn"] = round(float(plane["design_tension_kn"]), 2)
         plane["measured_tension_kn"] = round(float(plane["measured_tension_kn"]), 2)
-    return state_result(
-        "cables_unmeasured_present" if unmeasured else "all_cables_measured",
+    return verdict_result(
+        (bool(unmeasured), "cables_unmeasured_present"),
+        ok_state="all_cables_measured",
         bridge_id=bridge_id,
         cables_in_service=len(assessed_rows),
         unmeasured_cables=unmeasured,

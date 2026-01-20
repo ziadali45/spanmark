@@ -17,7 +17,6 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -74,8 +73,9 @@ def budget_utilisation(store: Store, *, fiscal_year: int | None = None) -> list[
         remaining = _remaining(row)
         pct = round(100.0 * (allocated - remaining) / allocated, 2) if allocated else 0.0
         row.update(
-            state_result(
-                "budget_exhausted" if remaining <= 0 else "budget_has_room",
+            verdict_result(
+                (remaining <= 0, "budget_exhausted"),
+                ok_state="budget_has_room",
                 remaining_cents=remaining,
                 utilisation_pct=pct,
             )

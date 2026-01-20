@@ -550,3 +550,30 @@ def test_diversification_benefit() -> None:
     )
     assert result["benefit_share"] == 0.3
     assert result["state"] == "diversification_benefit_moderate"
+
+
+def test_break_even_utilisation() -> None:
+    # Fixed 1,000,000 over contribution 200 breaks even
+    # at 5,000 of 10,000 capacity units.
+    result = economics.break_even_utilisation(
+        fixed_cost_cents=1_000_000,
+        price_per_unit_cents=500,
+        variable_cost_per_unit_cents=300,
+        capacity_units=10_000,
+    )
+    assert result["break_even_units"] == 5000.0
+    assert result["break_even_utilisation_share"] == 0.5
+    assert result["state"] == "break_even_workable"
+
+
+def test_price_elasticity_revenue() -> None:
+    # Price up 10%, demand down 5%: elasticity -0.5,
+    # revenue up 4.5%.
+    result = economics.price_elasticity_revenue(
+        price_change_share=0.1,
+        demand_change_share=-0.05,
+        current_revenue_cents=1_000_000,
+    )
+    assert result["elasticity"] == -0.5
+    assert result["revenue_change_share"] == 0.045
+    assert result["new_revenue_cents"] == 1_045_000
