@@ -22,7 +22,6 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
     verdict_result,
 )
 from spanmark.wind import scruton_number as _scruton_number
@@ -91,8 +90,8 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
     }
     if latest is None:
         result.update(
-            state_result(
-                "no_reading",
+            verdict_result(
+                ok_state="no_reading",
                 latest_tension_kn=None,
                 deviation_pct=None,
                 broken_wires=None,

@@ -22,7 +22,6 @@ from spanmark.validation import (
     require_text,
     require_window,
     rows_with_state,
-    state_result,
     verdict_result,
 )
 
@@ -192,8 +191,9 @@ def barrier_attention(store: Store) -> dict[str, Any]:
         )
         if unrepaired > 0 or under:
             items.append(
-                state_result(
-                    "damaged" if unrepaired > 0 else "under_contained",
+                verdict_result(
+                    (unrepaired > 0, "damaged"),
+                    ok_state="under_contained",
                     barrier_id=row["id"],
                     bridge_id=bridge_id,
                     code=row["code"],
