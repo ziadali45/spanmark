@@ -9,6 +9,7 @@ and what it skipped, never a silent partial programme.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from spanmark import inspections
@@ -16,6 +17,7 @@ from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
     require_actor,
+    require_cents,
     require_choice,
     require_count,
     require_finite_range,
@@ -533,4 +535,64 @@ def shift_coverage_staffing(
         weekly_post_hours=round(weekly_post_hours, 2),
         required_fte=round(fte, 2),
         shifts_per_week=round(weekly_post_hours / shift, 2),
+    )
+
+
+def absenteeism_cover(
+    *,
+    staff: int,
+    absence_share: float,
+    minimum_staff: int,
+) -> dict[str, Any]:
+    """Expected available staff against the safe minimum.
+
+    Rosters built on headcount fail on the first flu
+    week. Expected availability after absence, and the
+    shortfall against minimum safe staffing, state the
+    cover a programme must buy before it promises
+    dates.
+    """
+    headcount = require_count(staff, "staff", max_count=100_000)
+    absence = require_share(absence_share, "absence_share")
+    minimum = require_count(minimum_staff, "minimum_staff", max_count=100_000, min_count=0)
+    available = headcount * (1.0 - absence)
+    shortfall = max(minimum - available, 0.0)
+    return verdict_result(
+        (available < minimum, "expected_availability_below_minimum"),
+        (absence >= 0.15, "absence_rate_high"),
+        (available < minimum * 1.1, "cover_margin_thin"),
+        ok_state="cover_adequate",
+        expected_available=round(available, 2),
+        shortfall_staff=round(shortfall, 2),
+        required_headcount=(math.ceil(minimum / (1.0 - absence)) if absence < 1.0 else None),
+    )
+
+
+def meeting_load_cost(
+    *,
+    people: int,
+    hours_per_week: float,
+    weeks: int,
+    hourly_cost_cents: int,
+) -> dict[str, Any]:
+    """Person-hours a recurring meeting consumes.
+
+    A two-hour weekly meeting of eight is a full-time
+    job in aggregate. Person-hours and their cost state
+    what coordination actually charges the programme,
+    so attendance lists get edited with evidence.
+    """
+    attendees = require_count(people, "people", max_count=100_000)
+    hours = require_nonnegative(hours_per_week, "hours_per_week", max_value=168.0)
+    term = require_count(weeks, "weeks", max_count=520)
+    rate = require_cents(hourly_cost_cents, "hourly_cost_cents")
+    person_hours = attendees * hours * term
+    return verdict_result(
+        (person_hours >= 2000, "meeting_consumes_a_staff_year"),
+        (attendees >= 12, "attendance_list_too_wide"),
+        (hours >= 4.0, "weekly_meeting_hours_excessive"),
+        ok_state="meeting_load_workable",
+        person_hours=round(person_hours, 2),
+        total_cost_cents=round(person_hours * rate),
+        full_time_equivalent_years=round(person_hours / 1800.0, 3),
     )

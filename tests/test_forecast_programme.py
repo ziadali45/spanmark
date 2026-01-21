@@ -542,3 +542,30 @@ def test_damped_trend_forecast() -> None:
     assert result["forecast_level"] == 64.62
     assert result["undamped_level"] == 60.0
     assert result["state"] == "damped_forecast_workable"
+
+
+def test_absenteeism_cover() -> None:
+    # Twenty staff at 10% absence expect eighteen
+    # available against a minimum of sixteen.
+    result = programme.absenteeism_cover(
+        staff=20,
+        absence_share=0.1,
+        minimum_staff=16,
+    )
+    assert result["expected_available"] == 18.0
+    assert result["required_headcount"] == 18
+    assert result["state"] == "cover_adequate"
+
+
+def test_meeting_load_cost() -> None:
+    # Eight people, two hours, forty weeks: 640
+    # person-hours.
+    result = programme.meeting_load_cost(
+        people=8,
+        hours_per_week=2.0,
+        weeks=40,
+        hourly_cost_cents=5000,
+    )
+    assert result["person_hours"] == 640.0
+    assert result["total_cost_cents"] == 3_200_000
+    assert result["state"] == "meeting_load_workable"
