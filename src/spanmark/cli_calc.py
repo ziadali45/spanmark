@@ -566,6 +566,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("inter-rater-agreement", analytics.inter_rater_agreement),
     ("effect-size", analytics.effect_size_estimate),
     ("multiple-comparison", analytics.multiple_comparison_threshold),
+    ("odds-ratio", analytics.odds_ratio_estimate),
+    ("attributable-fraction", analytics.attributable_fraction),
     ("candidate-pool-health", allocation.candidate_pool_health),
     ("budget-burn-profile", budgets.budget_burn_profile),
     ("diversion-capacity", closures.diversion_capacity),

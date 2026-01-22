@@ -440,3 +440,30 @@ def test_multiple_comparison_threshold() -> None:
     assert result["bonferroni_alpha_share"] == 0.0025
     assert result["uncorrected_family_error_share"] == 0.6415
     assert result["state"] == "uncorrected_family_error_over_half"
+
+
+def test_odds_ratio_estimate() -> None:
+    # Thirty of a hundred exposed against ten of a
+    # hundred unexposed: odds ratio 3.8571.
+    result = analytics.odds_ratio_estimate(
+        exposed_cases=30,
+        exposed_total=100,
+        unexposed_cases=10,
+        unexposed_total=100,
+    )
+    assert result["odds_ratio"] == 3.8571
+    assert result["state"] == "exposure_triples_defect_odds"
+
+
+def test_attributable_fraction() -> None:
+    # Risk 30% exposed against 10% unexposed at half
+    # prevalence: two thirds among exposed, half in
+    # the population.
+    result = analytics.attributable_fraction(
+        risk_exposed_share=0.3,
+        risk_unexposed_share=0.1,
+        exposure_prevalence_share=0.5,
+    )
+    assert result["relative_risk"] == 3.0
+    assert result["attributable_among_exposed_share"] == 0.6667
+    assert result["attributable_population_share"] == 0.5
