@@ -16,12 +16,11 @@ from typing import Any
 from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_choice,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 FENDER_TYPES = ("cone", "cell", "arch", "cylindrical", "pneumatic", "foam_filled")
@@ -98,7 +97,6 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
     rated_deflection = float(row["rated_deflection_mm"])
     deflection = row["deflection_mm"]
     if deflection is None:
-        state = "no_reading"
         utilisation = None
         reaction = None
         absorbed = None
@@ -113,19 +111,24 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         absorbed = float(row["rated_energy_kj"]) * utilisation**2
         permanent_set = float(row["permanent_set_mm"])
         panel_damage = float(row["panel_damage_pct"])
-        state = first_failure_state(
-            (utilisation > 1.0, "over_deflected"),
-            (permanent_set > PERMANENT_SET_ALERT * rated_deflection, "permanent_set_alert"),
-            (panel_damage > PANEL_DAMAGE_ALERT_PCT, "panel_damage_alert"),
-            (utilisation > HIGH_UTILISATION, "high_utilisation"),
-            ok_state="sound",
-        )
     return registers.identity_result(
         row,
         "fender_id",
         "fender_type",
-        state_result(
-            state,
+        verdict_result(
+            (deflection is None, "no_reading"),
+            (utilisation is not None and utilisation > 1.0, "over_deflected"),
+            (
+                permanent_set is not None
+                and permanent_set > PERMANENT_SET_ALERT * rated_deflection,
+                "permanent_set_alert",
+            ),
+            (
+                panel_damage is not None and panel_damage > PANEL_DAMAGE_ALERT_PCT,
+                "panel_damage_alert",
+            ),
+            (utilisation is not None and utilisation > HIGH_UTILISATION, "high_utilisation"),
+            ok_state="sound",
             location=row["location"],
             rated_energy_kj=float(row["rated_energy_kj"]),
             rated_reaction_kn=float(row["rated_reaction_kn"]),
@@ -191,8 +194,8 @@ def design_berthing_energy_kj(
         softness_factor=softness_factor,
     )
     factor = ABNORMAL_FACTOR[vessel_class]
-    return state_result(
-        "design_energy_for_fender_selection",
+    return verdict_result(
+        ok_state="design_energy_for_fender_selection",
         normal_energy_kj=normal,
         abnormal_factor=factor,
         design_energy_kj=round(normal * factor, 2),

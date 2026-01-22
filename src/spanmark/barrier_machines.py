@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.validation import first_failure_state
+from spanmark.validation import verdict_result
 
 DRIVE_TYPES = ("electric", "hydraulic", "counterweight")
 _SPEC = registers.RegisterSpec("barrier_machines", "barrier_machine_readings", "barrier machine")
@@ -63,21 +63,20 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     seconds = float(cycle) if cycle is not None else None
     skirt = float(row["skirt_damage_pct"]) if cycle is not None else None
     faults = int(row["faults"]) if cycle is not None else None
-    state = first_failure_state(
-        (cycle is None, "no_cycle_recorded"),
-        (faults is not None and faults > 0, "cycle_faults"),
-        (seconds is not None and seconds > CYCLE_LIMIT_SECONDS, "cycle_slow"),
-        (skirt is not None and skirt > SKIRT_DAMAGE_LIMIT_PCT, "skirt_damaged"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "machine_id",
         "drive_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (cycle is None, "no_cycle_recorded"),
+            (faults is not None and faults > 0, "cycle_faults"),
+            (seconds is not None and seconds > CYCLE_LIMIT_SECONDS, "cycle_slow"),
+            (skirt is not None and skirt > SKIRT_DAMAGE_LIMIT_PCT, "skirt_damaged"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "boom_length_m": float(row["boom_length_m"]),
             "cycle_seconds": seconds,

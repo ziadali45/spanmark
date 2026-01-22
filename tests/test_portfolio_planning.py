@@ -395,3 +395,31 @@ def test_learning_curve_hours() -> None:
     )
     assert result["unit_hours_at_count"] == 40.96
     assert result["state"] == "unit_hours_halved_by_repetition"
+
+
+def test_critical_chain_buffer() -> None:
+    # Twenty-five tasks at std two weeks pool to ten;
+    # buffer 16.45 against a forty-week chain.
+    result = planning.critical_chain_buffer(
+        chain_mean_weeks=40.0,
+        task_std_weeks=2.0,
+        tasks=25,
+    )
+    assert result["pooled_std_weeks"] == 10.0
+    assert result["project_buffer_weeks"] == 16.45
+    assert result["state"] == "buffer_quarter_of_chain"
+
+
+def test_resource_constrained_duration() -> None:
+    # A thousand hours over five crew at 80%
+    # productivity and 90% availability: 277.78 hours.
+    result = planning.resource_constrained_duration(
+        work_hours=1000.0,
+        crew=5,
+        productivity_share=0.8,
+        availability_share=0.9,
+        parallel_limit=8,
+    )
+    assert result["effective_crew"] == 3.6
+    assert result["duration_hours"] == 277.78
+    assert result["state"] == "resource_plan_workable"
