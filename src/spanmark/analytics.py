@@ -16,7 +16,6 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -322,8 +321,9 @@ def inspection_latency(store: Store) -> dict[str, Any]:
     for kind, kind_rows in sorted(_grouped(rows, "kind").items()):
         values = sorted(int(row["late_days"]) for row in kind_rows)
         kinds.append(
-            state_result(
-                "kind_mostly_on_time" if median(values) <= 0 else "kind_runs_late",
+            verdict_result(
+                (median(values) <= 0, "kind_mostly_on_time"),
+                ok_state="kind_runs_late",
                 kind=kind,
                 completed=len(values),
                 on_time=sum(1 for value in values if value <= 0),
@@ -334,10 +334,9 @@ def inspection_latency(store: Store) -> dict[str, Any]:
         )
     on_time = sum(1 for row in rows if int(row["late_days"]) <= 0)
     on_time_share = _share(on_time, len(rows))
-    return state_result(
-        "inspections_mostly_on_time"
-        if on_time_share is not None and on_time_share >= 0.8
-        else "inspection_latency_material",
+    return verdict_result(
+        (on_time_share is not None and on_time_share >= 0.8, "inspections_mostly_on_time"),
+        ok_state="inspection_latency_material",
         completed=len(rows),
         on_time_share=on_time_share,
         by_kind=kinds,
@@ -367,8 +366,9 @@ def defect_severity_mix(store: Store) -> dict[str, Any]:
     total_defects = sum(int(row["defects"]) for row in rows)
     total_cents = sum(int(row["estimated_cents"]) for row in rows)
     bands = [
-        state_result(
-            "severe_band" if int(row["severity"]) >= 4 else "lower_band",
+        verdict_result(
+            (int(row["severity"]) >= 4, "severe_band"),
+            ok_state="lower_band",
             severity=int(row["severity"]),
             defects=int(row["defects"]),
             share=_share(int(row["defects"]), total_defects) or 0.0,
@@ -378,8 +378,9 @@ def defect_severity_mix(store: Store) -> dict[str, Any]:
         for row in rows
     ]
     severe = sum(int(row["defects"]) for row in rows if int(row["severity"]) >= 4)
-    return state_result(
-        "open_defects_present" if total_defects else "no_open_defects",
+    return verdict_result(
+        (bool(total_defects), "open_defects_present"),
+        ok_state="no_open_defects",
         open_defects=total_defects,
         estimated_cents=total_cents,
         severe_share=_share(severe, total_defects),
@@ -416,8 +417,9 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
         planned = sum(pair[0] for pair in pairs)
         actual = sum(pair[1] for pair in pairs)
         priorities.append(
-            state_result(
-                "priority_overruns_window" if actual > planned else "priority_within_window",
+            verdict_result(
+                (actual > planned, "priority_overruns_window"),
+                ok_state="priority_within_window",
                 priority=priority,
                 completed=len(pairs),
                 planned_days=planned,
@@ -426,8 +428,9 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
                 finished_early=sum(1 for pair in pairs if pair[1] < pair[0]),
             )
         )
-    return state_result(
-        "cycle_time_measured" if rows else "no_completed_work_to_measure",
+    return verdict_result(
+        (bool(rows), "cycle_time_measured"),
+        ok_state="no_completed_work_to_measure",
         completed=len(rows),
         by_priority=priorities,
     )
@@ -851,4 +854,81 @@ def multiple_comparison_threshold(
         bonferroni_alpha_share=round(bonferroni, 6),
         sidak_alpha_share=round(sidak, 6),
         uncorrected_family_error_share=round(family_error, 4),
+    )
+
+
+def odds_ratio_estimate(
+    *,
+    exposed_cases: int,
+    exposed_total: int,
+    unexposed_cases: int,
+    unexposed_total: int,
+) -> dict[str, Any]:
+    """Odds of defect with an exposure against without.
+
+    Deicing salt, heavy axle routes, marine spray:
+    exposures are blamed by anecdote until the odds
+    ratio states how much likelier defects are where
+    the exposure is present, with its spread.
+    """
+    cases_e = require_count(exposed_cases, "exposed_cases", max_count=10_000_000, min_count=0)
+    total_e = require_count(exposed_total, "exposed_total", max_count=10_000_000)
+    cases_u = require_count(unexposed_cases, "unexposed_cases", max_count=10_000_000, min_count=0)
+    total_u = require_count(unexposed_total, "unexposed_total", max_count=10_000_000)
+    if cases_e > total_e or cases_u > total_u:
+        raise ValidationError("cases cannot exceed totals")
+    cells = (cases_e, total_e - cases_e, cases_u, total_u - cases_u)
+    if min(cells) == 0:
+        return verdict_result(
+            ok_state="odds_ratio_undefined_with_empty_cell",
+            odds_ratio=None,
+            exposed_risk_share=round(cases_e / total_e, 4),
+            unexposed_risk_share=round(cases_u / total_u, 4),
+        )
+    odds = (cases_e / (total_e - cases_e)) / (cases_u / (total_u - cases_u))
+    std_error = math.sqrt(sum(1.0 / cell for cell in cells))
+    return verdict_result(
+        (min(cells) < 5, "cells_too_small_for_stable_odds"),
+        (odds >= 3.0, "exposure_triples_defect_odds"),
+        (odds >= 1.5, "exposure_raises_defect_odds"),
+        (odds <= 0.67, "exposure_lowers_defect_odds"),
+        ok_state="exposure_odds_near_neutral",
+        odds_ratio=round(odds, 4),
+        log_odds_std_error=round(std_error, 4),
+        exposed_risk_share=round(cases_e / total_e, 4),
+        unexposed_risk_share=round(cases_u / total_u, 4),
+    )
+
+
+def attributable_fraction(
+    *,
+    risk_exposed_share: float,
+    risk_unexposed_share: float,
+    exposure_prevalence_share: float,
+) -> dict[str, Any]:
+    """Share of defects the exposure accounts for.
+
+    A strong odds ratio on a rare exposure explains
+    few defects; a modest one on a common exposure
+    explains many. Attributable fractions among the
+    exposed and in the population state where removing
+    the exposure would actually bite.
+    """
+    exposed = require_share(risk_exposed_share, "risk_exposed_share")
+    unexposed = require_share(risk_unexposed_share, "risk_unexposed_share")
+    prevalence = require_share(exposure_prevalence_share, "exposure_prevalence_share")
+    if exposed == 0.0:
+        raise ValidationError("risk_exposed_share must be above zero")
+    relative_risk = exposed / unexposed if unexposed else None
+    among_exposed = (exposed - unexposed) / exposed
+    population_risk = prevalence * exposed + (1.0 - prevalence) * unexposed
+    population = (population_risk - unexposed) / population_risk if population_risk else 0.0
+    return verdict_result(
+        (among_exposed <= 0, "exposure_not_raising_risk"),
+        (population >= 0.5, "exposure_accounts_for_half_of_defects"),
+        (among_exposed >= 0.5, "half_of_exposed_defects_attributable"),
+        ok_state="attributable_share_modest",
+        relative_risk=round(relative_risk, 4) if relative_risk is not None else None,
+        attributable_among_exposed_share=round(among_exposed, 4),
+        attributable_population_share=round(population, 4),
     )

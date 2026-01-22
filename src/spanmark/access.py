@@ -14,7 +14,6 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     verdict_result,
@@ -77,24 +76,23 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     proof_ratio = float(load) / rated if load is not None else None
     deflection_ratio = float(row["deflection_mm"]) / reach_mm if load is not None else None
     corrosion = float(row["corrosion_pct"]) if load is not None else None
-    state = first_failure_state(
-        (load is None, "no_proof"),
-        (corrosion is not None and corrosion > CORROSION_GROUND_PCT, "grounded_corrosion"),
-        (proof_ratio is not None and proof_ratio < PROOF_RATIO_MIN, "under_proved"),
-        (
-            deflection_ratio is not None and deflection_ratio > DEFLECTION_REACH_RATIO_MAX,
-            "excess_deflection",
-        ),
-        (age_years > design_life, "end_of_life"),
-        ok_state="proved",
-    )
     return registers.assessed_result(
         row,
         "unit_id",
         "unit_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (load is None, "no_proof"),
+            (corrosion is not None and corrosion > CORROSION_GROUND_PCT, "grounded_corrosion"),
+            (proof_ratio is not None and proof_ratio < PROOF_RATIO_MIN, "under_proved"),
+            (
+                deflection_ratio is not None and deflection_ratio > DEFLECTION_REACH_RATIO_MAX,
+                "excess_deflection",
+            ),
+            (age_years > design_life, "end_of_life"),
+            ok_state="proved",
+        )["state"],
         {
             "rated_load_kg": rated,
             "reach_m": float(row["reach_m"]),
