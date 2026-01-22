@@ -833,3 +833,70 @@ def learning_curve_hours(
         total_hours_estimate=round(total, 2),
         average_unit_hours=round(total / count, 2),
     )
+
+
+def critical_chain_buffer(
+    *,
+    chain_mean_weeks: float,
+    task_std_weeks: float,
+    tasks: int,
+) -> dict[str, Any]:
+    """Project buffer sized by root-sum-square variability.
+
+    Padding every task hides buffer where it cannot be
+    managed. Pooling task variability at the chain end
+    states one visible buffer, smaller than the sum of
+    private pads because tasks rarely all run late.
+    """
+    mean = require_positive(chain_mean_weeks, "chain_mean_weeks", max_value=10_000.0)
+    std = require_nonnegative(task_std_weeks, "task_std_weeks", max_value=10_000.0)
+    count = require_count(tasks, "tasks", max_count=100_000)
+    pooled_std = math.sqrt(count) * std
+    buffer_weeks = 1.645 * pooled_std
+    naive_pad = count * 1.645 * std
+    return verdict_result(
+        (buffer_weeks > mean * 0.5, "buffer_over_half_the_chain"),
+        (std == 0, "no_variability_no_buffer_needed"),
+        (buffer_weeks > mean * 0.25, "buffer_quarter_of_chain"),
+        ok_state="buffer_proportionate",
+        pooled_std_weeks=round(pooled_std, 2),
+        project_buffer_weeks=round(buffer_weeks, 2),
+        naive_task_padding_weeks=round(naive_pad, 2),
+        committed_weeks=round(mean + buffer_weeks, 2),
+    )
+
+
+def resource_constrained_duration(
+    *,
+    work_hours: float,
+    crew: int,
+    productivity_share: float,
+    availability_share: float,
+    parallel_limit: int,
+) -> dict[str, Any]:
+    """Duration when crew, not logic, is the constraint.
+
+    Adding people past the parallel limit buys
+    congestion, not speed. Effective crew after
+    productivity and availability, capped at the
+    limit, states the duration the work can actually
+    achieve.
+    """
+    work = require_positive(work_hours, "work_hours", max_value=1e12)
+    people = require_count(crew, "crew", max_count=100_000)
+    productivity = require_share(productivity_share, "productivity_share")
+    availability = require_share(availability_share, "availability_share")
+    limit = require_count(parallel_limit, "parallel_limit", max_count=100_000)
+    effective_crew = min(people, limit) * productivity * availability
+    if effective_crew == 0:
+        raise ValidationError("effective crew cannot be zero")
+    duration_hours = work / effective_crew
+    return verdict_result(
+        (people > limit, "crew_beyond_parallel_limit_wasted"),
+        (productivity < 0.6, "productivity_assumption_optimistic_to_use"),
+        (availability < 0.7, "availability_thin_for_promised_dates"),
+        ok_state="resource_plan_workable",
+        effective_crew=round(effective_crew, 3),
+        duration_hours=round(duration_hours, 2),
+        duration_weeks=round(duration_hours / 40.0, 2),
+    )

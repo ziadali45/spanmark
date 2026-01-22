@@ -16,7 +16,7 @@ import math
 from typing import Any
 
 from spanmark import registers
-from spanmark.validation import first_failure_state, require_finite_range, verdict_result
+from spanmark.validation import require_finite_range, verdict_result
 
 PROTECTED_SPACES = ("box_girder", "cable_anchorage", "tower_interior", "saddle_chamber")
 # Above this relative humidity, corrosion of enclosed steel
@@ -73,21 +73,20 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     target = float(row["target_rh_pct"])
     humidity = row["relative_humidity_pct"]
     downtime = float(row["downtime_hours"]) if humidity is not None else None
-    state = first_failure_state(
-        (humidity is None, "no_reading"),
-        (humidity is not None and float(humidity) >= CORROSION_RH_PCT, "corrosion_risk"),
-        (humidity is not None and float(humidity) > target, "above_target"),
-        (downtime is not None and downtime > DOWNTIME_ALERT_HOURS, "plant_unreliable"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="dry",
-    )
     return registers.assessed_result(
         row,
         "system_id",
         "protected_space",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (humidity is None, "no_reading"),
+            (humidity is not None and float(humidity) >= CORROSION_RH_PCT, "corrosion_risk"),
+            (humidity is not None and float(humidity) > target, "above_target"),
+            (downtime is not None and downtime > DOWNTIME_ALERT_HOURS, "plant_unreliable"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="dry",
+        )["state"],
         {
             "target_rh_pct": target,
             "relative_humidity_pct": float(humidity) if humidity is not None else None,
