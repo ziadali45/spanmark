@@ -957,3 +957,76 @@ def variance_change_check(
         std_deviation_ratio=round(math.sqrt(ratio), 4),
         z_statistic=round(z, 3),
     )
+
+
+def event_rate_change(
+    *,
+    events_before: int,
+    exposure_before: float,
+    events_after: int,
+    exposure_after: float,
+) -> dict[str, Any]:
+    """Defect rate change with exposure priced in.
+
+    More defects after doubling inspections is not
+    deterioration. Rates per exposure and their ratio,
+    with Poisson spread, state whether the underlying
+    rate moved or only the looking did.
+    """
+    before_events = require_count(events_before, "events_before", max_count=10_000_000, min_count=0)
+    after_events = require_count(events_after, "events_after", max_count=10_000_000, min_count=0)
+    before_exposure = require_positive(exposure_before, "exposure_before", max_value=1e12)
+    after_exposure = require_positive(exposure_after, "exposure_after", max_value=1e12)
+    rate_before = before_events / before_exposure
+    rate_after = after_events / after_exposure
+    if before_events == 0 or after_events == 0:
+        ratio = None
+        z = 0.0
+    else:
+        ratio = rate_after / rate_before
+        z = math.log(ratio) / math.sqrt(1.0 / before_events + 1.0 / after_events)
+    return verdict_result(
+        (before_events < 5 or after_events < 5, "too_few_events_to_judge_rate"),
+        (abs(z) >= 2.58, "rate_change_clearly_real"),
+        (abs(z) >= 1.96, "rate_change_likely_real"),
+        ok_state="rate_change_within_poisson_noise",
+        rate_before=round(rate_before, 4),
+        rate_after=round(rate_after, 4),
+        rate_ratio=round(ratio, 4) if ratio is not None else None,
+        z_statistic=round(z, 3),
+    )
+
+
+def runs_randomness_check(
+    *,
+    runs: int,
+    first_group: int,
+    second_group: int,
+) -> dict[str, Any]:
+    """Whether a sequence alternates as chance expects.
+
+    Too few runs means clustering: defects bunching by
+    crew, season, or bridge. Expected runs and the
+    z score state whether the bunching is structure
+    or coincidence.
+    """
+    observed = require_count(runs, "runs", max_count=10_000_000)
+    first = require_count(first_group, "first_group", max_count=10_000_000)
+    second = require_count(second_group, "second_group", max_count=10_000_000)
+    total = first + second
+    expected = 2.0 * first * second / total + 1.0
+    variance = (
+        2.0 * first * second * (2.0 * first * second - total) / (total**2 * (total - 1.0))
+        if total > 1
+        else 0.0
+    )
+    z = (observed - expected) / math.sqrt(variance) if variance > 0 else 0.0
+    return verdict_result(
+        (total < 20, "sequence_too_short_to_judge_runs"),
+        (z <= -2.58, "clustering_clearly_beyond_chance"),
+        (z >= 2.58, "alternation_clearly_beyond_chance"),
+        (abs(z) >= 1.96, "runs_pattern_likely_real"),
+        ok_state="runs_consistent_with_chance",
+        expected_runs=round(expected, 2),
+        z_statistic=round(z, 3),
+    )
