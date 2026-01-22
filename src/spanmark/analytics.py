@@ -226,8 +226,9 @@ def condition_transitions(store: Store, bridge_id: int) -> dict[str, Any]:
         total = sum(destinations.values())
         worsened = sum(count for grade, count in destinations.items() if grade < before)
         matrix.append(
-            state_result(
-                "grade_holds" if destinations.get(before, 0) == total else "grade_moves",
+            verdict_result(
+                (destinations.get(before, 0) == total, "grade_holds"),
+                ok_state="grade_moves",
                 from_condition=before,
                 inspections=total,
                 held_share=_share(destinations.get(before, 0), total),
@@ -239,8 +240,9 @@ def condition_transitions(store: Store, bridge_id: int) -> dict[str, Any]:
                 ],
             )
         )
-    return state_result(
-        "transitions_observed" if len(grades) > 1 else "single_inspection_no_transition",
+    return verdict_result(
+        (len(grades) > 1, "transitions_observed"),
+        ok_state="single_inspection_no_transition",
         bridge_id=bridge_id,
         completed_inspections=len(grades),
         transitions=max(0, len(grades) - 1),
@@ -286,8 +288,9 @@ def closure_impact(store: Store, closure_id: int) -> dict[str, Any]:
     )
     days = int(row["days"]) if row is not None else 0
     vehicles = row["vehicles_per_day"] if row is not None else None
-    return state_result(
-        "closure_impact_weighted" if vehicles is not None else "closure_without_traffic_count",
+    return verdict_result(
+        (vehicles is not None, "closure_impact_weighted"),
+        ok_state="closure_without_traffic_count",
         closure_id=closure_id,
         bridge_id=closure["bridge_id"],
         kind=closure["kind"],

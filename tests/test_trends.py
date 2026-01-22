@@ -502,3 +502,28 @@ def test_variance_change_check() -> None:
     assert result["variance_ratio"] == 2.25
     assert result["std_deviation_ratio"] == 1.5
     assert result["state"] == "variance_change_clearly_real"
+
+
+def test_event_rate_change() -> None:
+    # Twenty events per hundred exposure doubling to
+    # forty: rate ratio two, likely real.
+    result = trends.event_rate_change(
+        events_before=20,
+        exposure_before=100.0,
+        events_after=40,
+        exposure_after=100.0,
+    )
+    assert result["rate_ratio"] == 2.0
+    assert result["state"] == "rate_change_likely_real"
+
+
+def test_runs_randomness_check() -> None:
+    # Eight runs in twenty-twenty split against 21
+    # expected: clustering beyond chance.
+    result = trends.runs_randomness_check(
+        runs=8,
+        first_group=20,
+        second_group=20,
+    )
+    assert result["expected_runs"] == 21.0
+    assert result["state"] == "clustering_clearly_beyond_chance"

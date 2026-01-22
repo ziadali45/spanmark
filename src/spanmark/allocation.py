@@ -18,7 +18,6 @@ from spanmark.validation import (
     require_cents,
     require_finite_range,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -128,8 +127,8 @@ def allocate_budget(
 
 def _selected_item(item: dict[str, Any]) -> dict[str, Any]:
     """The public shape of one selected candidate."""
-    return state_result(
-        "selected_for_programme",
+    return verdict_result(
+        ok_state="selected_for_programme",
         work_order_id=item["id"],
         code=item["code"],
         bridge_id=item["bridge_id"],
