@@ -16,7 +16,6 @@ from typing import Any
 from spanmark import registers
 from spanmark.readings import reading_summary, validated_readings
 from spanmark.validation import (
-    first_failure_state,
     require_below,
     require_count,
     require_finite_range,
@@ -90,20 +89,19 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
         )
         outages = int(row["outages"])
         margin = round(float(average) - required, 1)
-    state = first_failure_state(
-        (average is None, "no_reading"),
-        (bool(outages), "lamp_outage"),
-        (average is not None and float(average) < required, "under_lit"),
-        (uniformity is not None and uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
-        (age_years > design_life, "end_of_life"),
-    )
     return registers.assessed_result(
         row,
         "unit_id",
         "lamp_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (average is None, "no_reading"),
+            (bool(outages), "lamp_outage"),
+            (average is not None and float(average) < required, "under_lit"),
+            (uniformity is not None and uniformity < UNIFORMITY_ALERT, "uneven_lighting"),
+            (age_years > design_life, "end_of_life"),
+        )["state"],
         {
             "required_lux": required,
             "average_lux": float(average) if average is not None else None,

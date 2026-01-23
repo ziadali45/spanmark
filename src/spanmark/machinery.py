@@ -16,7 +16,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import first_failure_state, verdict_result
+from spanmark.validation import verdict_result
 
 UNIT_TYPES = (
     "main_drive",
@@ -84,28 +84,27 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     current_share = float(current) / rated_current if current is not None else None
     vibration = float(row["vibration_mm_s"]) if current is not None else None
     oil_temperature = float(row["oil_temperature_c"]) if current is not None else None
-    state = first_failure_state(
-        (current is None, "no_reading"),
-        (current_share is not None and current_share > 1.0, "motor_overloaded"),
-        (vibration is not None and vibration > VIBRATION_ALERT_MM_S, "vibration_alert"),
-        (
-            oil_temperature is not None and oil_temperature > OIL_TEMPERATURE_ALERT_C,
-            "oil_overheated",
-        ),
-        (
-            current_share is not None and current_share > CURRENT_ALERT_SHARE,
-            "current_margin_low",
-        ),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "unit_id",
         "unit_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (current is None, "no_reading"),
+            (current_share is not None and current_share > 1.0, "motor_overloaded"),
+            (vibration is not None and vibration > VIBRATION_ALERT_MM_S, "vibration_alert"),
+            (
+                oil_temperature is not None and oil_temperature > OIL_TEMPERATURE_ALERT_C,
+                "oil_overheated",
+            ),
+            (
+                current_share is not None and current_share > CURRENT_ALERT_SHARE,
+                "current_margin_low",
+            ),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "rated_torque_knm": float(row["rated_torque_knm"]),
             "rated_power_kw": float(row["rated_power_kw"]),
