@@ -673,6 +673,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("lease-vs-buy", economics.lease_vs_buy),
     ("break-even-utilisation", economics.break_even_utilisation),
     ("price-elasticity", economics.price_elasticity_revenue),
+    ("working-capital", economics.working_capital_cycle),
+    ("tax-shield", economics.depreciation_tax_shield),
     ("optimism-bias-check", whole_life.optimism_bias_check),
     ("common-cause-exposure", reliability.common_cause_exposure),
     ("compound-event-exposure", climate.compound_event_exposure),

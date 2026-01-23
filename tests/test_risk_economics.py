@@ -607,3 +607,31 @@ def test_insurance_layer_price() -> None:
     assert result["pure_premium_cents"] == 60_000
     assert result["loaded_premium_cents"] == 75_000
     assert result["state"] == "layer_pricing_workable"
+
+
+def test_working_capital_cycle() -> None:
+    # 45 receivable plus 10 inventory minus 30 payable
+    # days at 100,000 a day ties 2,500,000.
+    result = economics.working_capital_cycle(
+        receivable_days=45.0,
+        inventory_days=10.0,
+        payable_days=30.0,
+        daily_cost_cents=100_000,
+    )
+    assert result["cash_cycle_days"] == 25.0
+    assert result["capital_tied_cents"] == 2_500_000
+    assert result["state"] == "working_capital_workable"
+
+
+def test_depreciation_tax_shield() -> None:
+    # 10,000,000 over ten years at 25% tax shields
+    # 250,000 a year; present value at 5% is 1,930,434.
+    result = economics.depreciation_tax_shield(
+        asset_cost_cents=10_000_000,
+        life_years=10,
+        tax_rate_share=0.25,
+        discount_rate_pct=5.0,
+    )
+    assert result["annual_shield_cents"] == 250_000
+    assert result["present_value_cents"] == 1_930_434
+    assert result["state"] == "shield_modest_share_of_cost"
