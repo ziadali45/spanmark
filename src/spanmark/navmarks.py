@@ -13,7 +13,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import first_failure_state
+from spanmark.validation import verdict_result
 
 MARK_TYPES = ("channel_light", "pier_light", "dayboard", "racon", "fog_signal", "leading_light")
 _SPEC = registers.RegisterSpec("navmark_units", "navmark_readings", "navigation mark")
@@ -68,23 +68,22 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     autonomy = None
     if voltage is not None and watts > 0:
         autonomy = round(float(row["battery_capacity_ah"]) * voltage / watts, 1)
-    state = first_failure_state(
-        (visible is None, "no_reading"),
-        (current is not None and watts > 0 and current == 0, "lamp_dark"),
-        (seen is not None and seen < required, "range_short"),
-        (voltage is not None and watts > 0 and voltage < BATTERY_LOW_V, "battery_low"),
-        (outage is not None and outage > OUTAGE_ALERT_HOURS, "outage_excessive"),
-        (seen is not None and seen < RANGE_MARGIN_SHARE * required, "range_margin_low"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "unit_id",
         "mark_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (visible is None, "no_reading"),
+            (current is not None and watts > 0 and current == 0, "lamp_dark"),
+            (seen is not None and seen < required, "range_short"),
+            (voltage is not None and watts > 0 and voltage < BATTERY_LOW_V, "battery_low"),
+            (outage is not None and outage > OUTAGE_ALERT_HOURS, "outage_excessive"),
+            (seen is not None and seen < RANGE_MARGIN_SHARE * required, "range_margin_low"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "required_range_nm": required,
             "visible_range_nm": seen,

@@ -569,3 +569,28 @@ def test_meeting_load_cost() -> None:
     assert result["person_hours"] == 640.0
     assert result["total_cost_cents"] == 3_200_000
     assert result["state"] == "meeting_load_workable"
+
+
+def test_ar1_forecast() -> None:
+    # Last 80 against mean 70 at persistence 0.8 two
+    # steps out: 76.4.
+    result = forecast.ar1_forecast(
+        last_value=80.0,
+        mean_value=70.0,
+        persistence_share=0.8,
+        steps=2,
+        innovation_std=3.0,
+    )
+    assert result["forecast_value"] == 76.4
+    assert result["state"] == "mean_reversion_under_way"
+
+
+def test_pinball_loss() -> None:
+    # P90 forecast 90 beaten by actual 100: loss 9.
+    result = forecast.pinball_loss(
+        quantile_share=0.9,
+        actual=100.0,
+        forecast=90.0,
+    )
+    assert result["pinball_loss"] == 9.0
+    assert result["state"] == "actual_beat_high_quantile_forecast"

@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_nonnegative,
     require_positive,
     require_share,
     state_result,
@@ -794,4 +795,66 @@ def damped_trend_forecast(
         forecast_level=round(forecast, 2),
         undamped_level=round(undamped, 2),
         trend_factor=round(factor, 4),
+    )
+
+
+def ar1_forecast(
+    *,
+    last_value: float,
+    mean_value: float,
+    persistence_share: float,
+    steps: int,
+    innovation_std: float,
+) -> dict[str, Any]:
+    """Mean-reverting forecast with widening uncertainty.
+
+    Condition deviations persist but decay toward the
+    fleet mean. The AR(1) forecast states that decay
+    explicitly, and its interval widens toward the
+    unconditional spread instead of pretending the
+    future is known.
+    """
+    last = require_finite_range(last_value, "last_value", -1e9, 1e9)
+    mean = require_finite_range(mean_value, "mean_value", -1e9, 1e9)
+    persistence = require_finite_range(persistence_share, "persistence_share", -0.99, 0.99)
+    horizon = require_count(steps, "steps", max_count=500)
+    std = require_nonnegative(innovation_std, "innovation_std", max_value=1e9)
+    forecast = mean + persistence**horizon * (last - mean)
+    variance_factor = (1.0 - persistence ** (2 * horizon)) / (1.0 - persistence**2)
+    forecast_std = std * math.sqrt(max(variance_factor, 0.0))
+    return verdict_result(
+        (abs(persistence) >= 0.95, "deviations_barely_decay"),
+        (abs(forecast - mean) >= abs(last - mean) * 0.9, "forecast_still_far_from_mean"),
+        ok_state="mean_reversion_under_way",
+        forecast_value=round(forecast, 2),
+        forecast_std=round(forecast_std, 2),
+        interval_half_width=round(1.96 * forecast_std, 2),
+    )
+
+
+def pinball_loss(
+    *,
+    quantile_share: float,
+    actual: float,
+    forecast: float,
+) -> dict[str, Any]:
+    """Quantile forecast loss, asymmetric by design.
+
+    A P90 cost forecast should be beaten one time in
+    ten; pinball loss prices under- and over-forecast
+    at the quantile's own exchange rate, so quantile
+    forecasts can be compared honestly.
+    """
+    quantile = require_share(quantile_share, "quantile_share")
+    observed = require_finite_range(actual, "actual", -1e12, 1e12)
+    predicted = require_finite_range(forecast, "forecast", -1e12, 1e12)
+    error = observed - predicted
+    loss = quantile * error if error >= 0 else (quantile - 1.0) * error
+    return verdict_result(
+        (error > 0 and quantile >= 0.9, "actual_beat_high_quantile_forecast"),
+        (error > 0, "actual_above_forecast"),
+        (error == 0, "forecast_exact"),
+        ok_state="actual_below_forecast",
+        pinball_loss=round(loss, 4),
+        error=round(error, 4),
     )
