@@ -14,7 +14,7 @@ from typing import Any
 from spanmark import registers
 from spanmark.pump_station import STARTS_LIMIT_PER_HOUR
 from spanmark.store import Store
-from spanmark.validation import first_failure_state, verdict_result
+from spanmark.validation import verdict_result
 
 PUMP_TYPES = ("submersible", "centrifugal", "axial", "screw")
 _SPEC = registers.RegisterSpec("drainage_pumps", "pump_readings", "drainage pump")
@@ -72,21 +72,20 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     share = delivered / rated_flow if delivered is not None else None
     vibration = float(row["vibration_mm_s"]) if flow is not None else None
     starts = float(row["starts_per_hour"]) if flow is not None else None
-    state = first_failure_state(
-        (flow is None, "no_run_recorded"),
-        (share is not None and share < FLOW_SHARE_MIN, "flow_below_rating"),
-        (vibration is not None and vibration > VIBRATION_LIMIT_MM_S, "vibration_high"),
-        (starts is not None and starts > STARTS_LIMIT_PER_HOUR, "starts_per_hour_high"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "pump_id",
         "pump_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (flow is None, "no_run_recorded"),
+            (share is not None and share < FLOW_SHARE_MIN, "flow_below_rating"),
+            (vibration is not None and vibration > VIBRATION_LIMIT_MM_S, "vibration_high"),
+            (starts is not None and starts > STARTS_LIMIT_PER_HOUR, "starts_per_hour_high"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "rated_flow_l_s": rated_flow,
             "flow_l_s": delivered,
