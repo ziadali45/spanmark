@@ -18,7 +18,6 @@ from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
-    first_failure_state,
     parse_date,
     require_finite_range,
     require_int_range,
@@ -97,20 +96,17 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     battery = row["battery_pct"]
     completeness = float(row["completeness_pct"]) if battery is not None else None
     drift = float(row["drift_pct"]) if battery is not None else None
-    state = first_failure_state(
-        (calibration_overdue_days > 0, "calibration_overdue"),
-        (battery is None, "no_reading"),
-        (battery is not None and float(battery) < BATTERY_ALERT_PCT, "battery_low"),
-        (completeness is not None and completeness < COMPLETENESS_ALERT_PCT, "data_gaps"),
-        (drift is not None and abs(drift) > DRIFT_ALERT_PCT, "drift_alert"),
-        ok_state="healthy",
-    )
     return registers.identity_result(
         row,
         "sensor_id",
         "sensor_type",
-        state_result(
-            state,
+        verdict_result(
+            (calibration_overdue_days > 0, "calibration_overdue"),
+            (battery is None, "no_reading"),
+            (battery is not None and float(battery) < BATTERY_ALERT_PCT, "battery_low"),
+            (completeness is not None and completeness < COMPLETENESS_ALERT_PCT, "data_gaps"),
+            (drift is not None and abs(drift) > DRIFT_ALERT_PCT, "drift_alert"),
+            ok_state="healthy",
             location=row["location"],
             sampling_hz=float(row["sampling_hz"]),
             last_calibrated_on=row["last_calibrated_on"],

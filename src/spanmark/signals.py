@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.validation import first_failure_state
+from spanmark.validation import verdict_result
 
 SIGNAL_TYPES = ("span", "lane_control", "pedestrian", "rail_crossing")
 _SPEC = registers.RegisterSpec("traffic_signals", "signal_readings", "traffic signal")
@@ -68,22 +68,21 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     conflicts = int(row["conflict_faults"]) if failures is not None else None
     voltage = float(row["battery_voltage_v"]) if failures is not None else None
     uptime = float(row["uptime_pct"]) if failures is not None else None
-    state = first_failure_state(
-        (failures is None, "no_inspection"),
-        (conflicts is not None and conflicts > 0, "conflict_fault"),
-        (uptime is not None and uptime < UPTIME_MIN_PCT, "uptime_low"),
-        (lamps is not None and lamps > LAMP_FAILURE_LIMIT, "lamp_failures_high"),
-        (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "signal_id",
         "signal_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (failures is None, "no_inspection"),
+            (conflicts is not None and conflicts > 0, "conflict_fault"),
+            (uptime is not None and uptime < UPTIME_MIN_PCT, "uptime_low"),
+            (lamps is not None and lamps > LAMP_FAILURE_LIMIT, "lamp_failures_high"),
+            (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "lamp_failures": lamps,
             "conflict_faults": conflicts,

@@ -17,7 +17,6 @@ from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
-    first_failure_state,
     parse_date,
     require_finite_range,
     require_positive,
@@ -96,7 +95,6 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
     span_m = float(row["span_to_adjacent_m"])
     elevation = row["elevation_m"]
     if elevation is None:
-        state = "no_reading"
         settlement_mm = None
         rate_mm_year = None
         distortion = None
@@ -116,23 +114,21 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             rate_mm_year = moved_mm / years
         else:
             rate_mm_year = None
-        state = first_failure_state(
-            (settlement_mm > allowable, "allowable_exceeded"),
-            (distortion > DISTORTION_LIMIT, "distortion_alert"),
-            (
-                rate_mm_year is not None and rate_mm_year > RAPID_RATE_MM_YEAR,
-                "rapid_settlement",
-            ),
-            (abs(tilt) > TILT_ALERT_MM_PER_M, "tilting"),
-            (settlement_mm < -10.0, "heaving"),
-            ok_state="stable",
-        )
     return registers.identity_result(
         row,
         "point_id",
         "support_type",
-        state_result(
-            state,
+        verdict_result(
+            (elevation is None, "no_reading"),
+            (settlement_mm is not None and settlement_mm > allowable, "allowable_exceeded"),
+            (distortion is not None and distortion > DISTORTION_LIMIT, "distortion_alert"),
+            (
+                rate_mm_year is not None and rate_mm_year > RAPID_RATE_MM_YEAR,
+                "rapid_settlement",
+            ),
+            (tilt is not None and abs(tilt) > TILT_ALERT_MM_PER_M, "tilting"),
+            (settlement_mm is not None and settlement_mm < -10.0, "heaving"),
+            ok_state="stable",
             support=row["support"],
             baseline_elevation_m=baseline,
             allowable_settlement_mm=allowable,

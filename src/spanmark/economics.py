@@ -21,7 +21,9 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_nonnegative,
     require_percent,
+    require_share,
     state_result,
     verdict_result,
 )
@@ -770,4 +772,65 @@ def price_elasticity_revenue(
         elasticity=round(elasticity, 4),
         revenue_change_share=round(revenue_factor - 1.0, 4),
         new_revenue_cents=round(revenue * revenue_factor),
+    )
+
+
+def working_capital_cycle(
+    *,
+    receivable_days: float,
+    inventory_days: float,
+    payable_days: float,
+    daily_cost_cents: int,
+) -> dict[str, Any]:
+    """Cash tied up between paying and being paid.
+
+    Contractors fund the gap between wages out and
+    certificates in. The cash conversion cycle times
+    daily cost states the working capital a programme
+    quietly demands before any profit.
+    """
+    receivables = require_nonnegative(receivable_days, "receivable_days", max_value=3650.0)
+    inventory = require_nonnegative(inventory_days, "inventory_days", max_value=3650.0)
+    payables = require_nonnegative(payable_days, "payable_days", max_value=3650.0)
+    daily = require_cents(daily_cost_cents, "daily_cost_cents", allow_zero=False)
+    cycle = receivables + inventory - payables
+    tied = cycle * daily
+    return verdict_result(
+        (cycle > 90, "cash_cycle_over_a_quarter"),
+        (cycle < 0, "suppliers_fund_the_programme"),
+        (receivables > 60, "receivables_slow"),
+        ok_state="working_capital_workable",
+        cash_cycle_days=round(cycle, 2),
+        capital_tied_cents=round(tied),
+    )
+
+
+def depreciation_tax_shield(
+    *,
+    asset_cost_cents: int,
+    life_years: int,
+    tax_rate_share: float,
+    discount_rate_pct: float,
+) -> dict[str, Any]:
+    """Present value of depreciation tax relief.
+
+    Capital allowances return part of an asset's cost
+    through the tax line. Straight-line shield present
+    value states how much of the sticker price the
+    treasury quietly refunds.
+    """
+    cost = require_cents(asset_cost_cents, "asset_cost_cents", allow_zero=False)
+    life = require_count(life_years, "life_years", max_count=500)
+    tax = require_share(tax_rate_share, "tax_rate_share")
+    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0) / 100.0
+    annual_shield = cost / life * tax
+    annuity = life if rate == 0.0 else (1.0 - (1.0 + rate) ** -life) / rate
+    present = annual_shield * annuity
+    return verdict_result(
+        (tax == 0, "no_tax_relief_available"),
+        (present >= cost * 0.2, "shield_refunds_fifth_of_cost"),
+        ok_state="shield_modest_share_of_cost",
+        annual_shield_cents=round(annual_shield),
+        present_value_cents=round(present),
+        share_of_cost=round(present / cost, 4),
     )
