@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.validation import first_failure_state
+from spanmark.validation import verdict_result
 
 FUEL_TYPES = ("diesel", "gas", "hybrid")
 _SPEC = registers.RegisterSpec("standby_generators", "generator_readings", "standby generator")
@@ -74,22 +74,21 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     fuel_share = float(row["fuel_litres"]) / tank if load is not None else None
     voltage = float(row["battery_voltage_v"]) if load is not None else None
     failed = int(row["starts_failed"]) if load is not None else None
-    state = first_failure_state(
-        (load is None, "no_test_run"),
-        (failed is not None and failed > 0, "failed_to_start"),
-        (fuel_share is not None and fuel_share < FUEL_SHARE_MIN, "fuel_low"),
-        (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
-        (load_share is not None and load_share < TEST_LOAD_SHARE_MIN, "test_load_light"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="ready",
-    )
     return registers.assessed_result(
         row,
         "generator_id",
         "fuel_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (load is None, "no_test_run"),
+            (failed is not None and failed > 0, "failed_to_start"),
+            (fuel_share is not None and fuel_share < FUEL_SHARE_MIN, "fuel_low"),
+            (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
+            (load_share is not None and load_share < TEST_LOAD_SHARE_MIN, "test_load_light"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="ready",
+        )["state"],
         {
             "rated_kw": rated,
             "load_kw": carried,

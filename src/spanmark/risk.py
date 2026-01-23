@@ -785,3 +785,73 @@ def diversification_benefit(
         benefit_share=round(benefit / standalone, 4),
         largest_share_of_portfolio=round(largest / portfolio, 4),
     )
+
+
+def scenario_weighted_loss(
+    *,
+    mild_probability_share: float,
+    severe_probability_share: float,
+    mild_loss_cents: int,
+    severe_loss_cents: int,
+    extreme_loss_cents: int,
+) -> dict[str, Any]:
+    """Expected loss across mild, severe, extreme scenarios.
+
+    Single-scenario planning either panics or sleeps.
+    Probability-weighted loss, with the extreme share
+    of expectation stated, shows whether the average
+    is carried by rare ruin or routine damage.
+    """
+    mild_p = require_share(mild_probability_share, "mild_probability_share")
+    severe_p = require_share(severe_probability_share, "severe_probability_share")
+    if mild_p + severe_p > 1.0:
+        raise ValidationError("scenario probabilities cannot exceed one")
+    extreme_p = 1.0 - mild_p - severe_p
+    mild = require_cents(mild_loss_cents, "mild_loss_cents")
+    severe = require_cents(severe_loss_cents, "severe_loss_cents")
+    extreme = require_cents(extreme_loss_cents, "extreme_loss_cents")
+    expected = mild_p * mild + severe_p * severe + extreme_p * extreme
+    extreme_share = extreme_p * extreme / expected if expected else 0.0
+    return verdict_result(
+        (extreme_share >= 0.5, "expectation_carried_by_extreme_scenario"),
+        (extreme_p >= 0.1, "extreme_scenario_not_rare"),
+        ok_state="scenario_mix_workable",
+        extreme_probability_share=round(extreme_p, 4),
+        expected_loss_cents=round(expected),
+        extreme_share_of_expectation=round(extreme_share, 4),
+    )
+
+
+def insurance_layer_price(
+    *,
+    attachment_cents: int,
+    limit_cents: int,
+    annual_probability_share: float,
+    mean_excess_cents: int,
+    loading_share: float,
+) -> dict[str, Any]:
+    """Pure and loaded premium for an excess layer.
+
+    A layer attaching above the deductible pays only
+    in bad years, so its price is probability times
+    mean layer loss, loaded for capital. Rate on line
+    states the same price in the market's units.
+    """
+    attachment = require_cents(attachment_cents, "attachment_cents")
+    limit = require_cents(limit_cents, "limit_cents", allow_zero=False)
+    probability = require_share(annual_probability_share, "annual_probability_share")
+    mean_excess = require_cents(mean_excess_cents, "mean_excess_cents")
+    loading = require_share(loading_share, "loading_share")
+    layer_loss = min(mean_excess, limit)
+    pure = probability * layer_loss
+    loaded = pure * (1.0 + loading)
+    return verdict_result(
+        (mean_excess > limit, "mean_loss_burns_through_layer"),
+        (loaded / limit >= 0.1, "rate_on_line_in_double_digits"),
+        (probability >= 0.2, "layer_expected_to_pay_often"),
+        ok_state="layer_pricing_workable",
+        pure_premium_cents=round(pure),
+        loaded_premium_cents=round(loaded),
+        rate_on_line_share=round(loaded / limit, 4),
+        attachment_cents=attachment,
+    )

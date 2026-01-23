@@ -577,3 +577,33 @@ def test_price_elasticity_revenue() -> None:
     assert result["elasticity"] == -0.5
     assert result["revenue_change_share"] == 0.045
     assert result["new_revenue_cents"] == 1_045_000
+
+
+def test_scenario_weighted_loss() -> None:
+    # 70% mild at 1,000,000, 20% severe at 5,000,000,
+    # 10% extreme at 20,000,000: expected 3,700,000.
+    result = risk.scenario_weighted_loss(
+        mild_probability_share=0.7,
+        severe_probability_share=0.2,
+        mild_loss_cents=1_000_000,
+        severe_loss_cents=5_000_000,
+        extreme_loss_cents=20_000_000,
+    )
+    assert result["expected_loss_cents"] == 3_700_000
+    assert result["extreme_probability_share"] == 0.1
+    assert result["state"] == "expectation_carried_by_extreme_scenario"
+
+
+def test_insurance_layer_price() -> None:
+    # Two percent chance of a 3,000,000 layer loss:
+    # pure 60,000, loaded 75,000 at 25%.
+    result = risk.insurance_layer_price(
+        attachment_cents=1_000_000,
+        limit_cents=5_000_000,
+        annual_probability_share=0.02,
+        mean_excess_cents=3_000_000,
+        loading_share=0.25,
+    )
+    assert result["pure_premium_cents"] == 60_000
+    assert result["loaded_premium_cents"] == 75_000
+    assert result["state"] == "layer_pricing_workable"
