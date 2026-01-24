@@ -527,3 +527,23 @@ def test_runs_randomness_check() -> None:
     )
     assert result["expected_runs"] == 21.0
     assert result["state"] == "clustering_clearly_beyond_chance"
+
+
+def test_mann_whitney_check() -> None:
+    # U of 80 in ten-ten groups against 50 expected:
+    # z 2.27, likely real.
+    result = trends.mann_whitney_check(
+        u_statistic=80.0,
+        first_group=10,
+        second_group=10,
+    )
+    assert result["expected_u"] == 50.0
+    assert result["probability_superiority"] == 0.8
+    assert result["state"] == "group_difference_likely_real"
+
+
+def test_spearman_significance() -> None:
+    # Rho 0.6 on 27 samples: t 3.75.
+    result = trends.spearman_significance(rho=0.6, samples=27)
+    assert result["t_statistic"] == 3.75
+    assert result["state"] == "correlation_clearly_beyond_chance"

@@ -26,6 +26,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_int_range,
+    require_nonnegative,
     require_positive,
     require_share,
     state_result,
@@ -1029,4 +1030,60 @@ def runs_randomness_check(
         ok_state="runs_consistent_with_chance",
         expected_runs=round(expected, 2),
         z_statistic=round(z, 3),
+    )
+
+
+def mann_whitney_check(
+    *,
+    u_statistic: float,
+    first_group: int,
+    second_group: int,
+) -> dict[str, Any]:
+    """Rank-sum difference between two groups.
+
+    Condition distributions are skewed, so rank tests
+    judge group differences without normality theatre.
+    U against its chance mean and spread states
+    whether one fleet really runs worse than another.
+    """
+    u_value = require_nonnegative(u_statistic, "u_statistic", max_value=1e12)
+    first = require_count(first_group, "first_group", max_count=10_000_000)
+    second = require_count(second_group, "second_group", max_count=10_000_000)
+    mean_u = first * second / 2.0
+    std_u = math.sqrt(first * second * (first + second + 1) / 12.0)
+    z = (u_value - mean_u) / std_u if std_u else 0.0
+    return verdict_result(
+        (first < 8 or second < 8, "groups_too_small_for_rank_test"),
+        (abs(z) >= 2.58, "group_difference_clearly_real"),
+        (abs(z) >= 1.96, "group_difference_likely_real"),
+        ok_state="group_difference_within_chance",
+        expected_u=round(mean_u, 2),
+        z_statistic=round(z, 3),
+        probability_superiority=round(u_value / (first * second), 4),
+    )
+
+
+def spearman_significance(
+    *,
+    rho: float,
+    samples: int,
+) -> dict[str, Any]:
+    """Whether a rank correlation clears chance.
+
+    A rho from twelve bridges is a story; from a
+    hundred it is evidence. The t statistic states
+    which, at the sample size actually collected.
+    """
+    correlation = require_finite_range(rho, "rho", -0.999, 0.999)
+    count = require_count(samples, "samples", max_count=10_000_000)
+    if count <= 2:
+        raise ValidationError("samples must exceed two")
+    t_statistic = correlation * math.sqrt((count - 2) / (1.0 - correlation**2))
+    return verdict_result(
+        (count < 20, "too_few_samples_to_judge_correlation"),
+        (abs(t_statistic) >= 2.58, "correlation_clearly_beyond_chance"),
+        (abs(t_statistic) >= 1.96, "correlation_likely_beyond_chance"),
+        ok_state="correlation_within_chance",
+        t_statistic=round(t_statistic, 3),
+        variance_explained_share=round(correlation**2, 4),
     )

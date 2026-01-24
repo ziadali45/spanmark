@@ -25,7 +25,6 @@ from spanmark.validation import (
     require_positive,
     require_share,
     require_whole,
-    state_result,
     verdict_result,
 )
 
@@ -162,8 +161,9 @@ def drift_corrected_reading(
     accrued_pct = drift * min(months / interval, 1.0)
     corrected = value / (1.0 + accrued_pct / 100.0)
     trustworthy = months <= interval and abs(accrued_pct) <= DRIFT_ALERT_PCT
-    return state_result(
-        "reading_trustworthy" if trustworthy else "reading_not_trustworthy",
+    return verdict_result(
+        (trustworthy, "reading_trustworthy"),
+        ok_state="reading_not_trustworthy",
         reading=value,
         accrued_drift_pct=round(accrued_pct, 4),
         corrected_reading=round(corrected, 4),
@@ -272,8 +272,9 @@ def kalman_drift_estimate(
         p_level, p_cross, p_drift = _kalman_update(
             (p_level, p_cross, p_drift), gain_level, gain_drift
         )
-    return state_result(
-        "sensor_drifting" if abs(drift) > DRIFT_ALERT_PCT / 100.0 else "sensor_level_tracked",
+    return verdict_result(
+        (abs(drift) > DRIFT_ALERT_PCT / 100.0, "sensor_drifting"),
+        ok_state="sensor_level_tracked",
         readings=len(values),
         level_estimate=round(level, 4),
         drift_per_reading=round(drift, 4),
