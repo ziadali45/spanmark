@@ -482,19 +482,6 @@ def rows_with_state(rows: list[dict[str, Any]], state_for: Any) -> list[dict[str
     return rows
 
 
-def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:
-    """First failing check's state, else the ok state.
-
-    Screening assessments judge several failure modes in a
-    stated priority order; the order is the caller's, the
-    selection arithmetic lives here once.
-    """
-    for failed, state in checks:
-        if failed:
-            return state
-    return ok_state
-
-
 def verdict_result(
     *checks: tuple[bool, str], ok_state: str = "acceptable", **fields: Any
 ) -> dict[str, Any]:
@@ -505,7 +492,10 @@ def verdict_result(
     the state. Stating that pairing once keeps the verdict
     from drifting away from the numbers that produced it.
     """
-    return state_result(first_failure_state(*checks, ok_state=ok_state), **fields)
+    for failed, state in checks:
+        if failed:
+            return state_result(state, **fields)
+    return state_result(ok_state, **fields)
 
 
 def lookup_table_value(table: dict[str, float], key: str, default_key: str) -> tuple[float, bool]:
@@ -598,7 +588,7 @@ def validation_profile(
     )
     rejected = by_range + by_format + by_missing
     rejection_share = rejected / total
-    verdict = first_failure_state(
+    return verdict_result(
         (rejection_share >= 0.25, "quarter_of_submissions_rejected"),
         (
             by_range > by_format + by_missing and rejected > 0,
@@ -607,9 +597,6 @@ def validation_profile(
         (fields >= 40.0 and by_missing >= by_format, "long_form_missing_fields_by_design"),
         (by_format > by_range and rejected > 0, "format_friction_dominates"),
         ok_state="validation_profile_ordinary",
-    )
-    return state_result(
-        verdict,
         rejection_share=round(rejection_share, 4),
         rejected_total=int(rejected),
         median_fields_per_submission=fields,
