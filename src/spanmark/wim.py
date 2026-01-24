@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.validation import first_failure_state
+from spanmark.validation import verdict_result
 
 SENSOR_TYPES = ("piezo", "quartz", "bending_plate", "fibre_optic")
 _SPEC = registers.RegisterSpec("wim_stations", "wim_readings", "wim station")
@@ -69,21 +69,20 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     overloaded = float(row["overloaded_share"]) if vehicles is not None else None
     error = float(row["calibration_error_pct"]) if vehicles is not None else None
     uptime = float(row["uptime_pct"]) if vehicles is not None else None
-    state = first_failure_state(
-        (vehicles is None, "no_survey"),
-        (error is not None and error > CALIBRATION_ERROR_LIMIT_PCT, "calibration_drift"),
-        (uptime is not None and uptime < UPTIME_MIN_PCT, "uptime_low"),
-        (overloaded is not None and overloaded > OVERLOADED_SHARE_LIMIT, "overloading_high"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "station_id",
         "sensor_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (vehicles is None, "no_survey"),
+            (error is not None and error > CALIBRATION_ERROR_LIMIT_PCT, "calibration_drift"),
+            (uptime is not None and uptime < UPTIME_MIN_PCT, "uptime_low"),
+            (overloaded is not None and overloaded > OVERLOADED_SHARE_LIMIT, "overloading_high"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "vehicles_per_day": counted,
             "overloaded_share": overloaded,

@@ -14,7 +14,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import first_failure_state, verdict_result
+from spanmark.validation import verdict_result
 
 GAUGE_TYPES = ("pressure", "radar", "float", "staff", "acoustic")
 _SPEC = registers.RegisterSpec("tide_gauges", "tide_readings", "tide gauge")
@@ -69,22 +69,21 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     hours_to_alert = None
     if seen is not None and rise is not None and rise > 0 and seen < alert:
         hours_to_alert = round((alert - seen) / rise, 2)
-    state = first_failure_state(
-        (level is None, "no_reading"),
-        (seen is not None and seen >= alert, "alert_level_reached"),
-        (rise is not None and rise > RAPID_RISE_M_H, "rapid_rise"),
-        (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
-        (signal is not None and signal < SIGNAL_LOW_PCT, "signal_weak"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "gauge_id",
         "gauge_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (level is None, "no_reading"),
+            (seen is not None and seen >= alert, "alert_level_reached"),
+            (rise is not None and rise > RAPID_RISE_M_H, "rapid_rise"),
+            (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
+            (signal is not None and signal < SIGNAL_LOW_PCT, "signal_weak"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "alert_level_m": alert,
             "water_level_m": seen,

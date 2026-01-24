@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 from spanmark import inspections
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -595,4 +596,68 @@ def meeting_load_cost(
         person_hours=round(person_hours, 2),
         total_cost_cents=round(person_hours * rate),
         full_time_equivalent_years=round(person_hours / 1800.0, 3),
+    )
+
+
+def span_of_control_layers(
+    *,
+    staff: int,
+    span: int,
+) -> dict[str, Any]:
+    """Management layers a headcount and span imply.
+
+    Every layer taxes communication and slows decisions.
+    Layers and manager count from staff and span state
+    the overhead a structure carries before anyone
+    argues about titles.
+    """
+    headcount = require_count(staff, "staff", max_count=10_000_000)
+    reports = require_count(span, "span", max_count=1000)
+    if reports < 2:
+        raise ValidationError("span must be at least two")
+    layers = 0
+    covered = 1
+    while covered < headcount:
+        covered *= reports
+        layers += 1
+    managers = sum(math.ceil(headcount / reports**level) for level in range(1, layers + 1))
+    return verdict_result(
+        (layers >= 5, "five_or_more_management_layers"),
+        (reports >= 12, "span_wide_for_close_supervision"),
+        (reports <= 3, "span_narrow_overhead_heavy"),
+        ok_state="structure_proportionate",
+        layers=layers,
+        managers_estimate=managers,
+        manager_share=round(managers / headcount, 4),
+    )
+
+
+def onboarding_ramp_cost(
+    *,
+    new_hires: int,
+    weeks_to_full: int,
+    starting_productivity_share: float,
+    hours_per_week: float,
+    hourly_cost_cents: int,
+) -> dict[str, Any]:
+    """Productivity lost while new inspectors ramp up.
+
+    A hire is not a full inspector on day one. Lost
+    hours over a linear ramp, priced, state what
+    turnover really costs beyond recruitment fees.
+    """
+    hires = require_count(new_hires, "new_hires", max_count=100_000)
+    weeks = require_count(weeks_to_full, "weeks_to_full", max_count=520)
+    start = require_share(starting_productivity_share, "starting_productivity_share")
+    hours = require_nonnegative(hours_per_week, "hours_per_week", max_value=168.0)
+    rate = require_cents(hourly_cost_cents, "hourly_cost_cents")
+    average_productivity = (start + 1.0) / 2.0
+    lost_hours = hires * weeks * hours * (1.0 - average_productivity)
+    return verdict_result(
+        (weeks >= 26, "ramp_over_half_a_year"),
+        (start < 0.3, "starting_productivity_very_low"),
+        ok_state="ramp_cost_workable",
+        average_productivity_share=round(average_productivity, 4),
+        lost_hours=round(lost_hours, 2),
+        lost_cost_cents=round(lost_hours * rate),
     )
