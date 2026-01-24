@@ -18,12 +18,10 @@ from spanmark.errors import ValidationError
 from spanmark.prestress import STRAND_MODULUS_GPA
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     percent_change,
     require_finite_range,
     require_int_range,
     require_positive,
-    state_result,
     verdict_result,
 )
 
@@ -128,7 +126,6 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
     broken = int(row["broken_strands"]) if row["broken_strands"] is not None else None
     void = float(row["grout_void_pct"]) if row["grout_void_pct"] is not None else None
     if force is None or broken is None or void is None:
-        state = "no_reading"
         stress_ratio = None
         loss_pct = None
         surviving_capacity_kn = None
@@ -141,20 +138,27 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         stress_ratio = force * 1000.0 / surviving_area / ultimate if surviving_area else 1.0
         loss_pct = -percent_change(force, jacking)
         surviving_capacity_kn = surviving_area * ultimate / 1000.0
-        state = first_failure_state(
-            (broken > 0 and stress_ratio > SERVICE_STRESS_LIMIT, "strand_failure_overstressed"),
-            (broken > 0, "broken_strands"),
-            (stress_ratio > SERVICE_STRESS_LIMIT, "overstressed"),
-            (loss_pct > LOSS_ALERT_PCT, "excessive_loss"),
-            (void > VOID_ALERT_PCT, "grout_voids"),
-            ok_state="holding",
-        )
     return registers.identity_result(
         row,
         "tendon_id",
         "duct_type",
-        state_result(
-            state,
+        verdict_result(
+            (force is None or broken is None or void is None, "no_reading"),
+            (
+                broken is not None
+                and broken > 0
+                and stress_ratio is not None
+                and stress_ratio > SERVICE_STRESS_LIMIT,
+                "strand_failure_overstressed",
+            ),
+            (broken is not None and broken > 0, "broken_strands"),
+            (
+                stress_ratio is not None and stress_ratio > SERVICE_STRESS_LIMIT,
+                "overstressed",
+            ),
+            (loss_pct is not None and loss_pct > LOSS_ALERT_PCT, "excessive_loss"),
+            (void is not None and void > VOID_ALERT_PCT, "grout_voids"),
+            ok_state="holding",
             location=row["location"],
             strand_count=strands,
             breaking_force_kn=round(breaking_kn, 1),

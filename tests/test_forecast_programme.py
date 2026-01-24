@@ -594,3 +594,27 @@ def test_pinball_loss() -> None:
     )
     assert result["pinball_loss"] == 9.0
     assert result["state"] == "actual_beat_high_quantile_forecast"
+
+
+def test_span_of_control_layers() -> None:
+    # A hundred staff at span seven: three layers,
+    # fifteen plus three plus one managers.
+    result = programme.span_of_control_layers(staff=100, span=7)
+    assert result["layers"] == 3
+    assert result["managers_estimate"] == 19
+    assert result["state"] == "structure_proportionate"
+
+
+def test_onboarding_ramp_cost() -> None:
+    # Four hires ramping over twelve weeks from half
+    # productivity lose 480 hours.
+    result = programme.onboarding_ramp_cost(
+        new_hires=4,
+        weeks_to_full=12,
+        starting_productivity_share=0.5,
+        hours_per_week=40.0,
+        hourly_cost_cents=5000,
+    )
+    assert result["lost_hours"] == 480.0
+    assert result["lost_cost_cents"] == 2_400_000
+    assert result["state"] == "ramp_cost_workable"
