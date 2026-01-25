@@ -45,7 +45,6 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -139,9 +138,9 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
             by_bridge[bridge_id]["total"] += 1
     bridges = sorted(by_bridge.values(), key=lambda e: (-int(e["total"]), int(e["bridge_id"])))
     counts = {count_key: len(rows) for _name, rows, count_key in grouped}
-    verdict = "components_need_attention" if bridges else "no_components_need_attention"
-    return state_result(
-        verdict,
+    return verdict_result(
+        (bool(bridges), "components_need_attention"),
+        ok_state="no_components_need_attention",
         as_of=as_of,
         **counts,
         bridges_affected=len(bridges),
@@ -220,8 +219,9 @@ def bridge_component_risk(store: Store, *, as_of: str) -> dict[str, Any]:
     )
     for entry in ranked:
         entry["registers_affected"] = sorted(entry["registers_affected"])
-    return state_result(
-        "bridges_carry_component_risk" if ranked else "no_component_risk",
+    return verdict_result(
+        (bool(ranked), "bridges_carry_component_risk"),
+        ok_state="no_component_risk",
         as_of=as_of,
         bridges_at_risk=len(ranked),
         total_risk_score=sum(int(entry["risk_score"]) for entry in ranked),
@@ -337,8 +337,9 @@ def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
         if verdict["verdict"] != "not_applicable":
             rows.append({"bridge_code": bridge["code"], **verdict})
     blocked = registers.verdict_codes(rows, "blocked")
-    return state_result(
-        "channels_blocked" if blocked else "channels_ready_or_unproven",
+    return verdict_result(
+        (bool(blocked), "channels_blocked"),
+        ok_state="channels_ready_or_unproven",
         as_of=as_of,
         channels_checked=len(rows),
         ready=registers.verdict_codes(rows, "ready"),
@@ -367,10 +368,9 @@ def register_health_summary(store: Store, *, as_of: str) -> dict[str, Any]:
     total = sum(int(row["urgent"]) for row in counts)
     worst = counts[0] if counts and int(counts[0]["urgent"]) > 0 else None
     worst_share = round(int(worst["urgent"]) / total, 4) if worst and total else 0.0
-    return state_result(
-        "urgent_concentrated_in_one_register"
-        if worst_share >= 0.5 and total > 0
-        else "urgent_spread_or_none",
+    return verdict_result(
+        (worst_share >= 0.5 and total > 0, "urgent_concentrated_in_one_register"),
+        ok_state="urgent_spread_or_none",
         as_of=as_of,
         registers_checked=len(counts),
         urgent_total=total,
