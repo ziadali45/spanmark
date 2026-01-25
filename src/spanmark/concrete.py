@@ -16,7 +16,6 @@ from spanmark.validation import (
     lookup_named_row,
     require_finite_range,
     require_positive,
-    state_result,
     verdict_result,
 )
 
@@ -80,8 +79,9 @@ def striking_assessment(
     required = require_positive(required_strength_mpa, "required_strength_mpa", max_value=150.0)
     equivalent = equivalent_age_days(temperature_c=temperature_c, days=days_cured)
     achieved = characteristic * strength_ratio(equivalent_age_days_value=max(equivalent, 0.01))
-    return state_result(
-        "ready" if achieved >= required else "not_ready",
+    return verdict_result(
+        (achieved >= required, "ready"),
+        ok_state="not_ready",
         equivalent_age_days=equivalent,
         achieved_strength_mpa=round(achieved, 2),
         required_strength_mpa=required,

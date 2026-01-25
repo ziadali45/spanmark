@@ -467,3 +467,26 @@ def test_attributable_fraction() -> None:
     assert result["relative_risk"] == 3.0
     assert result["attributable_among_exposed_share"] == 0.6667
     assert result["attributable_population_share"] == 0.5
+
+
+def test_market_concentration() -> None:
+    result = analytics.market_concentration(
+        largest_share=0.3,
+        top_four_share=0.7,
+        participants=20,
+    )
+    assert result["rest_share"] == 0.3
+    assert result["state"] == "concentration_moderate"
+
+
+def test_percentile_rank() -> None:
+    # Eighty against mean seventy, std ten: z one,
+    # percentile 84.13.
+    result = analytics.percentile_rank(
+        value=80.0,
+        mean_value=70.0,
+        std_value=10.0,
+    )
+    assert result["z_score"] == 1.0
+    assert result["percentile"] == 84.13
+    assert result["state"] == "within_normal_spread"

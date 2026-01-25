@@ -932,3 +932,61 @@ def attributable_fraction(
         attributable_among_exposed_share=round(among_exposed, 4),
         attributable_population_share=round(population, 4),
     )
+
+
+def market_concentration(
+    *,
+    largest_share: float,
+    top_four_share: float,
+    participants: int,
+) -> dict[str, Any]:
+    """How concentrated supply or defect ownership is.
+
+    One contractor holding most of the programme is a
+    resilience fact, not a procurement detail. Largest
+    and top-four shares against participant count state
+    whether alternatives genuinely exist.
+    """
+    largest = require_share(largest_share, "largest_share")
+    top_four = require_share(top_four_share, "top_four_share")
+    count = require_count(participants, "participants", max_count=10_000_000)
+    if top_four < largest:
+        raise ValidationError("top_four_share cannot be below largest_share")
+    return verdict_result(
+        (largest >= 0.5, "single_participant_holds_half"),
+        (top_four >= 0.8, "top_four_dominate"),
+        (count < 4, "fewer_than_four_participants"),
+        (top_four < 0.4, "supply_well_spread"),
+        ok_state="concentration_moderate",
+        largest_share=round(largest, 4),
+        rest_share=round(1.0 - top_four, 4),
+        effective_participants=round(1.0 / max(largest, 1e-9), 2),
+    )
+
+
+def percentile_rank(
+    *,
+    value: float,
+    mean_value: float,
+    std_value: float,
+) -> dict[str, Any]:
+    """Where one bridge sits in the fleet distribution.
+
+    Raw condition scores invite league tables without
+    spread. Z score and percentile state whether a
+    bridge is ordinary, tail, or outlier worth its own
+    investigation.
+    """
+    observed = require_finite_range(value, "value", -1e12, 1e12)
+    mean = require_finite_range(mean_value, "mean_value", -1e12, 1e12)
+    std = require_positive(std_value, "std_value", max_value=1e12)
+    z = (observed - mean) / std
+    percentile = 50.0 * (1.0 + math.erf(z / math.sqrt(2.0)))
+    return verdict_result(
+        (abs(z) >= 3.0, "outlier_beyond_three_sigma"),
+        (abs(z) >= 2.0, "tail_of_distribution"),
+        (abs(z) < 0.5, "near_fleet_average"),
+        ok_state="within_normal_spread",
+        z_score=round(z, 3),
+        percentile=round(percentile, 2),
+    )
