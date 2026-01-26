@@ -663,3 +663,28 @@ def test_bow_tie_barrier_effect() -> None:
     assert result["residual_probability_share"] == 0.004
     assert result["expected_loss_cents"] == 40_000
     assert result["state"] == "residual_risk_workable"
+
+
+def test_cost_of_delay() -> None:
+    # 500,000 user plus 100,000 overhead for thirty
+    # days at 10% escalation: 19,800,000.
+    result = economics.cost_of_delay(
+        daily_user_cost_cents=500_000,
+        delay_days=30,
+        escalation_share=0.1,
+        daily_overhead_cents=100_000,
+    )
+    assert result["daily_burn_cents"] == 600_000
+    assert result["total_delay_cost_cents"] == 19_800_000
+    assert result["state"] == "user_cost_dominates_delay"
+
+
+def test_tender_spread() -> None:
+    result = economics.tender_spread(
+        lowest_bid_cents=8_000_000,
+        median_bid_cents=10_000_000,
+        estimate_cents=9_000_000,
+        bids=5,
+    )
+    assert result["low_to_median_share"] == 0.8
+    assert result["state"] == "tender_spread_ordinary"

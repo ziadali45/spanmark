@@ -23,7 +23,6 @@ from spanmark.validation import (
     require_share,
     require_whole,
     require_window,
-    state_result,
     verdict_result,
 )
 
@@ -31,8 +30,9 @@ from spanmark.validation import (
 def _burn_fields(utilisation_pct: float, elapsed_pct: float) -> dict[str, Any]:
     """Burn ratio against the elapsed share of the fiscal year."""
     burn_ratio = round(utilisation_pct / elapsed_pct, 3) if elapsed_pct else None
-    return state_result(
-        "budget_burning_over_pace" if burn_ratio and burn_ratio > 1.0 else "budget_on_pace",
+    return verdict_result(
+        (burn_ratio is not None and burn_ratio > 1.0, "budget_burning_over_pace"),
+        ok_state="budget_on_pace",
         elapsed_pct=elapsed_pct,
         burn_ratio=burn_ratio,
         over_pace=bool(burn_ratio and burn_ratio > 1.0),
@@ -155,8 +155,9 @@ def due_digest(store: Store, *, as_of: str, horizon_days: int = 90) -> dict[str,
         (day.isoformat(), horizon),
     )
     attention = len(overdue) + len(expiring) + len(insurance)
-    return state_result(
-        "items_need_attention" if attention else "nothing_due_needs_attention",
+    return verdict_result(
+        (bool(attention), "items_need_attention"),
+        ok_state="nothing_due_needs_attention",
         as_of=day.isoformat(),
         horizon_days=horizon_days,
         overdue_inspections=overdue,
@@ -197,8 +198,9 @@ def programme_summary(
     systems) but the horizon, money, and item list mean the same
     thing in every programme, so they are assembled once here.
     """
-    return state_result(
-        "renewals_due_in_horizon" if due else "nothing_due_in_horizon",
+    return verdict_result(
+        (bool(due), "renewals_due_in_horizon"),
+        ok_state="nothing_due_in_horizon",
         as_of=as_of,
         horizon_years=horizon_years,
         **{due_key: len(due)},

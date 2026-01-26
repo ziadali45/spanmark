@@ -16,7 +16,6 @@ from spanmark.validation import (
     require_finite_range,
     require_share,
     require_whole,
-    state_result,
     verdict_result,
 )
 
@@ -33,10 +32,9 @@ def _performance_fields(row: dict[str, Any]) -> dict[str, Any]:
     actual = int(row["actual_cents"])
     dated = int(row["dated_completions"] or 0)
     variance_pct = round(percent_change(actual, estimated), 2) if estimated else None
-    return state_result(
-        "contractor_overrunning_estimates"
-        if variance_pct is not None and variance_pct > 10.0
-        else "contractor_within_estimates",
+    return verdict_result(
+        (variance_pct is not None and variance_pct > 10.0, "contractor_overrunning_estimates"),
+        ok_state="contractor_within_estimates",
         variance_cents=actual - estimated,
         variance_pct=variance_pct,
         on_time_pct=round(100.0 * int(row["on_time"] or 0) / dated, 2) if dated else None,
@@ -87,8 +85,9 @@ def inspector_workload(store: Store) -> list[dict[str, Any]]:
     )
     for row in rows:
         row.update(
-            state_result(
-                "inspector_overloaded" if int(row["open_count"] or 0) >= 20 else "inspector_loaded"
+            verdict_result(
+                (int(row["open_count"] or 0) >= 20, "inspector_overloaded"),
+                ok_state="inspector_loaded",
             )
         )
     return rows
@@ -124,8 +123,9 @@ def bridge_cost_history(store: Store, bridge_id: int) -> dict[str, Any]:
         (bridge_id,),
     )
     totals = totals or {}
-    return state_result(
-        "cost_history_recorded" if by_year else "no_completed_work_recorded",
+    return verdict_result(
+        (bool(by_year), "cost_history_recorded"),
+        ok_state="no_completed_work_recorded",
         bridge_id=bridge_id,
         bridge_code=bridge["code"],
         **{key: value or 0 for key, value in totals.items()},
