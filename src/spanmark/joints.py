@@ -23,7 +23,6 @@ from spanmark.validation import (
     require_finite_range,
     require_percent,
     require_positive,
-    state_result,
     verdict_result,
 )
 
@@ -97,7 +96,7 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     result = registers.assessed_identity(row, "joint_id", "joint_type")
     result["movement_capacity_mm"] = capacity
     if row["measured_on"] is None:
-        result.update(state_result("no_reading", reference_gap_mm=None))
+        result.update(verdict_result(ok_state="no_reading", reference_gap_mm=None))
         return result
     reference = reference_gap_mm(
         float(row["gap_mm"]), float(row["temperature_c"]), float(row["length_m"])
@@ -183,8 +182,8 @@ def preset_assessment(
     swing_mm = _growth_mm(length, high - low)
     reference_gap = (capacity - swing_mm) / 2.0 + _growth_mm(length, high - REFERENCE_TEMPERATURE_C)
     preset = gap_at_temperature_mm(reference_gap, installation_temperature_c, length)
-    return state_result(
-        "capacity_exceeded" if swing_mm > capacity else "acceptable",
+    return verdict_result(
+        (swing_mm > capacity, "capacity_exceeded"),
         thermal_swing_mm=round(swing_mm, 2),
         movement_capacity_mm=capacity,
         reference_gap_mm=round(reference_gap, 2),

@@ -618,3 +618,25 @@ def test_onboarding_ramp_cost() -> None:
     assert result["lost_hours"] == 480.0
     assert result["lost_cost_cents"] == 2_400_000
     assert result["state"] == "ramp_cost_workable"
+
+
+def test_forecast_value_added() -> None:
+    result = forecast.forecast_value_added(
+        naive_rmse=10.0,
+        model_rmse=8.0,
+        cases=100,
+    )
+    assert result["improvement_share"] == 0.2
+    assert result["state"] == "value_added_useful"
+
+
+def test_prediction_interval_width() -> None:
+    # Std five at z 1.96 gives width 19.6 against a
+    # decision gap of ten.
+    result = forecast.prediction_interval_width(
+        forecast_std=5.0,
+        z_multiplier=1.96,
+        decision_threshold_gap=10.0,
+    )
+    assert result["interval_width"] == 19.6
+    assert result["state"] == "interval_wider_than_decision_gap"

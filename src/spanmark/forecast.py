@@ -857,3 +857,58 @@ def pinball_loss(
         pinball_loss=round(loss, 4),
         error=round(error, 4),
     )
+
+
+def forecast_value_added(
+    *,
+    naive_rmse: float,
+    model_rmse: float,
+    cases: int,
+) -> dict[str, Any]:
+    """Whether the model beats repeating the last value.
+
+    Forecast value added over a naive baseline is the
+    only honest claim a model can make. Improvement
+    share against persistence states whether complexity
+    earns its keep.
+    """
+    naive = require_positive(naive_rmse, "naive_rmse", max_value=1e12)
+    model = require_nonnegative(model_rmse, "model_rmse", max_value=1e12)
+    count = require_count(cases, "cases", max_count=10_000_000)
+    improvement = 1.0 - model / naive
+    return verdict_result(
+        (count < 30, "too_few_cases_to_judge_value"),
+        (improvement <= 0, "model_no_better_than_naive"),
+        (improvement < 0.05, "value_added_marginal"),
+        (improvement >= 0.3, "value_added_strong"),
+        ok_state="value_added_useful",
+        improvement_share=round(improvement, 4),
+        rmse_saved=round(naive - model, 4),
+    )
+
+
+def prediction_interval_width(
+    *,
+    forecast_std: float,
+    z_multiplier: float,
+    decision_threshold_gap: float,
+) -> dict[str, Any]:
+    """Interval width against the gap decisions need.
+
+    A forecast interval wider than the distance
+    between act and wait thresholds cannot decide
+    anything. Width against that gap states whether
+    the forecast is decision-grade or decoration.
+    """
+    std = require_nonnegative(forecast_std, "forecast_std", max_value=1e12)
+    z = require_positive(z_multiplier, "z_multiplier", max_value=10.0)
+    gap = require_positive(decision_threshold_gap, "decision_threshold_gap", max_value=1e12)
+    width = 2.0 * z * std
+    return verdict_result(
+        (width > gap * 2.0, "interval_twice_decision_gap"),
+        (width > gap, "interval_wider_than_decision_gap"),
+        (width < gap * 0.5, "interval_decision_grade"),
+        ok_state="interval_workable",
+        interval_width=round(width, 4),
+        width_to_gap_ratio=round(width / gap, 4),
+    )
