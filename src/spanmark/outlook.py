@@ -10,7 +10,6 @@ from spanmark.validation import (
     require_cents,
     require_finite_range,
     require_int_range,
-    state_result,
     verdict_result,
 )
 
@@ -51,8 +50,9 @@ def budget_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
     backlog_cents = _row_int(backlog, "backlog_cents")
     remaining = allocated - committed_cents
     covered = remaining >= backlog_cents
-    return state_result(
-        "backlog_covered_by_remaining_budget" if covered else "backlog_exceeds_remaining_budget",
+    return verdict_result(
+        (covered, "backlog_covered_by_remaining_budget"),
+        ok_state="backlog_exceeds_remaining_budget",
         fiscal_year=fiscal_year,
         allocated_cents=allocated,
         committed_cents=committed_cents,
@@ -70,8 +70,8 @@ def investment_outlook(store: Store, *, fiscal_year: int) -> dict[str, Any]:
     inspections = inspection_cost.programme_cost(store, kind="routine")
     renewals = renewal.renewal_programme(store, horizon_years=10)
     outlook.pop("state")
-    return state_result(
-        "investment_outlook_stated",
+    return verdict_result(
+        ok_state="investment_outlook_stated",
         **outlook,
         routine_inspection_cents=inspections["total_estimated_cents"],
         renewal_candidates=renewals["candidates"],
@@ -144,16 +144,18 @@ def funding_gap_projection(
             break
         backlog = backlog * (1.0 + growth) - available
         years.append(
-            state_result(
-                "backlog_cleared_this_year" if backlog <= 0.0 else "backlog_remaining",
+            verdict_result(
+                (backlog <= 0.0, "backlog_cleared_this_year"),
+                ok_state="backlog_remaining",
                 year=year,
                 backlog_cents=round(max(backlog, 0.0)),
             )
         )
         if backlog <= 0.0:
             cleared_in = year
-    return state_result(
-        "backlog_clears_within_horizon" if cleared_in is not None else "funding_gap_persists",
+    return verdict_result(
+        (cleared_in is not None, "backlog_clears_within_horizon"),
+        ok_state="funding_gap_persists",
         annual_available_cents=round(available),
         cleared_in_years=cleared_in,
         backlog_after_horizon_cents=years[-1]["backlog_cents"] if years else 0,

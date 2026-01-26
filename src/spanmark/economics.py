@@ -835,3 +835,63 @@ def depreciation_tax_shield(
         present_value_cents=round(present),
         share_of_cost=round(present / cost, 4),
     )
+
+
+def cost_of_delay(
+    *,
+    daily_user_cost_cents: int,
+    delay_days: int,
+    escalation_share: float,
+    daily_overhead_cents: int,
+) -> dict[str, Any]:
+    """What each week of delay actually charges.
+
+    Delay costs hide in user time, overhead, and
+    escalation compounding quietly. Daily burn stated
+    plainly lets acceleration be priced against the
+    delay it removes.
+    """
+    user = require_cents(daily_user_cost_cents, "daily_user_cost_cents")
+    days = require_count(delay_days, "delay_days", max_count=100_000, min_count=0)
+    escalation = require_share(escalation_share, "escalation_share")
+    overhead = require_cents(daily_overhead_cents, "daily_overhead_cents")
+    base = (user + overhead) * days
+    total = base * (1.0 + escalation)
+    return verdict_result(
+        (days >= 180, "delay_over_half_a_year"),
+        (user > overhead * 3, "user_cost_dominates_delay"),
+        (escalation >= 0.1, "escalation_material_share_of_delay"),
+        ok_state="delay_cost_workable",
+        daily_burn_cents=user + overhead,
+        total_delay_cost_cents=round(total),
+        escalation_cents=round(total - base),
+    )
+
+
+def tender_spread(
+    *,
+    lowest_bid_cents: int,
+    median_bid_cents: int,
+    estimate_cents: int,
+    bids: int,
+) -> dict[str, Any]:
+    """Bid spread against estimate and each other.
+
+    A low bid far under the median is either genius
+    or a mistake the contract will pay for. Spread
+    shares state which reading the numbers support.
+    """
+    lowest = require_cents(lowest_bid_cents, "lowest_bid_cents", allow_zero=False)
+    median_bid = require_cents(median_bid_cents, "median_bid_cents", allow_zero=False)
+    estimate = require_cents(estimate_cents, "estimate_cents", allow_zero=False)
+    count = require_count(bids, "bids", max_count=10_000)
+    return verdict_result(
+        (count < 3, "too_few_bids_to_judge_spread"),
+        (lowest < median_bid * 0.8, "low_bid_far_under_median"),
+        (lowest > estimate * 1.2, "all_bids_over_estimate"),
+        (lowest < estimate * 0.8, "low_bid_far_under_estimate"),
+        ok_state="tender_spread_ordinary",
+        low_to_median_share=round(lowest / median_bid, 4),
+        low_to_estimate_share=round(lowest / estimate, 4),
+        median_to_estimate_share=round(median_bid / estimate, 4),
+    )
