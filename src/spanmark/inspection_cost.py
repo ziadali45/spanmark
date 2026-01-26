@@ -18,7 +18,6 @@ from spanmark.validation import (
     require_choice,
     require_finite_range,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -41,8 +40,8 @@ PER_METRE_CENTS: dict[str, int] = {
 
 def _estimate(bridge: dict[str, Any], kind: str) -> dict[str, Any]:
     length = float(bridge["length_m"])
-    return state_result(
-        "inspection_cost_estimated",
+    return verdict_result(
+        ok_state="inspection_cost_estimated",
         bridge_id=int(bridge["id"]),
         bridge_code=bridge["code"],
         kind=kind,
@@ -64,8 +63,9 @@ def programme_cost(store: Store, *, kind: str) -> dict[str, Any]:
         "SELECT id, code, length_m FROM bridges WHERE status != 'retired' ORDER BY code"
     )
     items = [_estimate(bridge, kind) for bridge in bridges]
-    return state_result(
-        "programme_cost_estimated" if items else "no_bridges_to_inspect",
+    return verdict_result(
+        (bool(items), "programme_cost_estimated"),
+        ok_state="no_bridges_to_inspect",
         kind=kind,
         bridges=len(items),
         total_estimated_cents=sum(int(item["estimated_cents"]) for item in items),
