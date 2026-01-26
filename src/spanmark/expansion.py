@@ -17,7 +17,6 @@ from spanmark.validation import (
     require_deck_length_m,
     require_finite_range,
     require_positive,
-    state_result,
     verdict_result,
 )
 
@@ -57,8 +56,8 @@ def movement_budget_mm(
     creep = require_finite_range(creep_microstrain, "creep_microstrain", 0.0, 1_500.0)
     thermal = thermal_movement_mm(deck_length_m=length, temperature_range_c=temperature_range_c)
     shortening = round(length * (shrinkage + creep) / 1000.0, 2)
-    return state_result(
-        "movement_budget_stated",
+    return verdict_result(
+        ok_state="movement_budget_stated",
         thermal_movement_mm=thermal,
         shortening_mm=shortening,
         total_movement_mm=round(thermal + shortening, 2),

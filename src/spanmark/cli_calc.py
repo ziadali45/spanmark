@@ -648,6 +648,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("learning-curve", planning.learning_curve_hours),
     ("critical-chain-buffer", planning.critical_chain_buffer),
     ("resource-constrained", planning.resource_constrained_duration),
+    ("earned-value", planning.earned_value_indices),
+    ("contingency-drawdown", planning.contingency_drawdown),
     ("inspection-seasonality", programme.inspection_seasonality),
     ("backlog-clearance", programme.inspection_backlog_clearance),
     ("access-window-capacity", programme.access_window_capacity),
