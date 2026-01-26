@@ -21,7 +21,6 @@ from spanmark.validation import (
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -83,8 +82,8 @@ def element_forecast(store: Store, element_id: int, *, years: int) -> dict[str, 
     element = store.require_row("elements", element_id)
     projected = project_states(str(element["kind"]), *_row_state(element), years)
     quantity = float(element["quantity"])
-    return state_result(
-        "element_forecast_projected",
+    return verdict_result(
+        ok_state="element_forecast_projected",
         element_id=element_id,
         kind=element["kind"],
         years=years,
@@ -107,8 +106,8 @@ def bridge_forecast(store: Store, bridge_id: int, *, years: int) -> dict[str, An
         quantity += float(element["quantity"])
         for key in totals:
             totals[key] += projected[key]
-    return state_result(
-        "bridge_forecast_projected",
+    return verdict_result(
+        ok_state="bridge_forecast_projected",
         bridge_id=bridge_id,
         bridge_code=bridge["code"],
         years=years,
@@ -130,16 +129,16 @@ def years_until_severe(
     for years in range(0, 101):
         severe_pct = 100.0 * round(state[3], 4) / quantity
         if severe_pct >= threshold:
-            return state_result(
-                "severe_threshold_reached",
+            return verdict_result(
+                ok_state="severe_threshold_reached",
                 element_id=element_id,
                 threshold_pct=threshold,
                 years=years,
                 cs4_pct=round(severe_pct, 2),
             )
         state = _step(state, rate)
-    return state_result(
-        "severe_threshold_beyond_horizon",
+    return verdict_result(
+        ok_state="severe_threshold_beyond_horizon",
         element_id=element_id,
         threshold_pct=threshold,
         years=None,

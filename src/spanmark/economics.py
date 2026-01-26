@@ -24,7 +24,6 @@ from spanmark.validation import (
     require_nonnegative,
     require_percent,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -55,8 +54,9 @@ def _value(
     else:
         value = float(bridge["length_m"]) * width * DEFAULT_RATE_CENTS
         basis = "bridge_length_default_rate"
-    return state_result(
-        "valued_from_spans" if basis == "spans" else "valued_at_default_rate",
+    return verdict_result(
+        (basis == "spans", "valued_from_spans"),
+        ok_state="valued_at_default_rate",
         bridge_id=int(bridge["id"]),
         bridge_code=bridge["code"],
         basis=basis,
@@ -120,8 +120,9 @@ def replacement_value(store: Store, bridge_id: int) -> dict[str, Any]:
 
 def network_value(store: Store) -> dict[str, Any]:
     values = bridge_values(store, None)
-    return state_result(
-        "network_valued" if values else "no_bridges_to_value",
+    return verdict_result(
+        (bool(values), "network_valued"),
+        ok_state="no_bridges_to_value",
         bridges=len(values),
         **_sum_fields(values, "replacement_cents", "depreciated_cents", "annual_maintenance_cents"),
     )
@@ -137,8 +138,8 @@ def lifecycle_cost(
     annual = int(value["annual_maintenance_cents"])
     rate = discount / 100.0
     present = sum(annual / (1.0 + rate) ** year for year in range(1, horizon + 1))
-    return state_result(
-        "lifecycle_cost_present_valued",
+    return verdict_result(
+        ok_state="lifecycle_cost_present_valued",
         bridge_id=bridge_id,
         years=horizon,
         discount_pct=discount,
