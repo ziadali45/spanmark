@@ -855,3 +855,62 @@ def insurance_layer_price(
         rate_on_line_share=round(loaded / limit, 4),
         attachment_cents=attachment,
     )
+
+
+def risk_appetite_utilisation(
+    *,
+    appetite_limit_cents: int,
+    current_exposure_cents: int,
+    planned_exposure_cents: int,
+) -> dict[str, Any]:
+    """Exposure against the board's stated appetite.
+
+    Risk appetite only governs when utilisation is
+    measured before new exposure is added. Headroom
+    after the planned addition states whether the
+    decision fits the mandate or needs a new one.
+    """
+    limit = require_cents(appetite_limit_cents, "appetite_limit_cents", allow_zero=False)
+    current = require_cents(current_exposure_cents, "current_exposure_cents")
+    planned = require_cents(planned_exposure_cents, "planned_exposure_cents")
+    total = current + planned
+    utilisation = total / limit
+    return verdict_result(
+        (total > limit, "planned_exposure_breaches_appetite"),
+        (utilisation > 0.9, "appetite_almost_fully_used"),
+        (utilisation < 0.5, "appetite_half_unused"),
+        ok_state="exposure_within_appetite",
+        utilisation_share=round(utilisation, 4),
+        headroom_cents=limit - total,
+    )
+
+
+def bow_tie_barrier_effect(
+    *,
+    initiating_probability_share: float,
+    barrier_failure_share: float,
+    consequence_cents: int,
+    barriers: int,
+) -> dict[str, Any]:
+    """Residual risk after independent barriers.
+
+    Bow-tie diagrams flatter barriers drawn in series.
+    Multiplying failure shares states the residual
+    only if independence holds; barrier count beside
+    it warns where common cause would break the maths.
+    """
+    probability = require_share(initiating_probability_share, "initiating_probability_share")
+    failure = require_share(barrier_failure_share, "barrier_failure_share")
+    consequence = require_cents(consequence_cents, "consequence_cents")
+    count = require_count(barriers, "barriers", max_count=100)
+    residual_probability = probability * failure**count
+    expected = residual_probability * consequence
+    return verdict_result(
+        (count == 0, "no_barriers_between_threat_and_consequence"),
+        (failure >= 0.5, "barriers_fail_as_often_as_they_hold"),
+        (residual_probability >= 0.01, "residual_probability_still_material"),
+        ok_state="residual_risk_workable",
+        residual_probability_share=round(residual_probability, 6),
+        expected_loss_cents=round(expected),
+        risk_reduction_factor=round(1.0 / failure**count, 2) if failure else None,
+    )

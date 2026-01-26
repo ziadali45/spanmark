@@ -14,7 +14,6 @@ from spanmark.validation import (
     require_int_range,
     require_share,
     require_whole,
-    state_result,
     verdict_result,
 )
 
@@ -26,10 +25,9 @@ def health_check(store: Store) -> dict[str, Any]:
     expected = [version for version, _ in MIGRATIONS]
     bridges = store.fetch_one("SELECT COUNT(*) AS n FROM bridges")
     integrity_value = str(integrity["integrity_check"]) if integrity else "unknown"
-    status = "ok" if integrity_value == "ok" and applied_versions == expected else "degraded"
-    return state_result(
-        status,
-        status=status,
+    result = verdict_result(
+        (integrity_value == "ok" and applied_versions == expected, "ok"),
+        ok_state="degraded",
         version=__version__,
         database=str(store.path),
         integrity=integrity_value,
@@ -38,6 +36,8 @@ def health_check(store: Store) -> dict[str, Any]:
         bridges=int(bridges["n"]) if bridges else 0,
         sentry_configured=bool(os.environ.get("SENTRY_DSN", "").strip()),
     )
+    result["status"] = result["state"]
+    return result
 
 
 def require_healthy(store: Store) -> dict[str, Any]:

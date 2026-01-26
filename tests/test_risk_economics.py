@@ -635,3 +635,31 @@ def test_depreciation_tax_shield() -> None:
     assert result["annual_shield_cents"] == 250_000
     assert result["present_value_cents"] == 1_930_434
     assert result["state"] == "shield_modest_share_of_cost"
+
+
+def test_risk_appetite_utilisation() -> None:
+    # Seven plus two against a ten limit: ninety
+    # percent used, one unit of headroom.
+    result = risk.risk_appetite_utilisation(
+        appetite_limit_cents=10_000_000,
+        current_exposure_cents=7_000_000,
+        planned_exposure_cents=2_000_000,
+    )
+    assert result["utilisation_share"] == 0.9
+    assert result["headroom_cents"] == 1_000_000
+    assert result["state"] == "exposure_within_appetite"
+
+
+def test_bow_tie_barrier_effect() -> None:
+    # Ten percent initiating chance through two
+    # barriers failing a fifth of the time: residual
+    # 0.4% of a 10,000,000 consequence.
+    result = risk.bow_tie_barrier_effect(
+        initiating_probability_share=0.1,
+        barrier_failure_share=0.2,
+        consequence_cents=10_000_000,
+        barriers=2,
+    )
+    assert result["residual_probability_share"] == 0.004
+    assert result["expected_loss_cents"] == 40_000
+    assert result["state"] == "residual_risk_workable"
