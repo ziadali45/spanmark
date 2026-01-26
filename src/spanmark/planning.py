@@ -900,3 +900,68 @@ def resource_constrained_duration(
         duration_hours=round(duration_hours, 2),
         duration_weeks=round(duration_hours / 40.0, 2),
     )
+
+
+def earned_value_indices(
+    *,
+    planned_value_cents: int,
+    earned_value_cents: int,
+    actual_cost_cents: int,
+    budget_at_completion_cents: int,
+) -> dict[str, Any]:
+    """Cost and schedule performance in one pair of indices.
+
+    Spending on plan while earning less is overrun in
+    disguise. CPI and SPI together, with forecast at
+    completion, state whether the budget survives the
+    current pace.
+    """
+    planned = require_cents(planned_value_cents, "planned_value_cents", allow_zero=False)
+    earned = require_cents(earned_value_cents, "earned_value_cents")
+    actual = require_cents(actual_cost_cents, "actual_cost_cents", allow_zero=False)
+    budget = require_cents(
+        budget_at_completion_cents, "budget_at_completion_cents", allow_zero=False
+    )
+    cpi = earned / actual
+    spi = earned / planned
+    forecast = budget / cpi if cpi else None
+    return verdict_result(
+        (cpi < 0.85 and spi < 0.85, "over_cost_and_behind_schedule"),
+        (cpi < 0.9, "cost_performance_poor"),
+        (spi < 0.9, "schedule_performance_poor"),
+        ok_state="earned_value_healthy",
+        cost_performance_index=round(cpi, 4),
+        schedule_performance_index=round(spi, 4),
+        forecast_at_completion_cents=round(forecast) if forecast is not None else None,
+        cost_variance_cents=earned - actual,
+        schedule_variance_cents=earned - planned,
+    )
+
+
+def contingency_drawdown(
+    *,
+    contingency_cents: int,
+    contingency_spent_cents: int,
+    percent_complete: float,
+) -> dict[str, Any]:
+    """Contingency burn against physical progress.
+
+    Contingency spent faster than work progresses
+    leaves the risky half of the job uninsured. Burn
+    ratio against percent complete states whether the
+    reserve survives to where it is needed.
+    """
+    contingency = require_cents(contingency_cents, "contingency_cents", allow_zero=False)
+    spent = require_cents(contingency_spent_cents, "contingency_spent_cents")
+    complete = require_percent(percent_complete, "percent_complete")
+    spent_share = spent / contingency
+    burn = spent_share / (complete / 100.0) if complete else None
+    return verdict_result(
+        (spent > contingency, "contingency_exhausted"),
+        (burn is not None and burn >= 1.49, "contingency_burning_half_again_too_fast"),
+        (burn is not None and burn > 1.1, "contingency_burning_ahead_of_progress"),
+        ok_state="contingency_burn_proportionate",
+        spent_share=round(spent_share, 4),
+        burn_ratio=round(burn, 4) if burn is not None else None,
+        remaining_cents=contingency - spent,
+    )

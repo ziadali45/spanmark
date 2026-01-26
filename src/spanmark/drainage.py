@@ -24,7 +24,6 @@ from spanmark.validation import (
     require_percent,
     require_positive,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -116,8 +115,9 @@ def drainage_attention(store: Store) -> dict[str, Any]:
         assessed.append(_assess(row, float(latest) if latest is not None else None))
     attention = [row for row in assessed if row["state"] in ("blocked", "undersized")]
     attention.sort(key=lambda row: (float(row["headroom_l_s"]), int(row["drainage_id"])))
-    return state_result(
-        "drainage_attention_needed" if attention else "drainage_passes_design_storm",
+    return verdict_result(
+        (bool(attention), "drainage_attention_needed"),
+        ok_state="drainage_passes_design_storm",
         assets_checked=len(assessed),
         needing_attention=len(attention),
         items=attention,

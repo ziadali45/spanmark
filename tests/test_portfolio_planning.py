@@ -423,3 +423,29 @@ def test_resource_constrained_duration() -> None:
     assert result["effective_crew"] == 3.6
     assert result["duration_hours"] == 277.78
     assert result["state"] == "resource_plan_workable"
+
+
+def test_earned_value_indices() -> None:
+    # Planned 100, earned 80, spent 100: both indices
+    # 0.8, forecast 125 on a 100 budget.
+    result = planning.earned_value_indices(
+        planned_value_cents=100,
+        earned_value_cents=80,
+        actual_cost_cents=100,
+        budget_at_completion_cents=100,
+    )
+    assert result["cost_performance_index"] == 0.8
+    assert result["forecast_at_completion_cents"] == 125
+    assert result["state"] == "over_cost_and_behind_schedule"
+
+
+def test_contingency_drawdown() -> None:
+    # Sixty percent of contingency spent at forty
+    # percent complete: burn ratio 1.5.
+    result = planning.contingency_drawdown(
+        contingency_cents=1_000_000,
+        contingency_spent_cents=600_000,
+        percent_complete=40.0,
+    )
+    assert result["burn_ratio"] == 1.5
+    assert result["state"] == "contingency_burning_half_again_too_fast"

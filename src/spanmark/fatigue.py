@@ -30,7 +30,6 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
     verdict_result,
 )
 
@@ -237,10 +236,12 @@ def miner_damage(
                 "damage_per_year": round(band_damage, 8),
             }
         )
-    return state_result(
-        "fatigue_life_below_a_decade"
-        if damage_per_year and 1.0 / damage_per_year < 10.0
-        else "fatigue_spectrum_assessed",
+    return verdict_result(
+        (
+            bool(damage_per_year) and 1.0 / damage_per_year < 10.0,
+            "fatigue_life_below_a_decade",
+        ),
+        ok_state="fatigue_spectrum_assessed",
         detail_category=detail_category,
         bands=bands,
         damage_per_year=round(damage_per_year, 8),
