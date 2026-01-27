@@ -17,7 +17,6 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -47,8 +46,9 @@ def defect_score(
     criticality_points = 20 if element_kind in CRITICAL_KINDS else 0
     status_points = STATUS_POINTS.get(bridge_status, 0)
     score = severity_points + age_points + criticality_points + status_points
-    return state_result(
-        "defect_urgent" if score >= 100 else "defect_ranked",
+    return verdict_result(
+        (score >= 100, "defect_urgent"),
+        ok_state="defect_ranked",
         score=score,
         severity_points=severity_points,
         age_points=age_points,
@@ -144,8 +144,9 @@ def budget_selection(store: Store, *, as_of: str, budget_cents: int) -> dict[str
     severe_left = sum(
         1 for row in priced if int(row["severity"]) == 1 and int(row["id"]) not in chosen_ids
     )
-    return state_result(
-        "severe_defects_left_unfunded" if severe_left else "budget_clears_severe_defects",
+    return verdict_result(
+        (bool(severe_left), "severe_defects_left_unfunded"),
+        ok_state="budget_clears_severe_defects",
         budget_cents=budget,
         spend_cents=spend,
         unspent_cents=budget - spend,

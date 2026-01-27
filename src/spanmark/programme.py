@@ -28,7 +28,6 @@ from spanmark.validation import (
     require_text,
     require_whole,
     require_window,
-    state_result,
     verdict_result,
 )
 
@@ -57,8 +56,9 @@ def due_bridges(store: Store, *, kind: str, as_of: str) -> list[dict[str, Any]]:
     rows = store.fetch_all(_DUE_SQL, (kind, kind, day))
     for row in rows:
         row.update(
-            state_result(
-                "never_inspected" if row["last_completed_on"] is None else "inspection_due",
+            verdict_result(
+                (row["last_completed_on"] is None, "never_inspected"),
+                ok_state="inspection_due",
                 kind=kind,
                 never_inspected=row["last_completed_on"] is None,
             )
@@ -96,8 +96,9 @@ def schedule_programme(
                 )
             )
             bridge_codes.append(str(row["bridge_code"]))
-    return state_result(
-        "programme_scheduled" if created else "nothing_due_to_schedule",
+    return verdict_result(
+        (bool(created), "programme_scheduled"),
+        ok_state="nothing_due_to_schedule",
         kind=kind,
         scheduled=len(created),
         bridge_codes=sorted(bridge_codes),
@@ -660,4 +661,63 @@ def onboarding_ramp_cost(
         average_productivity_share=round(average_productivity, 4),
         lost_hours=round(lost_hours, 2),
         lost_cost_cents=round(lost_hours * rate),
+    )
+
+
+def workload_levelling(
+    *,
+    total_work_weeks: float,
+    weeks: int,
+    peak_demand_staff: int,
+    available_staff: int,
+) -> dict[str, Any]:
+    """Peak demand against levelled staffing.
+
+    Programmes staffed for the peak idle in the trough;
+    staffed for the average miss the peak. Peak-to-mean
+    ratio states how much levelling, overtime, or
+    deferral the shape of work demands.
+    """
+    work = require_nonnegative(total_work_weeks, "total_work_weeks", max_value=1e9)
+    term = require_count(weeks, "weeks", max_count=5200)
+    peak = require_count(peak_demand_staff, "peak_demand_staff", max_count=1_000_000)
+    available = require_count(available_staff, "available_staff", max_count=1_000_000)
+    average = work / term
+    return verdict_result(
+        (peak > available, "peak_demand_exceeds_available_staff"),
+        (average > available, "even_average_demand_exceeds_staff"),
+        (peak >= average * 1.5 and average > 0, "peak_half_again_the_average"),
+        ok_state="workload_shape_workable",
+        average_staff=round(average, 2),
+        peak_to_average_ratio=round(peak / average, 4) if average else None,
+        shortfall_at_peak=max(peak - available, 0),
+    )
+
+
+def handover_risk(
+    *,
+    key_people: int,
+    documented_share: float,
+    notice_weeks: int,
+    handover_weeks_needed: int,
+) -> dict[str, Any]:
+    """Knowledge exposure when key people leave.
+
+    Undocumented knowledge in few heads is a programme
+    risk with a notice period attached. Exposure share
+    and handover shortfall state whether departure is
+    an inconvenience or an amnesia event.
+    """
+    people = require_count(key_people, "key_people", max_count=100_000)
+    documented = require_share(documented_share, "documented_share")
+    notice = require_count(notice_weeks, "notice_weeks", max_count=520, min_count=0)
+    needed = require_count(handover_weeks_needed, "handover_weeks_needed", max_count=520)
+    exposure = (1.0 - documented) / people
+    return verdict_result(
+        (people == 1 and documented < 0.5, "single_point_of_knowledge_failure"),
+        (notice < needed, "notice_shorter_than_handover_needs"),
+        (documented < 0.4, "most_knowledge_undocumented"),
+        ok_state="handover_risk_workable",
+        exposure_per_person_share=round(exposure, 4),
+        handover_shortfall_weeks=max(needed - notice, 0),
     )

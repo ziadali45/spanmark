@@ -640,3 +640,28 @@ def test_prediction_interval_width() -> None:
     )
     assert result["interval_width"] == 19.6
     assert result["state"] == "interval_wider_than_decision_gap"
+
+
+def test_workload_levelling() -> None:
+    # Four hundred work-weeks over twenty weeks
+    # averages twenty staff against a peak of thirty.
+    result = programme.workload_levelling(
+        total_work_weeks=400.0,
+        weeks=20,
+        peak_demand_staff=30,
+        available_staff=25,
+    )
+    assert result["average_staff"] == 20.0
+    assert result["peak_to_average_ratio"] == 1.5
+    assert result["state"] == "peak_demand_exceeds_available_staff"
+
+
+def test_handover_risk() -> None:
+    result = programme.handover_risk(
+        key_people=5,
+        documented_share=0.4,
+        notice_weeks=4,
+        handover_weeks_needed=8,
+    )
+    assert result["handover_shortfall_weeks"] == 4
+    assert result["state"] == "notice_shorter_than_handover_needs"
