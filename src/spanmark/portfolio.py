@@ -11,7 +11,6 @@ from spanmark.validation import (
     require_finite_range,
     require_share,
     rows_with_state,
-    state_result,
     verdict_result,
 )
 
@@ -127,8 +126,9 @@ def _wave_add(bucket: dict[str, Any], row: dict[str, Any]) -> None:
 
 
 def _wave_rounded(bucket: dict[str, Any]) -> dict[str, Any]:
-    return state_result(
-        "wave_bucket_populated" if bucket["bridges"] else "wave_bucket_empty",
+    return verdict_result(
+        (bool(bucket["bridges"]), "wave_bucket_populated"),
+        ok_state="wave_bucket_empty",
         bridges=bucket["bridges"],
         deck_area_m2=round(bucket["deck_area_m2"], 1),
         lane_km=round(bucket["lane_km"], 3),
@@ -170,8 +170,9 @@ def replacement_wave(store: Store, *, as_of: str, horizon_years: int = 30) -> di
     wave = [{"decade": decade, **_wave_rounded(decades[decade])} for decade in sorted(decades)]
     peak = max(wave, key=lambda item: item["deck_area_m2"], default=None)
     overdue_rounded = _wave_rounded(overdue)
-    return state_result(
-        "bridges_past_planning_life" if overdue_rounded["bridges"] else "wave_within_horizon",
+    return verdict_result(
+        (bool(overdue_rounded["bridges"]), "bridges_past_planning_life"),
+        ok_state="wave_within_horizon",
         as_of=as_of,
         horizon_years=horizon_years,
         planning_life_years=PLANNING_LIFE_YEARS,
