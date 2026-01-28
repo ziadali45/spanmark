@@ -706,6 +706,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("runs-check", trends.runs_randomness_check),
     ("mann-whitney", trends.mann_whitney_check),
     ("spearman-significance", trends.spearman_significance),
+    ("seasonal-amplitude", trends.seasonal_amplitude),
+    ("error-decomposition", trends.error_decomposition),
     ("data-freshness-profile", quality.data_freshness_profile),
     ("schedule-adherence", scheduling.schedule_adherence),
     ("allocation-fairness", allocation.allocation_fairness),

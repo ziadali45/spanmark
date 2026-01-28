@@ -21,7 +21,6 @@ from spanmark.validation import (
     require_finite_range,
     require_share,
     rows_with_state,
-    state_result,
     verdict_result,
 )
 
@@ -64,8 +63,12 @@ def network_summary(store: Store, *, as_of: str) -> dict[str, Any]:
     for part in (bridges, defects, overdue, work):
         if part is not None:
             summary.update({key: value or 0 for key, value in part.items()})
-    verdict = "closed_bridges_present" if summary.get("closed_count") else "no_closed_bridges"
-    return state_result(verdict, as_of=day, **summary)
+    return verdict_result(
+        (bool(summary.get("closed_count")), "closed_bridges_present"),
+        ok_state="no_closed_bridges",
+        as_of=day,
+        **summary,
+    )
 
 
 def condition_by_element_kind(store: Store) -> list[dict[str, Any]]:
@@ -154,9 +157,10 @@ def _health_from_signals(row: dict[str, Any]) -> dict[str, Any]:
     condition = int(row["condition"]) if row["condition"] is not None else None
     condition_cost = (7 - condition) * 4 if condition is not None and condition < 7 else 0
     health = max(0.0, round(100.0 - deterioration - defect_cost - condition_cost, 2))
-    band = "health_poor" if health < 50.0 else "health_fair" if health < 75.0 else "health_sound"
-    return state_result(
-        band,
+    return verdict_result(
+        (health < 50.0, "health_poor"),
+        (health < 75.0, "health_fair"),
+        ok_state="health_sound",
         bridge_id=int(row["bridge_id"]),
         bridge_code=row["bridge_code"],
         status=row["status"],
