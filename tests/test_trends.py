@@ -547,3 +547,23 @@ def test_spearman_significance() -> None:
     result = trends.spearman_significance(rho=0.6, samples=27)
     assert result["t_statistic"] == 3.75
     assert result["state"] == "correlation_clearly_beyond_chance"
+
+
+def test_seasonal_amplitude() -> None:
+    result = trends.seasonal_amplitude(
+        peak_month_share=0.14,
+        trough_month_share=0.04,
+    )
+    assert result["peak_to_trough_ratio"] == 3.5
+    assert result["state"] == "peak_triple_trough"
+
+
+def test_error_decomposition() -> None:
+    # MSE 25 with bias two: bias share sixteen percent.
+    result = trends.error_decomposition(
+        mean_squared_error=25.0,
+        bias=2.0,
+    )
+    assert result["bias_share"] == 0.16
+    assert result["rmse"] == 5.0
+    assert result["state"] == "error_mixed_bias_and_variance"

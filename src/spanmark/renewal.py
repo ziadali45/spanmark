@@ -20,7 +20,6 @@ from spanmark.validation import (
     require_positive,
     require_share,
     require_whole,
-    state_result,
     verdict_result,
 )
 
@@ -83,8 +82,8 @@ def renewal_candidates(
         rate = RENEWAL_RATES_CENTS.get(str(element["kind"]), DEFAULT_RENEWAL_CENTS)
         severe_quantity = float(projected["cs3"]) + float(projected["cs4"])
         candidates.append(
-            state_result(
-                "renewal_candidate",
+            verdict_result(
+                ok_state="renewal_candidate",
                 element_id=element["id"],
                 bridge_code=element["bridge_code"],
                 span_number=element["span_number"],
@@ -109,8 +108,9 @@ def renewal_programme(
         by_bridge[str(row["bridge_code"])] = by_bridge.get(str(row["bridge_code"]), 0) + int(
             row["estimated_cents"]
         )
-    return state_result(
-        "renewal_candidates_found" if candidates else "no_renewal_candidates_in_horizon",
+    return verdict_result(
+        (bool(candidates), "renewal_candidates_found"),
+        ok_state="no_renewal_candidates_in_horizon",
         horizon_years=horizon_years,
         threshold_pct=threshold_pct,
         candidates=len(candidates),

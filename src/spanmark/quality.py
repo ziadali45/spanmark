@@ -18,7 +18,6 @@ from spanmark.validation import (
     require_finite_range,
     require_share,
     rows_with_state,
-    state_result,
     verdict_result,
 )
 
@@ -180,8 +179,9 @@ def quality_report(store: Store, *, as_of: str) -> dict[str, Any]:
         "stale_component_readings": stale_component_readings(store, as_of=as_of),
     }
     issue_count = sum(len(rows) for rows in checks.values())
-    return state_result(
-        "register_clean" if issue_count == 0 else "register_has_quality_issues",
+    return verdict_result(
+        (issue_count == 0, "register_clean"),
+        ok_state="register_has_quality_issues",
         as_of=as_of,
         issue_count=issue_count,
         checks={name: len(rows) for name, rows in checks.items()},

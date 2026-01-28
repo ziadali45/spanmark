@@ -1087,3 +1087,59 @@ def spearman_significance(
         t_statistic=round(t_statistic, 3),
         variance_explained_share=round(correlation**2, 4),
     )
+
+
+def seasonal_amplitude(
+    *,
+    peak_month_share: float,
+    trough_month_share: float,
+) -> dict[str, Any]:
+    """Seasonal swing in defect discovery or workload.
+
+    Work arriving three times faster in peak month
+    than trough breaks flat staffing. Amplitude
+    against the even-share baseline states how much
+    seasonal flex the programme needs.
+    """
+    peak = require_share(peak_month_share, "peak_month_share")
+    trough = require_share(trough_month_share, "trough_month_share")
+    if trough > peak:
+        raise ValidationError("trough_month_share cannot exceed peak_month_share")
+    even = 1.0 / 12.0
+    return verdict_result(
+        (peak >= even * 2.0, "peak_month_double_even_share"),
+        (trough > 0 and peak / trough >= 3.0, "peak_triple_trough"),
+        (peak <= even * 1.2, "seasonality_weak"),
+        ok_state="seasonality_moderate",
+        peak_to_trough_ratio=round(peak / trough, 4) if trough else None,
+        peak_index=round(peak / even, 4),
+        trough_index=round(trough / even, 4),
+    )
+
+
+def error_decomposition(
+    *,
+    mean_squared_error: float,
+    bias: float,
+) -> dict[str, Any]:
+    """Bias against variance inside forecast error.
+
+    Squared error splits into systematic bias, which
+    recalibration fixes, and variance, which only
+    better information fixes. Shares state which
+    investment the error actually calls for.
+    """
+    mse = require_positive(mean_squared_error, "mean_squared_error", max_value=1e18)
+    mean_bias = require_finite_range(bias, "bias", -1e9, 1e9)
+    bias_squared = mean_bias**2
+    if bias_squared > mse:
+        raise ValidationError("bias squared cannot exceed mean squared error")
+    variance = mse - bias_squared
+    return verdict_result(
+        (bias_squared >= mse * 0.5, "error_mostly_bias_recalibrate"),
+        (bias_squared <= mse * 0.1, "error_mostly_variance"),
+        ok_state="error_mixed_bias_and_variance",
+        bias_share=round(bias_squared / mse, 4),
+        variance_share=round(variance / mse, 4),
+        rmse=round(math.sqrt(mse), 4),
+    )
