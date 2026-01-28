@@ -990,3 +990,55 @@ def percentile_rank(
         z_score=round(z, 3),
         percentile=round(percentile, 2),
     )
+
+
+def sampling_precision(
+    *,
+    proportion: float,
+    sample_size: int,
+) -> dict[str, Any]:
+    """Margin around a sampled defect proportion.
+
+    Inspecting a sample and quoting its rate as the
+    network rate hides sampling noise. Standard error
+    and the 95% margin state how far the true rate
+    plausibly sits from the sampled one.
+    """
+    rate = require_share(proportion, "proportion")
+    size = require_count(sample_size, "sample_size", max_count=10_000_000)
+    standard_error = math.sqrt(rate * (1.0 - rate) / size)
+    margin = 1.96 * standard_error
+    return verdict_result(
+        (margin >= 0.1, "sample_too_small_for_decision"),
+        (margin >= 0.05, "sample_margin_wide"),
+        ok_state="sample_precision_adequate",
+        standard_error=round(standard_error, 4),
+        margin_95=round(margin, 4),
+        lower_bound=round(max(rate - margin, 0.0), 4),
+        upper_bound=round(min(rate + margin, 1.0), 4),
+    )
+
+
+def multiple_comparisons(
+    *,
+    tests_run: int,
+    alpha: float,
+) -> dict[str, Any]:
+    """False alarms expected from testing many bridges.
+
+    Screening hundreds of elements at five percent
+    significance manufactures false positives by
+    arithmetic. Familywise error and the Bonferroni
+    level state the correction the screen needs.
+    """
+    tests = require_count(tests_run, "tests_run", max_count=1_000_000)
+    level = require_share(alpha, "alpha")
+    familywise = 1.0 - (1.0 - level) ** tests
+    return verdict_result(
+        (familywise >= 0.9, "false_alarm_near_certain_uncorrected"),
+        (familywise >= 0.5, "false_alarm_more_likely_than_not"),
+        ok_state="familywise_error_contained",
+        familywise_error_share=round(familywise, 4),
+        expected_false_positives=round(tests * level, 4),
+        bonferroni_alpha=round(level / tests, 6),
+    )

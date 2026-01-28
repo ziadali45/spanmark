@@ -15,7 +15,6 @@ from spanmark.validation import (
     require_share,
     require_text,
     require_window,
-    state_result,
     verdict_result,
 )
 
@@ -166,8 +165,8 @@ def crew_day_route(
                 if tour_km(candidate) < tour_km(route) - 1e-9:
                     route = candidate
                     improved = True
-    return state_result(
-        "route_optimised",
+    return verdict_result(
+        ok_state="route_optimised",
         visits=len(route),
         order=[stop[0] for stop in route],
         route_km=round(tour_km(route), 3),
@@ -293,8 +292,8 @@ def critical_path(
             }
         )
     critical = [row["task"] for row in rows if row["critical"]]
-    return state_result(
-        "critical_path_identified",
+    return verdict_result(
+        ok_state="critical_path_identified",
         project_days=round(project_days, 2),
         tasks=len(rows),
         critical_tasks=critical,
