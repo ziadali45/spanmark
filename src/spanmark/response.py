@@ -21,7 +21,6 @@ from spanmark.validation import (
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -182,8 +181,9 @@ def isolation_assessment(
     reduction = damping_reduction_factor(damping_ratio)
     damped = round(spectrum * reduction, 4)
     displacement = displacement_demand_mm(spectral_acceleration=damped, period_s=period)
-    return state_result(
-        "travel_exceeded" if displacement > capacity else "acceptable",
+    return verdict_result(
+        (displacement > capacity, "travel_exceeded"),
+        ok_state="acceptable",
         isolated_period_s=period,
         spectral_acceleration_g=spectrum,
         damping_reduction_factor=reduction,

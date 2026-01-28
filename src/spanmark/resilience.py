@@ -18,7 +18,6 @@ from spanmark.validation import (
     require_positive,
     require_share,
     require_text,
-    state_result,
     verdict_result,
 )
 
@@ -152,8 +151,9 @@ def allocate_diverted_traffic(
         remaining -= taken
         weighted_minutes += taken * minutes
         allocation.append(
-            state_result(
-                "alternative_saturated" if spare and taken >= spare else "alternative_has_room",
+            verdict_result(
+                (bool(spare) and taken >= spare, "alternative_saturated"),
+                ok_state="alternative_has_room",
                 name=name,
                 extra_minutes=minutes,
                 spare_vehicles_per_day=spare,

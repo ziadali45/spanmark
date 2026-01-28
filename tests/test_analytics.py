@@ -490,3 +490,26 @@ def test_percentile_rank() -> None:
     assert result["z_score"] == 1.0
     assert result["percentile"] == 84.13
     assert result["state"] == "within_normal_spread"
+
+
+def test_sampling_precision() -> None:
+    # Half of four hundred: standard error 0.025.
+    result = analytics.sampling_precision(
+        proportion=0.5,
+        sample_size=400,
+    )
+    assert result["standard_error"] == 0.025
+    assert result["margin_95"] == 0.049
+    assert result["state"] == "sample_precision_adequate"
+
+
+def test_multiple_comparisons() -> None:
+    # Twenty tests at five percent expect one false
+    # positive and a 64.15% familywise error.
+    result = analytics.multiple_comparisons(
+        tests_run=20,
+        alpha=0.05,
+    )
+    assert result["expected_false_positives"] == 1.0
+    assert result["familywise_error_share"] == 0.6415
+    assert result["state"] == "false_alarm_more_likely_than_not"
