@@ -639,6 +639,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("diversification-benefit", risk.diversification_benefit),
     ("scenario-loss", risk.scenario_weighted_loss),
     ("insurance-layer", risk.insurance_layer_price),
+    ("risk-velocity", risk.risk_velocity),
+    ("contingency-adequacy", risk.contingency_adequacy),
     ("appetite-utilisation", risk.risk_appetite_utilisation),
     ("bow-tie-barriers", risk.bow_tie_barrier_effect),
     ("outlook-scenario-spread", outlook.outlook_scenario_spread),

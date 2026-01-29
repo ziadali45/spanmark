@@ -16,7 +16,6 @@ from spanmark.validation import (
     require_percent,
     require_positive,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -71,16 +70,16 @@ def exposure(store: Store, bridge_id: int) -> dict[str, Any]:
     bridge = store.require_row("bridges", bridge_id)
     latest = latest_count(store, bridge_id)
     if latest is None:
-        return state_result(
-            "traffic_not_counted",
+        return verdict_result(
+            ok_state="traffic_not_counted",
             bridge_id=bridge_id,
             bridge_code=bridge["code"],
             counted=False,
             trucks_per_day=None,
         )
     trucks = round(int(latest["vehicles_per_day"]) * float(latest["trucks_pct"]) / 100.0, 1)
-    return state_result(
-        "traffic_exposure_counted",
+    return verdict_result(
+        ok_state="traffic_exposure_counted",
         bridge_id=bridge_id,
         bridge_code=bridge["code"],
         counted=True,
@@ -114,8 +113,11 @@ def count_growth(store: Store, bridge_id: int) -> dict[str, Any]:
     store.require_row("bridges", bridge_id)
     rows = store.rows("traffic_counts", "counted_on, id", "bridge_id = ?", (bridge_id,))
     if len(rows) < 2:
-        return state_result(
-            "growth_needs_two_counts", bridge_id=bridge_id, counts=len(rows), growth_pct=None
+        return verdict_result(
+            ok_state="growth_needs_two_counts",
+            bridge_id=bridge_id,
+            counts=len(rows),
+            growth_pct=None,
         )
     first, last = rows[0], rows[-1]
     years = (
@@ -123,16 +125,20 @@ def count_growth(store: Store, bridge_id: int) -> dict[str, Any]:
         - parse_date(str(first["counted_on"]), "counted_on")
     ).days / DAYS_PER_YEAR
     if years <= 0 or int(first["vehicles_per_day"]) == 0:
-        return state_result(
-            "growth_not_measurable", bridge_id=bridge_id, counts=len(rows), growth_pct=None
+        return verdict_result(
+            ok_state="growth_not_measurable",
+            bridge_id=bridge_id,
+            counts=len(rows),
+            growth_pct=None,
         )
     total = (
         100.0
         * (int(last["vehicles_per_day"]) - int(first["vehicles_per_day"]))
         / int(first["vehicles_per_day"])
     )
-    return state_result(
-        "traffic_growing" if total > 0 else "traffic_flat_or_falling",
+    return verdict_result(
+        (total > 0, "traffic_growing"),
+        ok_state="traffic_flat_or_falling",
         bridge_id=bridge_id,
         counts=len(rows),
         years=round(years, 2),
@@ -174,8 +180,8 @@ def daily_esals(
     axles = require_positive(axles_per_truck, "axles_per_truck", max_value=12.0)
     trucks_per_day = vehicles * trucks / 100.0
     esals = trucks_per_day * axles * axle_damage_factor(mean_axle_load_kn)
-    return state_result(
-        "axle_exposure_stated",
+    return verdict_result(
+        ok_state="axle_exposure_stated",
         vehicles_per_day=vehicles,
         trucks_per_day=round(trucks_per_day, 2),
         axle_damage_factor=axle_damage_factor(mean_axle_load_kn),
