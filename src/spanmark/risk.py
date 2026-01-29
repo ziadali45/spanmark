@@ -914,3 +914,61 @@ def bow_tie_barrier_effect(
         expected_loss_cents=round(expected),
         risk_reduction_factor=round(1.0 / failure**count, 2) if failure else None,
     )
+
+
+def risk_velocity(
+    *,
+    impact_cents: int,
+    onset_days: int,
+    response_days: int,
+) -> dict[str, Any]:
+    """How fast a risk lands against response speed.
+
+    A large slow risk is manageable; a moderate fast
+    one is not, because mitigation arrives after the
+    damage. Onset against response states whether
+    the contingency plan can physically keep up.
+    """
+    impact = require_cents(impact_cents, "impact_cents", allow_zero=False)
+    onset = require_count(onset_days, "onset_days", max_count=36_500)
+    response = require_count(response_days, "response_days", max_count=36_500)
+    return verdict_result(
+        (response > onset * 2, "response_far_slower_than_onset"),
+        (response > onset, "response_slower_than_onset"),
+        ok_state="response_can_keep_up",
+        daily_impact_cents=round(impact / onset),
+        response_gap_days=response - onset,
+        velocity_ratio=round(response / onset, 4),
+    )
+
+
+def contingency_adequacy(
+    *,
+    p50_cents: int,
+    p80_cents: int,
+    budget_cents: int,
+) -> dict[str, Any]:
+    """Contingency held against the p50-to-p80 spread.
+
+    Budget between p50 and p80 holds part of the
+    uncertainty allowance. Adequacy share states
+    how much of the modelled spread is actually
+    funded before overruns need new money.
+    """
+    p50 = require_cents(p50_cents, "p50_cents", allow_zero=False)
+    p80 = require_cents(p80_cents, "p80_cents", allow_zero=False)
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    if p80 < p50:
+        raise ValidationError("p80_cents cannot be below p50_cents")
+    spread = p80 - p50
+    contingency = budget - p50
+    adequacy = contingency / spread if spread else None
+    return verdict_result(
+        (budget < p50, "budget_below_p50"),
+        (adequacy is not None and adequacy < 0.5, "less_than_half_spread_funded"),
+        (budget >= p80, "budget_covers_p80"),
+        ok_state="contingency_partly_funded",
+        contingency_cents=contingency,
+        spread_cents=spread,
+        adequacy_share=round(adequacy, 4) if adequacy is not None else None,
+    )

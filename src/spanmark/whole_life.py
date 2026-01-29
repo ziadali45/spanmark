@@ -19,7 +19,6 @@ from spanmark.validation import (
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -88,8 +87,8 @@ def whole_life_cost(
     residual_pv = _present_value(renewal * unused_share * residual, float(horizon), rate)
     total = upfront + maintenance_pv + renewal_pv - residual_pv
     undiscounted = upfront + annual * horizon + renewal * len(renewal_years)
-    return state_result(
-        "whole_life_cost_stated",
+    return verdict_result(
+        ok_state="whole_life_cost_stated",
         upfront_cents=upfront,
         maintenance_present_cents=round(maintenance_pv),
         renewal_present_cents=round(renewal_pv),
@@ -186,8 +185,8 @@ def cost_sensitivity(
             }
         )
     drivers.sort(key=lambda item: -int(item["swing_cents"]))
-    return state_result(
-        "sensitivity_ranked",
+    return verdict_result(
+        ok_state="sensitivity_ranked",
         base_net_present_cents=base,
         swing_share=swing,
         dominant_input=drivers[0]["input"],
@@ -233,9 +232,9 @@ def break_even_discount(
     low, high = 0.0, 0.5
     low_diff, high_diff = difference(low), difference(high)
     if low_diff == 0.0 or high_diff == 0.0 or (low_diff < 0.0) == (high_diff < 0.0):
-        verdict = "first_always_cheaper" if low_diff < 0.0 else "second_always_cheaper"
-        return state_result(
-            verdict,
+        return verdict_result(
+            (low_diff < 0.0, "first_always_cheaper"),
+            ok_state="second_always_cheaper",
             break_even_discount_pct=None,
             difference_at_zero_cents=round(low_diff),
             difference_at_fifty_pct_cents=round(high_diff),
@@ -246,8 +245,8 @@ def break_even_discount(
             low = middle
         else:
             high = middle
-    return state_result(
-        "crossover_within_range",
+    return verdict_result(
+        ok_state="crossover_within_range",
         break_even_discount_pct=round(100.0 * (low + high) / 2.0, 3),
         difference_at_zero_cents=round(low_diff),
         difference_at_fifty_pct_cents=round(high_diff),

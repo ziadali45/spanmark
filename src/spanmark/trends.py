@@ -29,7 +29,6 @@ from spanmark.validation import (
     require_nonnegative,
     require_positive,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -169,8 +168,9 @@ def robust_trend(readings: list[tuple[str, float]]) -> dict[str, Any]:
     ols_slope, _, _ = least_squares(points)
     directed = rising + falling
     outlier = abs(sen_slope - ols_slope) > abs(sen_slope) * 0.5 and sen_slope != 0.0
-    return state_result(
-        "outlier_distorts_least_squares" if outlier else "slopes_agree",
+    return verdict_result(
+        (outlier, "outlier_distorts_least_squares"),
+        ok_state="slopes_agree",
         readings=len(points),
         span_days=int(points[-1][0]),
         theil_sen_slope_per_year=round(sen_slope * DAYS_PER_YEAR, 4),
@@ -355,8 +355,8 @@ def _trend_result(
     span_days = (points[-1][0] - points[0][0]).days if len(points) > 1 else 0
     if len(points) < MIN_READINGS or span_days < MIN_SPAN_DAYS:
         result.update(
-            state_result(
-                "insufficient_data",
+            verdict_result(
+                ok_state="insufficient_data",
                 slope_per_year=None,
                 rmse=None,
                 r_squared=None,
@@ -381,7 +381,7 @@ def _trend_result(
     )
     moving_toward = (slope > 0 and latest_fit < threshold) or (slope < 0 and latest_fit > threshold)
     if already_past:
-        result.update(state_result("threshold_reached", crossing_on=result["latest_on"]))
+        result.update(verdict_result(ok_state="threshold_reached", crossing_on=result["latest_on"]))
     elif moving_toward:
         days_to_cross = (threshold - intercept) / slope
         crossing = origin + timedelta(days=math.ceil(days_to_cross))
@@ -390,15 +390,15 @@ def _trend_result(
         # fit from reading as a precise date.
         window_days = math.ceil(rmse / abs(slope)) if slope else 0
         result.update(
-            state_result(
-                "approaching",
+            verdict_result(
+                ok_state="approaching",
                 crossing_on=crossing.isoformat(),
                 crossing_earliest_on=(crossing - timedelta(days=window_days)).isoformat(),
                 crossing_latest_on=(crossing + timedelta(days=window_days)).isoformat(),
             )
         )
     else:
-        result.update(state_result("stable_or_improving", crossing_on=None))
+        result.update(verdict_result(ok_state="stable_or_improving", crossing_on=None))
     return result
 
 
@@ -535,8 +535,9 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
     for item in crossings:
         by_register[item["register"]] = by_register.get(item["register"], 0) + 1
     already = sum(1 for item in crossings if item["state"] == "threshold_reached")
-    return state_result(
-        "thresholds_already_crossed" if already else "crossings_approaching_only",
+    return verdict_result(
+        (bool(already), "thresholds_already_crossed"),
+        ok_state="crossings_approaching_only",
         as_of=as_of,
         horizon_years=horizon_years,
         horizon_end=horizon_end.isoformat(),

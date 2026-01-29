@@ -688,3 +688,25 @@ def test_tender_spread() -> None:
     )
     assert result["low_to_median_share"] == 0.8
     assert result["state"] == "tender_spread_ordinary"
+
+
+def test_risk_velocity() -> None:
+    result = risk.risk_velocity(
+        impact_cents=3_000_000,
+        onset_days=30,
+        response_days=45,
+    )
+    assert result["daily_impact_cents"] == 100_000
+    assert result["state"] == "response_slower_than_onset"
+
+
+def test_contingency_adequacy() -> None:
+    # Budget 95 between p50 80 and p80 100 funds
+    # three quarters of the spread.
+    result = risk.contingency_adequacy(
+        p50_cents=80_000_000,
+        p80_cents=100_000_000,
+        budget_cents=95_000_000,
+    )
+    assert result["adequacy_share"] == 0.75
+    assert result["state"] == "contingency_partly_funded"
