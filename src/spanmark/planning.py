@@ -967,3 +967,61 @@ def contingency_drawdown(
         burn_ratio=round(burn, 4) if burn is not None else None,
         remaining_cents=contingency - spent,
     )
+
+
+def buffer_consumption(
+    *,
+    buffer_days: float,
+    buffer_consumed_days: float,
+    work_complete_share: float,
+) -> dict[str, Any]:
+    """Buffer burn against work actually completed.
+
+    Consuming three quarters of the buffer at half
+    the work means the buffer, not the plan, is
+    carrying delivery. Burn ratio states whether
+    protection will outlast the remaining work.
+    """
+    buffer = require_positive(buffer_days, "buffer_days", max_value=36_500.0)
+    consumed = require_nonnegative(buffer_consumed_days, "buffer_consumed_days", max_value=36_500.0)
+    complete = require_share(work_complete_share, "work_complete_share")
+    consumed_share = consumed / buffer
+    burn = consumed_share / complete if complete else None
+    return verdict_result(
+        (consumed >= buffer, "buffer_fully_consumed"),
+        (burn is not None and burn >= 1.5, "buffer_burning_half_again_work_rate"),
+        (complete == 0 and consumed > 0, "buffer_spent_before_work_started"),
+        ok_state="buffer_consumption_in_line",
+        consumed_share=round(consumed_share, 4),
+        burn_ratio=round(burn, 4) if burn is not None else None,
+        buffer_remaining_days=round(max(buffer - consumed, 0.0), 2),
+    )
+
+
+def lookahead_reliability(
+    *,
+    planned_tasks: int,
+    completed_tasks: int,
+    constraint_free_share: float,
+) -> dict[str, Any]:
+    """Percent plan complete against constraint readiness.
+
+    Low completion with constraints cleared points at
+    estimating; low completion with constraints open
+    points at lookahead discipline. The pair states
+    which failure the weekly plan is showing.
+    """
+    planned = require_count(planned_tasks, "planned_tasks", max_count=1_000_000)
+    completed = require_count(completed_tasks, "completed_tasks", max_count=1_000_000, min_count=0)
+    if completed > planned:
+        raise ValidationError("completed_tasks cannot exceed planned_tasks")
+    ready = require_share(constraint_free_share, "constraint_free_share")
+    ppc = completed / planned
+    return verdict_result(
+        (ppc < 0.6 and ready >= 0.9, "plan_unreliable_despite_clear_constraints"),
+        (ppc < 0.6, "plan_completion_low"),
+        (ready < 0.7, "constraints_blocking_lookahead"),
+        ok_state="lookahead_reliable",
+        percent_plan_complete=round(ppc, 4),
+        missed_tasks=planned - completed,
+    )
