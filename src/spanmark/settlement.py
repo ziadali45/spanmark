@@ -20,7 +20,6 @@ from spanmark.validation import (
     parse_date,
     require_finite_range,
     require_positive,
-    state_result,
     verdict_result,
 )
 
@@ -179,7 +178,7 @@ def angular_distortion(
     )
     span = require_positive(span_to_adjacent_m, "span_to_adjacent_m", max_value=2_000.0)
     if differential == 0:
-        return state_result("level", differential_mm=0.0, one_in_n=None)
+        return verdict_result(ok_state="level", differential_mm=0.0, one_in_n=None)
     one_in_n = span * 1000.0 / abs(differential)
     return verdict_result(
         (one_in_n < DISTORTION_STRUCTURAL, "structural_distress"),

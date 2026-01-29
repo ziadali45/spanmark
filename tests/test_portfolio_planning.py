@@ -449,3 +449,25 @@ def test_contingency_drawdown() -> None:
     )
     assert result["burn_ratio"] == 1.5
     assert result["state"] == "contingency_burning_half_again_too_fast"
+
+
+def test_buffer_consumption() -> None:
+    # Fifteen of twenty buffer days at half the work:
+    # burn ratio one and a half.
+    result = planning.buffer_consumption(
+        buffer_days=20.0,
+        buffer_consumed_days=15.0,
+        work_complete_share=0.5,
+    )
+    assert result["burn_ratio"] == 1.5
+    assert result["state"] == "buffer_burning_half_again_work_rate"
+
+
+def test_lookahead_reliability() -> None:
+    result = planning.lookahead_reliability(
+        planned_tasks=40,
+        completed_tasks=30,
+        constraint_free_share=0.8,
+    )
+    assert result["percent_plan_complete"] == 0.75
+    assert result["state"] == "lookahead_reliable"
