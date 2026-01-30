@@ -29,7 +29,7 @@ from spanmark.validation import (
     require_int_range,
     require_positive,
     require_text,
-    state_result,
+    verdict_result,
 )
 
 # A component leaves service exactly once: it is replaced by a new
@@ -520,8 +520,9 @@ def attention_summary(
     knows what was swept; the urgent items arrive already ranked
     worst-first by the register that knows its own severity.
     """
-    return state_result(
-        "attention_needed" if urgent else "register_healthy",
+    return verdict_result(
+        (bool(urgent), "attention_needed"),
+        ok_state="register_healthy",
         **{checked_key: len(assessed)},
         needing_attention=len(urgent),
         items=urgent,
@@ -558,8 +559,9 @@ def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[s
     shape in each register, so they are built once here and each
     module adds only its own measured state.
     """
-    return state_result(
-        "component_poor_condition" if int(row["condition"]) <= 2 else "component_identified",
+    return verdict_result(
+        (int(row["condition"]) <= 2, "component_poor_condition"),
+        ok_state="component_identified",
         **{
             id_key: int(row["id"]),
             "bridge_id": int(row["bridge_id"]),
@@ -708,8 +710,8 @@ def assessed_fields(
     same thing in each register; the measured values between
     them are the register's own judgement and arrive as a dict.
     """
-    return state_result(
-        state,
+    return verdict_result(
+        ok_state=state,
         location=row["location"],
         **measured,
         **life_fields(age_years, design_life_years),
@@ -851,7 +853,7 @@ def fleet_verdict_summary(
     fields[without_key] = without
     fields["bridges"] = rows
     alarm = bool(fields.get(alarm_verdict))
-    return state_result(alarm_state if alarm else calm_state, **fields)
+    return verdict_result((alarm, alarm_state), ok_state=calm_state, **fields)
 
 
 def dated_views(

@@ -665,3 +665,25 @@ def test_handover_risk() -> None:
     )
     assert result["handover_shortfall_weeks"] == 4
     assert result["state"] == "notice_shorter_than_handover_needs"
+
+
+def test_forecast_horizon_limit() -> None:
+    # Skill 0.9 decaying 5% a step crosses 0.45
+    # after about 13.5 steps.
+    result = forecast.forecast_horizon_limit(
+        initial_skill=0.9,
+        decay_share_per_step=0.05,
+        minimum_skill=0.45,
+    )
+    assert result["useful_steps"] == 13.5134
+    assert result["state"] == "useful_horizon_stated"
+
+
+def test_ensemble_diversity() -> None:
+    # Four members at 0.5 correlation: 1.6 effective.
+    result = forecast.ensemble_diversity(
+        members=4,
+        mean_pairwise_correlation=0.5,
+    )
+    assert result["effective_members"] == 1.6
+    assert result["state"] == "ensemble_diversity_real"

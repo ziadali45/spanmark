@@ -26,7 +26,6 @@ from spanmark.validation import (
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
     verdict_result,
 )
 
@@ -70,8 +69,8 @@ def _score(row: dict[str, Any], health_index: float, day: date) -> dict[str, Any
     parts = (health_points, traffic_points, overdue_points, rating_points, age_points)
     score = round(sum(parts), 2)
     band = _band(score)
-    return state_result(
-        f"risk_band_{band}",
+    return verdict_result(
+        ok_state=f"risk_band_{band}",
         bridge_id=int(row["bridge_id"]),
         bridge_code=row["bridge_code"],
         risk_score=score,
@@ -117,8 +116,9 @@ def risk_ranking(store: Store, *, as_of: str, limit: int = 50) -> list[dict[str,
 def risk_bands(store: Store, *, as_of: str) -> dict[str, Any]:
     ranked = risk_rows(store, as_of=as_of, bridge_ids=None)
     bands = {band: sum(row["band"] == band for row in ranked) for band in ("high", "medium", "low")}
-    return state_result(
-        "high_band_bridges_present" if bands["high"] else "no_high_band_bridges",
+    return verdict_result(
+        (bool(bands["high"]), "high_band_bridges_present"),
+        ok_state="no_high_band_bridges",
         as_of=as_of,
         bridges=len(ranked),
         **bands,
