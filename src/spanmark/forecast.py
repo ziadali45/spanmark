@@ -912,3 +912,60 @@ def prediction_interval_width(
         interval_width=round(width, 4),
         width_to_gap_ratio=round(width / gap, 4),
     )
+
+
+def forecast_horizon_limit(
+    *,
+    initial_skill: float,
+    decay_share_per_step: float,
+    minimum_skill: float,
+) -> dict[str, Any]:
+    """Steps until forecast skill decays to useless.
+
+    Skill erodes geometrically as the horizon
+    stretches. The step where it crosses the
+    minimum useful level is the honest limit
+    beyond which the forecast is climatology.
+    """
+    skill = require_share(initial_skill, "initial_skill")
+    decay = require_share(decay_share_per_step, "decay_share_per_step")
+    minimum = require_share(minimum_skill, "minimum_skill")
+    if decay == 0 or decay >= 1.0:
+        raise ValidationError("decay_share_per_step must be between zero and one")
+    steps = 0.0 if skill <= minimum else math.log(minimum / skill) / math.log(1.0 - decay)
+    return verdict_result(
+        (steps < 1.0, "skill_already_below_minimum"),
+        (steps < 5.0, "useful_horizon_under_five_steps"),
+        ok_state="useful_horizon_stated",
+        useful_steps=round(steps, 4),
+        skill_after_ten_steps=round(skill * (1.0 - decay) ** 10, 4),
+    )
+
+
+def ensemble_diversity(
+    *,
+    members: int,
+    mean_pairwise_correlation: float,
+) -> dict[str, Any]:
+    """Effective independent members in an ensemble.
+
+    Ten near-identical models are one opinion with
+    ten letterheads. Effective count discounts
+    correlation so ensemble confidence is claimed
+    only for genuinely diverse members.
+    """
+    count = require_count(members, "members", max_count=100_000)
+    correlation = require_finite_range(
+        mean_pairwise_correlation, "mean_pairwise_correlation", -1.0, 1.0
+    )
+    denominator = 1.0 + (count - 1) * correlation
+    if denominator <= 0:
+        raise ValidationError("correlation too negative for member count")
+    effective = count / denominator
+    return verdict_result(
+        (effective < 1.5 and count >= 4, "ensemble_effectively_single_model"),
+        (correlation >= 0.9, "members_near_identical"),
+        ok_state="ensemble_diversity_real",
+        effective_members=round(effective, 4),
+        diversity_share=round(effective / count, 4),
+    )

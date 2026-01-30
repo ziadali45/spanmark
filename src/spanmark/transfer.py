@@ -22,7 +22,6 @@ from spanmark.store import TABLES, Store
 from spanmark.validation import (
     require_finite_range,
     require_int_range,
-    state_result,
     verdict_result,
 )
 
@@ -217,7 +216,9 @@ def import_structure(store: Store, *, actor: str, document: dict[str, Any]) -> d
                     elements_created += 1
             except SpanError as exc:
                 raise type(exc)(f"spans[{span_index}]: {exc}") from None
-    return state_result("structure_imported", spans=spans_created, elements=elements_created)
+    return verdict_result(
+        ok_state="structure_imported", spans=spans_created, elements=elements_created
+    )
 
 
 def verify_backup(path: str | Path) -> dict[str, Any]:
@@ -248,8 +249,9 @@ def verify_backup(path: str | Path) -> dict[str, Any]:
     finally:
         conn.close()
     verified = bool(integrity and integrity[0] == "ok" and not missing)
-    return state_result(
-        "backup_verified" if verified else "backup_unusable",
+    return verdict_result(
+        (verified, "backup_verified"),
+        ok_state="backup_unusable",
         path=str(target),
         integrity=integrity[0] if integrity else "unknown",
         missing_tables=missing,
