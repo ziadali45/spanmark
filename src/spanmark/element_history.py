@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.store import Store
-from spanmark.validation import state_result
+from spanmark.validation import verdict_result
 
 
 def element_timeline(store: Store, element_id: int) -> dict[str, Any]:
@@ -34,8 +34,9 @@ def element_timeline(store: Store, element_id: int) -> dict[str, Any]:
     open_defects = sum(
         1 for row in defects if row["status"] in ("open", "monitor", "repair_planned")
     )
-    return state_result(
-        "element_has_open_defects" if open_defects else "element_history_clear",
+    return verdict_result(
+        (bool(open_defects), "element_has_open_defects"),
+        ok_state="element_history_clear",
         element_id=element_id,
         kind=element["kind"],
         quantity=element["quantity"],

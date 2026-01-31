@@ -895,3 +895,63 @@ def tender_spread(
         low_to_estimate_share=round(lowest / estimate, 4),
         median_to_estimate_share=round(median_bid / estimate, 4),
     )
+
+
+def bid_bond_cost(
+    *,
+    contract_cents: int,
+    bond_share: float,
+    duration_months: int,
+    annual_premium_share: float,
+) -> dict[str, Any]:
+    """Performance bond premium over the contract term.
+
+    Bonds price default risk back into the bid.
+    Premium against contract value states how much
+    of the price is insurance rather than work,
+    and whether bonding is straining bidders.
+    """
+    contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
+    share = require_share(bond_share, "bond_share")
+    months = require_count(duration_months, "duration_months", max_count=1200)
+    premium = require_share(annual_premium_share, "annual_premium_share")
+    bond = contract * share
+    cost = bond * premium * months / 12.0
+    return verdict_result(
+        (cost >= contract * 0.02, "bond_premium_two_percent_of_contract"),
+        (share >= 0.2, "bond_share_high"),
+        ok_state="bond_cost_ordinary",
+        bond_cents=round(bond),
+        premium_cents=round(cost),
+        premium_share_of_contract=round(cost / contract, 4),
+    )
+
+
+def retention_carrying_cost(
+    *,
+    contract_cents: int,
+    retention_share: float,
+    defects_liability_months: int,
+    finance_rate_share: float,
+) -> dict[str, Any]:
+    """Finance cost of retention held through defects period.
+
+    Retention is an interest-free loan from contractor
+    to client, priced into bids at the contractor's
+    finance rate. Carrying cost states what the
+    protection actually costs the client in price.
+    """
+    contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
+    share = require_share(retention_share, "retention_share")
+    months = require_count(defects_liability_months, "defects_liability_months", max_count=1200)
+    rate = require_share(finance_rate_share, "finance_rate_share")
+    retention = contract * share
+    cost = retention * rate * months / 12.0
+    return verdict_result(
+        (share >= 0.1, "retention_share_high"),
+        (months >= 36, "long_defects_liability_holding_cash"),
+        ok_state="retention_cost_ordinary",
+        retention_cents=round(retention),
+        carrying_cost_cents=round(cost),
+        cost_share_of_contract=round(cost / contract, 4),
+    )
