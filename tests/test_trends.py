@@ -567,3 +567,24 @@ def test_error_decomposition() -> None:
     assert result["bias_share"] == 0.16
     assert result["rmse"] == 5.0
     assert result["state"] == "error_mixed_bias_and_variance"
+
+
+def test_trend_significance() -> None:
+    result = trends.trend_significance(
+        slope_per_year=0.5,
+        slope_standard_error=0.1,
+        years_observed=10.0,
+    )
+    assert result["t_ratio"] == 5.0
+    assert result["total_change"] == 5.0
+    assert result["state"] == "slope_significant"
+
+
+def test_level_shift_magnitude() -> None:
+    result = trends.level_shift_magnitude(
+        before_mean=10.0,
+        after_mean=13.0,
+        pooled_std=2.0,
+    )
+    assert result["effect_size"] == 1.5
+    assert result["state"] == "large_level_shift"

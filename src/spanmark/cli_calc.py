@@ -720,6 +720,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("spearman-significance", trends.spearman_significance),
     ("seasonal-amplitude", trends.seasonal_amplitude),
     ("error-decomposition", trends.error_decomposition),
+    ("trend-significance", trends.trend_significance),
+    ("level-shift-magnitude", trends.level_shift_magnitude),
     ("data-freshness-profile", quality.data_freshness_profile),
     ("schedule-adherence", scheduling.schedule_adherence),
     ("allocation-fairness", allocation.allocation_fairness),

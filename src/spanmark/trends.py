@@ -1144,3 +1144,57 @@ def error_decomposition(
         variance_share=round(variance / mse, 4),
         rmse=round(math.sqrt(mse), 4),
     )
+
+
+def trend_significance(
+    *,
+    slope_per_year: float,
+    slope_standard_error: float,
+    years_observed: float,
+) -> dict[str, Any]:
+    """Slope against its standard error.
+
+    A fitted deterioration slope smaller than its
+    noise is a story, not a trend. The t-ratio and
+    total change over the observed span state
+    whether action can rest on the slope.
+    """
+    slope = require_finite_range(slope_per_year, "slope_per_year", -1e6, 1e6)
+    error = require_positive(slope_standard_error, "slope_standard_error", max_value=1e6)
+    years = require_positive(years_observed, "years_observed", max_value=1000.0)
+    t_ratio = slope / error
+    return verdict_result(
+        (abs(t_ratio) < 1.0, "slope_within_noise"),
+        (abs(t_ratio) < 2.0, "slope_marginally_significant"),
+        ok_state="slope_significant",
+        t_ratio=round(t_ratio, 4),
+        total_change=round(slope * years, 4),
+        change_uncertainty=round(error * years, 4),
+    )
+
+
+def level_shift_magnitude(
+    *,
+    before_mean: float,
+    after_mean: float,
+    pooled_std: float,
+) -> dict[str, Any]:
+    """Step change sized in pooled standard deviations.
+
+    Means before and after an intervention differ
+    by some amount; in noise units that amount
+    states whether the step is a regime change
+    or sampling weather.
+    """
+    before = require_finite_range(before_mean, "before_mean", -1e9, 1e9)
+    after = require_finite_range(after_mean, "after_mean", -1e9, 1e9)
+    std = require_positive(pooled_std, "pooled_std", max_value=1e9)
+    effect = (after - before) / std
+    return verdict_result(
+        (abs(effect) >= 0.8, "large_level_shift"),
+        (abs(effect) >= 0.5, "medium_level_shift"),
+        (abs(effect) < 0.2, "shift_within_noise"),
+        ok_state="small_level_shift",
+        effect_size=round(effect, 4),
+        raw_change=round(after - before, 4),
+    )
