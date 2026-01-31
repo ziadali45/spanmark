@@ -687,3 +687,24 @@ def test_ensemble_diversity() -> None:
     )
     assert result["effective_members"] == 1.6
     assert result["state"] == "ensemble_diversity_real"
+
+
+def test_succession_coverage() -> None:
+    result = programme.succession_coverage(
+        critical_roles=20,
+        roles_with_successor=15,
+        ready_now_share=0.6,
+    )
+    assert result["coverage_share"] == 0.75
+    assert result["ready_now_roles"] == 9
+    assert result["state"] == "succession_coverage_workable"
+
+
+def test_escalation_path() -> None:
+    result = programme.escalation_path(
+        levels=4,
+        days_per_level=3.0,
+        decision_deadline_days=10,
+    )
+    assert result["total_latency_days"] == 12.0
+    assert result["state"] == "escalation_exceeds_deadline"
