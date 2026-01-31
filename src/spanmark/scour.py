@@ -22,7 +22,6 @@ from spanmark.validation import (
     require_percent,
     require_positive,
     require_text,
-    state_result,
     verdict_result,
 )
 
@@ -63,7 +62,9 @@ def pier_trend(store: Store, bridge_id: int, pier_ref: str) -> dict[str, Any]:
         (bridge_id, pier_ref),
     )
     if not rows:
-        return state_result("no_scour_readings", bridge_id=bridge_id, pier_ref=pier_ref, readings=0)
+        return verdict_result(
+            ok_state="no_scour_readings", bridge_id=bridge_id, pier_ref=pier_ref, readings=0
+        )
     latest = rows[-1]
     result: dict[str, Any] = {
         "bridge_id": bridge_id,

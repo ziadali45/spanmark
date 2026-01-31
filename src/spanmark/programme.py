@@ -721,3 +721,60 @@ def handover_risk(
         exposure_per_person_share=round(exposure, 4),
         handover_shortfall_weeks=max(needed - notice, 0),
     )
+
+
+def succession_coverage(
+    *,
+    critical_roles: int,
+    roles_with_successor: int,
+    ready_now_share: float,
+) -> dict[str, Any]:
+    """Succession cover for critical programme roles.
+
+    Roles without a named successor are single
+    points of failure wearing job titles. Coverage
+    and ready-now share state whether departure
+    is a transition or a vacancy crisis.
+    """
+    roles = require_count(critical_roles, "critical_roles", max_count=100_000)
+    covered = require_count(
+        roles_with_successor, "roles_with_successor", max_count=100_000, min_count=0
+    )
+    if covered > roles:
+        raise ValidationError("roles_with_successor cannot exceed critical_roles")
+    ready = require_share(ready_now_share, "ready_now_share")
+    coverage = covered / roles
+    return verdict_result(
+        (coverage < 0.5, "most_critical_roles_uncovered"),
+        (ready < 0.4, "successors_named_but_not_ready"),
+        ok_state="succession_coverage_workable",
+        coverage_share=round(coverage, 4),
+        uncovered_roles=roles - covered,
+        ready_now_roles=round(covered * ready),
+    )
+
+
+def escalation_path(
+    *,
+    levels: int,
+    days_per_level: float,
+    decision_deadline_days: int,
+) -> dict[str, Any]:
+    """Escalation latency against decision deadline.
+
+    Each approval level adds queue time; a path
+    longer than the deadline guarantees late
+    decisions. Total latency states whether
+    delegation, not diligence, is the fix.
+    """
+    tiers = require_count(levels, "levels", max_count=100)
+    per_level = require_positive(days_per_level, "days_per_level", max_value=365.0)
+    deadline = require_count(decision_deadline_days, "decision_deadline_days", max_count=36_500)
+    latency = tiers * per_level
+    return verdict_result(
+        (latency > deadline, "escalation_exceeds_deadline"),
+        (tiers >= 5, "deep_escalation_path"),
+        ok_state="escalation_within_deadline",
+        total_latency_days=round(latency, 2),
+        slack_days=round(deadline - latency, 2),
+    )

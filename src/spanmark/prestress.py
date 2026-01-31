@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import require_finite_range, require_positive, state_result
+from spanmark.validation import require_finite_range, require_positive, verdict_result
 
 # Strand modulus for seven-wire prestressing strand, in gigapascals.
 STRAND_MODULUS_GPA = 195.0
@@ -220,8 +220,9 @@ def prestress_assessment(
     time_loss = creep + shrinkage + relaxation
     total = immediate + time_loss
     total_pct = total / jacking * 100.0
-    return state_result(
-        "losses_excessive" if total_pct > TOTAL_LOSS_ALERT_PCT else "acceptable",
+    return verdict_result(
+        (total_pct > TOTAL_LOSS_ALERT_PCT, "losses_excessive"),
+        ok_state="acceptable",
         jacking_stress_mpa=jacking,
         friction_loss_mpa=round(friction, 2),
         anchorage_slip_loss_mpa=slip,
