@@ -21,7 +21,6 @@ from spanmark.validation import (
     require_deck_width_m,
     require_finite_range,
     require_positive,
-    state_result,
     verdict_result,
 )
 
@@ -172,8 +171,8 @@ def crowd_density_assessment(
     people = require_count(people_count, "people_count", max_count=1_000_000, min_count=0)
     density = people / (length * width)
     state = classify_band(density, DENSITY_CLASSES, "crush_risk")
-    return state_result(
-        state,
+    return verdict_result(
+        ok_state=state,
         deck_area_m2=round(length * width, 2),
         people_count=people,
         density_per_m2=round(density, 3),

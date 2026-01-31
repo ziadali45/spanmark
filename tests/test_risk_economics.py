@@ -710,3 +710,27 @@ def test_contingency_adequacy() -> None:
     )
     assert result["adequacy_share"] == 0.75
     assert result["state"] == "contingency_partly_funded"
+
+
+def test_bid_bond_cost() -> None:
+    # Five percent bond on 100m at one percent for
+    # two years: premium 100,000.
+    result = economics.bid_bond_cost(
+        contract_cents=100_000_000,
+        bond_share=0.05,
+        duration_months=24,
+        annual_premium_share=0.01,
+    )
+    assert result["premium_cents"] == 100_000
+    assert result["state"] == "bond_cost_ordinary"
+
+
+def test_retention_carrying_cost() -> None:
+    result = economics.retention_carrying_cost(
+        contract_cents=100_000_000,
+        retention_share=0.05,
+        defects_liability_months=12,
+        finance_rate_share=0.06,
+    )
+    assert result["carrying_cost_cents"] == 300_000
+    assert result["state"] == "retention_cost_ordinary"
