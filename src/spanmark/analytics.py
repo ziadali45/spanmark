@@ -11,6 +11,7 @@ from spanmark.store import Store
 from spanmark.validation import (
     median,
     percent_change,
+    require_below,
     require_cents,
     require_count,
     require_finite_range,
@@ -673,8 +674,13 @@ def survival_estimate(
     failed = require_count(failures, "failures", max_count=10_000_000, min_count=0)
     censored_count = require_count(censored, "censored", max_count=10_000_000, min_count=0)
     interval = require_positive(interval_years, "interval_years", max_value=500.0)
-    if failed + censored_count > at_risk:
-        raise ValidationError("failures plus censored cannot exceed those at risk")
+    require_below(
+        failed + censored_count,
+        "failures plus censored",
+        at_risk,
+        "at_risk_start",
+        allow_equal=True,
+    )
     survival = 1.0 - failed / at_risk
     if failed and at_risk > failed:
         variance = survival**2 * failed / (at_risk * (at_risk - failed))
@@ -747,8 +753,7 @@ def false_discovery_estimate(
     )
     alpha = require_share(alpha_share, "alpha_share")
     true_share = require_share(true_effect_share, "true_effect_share")
-    if significant > tests:
-        raise ValidationError("significant_results cannot exceed tests_run")
+    require_below(significant, "significant_results", tests, "tests_run", allow_equal=True)
     expected_false = tests * (1.0 - true_share) * alpha
     fdr = expected_false / significant if significant else 0.0
     return verdict_result(
@@ -875,8 +880,8 @@ def odds_ratio_estimate(
     total_e = require_count(exposed_total, "exposed_total", max_count=10_000_000)
     cases_u = require_count(unexposed_cases, "unexposed_cases", max_count=10_000_000, min_count=0)
     total_u = require_count(unexposed_total, "unexposed_total", max_count=10_000_000)
-    if cases_e > total_e or cases_u > total_u:
-        raise ValidationError("cases cannot exceed totals")
+    require_below(cases_e, "exposed_cases", total_e, "exposed_total", allow_equal=True)
+    require_below(cases_u, "unexposed_cases", total_u, "unexposed_total", allow_equal=True)
     cells = (cases_e, total_e - cases_e, cases_u, total_u - cases_u)
     if min(cells) == 0:
         return verdict_result(
@@ -950,8 +955,7 @@ def market_concentration(
     largest = require_share(largest_share, "largest_share")
     top_four = require_share(top_four_share, "top_four_share")
     count = require_count(participants, "participants", max_count=10_000_000)
-    if top_four < largest:
-        raise ValidationError("top_four_share cannot be below largest_share")
+    require_below(largest, "largest_share", top_four, "top_four_share", allow_equal=True)
     return verdict_result(
         (largest >= 0.5, "single_participant_holds_half"),
         (top_four >= 0.8, "top_four_dominate"),
