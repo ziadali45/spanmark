@@ -513,3 +513,25 @@ def test_multiple_comparisons() -> None:
     assert result["expected_false_positives"] == 1.0
     assert result["familywise_error_share"] == 0.6415
     assert result["state"] == "false_alarm_more_likely_than_not"
+
+
+def test_winsorised_mean_check() -> None:
+    result = analytics.winsorised_mean_check(
+        raw_mean=12.0,
+        winsorised_mean=10.0,
+        sample_std=4.0,
+    )
+    assert result["pull_in_std"] == 0.5
+    assert result["state"] == "outliers_drag_mean_heavily"
+
+
+def test_missingness_bias() -> None:
+    # Twenty percent missing at double the observed
+    # rate moves the headline two points.
+    result = analytics.missingness_bias(
+        missing_share=0.2,
+        observed_rate=0.1,
+        missing_rate_assumed=0.2,
+    )
+    assert result["blended_rate"] == 0.12
+    assert result["state"] == "missingness_bias_small"

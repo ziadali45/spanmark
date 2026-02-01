@@ -14,6 +14,7 @@ from spanmark.store import Store
 from spanmark.validation import (
     life_due_on,
     parse_date,
+    require_below,
     require_cents,
     require_count,
     require_horizon_years,
@@ -691,8 +692,7 @@ def resource_levelling_peak(
     cap = require_nonnegative(capacity, "capacity", max_value=1e9)
     over = require_count(weeks_over_capacity, "weeks_over_capacity", max_count=10_000, min_count=0)
     total = require_count(total_weeks, "total_weeks", max_count=10_000)
-    if over > total:
-        raise ValidationError("weeks_over_capacity cannot exceed total_weeks")
+    require_below(over, "weeks_over_capacity", total, "total_weeks", allow_equal=True)
     peak_ratio = peak / average if average else 0.0
     return verdict_result(
         (average > cap, "average_demand_exceeds_capacity_levelling_cannot_save"),
@@ -1013,8 +1013,7 @@ def lookahead_reliability(
     """
     planned = require_count(planned_tasks, "planned_tasks", max_count=1_000_000)
     completed = require_count(completed_tasks, "completed_tasks", max_count=1_000_000, min_count=0)
-    if completed > planned:
-        raise ValidationError("completed_tasks cannot exceed planned_tasks")
+    require_below(completed, "completed_tasks", planned, "planned_tasks", allow_equal=True)
     ready = require_share(constraint_free_share, "constraint_free_share")
     ppc = completed / planned
     return verdict_result(

@@ -1046,3 +1046,55 @@ def multiple_comparisons(
         expected_false_positives=round(tests * level, 4),
         bonferroni_alpha=round(level / tests, 6),
     )
+
+
+def winsorised_mean_check(
+    *,
+    raw_mean: float,
+    winsorised_mean: float,
+    sample_std: float,
+) -> dict[str, Any]:
+    """Outlier pull on a mean, in standard deviations.
+
+    A raw mean far from its winsorised twin is
+    being dragged by extremes. The gap in noise
+    units states whether reporting the raw mean
+    misleads more than it informs.
+    """
+    raw = require_finite_range(raw_mean, "raw_mean", -1e9, 1e9)
+    winsorised = require_finite_range(winsorised_mean, "winsorised_mean", -1e9, 1e9)
+    std = require_positive(sample_std, "sample_std", max_value=1e9)
+    pull = abs(raw - winsorised) / std
+    return verdict_result(
+        (pull >= 0.5, "outliers_drag_mean_heavily"),
+        (pull >= 0.2, "outlier_pull_material"),
+        ok_state="mean_robust_to_outliers",
+        pull_in_std=round(pull, 4),
+        raw_gap=round(raw - winsorised, 4),
+    )
+
+
+def missingness_bias(
+    *,
+    missing_share: float,
+    observed_rate: float,
+    missing_rate_assumed: float,
+) -> dict[str, Any]:
+    """True rate bounds under non-random missingness.
+
+    Missing inspections are rarely missing at
+    random. Blending the observed rate with an
+    assumed rate for the missing states how far
+    the headline could move.
+    """
+    missing = require_share(missing_share, "missing_share")
+    observed = require_share(observed_rate, "observed_rate")
+    assumed = require_share(missing_rate_assumed, "missing_rate_assumed")
+    blended = (1.0 - missing) * observed + missing * assumed
+    return verdict_result(
+        (missing >= 0.3, "third_of_data_missing"),
+        (abs(blended - observed) >= 0.05, "headline_moves_five_points"),
+        ok_state="missingness_bias_small",
+        blended_rate=round(blended, 4),
+        headline_gap=round(blended - observed, 4),
+    )
