@@ -471,3 +471,25 @@ def test_lookahead_reliability() -> None:
     )
     assert result["percent_plan_complete"] == 0.75
     assert result["state"] == "lookahead_reliable"
+
+
+def test_constraint_ageing() -> None:
+    # Median age sixty days against a six-week
+    # lookahead window of forty-two days.
+    result = planning.constraint_ageing(
+        constraints_open=12,
+        median_age_days=60.0,
+        lookahead_weeks=6,
+    )
+    assert result["window_days"] == 42
+    assert result["state"] == "constraints_older_than_lookahead"
+
+
+def test_mobilisation_lead() -> None:
+    result = planning.mobilisation_lead(
+        notice_days=14,
+        mobilisation_days=10,
+        window_days=30,
+    )
+    assert result["total_lead_days"] == 24
+    assert result["state"] == "mobilisation_fits_window"

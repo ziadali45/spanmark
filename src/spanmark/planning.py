@@ -1024,3 +1024,58 @@ def lookahead_reliability(
         percent_plan_complete=round(ppc, 4),
         missed_tasks=planned - completed,
     )
+
+
+def constraint_ageing(
+    *,
+    constraints_open: int,
+    median_age_days: float,
+    lookahead_weeks: int,
+) -> dict[str, Any]:
+    """Open constraints aged against the lookahead window.
+
+    Constraints older than the window they were
+    meant to clear are not being managed, merely
+    listed. Age against window states whether
+    lookahead discipline is real.
+    """
+    open_count = require_count(
+        constraints_open, "constraints_open", max_count=1_000_000, min_count=0
+    )
+    age = require_nonnegative(median_age_days, "median_age_days", max_value=36_500.0)
+    weeks = require_count(lookahead_weeks, "lookahead_weeks", max_count=520)
+    window_days = weeks * 7
+    return verdict_result(
+        (age > window_days * 2, "constraints_twice_lookahead_age"),
+        (age > window_days, "constraints_older_than_lookahead"),
+        ok_state="constraints_within_lookahead",
+        window_days=window_days,
+        age_to_window_ratio=round(age / window_days, 4),
+        constraints_open=open_count,
+    )
+
+
+def mobilisation_lead(
+    *,
+    notice_days: int,
+    mobilisation_days: int,
+    window_days: int,
+) -> dict[str, Any]:
+    """Notice plus mobilisation against the work window.
+
+    Possession windows are wasted when crews are
+    still mobilising as they open. Lead against
+    window states how much notice the plan
+    actually needs to give.
+    """
+    notice = require_count(notice_days, "notice_days", max_count=36_500, min_count=0)
+    mobilisation = require_count(mobilisation_days, "mobilisation_days", max_count=36_500)
+    window = require_count(window_days, "window_days", max_count=36_500)
+    lead = notice + mobilisation
+    return verdict_result(
+        (mobilisation > window, "mobilisation_longer_than_window"),
+        (lead > window * 2, "lead_twice_the_window"),
+        ok_state="mobilisation_fits_window",
+        total_lead_days=lead,
+        mobilisation_share_of_window=round(mobilisation / window, 4),
+    )

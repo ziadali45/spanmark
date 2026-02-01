@@ -15,6 +15,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    require_below,
     require_cents,
     require_count,
     require_finite_range,
@@ -167,8 +168,7 @@ def intervention_window(
     poor = require_finite_range(cs3, "cs3", 0.0, 1_000_000.0)
     severe = require_finite_range(cs4, "cs4", 0.0, 1_000_000.0)
     total = require_positive(quantity, "quantity", max_value=1_000_000.0)
-    if poor + severe > total:
-        raise ValidationError("cs3 plus cs4 must not exceed quantity")
+    require_below(poor + severe, "cs3 plus cs4", total, "quantity", allow_equal=True)
     rate = require_finite_range(annual_rate, "annual_rate", 0.0, 0.5)
     base_cost = require_cents(repair_cost_cents, "repair_cost_cents", allow_zero=False)
     escalation = require_finite_range(
@@ -655,8 +655,7 @@ def prediction_interval_coverage(
     issued = require_count(intervals_issued, "intervals_issued", max_count=10_000_000)
     covered = require_count(outcomes_covered, "outcomes_covered", max_count=10_000_000, min_count=0)
     nominal = require_share(nominal_coverage_share, "nominal_coverage_share")
-    if covered > issued:
-        raise ValidationError("outcomes_covered cannot exceed intervals_issued")
+    require_below(covered, "outcomes_covered", issued, "intervals_issued", allow_equal=True)
     coverage = covered / issued
     std = math.sqrt(nominal * (1.0 - nominal) / issued)
     z = (coverage - nominal) / std if std else 0.0
@@ -749,8 +748,7 @@ def forecast_bias_correction(
     bias = require_finite_range(mean_error, "mean_error", -1e9, 1e9)
     error = require_positive(rmse, "rmse", max_value=1e9)
     count = require_count(cases, "cases", max_count=10_000_000)
-    if abs(bias) > error:
-        raise ValidationError("mean_error cannot exceed rmse in magnitude")
+    require_below(abs(bias), "mean_error magnitude", error, "rmse", allow_equal=True)
     corrected = math.sqrt(error**2 - bias**2)
     return verdict_result(
         (count < 30, "too_few_cases_to_judge_bias"),
