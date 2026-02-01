@@ -21,6 +21,7 @@ from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
+    require_below,
     require_cents,
     require_count,
     require_finite_range,
@@ -482,8 +483,7 @@ def risk_reserve_drawdown(
     shock_at = require_count(shock_year, "shock_year", max_count=100)
     replenishment = require_cents(replenishment_cents, "replenishment_cents")
     horizon = require_count(horizon_years, "horizon_years", max_count=100)
-    if shock_at > horizon:
-        raise ValidationError("shock_year must fall inside the horizon")
+    require_below(shock_at, "shock_year", horizon, "horizon_years", allow_equal=True)
     rows: list[dict[str, Any]] = []
     minimum = balance
     depleted_year: int | None = None
@@ -804,8 +804,7 @@ def scenario_weighted_loss(
     """
     mild_p = require_share(mild_probability_share, "mild_probability_share")
     severe_p = require_share(severe_probability_share, "severe_probability_share")
-    if mild_p + severe_p > 1.0:
-        raise ValidationError("scenario probabilities cannot exceed one")
+    require_below(mild_p + severe_p, "scenario probabilities", 1.0, "one", allow_equal=True)
     extreme_p = 1.0 - mild_p - severe_p
     mild = require_cents(mild_loss_cents, "mild_loss_cents")
     severe = require_cents(severe_loss_cents, "severe_loss_cents")
