@@ -18,6 +18,7 @@ from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
     require_actor,
+    require_below,
     require_cents,
     require_choice,
     require_count,
@@ -740,8 +741,7 @@ def succession_coverage(
     covered = require_count(
         roles_with_successor, "roles_with_successor", max_count=100_000, min_count=0
     )
-    if covered > roles:
-        raise ValidationError("roles_with_successor cannot exceed critical_roles")
+    require_below(covered, "roles_with_successor", roles, "critical_roles", allow_equal=True)
     ready = require_share(ready_now_share, "ready_now_share")
     coverage = covered / roles
     return verdict_result(
