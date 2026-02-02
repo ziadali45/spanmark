@@ -971,3 +971,59 @@ def contingency_adequacy(
         spread_cents=spread,
         adequacy_share=round(adequacy, 4) if adequacy is not None else None,
     )
+
+
+def risk_appetite_breach(
+    *,
+    exposure_cents: int,
+    appetite_cents: int,
+    tolerance_cents: int,
+) -> dict[str, Any]:
+    """Exposure against appetite and tolerance limits.
+
+    Appetite is the risk sought, tolerance the
+    most that can be borne. Exposure between
+    them is a governance conversation; beyond
+    tolerance it is a breach.
+    """
+    exposure = require_cents(exposure_cents, "exposure_cents")
+    appetite = require_cents(appetite_cents, "appetite_cents", allow_zero=False)
+    tolerance = require_cents(tolerance_cents, "tolerance_cents", allow_zero=False)
+    require_below(appetite, "appetite_cents", tolerance, "tolerance_cents", allow_equal=True)
+    return verdict_result(
+        (exposure > tolerance, "tolerance_breached"),
+        (exposure > appetite, "above_appetite_within_tolerance"),
+        ok_state="within_appetite",
+        appetite_utilisation=round(exposure / appetite, 4),
+        headroom_to_tolerance_cents=tolerance - exposure,
+    )
+
+
+def control_effectiveness(
+    *,
+    inherent_loss_cents: int,
+    residual_loss_cents: int,
+    control_cost_cents: int,
+) -> dict[str, Any]:
+    """Loss reduction bought per unit of control cost.
+
+    Controls that cost more than the loss they
+    remove are theatre. Reduction against cost
+    states whether the control earns its keep
+    or should be simplified.
+    """
+    inherent = require_cents(inherent_loss_cents, "inherent_loss_cents", allow_zero=False)
+    residual = require_cents(residual_loss_cents, "residual_loss_cents")
+    cost = require_cents(control_cost_cents, "control_cost_cents", allow_zero=False)
+    require_below(
+        residual, "residual_loss_cents", inherent, "inherent_loss_cents", allow_equal=True
+    )
+    reduction = inherent - residual
+    return verdict_result(
+        (reduction < cost, "control_costs_more_than_it_saves"),
+        (reduction >= cost * 3, "control_highly_effective"),
+        ok_state="control_pays_for_itself",
+        reduction_cents=reduction,
+        benefit_cost_ratio=round(reduction / cost, 4),
+        residual_share=round(residual / inherent, 4),
+    )
