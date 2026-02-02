@@ -734,3 +734,25 @@ def test_retention_carrying_cost() -> None:
     )
     assert result["carrying_cost_cents"] == 300_000
     assert result["state"] == "retention_cost_ordinary"
+
+
+def test_risk_appetite_breach() -> None:
+    result = risk.risk_appetite_breach(
+        exposure_cents=12_000_000,
+        appetite_cents=10_000_000,
+        tolerance_cents=15_000_000,
+    )
+    assert result["appetite_utilisation"] == 1.2
+    assert result["state"] == "above_appetite_within_tolerance"
+
+
+def test_control_effectiveness() -> None:
+    # Loss cut from 10m to 4m for 2m of control:
+    # benefit-cost ratio three.
+    result = risk.control_effectiveness(
+        inherent_loss_cents=10_000_000,
+        residual_loss_cents=4_000_000,
+        control_cost_cents=2_000_000,
+    )
+    assert result["benefit_cost_ratio"] == 3.0
+    assert result["state"] == "control_highly_effective"

@@ -22,6 +22,7 @@ from spanmark.validation import (
     DAYS_PER_YEAR,
     median,
     parse_date,
+    require_below,
     require_choice,
     require_count,
     require_finite_range,
@@ -1104,8 +1105,7 @@ def seasonal_amplitude(
     """
     peak = require_share(peak_month_share, "peak_month_share")
     trough = require_share(trough_month_share, "trough_month_share")
-    if trough > peak:
-        raise ValidationError("trough_month_share cannot exceed peak_month_share")
+    require_below(trough, "trough_month_share", peak, "peak_month_share", allow_equal=True)
     even = 1.0 / 12.0
     return verdict_result(
         (peak >= even * 2.0, "peak_month_double_even_share"),
@@ -1133,8 +1133,7 @@ def error_decomposition(
     mse = require_positive(mean_squared_error, "mean_squared_error", max_value=1e18)
     mean_bias = require_finite_range(bias, "bias", -1e9, 1e9)
     bias_squared = mean_bias**2
-    if bias_squared > mse:
-        raise ValidationError("bias squared cannot exceed mean squared error")
+    require_below(bias_squared, "bias squared", mse, "mean_squared_error", allow_equal=True)
     variance = mse - bias_squared
     return verdict_result(
         (bias_squared >= mse * 0.5, "error_mostly_bias_recalibrate"),
