@@ -967,3 +967,58 @@ def ensemble_diversity(
         effective_members=round(effective, 4),
         diversity_share=round(effective / count, 4),
     )
+
+
+def forecast_revision(
+    *,
+    previous_forecast: float,
+    revised_forecast: float,
+    actual: float,
+) -> dict[str, Any]:
+    """Whether a forecast revision moved toward truth.
+
+    Revisions that chase noise add churn without
+    accuracy. Error before and after states
+    whether the update earned its disruption
+    to plans built on the old number.
+    """
+    previous = require_finite_range(previous_forecast, "previous_forecast", -1e12, 1e12)
+    revised = require_finite_range(revised_forecast, "revised_forecast", -1e12, 1e12)
+    outcome = require_finite_range(actual, "actual", -1e12, 1e12)
+    error_before = abs(previous - outcome)
+    error_after = abs(revised - outcome)
+    return verdict_result(
+        (error_after > error_before, "revision_moved_away_from_actual"),
+        (error_after == error_before, "revision_changed_nothing"),
+        ok_state="revision_improved_forecast",
+        error_before=round(error_before, 4),
+        error_after=round(error_after, 4),
+        revision_size=round(revised - previous, 4),
+    )
+
+
+def forecast_anchoring(
+    *,
+    forecast: float,
+    base_rate: float,
+    evidence_strength_share: float,
+) -> dict[str, Any]:
+    """Forecast distance from base rate against evidence.
+
+    Bold departures from the base rate need strong
+    evidence. Distance scaled by evidence strength
+    states whether the forecast is insight or
+    anchoring failure in the other direction.
+    """
+    estimate = require_share(forecast, "forecast")
+    base = require_share(base_rate, "base_rate")
+    evidence = require_share(evidence_strength_share, "evidence_strength_share")
+    distance = abs(estimate - base)
+    justified = evidence * 0.5
+    return verdict_result(
+        (distance > justified * 2 and evidence < 0.5, "far_from_base_on_weak_evidence"),
+        (distance > justified, "departure_exceeds_evidence"),
+        ok_state="departure_justified_by_evidence",
+        distance_from_base=round(distance, 4),
+        justified_distance=round(justified, 4),
+    )

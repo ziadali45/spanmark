@@ -708,3 +708,25 @@ def test_escalation_path() -> None:
     )
     assert result["total_latency_days"] == 12.0
     assert result["state"] == "escalation_exceeds_deadline"
+
+
+def test_forecast_revision() -> None:
+    result = forecast.forecast_revision(
+        previous_forecast=100.0,
+        revised_forecast=110.0,
+        actual=115.0,
+    )
+    assert result["error_before"] == 15.0
+    assert result["error_after"] == 5.0
+    assert result["state"] == "revision_improved_forecast"
+
+
+def test_forecast_anchoring() -> None:
+    # Forecast 0.6 against base 0.2 on weak evidence.
+    result = forecast.forecast_anchoring(
+        forecast=0.6,
+        base_rate=0.2,
+        evidence_strength_share=0.3,
+    )
+    assert result["distance_from_base"] == 0.4
+    assert result["state"] == "far_from_base_on_weak_evidence"
