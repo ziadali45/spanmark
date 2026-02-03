@@ -588,3 +588,24 @@ def test_level_shift_magnitude() -> None:
     )
     assert result["effect_size"] == 1.5
     assert result["state"] == "large_level_shift"
+
+
+def test_trend_break_test() -> None:
+    result = trends.trend_break_test(
+        slope_before=0.2,
+        slope_after=0.8,
+        difference_standard_error=0.15,
+    )
+    assert result["slope_difference"] == 0.6
+    assert result["break_ratio"] == 4.0
+    assert result["state"] == "trend_break_clear"
+
+
+def test_ewma_weight_check() -> None:
+    # Smoothing 0.2 remembers about nine samples.
+    result = trends.ewma_weight_check(
+        smoothing_share=0.2,
+        shift_size_std=0.5,
+    )
+    assert result["effective_memory_samples"] == 9.0
+    assert result["state"] == "ewma_weight_workable"

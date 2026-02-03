@@ -1197,3 +1197,56 @@ def level_shift_magnitude(
         effect_size=round(effect, 4),
         raw_change=round(after - before, 4),
     )
+
+
+def trend_break_test(
+    *,
+    slope_before: float,
+    slope_after: float,
+    difference_standard_error: float,
+) -> dict[str, Any]:
+    """Slope change across a suspected break date.
+
+    Deterioration that steepens after an event
+    is a different asset from one drifting
+    steadily. Slope difference against its
+    error states whether the break is real.
+    """
+    before = require_finite_range(slope_before, "slope_before", -1e6, 1e6)
+    after = require_finite_range(slope_after, "slope_after", -1e6, 1e6)
+    error = require_positive(difference_standard_error, "difference_standard_error", max_value=1e6)
+    difference = after - before
+    ratio = difference / error
+    return verdict_result(
+        (abs(ratio) >= 3.0, "trend_break_clear"),
+        (abs(ratio) >= 2.0, "trend_break_likely"),
+        ok_state="no_clear_trend_break",
+        slope_difference=round(difference, 4),
+        break_ratio=round(ratio, 4),
+    )
+
+
+def ewma_weight_check(
+    *,
+    smoothing_share: float,
+    shift_size_std: float,
+) -> dict[str, Any]:
+    """EWMA smoothing against the shift it must catch.
+
+    Heavy smoothing misses small sustained shifts;
+    light smoothing cries wolf. Effective memory
+    in samples states the trade the chosen
+    weight has made.
+    """
+    smoothing = require_share(smoothing_share, "smoothing_share")
+    if smoothing == 0.0:
+        raise ValidationError("smoothing_share must be above zero")
+    shift = require_positive(shift_size_std, "shift_size_std", max_value=100.0)
+    memory = (2.0 - smoothing) / smoothing
+    return verdict_result(
+        (smoothing < 0.1 and shift >= 1.0, "smoothing_too_heavy_for_shift"),
+        (smoothing > 0.5, "smoothing_light_noisy"),
+        ok_state="ewma_weight_workable",
+        effective_memory_samples=round(memory, 4),
+        steady_state_std_factor=round(math.sqrt(smoothing / (2.0 - smoothing)), 4),
+    )
