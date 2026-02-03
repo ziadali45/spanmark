@@ -18,11 +18,14 @@ from spanmark import reports
 from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    require_above,
+    require_below,
     require_cents,
     require_count,
     require_finite_range,
     require_nonnegative,
     require_percent,
+    require_positive,
     require_share,
     verdict_result,
 )
@@ -729,9 +732,8 @@ def break_even_utilisation(
     price = require_cents(price_per_unit_cents, "price_per_unit_cents", allow_zero=False)
     variable = require_cents(variable_cost_per_unit_cents, "variable_cost_per_unit_cents")
     capacity = require_count(capacity_units, "capacity_units", max_count=10_000_000_000)
+    require_above(price, "price_per_unit_cents", variable, "variable_cost_per_unit_cents")
     contribution = price - variable
-    if contribution <= 0:
-        raise ValidationError("price must exceed variable cost per unit")
     break_even = fixed / contribution
     utilisation = break_even / capacity
     return verdict_result(
@@ -954,4 +956,65 @@ def retention_carrying_cost(
         retention_cents=round(retention),
         carrying_cost_cents=round(cost),
         cost_share_of_contract=round(cost / contract, 4),
+    )
+
+
+def early_payment_discount(
+    *,
+    invoice_cents: int,
+    discount_share: float,
+    days_early: int,
+    finance_rate_share: float,
+) -> dict[str, Any]:
+    """Annualised return on paying suppliers early.
+
+    A two percent discount for paying a month
+    early is expensive finance in disguise.
+    Annualised yield against the finance rate
+    states whether treasury should take it.
+    """
+    invoice = require_cents(invoice_cents, "invoice_cents", allow_zero=False)
+    discount = require_share(discount_share, "discount_share")
+    days = require_count(days_early, "days_early", max_count=36_500)
+    rate = require_share(finance_rate_share, "finance_rate_share")
+    if discount >= 1.0:
+        raise ValidationError("discount_share must be below one")
+    annualised = discount / (1.0 - discount) * 365.0 / days
+    return verdict_result(
+        (annualised > rate * 2, "discount_worth_taking"),
+        (annualised > rate, "discount_beats_finance_rate"),
+        ok_state="keep_cash_discount_not_worth_it",
+        discount_cents=round(invoice * discount),
+        annualised_yield_share=round(annualised, 4),
+    )
+
+
+def framework_calloff_value(
+    *,
+    framework_cents: int,
+    called_off_cents: int,
+    years_elapsed: float,
+    years_total: float,
+) -> dict[str, Any]:
+    """Framework utilisation against elapsed term.
+
+    Frameworks valued on headline size but barely
+    called off tie up procurement effort. Call-off
+    pace against term states whether the framework
+    is a route to market or a filing cabinet.
+    """
+    framework = require_cents(framework_cents, "framework_cents", allow_zero=False)
+    called = require_cents(called_off_cents, "called_off_cents")
+    elapsed = require_positive(years_elapsed, "years_elapsed", max_value=100.0)
+    total = require_positive(years_total, "years_total", max_value=100.0)
+    require_below(elapsed, "years_elapsed", total, "years_total", allow_equal=True)
+    utilisation = called / framework
+    term_share = elapsed / total
+    return verdict_result(
+        (utilisation < term_share * 0.5, "calloff_far_behind_term"),
+        (utilisation >= 0.9, "framework_nearly_exhausted"),
+        ok_state="calloff_pace_workable",
+        utilisation_share=round(utilisation, 4),
+        term_share=round(term_share, 4),
+        remaining_cents=framework - called,
     )
