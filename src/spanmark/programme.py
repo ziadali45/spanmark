@@ -13,7 +13,6 @@ import math
 from typing import Any
 
 from spanmark import inspections
-from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
@@ -614,9 +613,7 @@ def span_of_control_layers(
     argues about titles.
     """
     headcount = require_count(staff, "staff", max_count=10_000_000)
-    reports = require_count(span, "span", max_count=1000)
-    if reports < 2:
-        raise ValidationError("span must be at least two")
+    reports = require_count(span, "span", max_count=1000, min_count=2)
     layers = 0
     covered = 1
     while covered < headcount:
@@ -777,4 +774,60 @@ def escalation_path(
         ok_state="escalation_within_deadline",
         total_latency_days=round(latency, 2),
         slack_days=round(deadline - latency, 2),
+    )
+
+
+def decision_latency_cost(
+    *,
+    decisions_waiting: int,
+    average_wait_days: float,
+    daily_delay_cost_cents: int,
+) -> dict[str, Any]:
+    """Cost of decisions sitting in queues.
+
+    Waiting decisions stall work that cannot
+    start. Queue size times wait times daily
+    cost states what slow governance charges
+    the programme each month.
+    """
+    waiting = require_count(
+        decisions_waiting, "decisions_waiting", max_count=1_000_000, min_count=0
+    )
+    wait = require_nonnegative(average_wait_days, "average_wait_days", max_value=36_500.0)
+    daily = require_cents(daily_delay_cost_cents, "daily_delay_cost_cents")
+    total = waiting * wait * daily
+    return verdict_result(
+        (wait >= 30.0, "decisions_wait_a_month"),
+        (waiting >= 20, "decision_queue_long"),
+        ok_state="decision_latency_workable",
+        total_delay_cost_cents=round(total),
+        decision_days_waiting=round(waiting * wait, 2),
+    )
+
+
+def rework_rate(
+    *,
+    work_packages: int,
+    packages_reworked: int,
+    rework_cost_share: float,
+) -> dict[str, Any]:
+    """Share of work done twice and its cost.
+
+    Rework is the tax on unclear requirements
+    and rushed starts. Package share times cost
+    share states the programme-level drag.
+    """
+    packages = require_count(work_packages, "work_packages", max_count=1_000_000)
+    reworked = require_count(
+        packages_reworked, "packages_reworked", max_count=1_000_000, min_count=0
+    )
+    require_below(reworked, "packages_reworked", packages, "work_packages", allow_equal=True)
+    cost_share = require_share(rework_cost_share, "rework_cost_share")
+    rate = reworked / packages
+    return verdict_result(
+        (rate >= 0.25, "quarter_of_work_reworked"),
+        (rate * cost_share >= 0.05, "rework_drag_five_percent"),
+        ok_state="rework_rate_workable",
+        rework_share=round(rate, 4),
+        programme_drag_share=round(rate * cost_share, 4),
     )
