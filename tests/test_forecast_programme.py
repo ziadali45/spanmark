@@ -730,3 +730,23 @@ def test_forecast_anchoring() -> None:
     )
     assert result["distance_from_base"] == 0.4
     assert result["state"] == "far_from_base_on_weak_evidence"
+
+
+def test_decision_latency_cost() -> None:
+    result = programme.decision_latency_cost(
+        decisions_waiting=10,
+        average_wait_days=20.0,
+        daily_delay_cost_cents=50_000,
+    )
+    assert result["total_delay_cost_cents"] == 10_000_000
+    assert result["state"] == "decision_latency_workable"
+
+
+def test_rework_rate() -> None:
+    result = programme.rework_rate(
+        work_packages=40,
+        packages_reworked=10,
+        rework_cost_share=0.3,
+    )
+    assert result["rework_share"] == 0.25
+    assert result["state"] == "quarter_of_work_reworked"
