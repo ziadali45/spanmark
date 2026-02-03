@@ -784,8 +784,7 @@ def inter_rater_agreement(
     observed = require_share(observed_agreement_share, "observed_agreement_share")
     chance = require_share(chance_agreement_share, "chance_agreement_share")
     count = require_count(ratings, "ratings", max_count=10_000_000)
-    if chance >= 1.0:
-        raise ValidationError("chance_agreement_share must be below one")
+    require_below(chance, "chance_agreement_share", 1.0, "one")
     kappa = (observed - chance) / (1.0 - chance)
     std_error = math.sqrt(observed * (1.0 - observed) / count) / (1.0 - chance)
     return verdict_result(
