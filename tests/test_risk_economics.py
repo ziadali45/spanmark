@@ -756,3 +756,28 @@ def test_control_effectiveness() -> None:
     )
     assert result["benefit_cost_ratio"] == 3.0
     assert result["state"] == "control_highly_effective"
+
+
+def test_early_payment_discount() -> None:
+    # Two percent for thirty days annualises to
+    # about 24.8 percent.
+    result = economics.early_payment_discount(
+        invoice_cents=10_000_000,
+        discount_share=0.02,
+        days_early=30,
+        finance_rate_share=0.06,
+    )
+    assert result["discount_cents"] == 200_000
+    assert result["annualised_yield_share"] == 0.2483
+    assert result["state"] == "discount_worth_taking"
+
+
+def test_framework_calloff_value() -> None:
+    result = economics.framework_calloff_value(
+        framework_cents=100_000_000,
+        called_off_cents=20_000_000,
+        years_elapsed=2.0,
+        years_total=4.0,
+    )
+    assert result["utilisation_share"] == 0.2
+    assert result["state"] == "calloff_far_behind_term"

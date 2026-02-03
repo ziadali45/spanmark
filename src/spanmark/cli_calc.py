@@ -709,6 +709,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("tender-spread", economics.tender_spread),
     ("bid-bond-cost", economics.bid_bond_cost),
     ("retention-carrying-cost", economics.retention_carrying_cost),
+    ("early-payment-discount", economics.early_payment_discount),
+    ("framework-calloff", economics.framework_calloff_value),
     ("optimism-bias-check", whole_life.optimism_bias_check),
     ("common-cause-exposure", reliability.common_cause_exposure),
     ("compound-event-exposure", climate.compound_event_exposure),
