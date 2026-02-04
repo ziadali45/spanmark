@@ -493,3 +493,26 @@ def test_mobilisation_lead() -> None:
     )
     assert result["total_lead_days"] == 24
     assert result["state"] == "mobilisation_fits_window"
+
+
+def test_work_front_readiness() -> None:
+    result = planning.work_front_readiness(
+        fronts_total=10,
+        fronts_ready=4,
+        crews_available=6,
+    )
+    assert result["idle_crews"] == 2
+    assert result["state"] == "crews_waiting_for_fronts"
+
+
+def test_permit_lead_time() -> None:
+    # Four permits at three weeks, half parallel:
+    # seven and a half weeks of approvals.
+    result = planning.permit_lead_time(
+        permits_needed=4,
+        approval_weeks_each=3.0,
+        parallel_share=0.5,
+        weeks_available=10.0,
+    )
+    assert result["approval_weeks"] == 7.5
+    assert result["state"] == "permits_fit_window"
