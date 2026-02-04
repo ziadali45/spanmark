@@ -750,3 +750,25 @@ def test_rework_rate() -> None:
     )
     assert result["rework_share"] == 0.25
     assert result["state"] == "quarter_of_work_reworked"
+
+
+def test_forecast_skill_score() -> None:
+    # Model RMSE eight against reference ten:
+    # skill one minus 0.64.
+    result = forecast.forecast_skill_score(
+        model_rmse=8.0,
+        reference_rmse=10.0,
+    )
+    assert result["skill_score"] == 0.36
+    assert result["state"] == "skill_material"
+
+
+def test_quantile_crossing_check() -> None:
+    result = forecast.quantile_crossing_check(
+        lower_quantile=90.0,
+        median=100.0,
+        upper_quantile=130.0,
+    )
+    assert result["interval_width"] == 40.0
+    assert result["upper_share_of_width"] == 0.75
+    assert result["state"] == "upper_tail_dominant"
