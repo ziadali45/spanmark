@@ -686,10 +686,8 @@ def brier_skill_score(
     however sophisticated it looked.
     """
     score = require_share(brier_score, "brier_score")
-    climatology = require_share(climatology_brier, "climatology_brier")
+    climatology = require_positive(climatology_brier, "climatology_brier", max_value=1.0)
     count = require_count(cases, "cases", max_count=10_000_000)
-    if climatology == 0.0:
-        raise ValidationError("climatology_brier must be above zero")
     skill = 1.0 - score / climatology
     return verdict_result(
         (count < 30, "too_few_cases_to_judge_skill"),

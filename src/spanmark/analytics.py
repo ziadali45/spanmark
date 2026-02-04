@@ -15,6 +15,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_nonnegative,
     require_positive,
     require_share,
     verdict_result,
@@ -1096,4 +1097,57 @@ def missingness_bias(
         ok_state="missingness_bias_small",
         blended_rate=round(blended, 4),
         headline_gap=round(blended - observed, 4),
+    )
+
+
+def calibration_slope(
+    *,
+    predicted_spread: float,
+    observed_spread: float,
+) -> dict[str, Any]:
+    """Observed against predicted spread of outcomes.
+
+    Forecasts whose predicted spread exceeds the
+    observed are overconfident in reverse: too
+    timid. Slope near one states the uncertainty
+    claims match reality.
+    """
+    predicted = require_positive(predicted_spread, "predicted_spread", max_value=1e12)
+    observed = require_nonnegative(observed_spread, "observed_spread", max_value=1e12)
+    slope = observed / predicted
+    return verdict_result(
+        (slope >= 1.5, "outcomes_wider_than_predicted"),
+        (slope <= 0.67, "outcomes_narrower_than_predicted"),
+        ok_state="spread_calibrated",
+        calibration_slope=round(slope, 4),
+    )
+
+
+def base_rate_neglect(
+    *,
+    test_sensitivity_share: float,
+    false_positive_share: float,
+    prevalence_share: float,
+) -> dict[str, Any]:
+    """Posterior probability a flagged defect is real.
+
+    Accurate tests on rare defects mostly flag
+    false alarms. Bayes with the prevalence
+    states the share of flags worth a crew visit.
+    """
+    sensitivity = require_share(test_sensitivity_share, "test_sensitivity_share")
+    false_positive = require_share(false_positive_share, "false_positive_share")
+    prevalence = require_share(prevalence_share, "prevalence_share")
+    true_flags = sensitivity * prevalence
+    false_flags = false_positive * (1.0 - prevalence)
+    total = true_flags + false_flags
+    if total == 0.0:
+        raise ValidationError("test never flags anything")
+    posterior = true_flags / total
+    return verdict_result(
+        (posterior < 0.5, "most_flags_false_alarms"),
+        (posterior >= 0.9, "flags_nearly_always_real"),
+        ok_state="flags_mostly_real",
+        posterior_share=round(posterior, 4),
+        false_alarm_share=round(1.0 - posterior, 4),
     )

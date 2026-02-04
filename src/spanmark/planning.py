@@ -820,9 +820,7 @@ def learning_curve_hours(
     """
     first = require_positive(first_unit_hours, "first_unit_hours", max_value=1e9)
     count = require_count(units, "units", max_count=10_000_000)
-    rate = require_share(learning_rate_share, "learning_rate_share")
-    if rate == 0.0:
-        raise ValidationError("learning_rate_share must be above zero")
+    rate = require_positive(learning_rate_share, "learning_rate_share", max_value=1.0)
     exponent = math.log(rate) / math.log(2.0)
     unit_hours = first * count**exponent
     total = first * (count ** (exponent + 1.0)) / (exponent + 1.0) if exponent > -1.0 else first

@@ -535,3 +535,24 @@ def test_missingness_bias() -> None:
     )
     assert result["blended_rate"] == 0.12
     assert result["state"] == "missingness_bias_small"
+
+
+def test_calibration_slope() -> None:
+    result = analytics.calibration_slope(
+        predicted_spread=10.0,
+        observed_spread=16.0,
+    )
+    assert result["calibration_slope"] == 1.6
+    assert result["state"] == "outcomes_wider_than_predicted"
+
+
+def test_base_rate_neglect() -> None:
+    # Sensitivity 0.9, false positives 0.05,
+    # prevalence 0.01: most flags are false.
+    result = analytics.base_rate_neglect(
+        test_sensitivity_share=0.9,
+        false_positive_share=0.05,
+        prevalence_share=0.01,
+    )
+    assert result["posterior_share"] == 0.1538
+    assert result["state"] == "most_flags_false_alarms"
