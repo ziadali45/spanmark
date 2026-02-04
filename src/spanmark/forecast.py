@@ -924,10 +924,9 @@ def forecast_horizon_limit(
     beyond which the forecast is climatology.
     """
     skill = require_share(initial_skill, "initial_skill")
-    decay = require_share(decay_share_per_step, "decay_share_per_step")
+    decay = require_positive(decay_share_per_step, "decay_share_per_step", max_value=1.0)
     minimum = require_share(minimum_skill, "minimum_skill")
-    if decay == 0 or decay >= 1.0:
-        raise ValidationError("decay_share_per_step must be between zero and one")
+    require_below(decay, "decay_share_per_step", 1.0, "one")
     steps = 0.0 if skill <= minimum else math.log(minimum / skill) / math.log(1.0 - decay)
     return verdict_result(
         (steps < 1.0, "skill_already_below_minimum"),
@@ -1019,4 +1018,54 @@ def forecast_anchoring(
         ok_state="departure_justified_by_evidence",
         distance_from_base=round(distance, 4),
         justified_distance=round(justified, 4),
+    )
+
+
+def forecast_skill_score(
+    *,
+    model_rmse: float,
+    reference_rmse: float,
+) -> dict[str, Any]:
+    """Skill against a reference forecast.
+
+    Beating climatology is the entry ticket;
+    the skill score states by how much, so
+    model upgrades claim only real gains.
+    """
+    model = require_nonnegative(model_rmse, "model_rmse", max_value=1e12)
+    reference = require_positive(reference_rmse, "reference_rmse", max_value=1e12)
+    skill = 1.0 - (model / reference) ** 2
+    return verdict_result(
+        (skill < 0.0, "worse_than_reference"),
+        (skill < 0.2, "skill_marginal"),
+        ok_state="skill_material",
+        skill_score=round(skill, 4),
+        rmse_ratio=round(model / reference, 4),
+    )
+
+
+def quantile_crossing_check(
+    *,
+    lower_quantile: float,
+    median: float,
+    upper_quantile: float,
+) -> dict[str, Any]:
+    """Quantile ordering and asymmetry of a forecast.
+
+    Crossed quantiles betray broken post-processing.
+    Asymmetry states which tail the forecast
+    fears more.
+    """
+    lower = require_finite_range(lower_quantile, "lower_quantile", -1e12, 1e12)
+    middle = require_finite_range(median, "median", -1e12, 1e12)
+    upper = require_finite_range(upper_quantile, "upper_quantile", -1e12, 1e12)
+    crossed = not (lower <= middle <= upper)
+    width = upper - lower
+    asymmetry = (upper - middle) / width if width > 0 else None
+    return verdict_result(
+        (crossed, "quantiles_crossed"),
+        (asymmetry is not None and asymmetry >= 0.75, "upper_tail_dominant"),
+        ok_state="quantiles_ordered",
+        interval_width=round(width, 4),
+        upper_share_of_width=round(asymmetry, 4) if asymmetry is not None else None,
     )
