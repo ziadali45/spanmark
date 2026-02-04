@@ -1077,3 +1077,55 @@ def mobilisation_lead(
         total_lead_days=lead,
         mobilisation_share_of_window=round(mobilisation / window, 4),
     )
+
+
+def work_front_readiness(
+    *,
+    fronts_total: int,
+    fronts_ready: int,
+    crews_available: int,
+) -> dict[str, Any]:
+    """Ready work fronts against crews to man them.
+
+    Crews idle without ready fronts; fronts
+    ready without crews decay. The balance
+    states which side of the match to fix.
+    """
+    total = require_count(fronts_total, "fronts_total", max_count=1_000_000)
+    ready = require_count(fronts_ready, "fronts_ready", max_count=1_000_000, min_count=0)
+    require_below(ready, "fronts_ready", total, "fronts_total", allow_equal=True)
+    crews = require_count(crews_available, "crews_available", max_count=1_000_000, min_count=0)
+    return verdict_result(
+        (ready < crews, "crews_waiting_for_fronts"),
+        (ready > crews * 2, "fronts_ready_without_crews"),
+        ok_state="fronts_and_crews_balanced",
+        ready_share=round(ready / total, 4),
+        idle_crews=max(crews - ready, 0),
+    )
+
+
+def permit_lead_time(
+    *,
+    permits_needed: int,
+    approval_weeks_each: float,
+    parallel_share: float,
+    weeks_available: float,
+) -> dict[str, Any]:
+    """Permit approvals against the mobilisation window.
+
+    Sequential permits eat the window before
+    work starts. Parallel share states how
+    much of the queue can run at once.
+    """
+    permits = require_count(permits_needed, "permits_needed", max_count=100_000)
+    each = require_positive(approval_weeks_each, "approval_weeks_each", max_value=520.0)
+    parallel = require_share(parallel_share, "parallel_share")
+    available = require_positive(weeks_available, "weeks_available", max_value=5200.0)
+    sequential = permits * each * (1.0 - parallel) + each * parallel
+    return verdict_result(
+        (sequential > available, "permits_exceed_window"),
+        (sequential > available * 0.75, "permits_consume_most_of_window"),
+        ok_state="permits_fit_window",
+        approval_weeks=round(sequential, 2),
+        slack_weeks=round(available - sequential, 2),
+    )

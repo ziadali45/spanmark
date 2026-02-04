@@ -957,8 +957,7 @@ def contingency_adequacy(
     p50 = require_cents(p50_cents, "p50_cents", allow_zero=False)
     p80 = require_cents(p80_cents, "p80_cents", allow_zero=False)
     budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
-    if p80 < p50:
-        raise ValidationError("p80_cents cannot be below p50_cents")
+    require_below(p50, "p50_cents", p80, "p80_cents", allow_equal=True)
     spread = p80 - p50
     contingency = budget - p50
     adequacy = contingency / spread if spread else None
