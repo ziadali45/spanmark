@@ -1077,9 +1077,7 @@ def spearman_significance(
     which, at the sample size actually collected.
     """
     correlation = require_finite_range(rho, "rho", -0.999, 0.999)
-    count = require_count(samples, "samples", max_count=10_000_000)
-    if count <= 2:
-        raise ValidationError("samples must exceed two")
+    count = require_count(samples, "samples", max_count=10_000_000, min_count=3)
     t_statistic = correlation * math.sqrt((count - 2) / (1.0 - correlation**2))
     return verdict_result(
         (count < 20, "too_few_samples_to_judge_correlation"),
@@ -1238,9 +1236,7 @@ def ewma_weight_check(
     in samples states the trade the chosen
     weight has made.
     """
-    smoothing = require_share(smoothing_share, "smoothing_share")
-    if smoothing == 0.0:
-        raise ValidationError("smoothing_share must be above zero")
+    smoothing = require_positive(smoothing_share, "smoothing_share", max_value=1.0)
     shift = require_positive(shift_size_std, "shift_size_std", max_value=100.0)
     memory = (2.0 - smoothing) / smoothing
     return verdict_result(

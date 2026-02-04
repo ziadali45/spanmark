@@ -977,8 +977,7 @@ def early_payment_discount(
     discount = require_share(discount_share, "discount_share")
     days = require_count(days_early, "days_early", max_count=36_500)
     rate = require_share(finance_rate_share, "finance_rate_share")
-    if discount >= 1.0:
-        raise ValidationError("discount_share must be below one")
+    require_below(discount, "discount_share", 1.0, "one")
     annualised = discount / (1.0 - discount) * 365.0 / days
     return verdict_result(
         (annualised > rate * 2, "discount_worth_taking"),

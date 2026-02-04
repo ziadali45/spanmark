@@ -781,3 +781,24 @@ def test_framework_calloff_value() -> None:
     )
     assert result["utilisation_share"] == 0.2
     assert result["state"] == "calloff_far_behind_term"
+
+
+def test_tail_dependence() -> None:
+    # Marginal ten percent, joint six percent:
+    # six times the independence expectation.
+    result = risk.tail_dependence(
+        joint_exceedance_share=0.06,
+        marginal_exceedance_share=0.1,
+    )
+    assert result["dependence_multiple"] == 6.0
+    assert result["state"] == "tail_dependence_severe"
+
+
+def test_risk_transfer_price() -> None:
+    result = risk.risk_transfer_price(
+        expected_loss_cents=2_000_000,
+        premium_cents=3_000_000,
+        capital_relief_cents=6_000_000,
+    )
+    assert result["loading_multiple"] == 1.5
+    assert result["state"] == "transfer_price_workable"
