@@ -455,6 +455,22 @@ def require_below(
     return value
 
 
+CONFIDENCE_Z = {80: 0.842, 90: 1.282, 95: 1.645}
+
+
+def require_confidence_z(confidence_pct: int) -> float:
+    """One-sided normal quantile for a stated confidence level.
+
+    Contingency and reserve pricing both scale a spread
+    by confidence; the table and its refusal live here
+    so the two never drift to different quantiles.
+    """
+    confidence = require_count(confidence_pct, "confidence_pct", max_count=100)
+    if confidence not in CONFIDENCE_Z:
+        raise ValidationError("confidence_pct must be one of: 80, 90, 95")
+    return CONFIDENCE_Z[confidence]
+
+
 def require_active(row: dict[str, Any], kind: str) -> None:
     """Refuse work for an inactive contractor or crew.
 
