@@ -1026,3 +1026,57 @@ def control_effectiveness(
         benefit_cost_ratio=round(reduction / cost, 4),
         residual_share=round(residual / inherent, 4),
     )
+
+
+def tail_dependence(
+    *,
+    joint_exceedance_share: float,
+    marginal_exceedance_share: float,
+) -> dict[str, Any]:
+    """Joint extremes against independence expectation.
+
+    Risks that fail together in the tail break
+    diversification exactly when it is needed.
+    Joint against marginal squared states the
+    tail dependence multiple.
+    """
+    joint = require_share(joint_exceedance_share, "joint_exceedance_share")
+    marginal = require_positive(
+        marginal_exceedance_share, "marginal_exceedance_share", max_value=1.0
+    )
+    require_below(joint, "joint_exceedance_share", marginal, "marginal", allow_equal=True)
+    independent = marginal * marginal
+    multiple = joint / independent if independent else None
+    return verdict_result(
+        (multiple is not None and multiple >= 5.0, "tail_dependence_severe"),
+        (multiple is not None and multiple >= 2.0, "tail_dependence_material"),
+        ok_state="tails_near_independent",
+        independence_expectation=round(independent, 4),
+        dependence_multiple=round(multiple, 4) if multiple is not None else None,
+    )
+
+
+def risk_transfer_price(
+    *,
+    expected_loss_cents: int,
+    premium_cents: int,
+    capital_relief_cents: int,
+) -> dict[str, Any]:
+    """Premium loading against expected loss and relief.
+
+    Transfer priced far above expected loss
+    buys capital relief, not risk reduction.
+    Loading and relief per premium state
+    which purchase is being made.
+    """
+    expected = require_cents(expected_loss_cents, "expected_loss_cents", allow_zero=False)
+    premium = require_cents(premium_cents, "premium_cents", allow_zero=False)
+    relief = require_cents(capital_relief_cents, "capital_relief_cents")
+    loading = premium / expected
+    return verdict_result(
+        (loading >= 3.0, "premium_triple_expected_loss"),
+        (relief < premium, "relief_below_premium_paid"),
+        ok_state="transfer_price_workable",
+        loading_multiple=round(loading, 4),
+        relief_per_premium=round(relief / premium, 4),
+    )
