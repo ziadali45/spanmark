@@ -572,6 +572,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("multiple-comparisons", analytics.multiple_comparisons),
     ("winsorised-mean", analytics.winsorised_mean_check),
     ("missingness-bias", analytics.missingness_bias),
+    ("calibration-slope", analytics.calibration_slope),
+    ("base-rate-neglect", analytics.base_rate_neglect),
     ("market-concentration", analytics.market_concentration),
     ("percentile-rank", analytics.percentile_rank),
     ("candidate-pool-health", allocation.candidate_pool_health),
