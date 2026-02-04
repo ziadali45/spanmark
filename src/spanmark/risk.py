@@ -23,6 +23,7 @@ from spanmark.validation import (
     parse_date,
     require_below,
     require_cents,
+    require_confidence_z,
     require_count,
     require_finite_range,
     require_positive,
@@ -410,11 +411,6 @@ def risk_appetite_gap(
     )
 
 
-# One-sided normal quantiles for reserve sizing; the same
-# confidence words the contingency allowance argues at.
-RESERVE_Z = {80: 0.842, 90: 1.282, 95: 1.645}
-
-
 def correlated_risk_portfolio(
     *,
     risk_count: int,
@@ -438,13 +434,11 @@ def correlated_risk_portfolio(
     mean = require_cents(mean_loss_cents, "mean_loss_cents")
     std = require_cents(loss_std_cents, "loss_std_cents")
     correlation = require_share(correlation_share, "correlation_share")
-    confidence = require_count(confidence_pct, "confidence_pct", max_count=100)
-    if confidence not in RESERVE_Z:
-        raise ValidationError("confidence_pct must be one of: 80, 90, 95")
+    confidence_z = require_confidence_z(confidence_pct)
     reserve = require_cents(reserve_cents, "reserve_cents")
     total_mean = count * mean
     total_std = std * math.sqrt(count + count * (count - 1) * correlation)
-    required = round(total_mean + RESERVE_Z[confidence] * total_std)
+    required = round(total_mean + confidence_z * total_std)
     perfect_std = count * std
     return verdict_result(
         (correlation >= 0.75, "risks_move_together_diversification_gone"),

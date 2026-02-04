@@ -13,6 +13,7 @@ from spanmark.validation import (
     percent_change,
     require_below,
     require_cents,
+    require_confidence_z,
     require_count,
     require_finite_range,
     require_nonnegative,
@@ -90,12 +91,6 @@ def _variance_pct(actual: int, estimated: int) -> float | None:
     return round(percent_change(actual, estimated), 2) if estimated else None
 
 
-# One-sided normal quantiles for the confidence levels a
-# contingency bid is actually argued at; stating them keeps
-# the allowance arithmetic checkable by hand.
-CONTINGENCY_Z = {80: 0.842, 90: 1.282, 95: 1.645}
-
-
 def contingency_allowance(
     *,
     base_estimate_cents: int,
@@ -116,13 +111,11 @@ def contingency_allowance(
     base = require_cents(base_estimate_cents, "base_estimate_cents", allow_zero=False)
     mean = require_finite_range(mean_variance_pct, "mean_variance_pct", -90.0, 200.0)
     spread = require_finite_range(variance_std_pct, "variance_std_pct", 0.0, 200.0)
-    confidence = require_count(confidence_pct, "confidence_pct", max_count=100)
-    if confidence not in CONTINGENCY_Z:
-        raise ValidationError("confidence_pct must be one of: 80, 90, 95")
+    confidence_z = require_confidence_z(confidence_pct)
     completed = require_count(
         completed_orders, "completed_orders", max_count=1_000_000, min_count=0
     )
-    raw_pct = mean + CONTINGENCY_Z[confidence] * spread
+    raw_pct = mean + confidence_z * spread
     allowance_pct = max(raw_pct, 0.0)
     return verdict_result(
         (completed < 8, "too_few_completed_orders_to_price"),
@@ -133,7 +126,7 @@ def contingency_allowance(
         allowance_pct=round(allowance_pct, 2),
         allowance_cents=round(base * allowance_pct / 100.0),
         budget_cents=base + round(base * allowance_pct / 100.0),
-        confidence_pct=confidence,
+        confidence_pct=confidence_pct,
     )
 
 

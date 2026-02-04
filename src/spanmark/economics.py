@@ -1017,3 +1017,53 @@ def framework_calloff_value(
         term_share=round(term_share, 4),
         remaining_cents=framework - called,
     )
+
+
+def variation_rate_check(
+    *,
+    contract_cents: int,
+    variations_cents: int,
+    variations_count: int,
+) -> dict[str, Any]:
+    """Variation value and count against contract size.
+
+    Variations are where fixed prices go to die.
+    Share and average size state whether change
+    control or estimating failed.
+    """
+    contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
+    variations = require_cents(variations_cents, "variations_cents")
+    count = require_count(variations_count, "variations_count", max_count=1_000_000, min_count=0)
+    share = variations / contract
+    return verdict_result(
+        (share >= 0.2, "variations_fifth_of_contract"),
+        (count >= 50, "variation_count_high"),
+        ok_state="variation_rate_workable",
+        variation_share=round(share, 4),
+        average_variation_cents=round(variations / count) if count else None,
+    )
+
+
+def provisional_sum_drawdown(
+    *,
+    provisional_cents: int,
+    drawn_cents: int,
+    work_complete_share: float,
+) -> dict[str, Any]:
+    """Provisional sum drawdown against progress.
+
+    Provisional sums exhausted early mean the
+    unknown was underpriced. Drawdown pace
+    against completion states the exposure.
+    """
+    provisional = require_cents(provisional_cents, "provisional_cents", allow_zero=False)
+    drawn = require_cents(drawn_cents, "drawn_cents")
+    complete = require_share(work_complete_share, "work_complete_share")
+    drawdown = drawn / provisional
+    return verdict_result(
+        (drawn > provisional, "provisional_sum_overdrawn"),
+        (drawdown > complete * 1.5 and complete > 0, "drawdown_far_ahead_of_progress"),
+        ok_state="drawdown_in_line",
+        drawdown_share=round(drawdown, 4),
+        remaining_cents=provisional - drawn,
+    )

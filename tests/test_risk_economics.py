@@ -802,3 +802,24 @@ def test_risk_transfer_price() -> None:
     )
     assert result["loading_multiple"] == 1.5
     assert result["state"] == "transfer_price_workable"
+
+
+def test_variation_rate_check() -> None:
+    result = economics.variation_rate_check(
+        contract_cents=100_000_000,
+        variations_cents=25_000_000,
+        variations_count=25,
+    )
+    assert result["variation_share"] == 0.25
+    assert result["average_variation_cents"] == 1_000_000
+    assert result["state"] == "variations_fifth_of_contract"
+
+
+def test_provisional_sum_drawdown() -> None:
+    result = economics.provisional_sum_drawdown(
+        provisional_cents=10_000_000,
+        drawn_cents=8_000_000,
+        work_complete_share=0.4,
+    )
+    assert result["drawdown_share"] == 0.8
+    assert result["state"] == "drawdown_far_ahead_of_progress"
