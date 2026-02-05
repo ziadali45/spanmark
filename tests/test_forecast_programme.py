@@ -772,3 +772,24 @@ def test_quantile_crossing_check() -> None:
     assert result["interval_width"] == 40.0
     assert result["upper_share_of_width"] == 0.75
     assert result["state"] == "upper_tail_dominant"
+
+
+def test_scope_freeze_breaches() -> None:
+    result = programme.scope_freeze_breaches(
+        changes_after_freeze=12,
+        freeze_months=6,
+        scope_items=100,
+    )
+    assert result["breaches_per_month"] == 2.0
+    assert result["state"] == "freeze_holding"
+
+
+def test_benefits_realisation() -> None:
+    result = programme.benefits_realisation(
+        promised_benefit_cents=50_000_000,
+        realised_benefit_cents=10_000_000,
+        years_since_delivery=2.0,
+        benefit_horizon_years=4.0,
+    )
+    assert result["realised_share"] == 0.2
+    assert result["state"] == "benefits_far_behind_promise"

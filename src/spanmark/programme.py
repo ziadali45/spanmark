@@ -831,3 +831,62 @@ def rework_rate(
         rework_share=round(rate, 4),
         programme_drag_share=round(rate * cost_share, 4),
     )
+
+
+def scope_freeze_breaches(
+    *,
+    changes_after_freeze: int,
+    freeze_months: int,
+    scope_items: int,
+) -> dict[str, Any]:
+    """Changes after scope freeze against scope size.
+
+    A freeze breached monthly is a suggestion.
+    Breach rate against scope states whether
+    governance or estimating is leaking.
+    """
+    changes = require_count(
+        changes_after_freeze, "changes_after_freeze", max_count=1_000_000, min_count=0
+    )
+    months = require_count(freeze_months, "freeze_months", max_count=1200)
+    items = require_count(scope_items, "scope_items", max_count=10_000_000)
+    monthly = changes / months
+    return verdict_result(
+        (changes >= items * 0.2, "fifth_of_scope_changed_after_freeze"),
+        (monthly >= 4.0, "weekly_freeze_breaches"),
+        ok_state="freeze_holding",
+        breaches_per_month=round(monthly, 4),
+        changed_share=round(changes / items, 4),
+    )
+
+
+def benefits_realisation(
+    *,
+    promised_benefit_cents: int,
+    realised_benefit_cents: int,
+    years_since_delivery: float,
+    benefit_horizon_years: float,
+) -> dict[str, Any]:
+    """Realised benefits against promise and time.
+
+    Benefits claimed at approval and never
+    audited inflate every business case.
+    Realisation pace against horizon states
+    whether the promise is tracking.
+    """
+    promised = require_cents(promised_benefit_cents, "promised_benefit_cents", allow_zero=False)
+    realised = require_cents(realised_benefit_cents, "realised_benefit_cents")
+    elapsed = require_positive(years_since_delivery, "years_since_delivery", max_value=100.0)
+    horizon = require_positive(benefit_horizon_years, "benefit_horizon_years", max_value=100.0)
+    require_below(
+        elapsed, "years_since_delivery", horizon, "benefit_horizon_years", allow_equal=True
+    )
+    realised_share = realised / promised
+    time_share = elapsed / horizon
+    return verdict_result(
+        (realised_share < time_share * 0.5, "benefits_far_behind_promise"),
+        (realised_share >= 1.0, "benefits_fully_realised"),
+        ok_state="benefits_tracking",
+        realised_share=round(realised_share, 4),
+        time_share=round(time_share, 4),
+    )

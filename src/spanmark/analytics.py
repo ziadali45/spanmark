@@ -912,11 +912,9 @@ def attributable_fraction(
     exposed and in the population state where removing
     the exposure would actually bite.
     """
-    exposed = require_share(risk_exposed_share, "risk_exposed_share")
+    exposed = require_positive(risk_exposed_share, "risk_exposed_share", max_value=1.0)
     unexposed = require_share(risk_unexposed_share, "risk_unexposed_share")
     prevalence = require_share(exposure_prevalence_share, "exposure_prevalence_share")
-    if exposed == 0.0:
-        raise ValidationError("risk_exposed_share must be above zero")
     relative_risk = exposed / unexposed if unexposed else None
     among_exposed = (exposed - unexposed) / exposed
     population_risk = prevalence * exposed + (1.0 - prevalence) * unexposed
