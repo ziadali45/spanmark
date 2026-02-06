@@ -884,12 +884,10 @@ def resource_constrained_duration(
     """
     work = require_positive(work_hours, "work_hours", max_value=1e12)
     people = require_count(crew, "crew", max_count=100_000)
-    productivity = require_share(productivity_share, "productivity_share")
-    availability = require_share(availability_share, "availability_share")
+    productivity = require_positive(productivity_share, "productivity_share", max_value=1.0)
+    availability = require_positive(availability_share, "availability_share", max_value=1.0)
     limit = require_count(parallel_limit, "parallel_limit", max_count=100_000)
     effective_crew = min(people, limit) * productivity * availability
-    if effective_crew == 0:
-        raise ValidationError("effective crew cannot be zero")
     duration_hours = work / effective_crew
     return verdict_result(
         (people > limit, "crew_beyond_parallel_limit_wasted"),

@@ -1246,3 +1246,56 @@ def ewma_weight_check(
         effective_memory_samples=round(memory, 4),
         steady_state_std_factor=round(math.sqrt(smoothing / (2.0 - smoothing)), 4),
     )
+
+
+def outlier_share_check(
+    *,
+    observations: int,
+    outliers: int,
+    expected_share: float,
+) -> dict[str, Any]:
+    """Outlier count against the expected share.
+
+    More outliers than the distribution promises
+    means the model, not the data, is wrong.
+    Observed against expected states the excess.
+    """
+    count = require_count(observations, "observations", max_count=10_000_000)
+    flagged = require_count(outliers, "outliers", max_count=10_000_000, min_count=0)
+    require_below(flagged, "outliers", count, "observations", allow_equal=True)
+    expected = require_share(expected_share, "expected_share")
+    observed = flagged / count
+    return verdict_result(
+        (observed >= expected * 3 and expected > 0, "outliers_triple_expected"),
+        (observed >= expected * 2 and expected > 0, "outliers_double_expected"),
+        ok_state="outlier_share_as_expected",
+        observed_share=round(observed, 4),
+        expected_outliers=round(count * expected, 2),
+    )
+
+
+def gap_impact(
+    *,
+    series_days: int,
+    missing_days: int,
+    longest_gap_days: int,
+) -> dict[str, Any]:
+    """Missing data share and longest gap in a series.
+
+    Scattered missing days thin a series; one
+    long gap breaks it. Share and longest gap
+    state whether trend fitting is honest.
+    """
+    total = require_count(series_days, "series_days", max_count=1_000_000)
+    missing = require_count(missing_days, "missing_days", max_count=1_000_000, min_count=0)
+    require_below(missing, "missing_days", total, "series_days", allow_equal=True)
+    longest = require_count(longest_gap_days, "longest_gap_days", max_count=1_000_000, min_count=0)
+    require_below(longest, "longest_gap_days", missing, "missing_days", allow_equal=True)
+    share = missing / total
+    return verdict_result(
+        (longest >= 90, "quarter_year_gap_breaks_series"),
+        (share >= 0.25, "quarter_of_series_missing"),
+        ok_state="gaps_tolerable",
+        missing_share=round(share, 4),
+        present_days=total - missing,
+    )
