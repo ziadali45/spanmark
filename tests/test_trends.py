@@ -609,3 +609,23 @@ def test_ewma_weight_check() -> None:
     )
     assert result["effective_memory_samples"] == 9.0
     assert result["state"] == "ewma_weight_workable"
+
+
+def test_outlier_share_check() -> None:
+    result = trends.outlier_share_check(
+        observations=200,
+        outliers=14,
+        expected_share=0.02,
+    )
+    assert result["observed_share"] == 0.07
+    assert result["state"] == "outliers_triple_expected"
+
+
+def test_gap_impact() -> None:
+    result = trends.gap_impact(
+        series_days=365,
+        missing_days=100,
+        longest_gap_days=30,
+    )
+    assert result["present_days"] == 265
+    assert result["state"] == "quarter_of_series_missing"
