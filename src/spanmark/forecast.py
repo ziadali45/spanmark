@@ -15,6 +15,7 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
+    require_above,
     require_below,
     require_cents,
     require_count,
@@ -954,8 +955,7 @@ def ensemble_diversity(
         mean_pairwise_correlation, "mean_pairwise_correlation", -1.0, 1.0
     )
     denominator = 1.0 + (count - 1) * correlation
-    if denominator <= 0:
-        raise ValidationError("correlation too negative for member count")
+    require_above(denominator, "ensemble denominator", 0.0, "zero")
     effective = count / denominator
     return verdict_result(
         (effective < 1.5 and count >= 4, "ensemble_effectively_single_model"),
