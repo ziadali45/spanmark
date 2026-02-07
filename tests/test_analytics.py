@@ -556,3 +556,23 @@ def test_base_rate_neglect() -> None:
     )
     assert result["posterior_share"] == 0.1538
     assert result["state"] == "most_flags_false_alarms"
+
+
+def test_interquartile_check() -> None:
+    result = analytics.interquartile_check(
+        first_quartile=10.0,
+        median_value=12.0,
+        third_quartile=20.0,
+    )
+    assert result["interquartile_range"] == 10.0
+    assert result["median_position"] == 0.2
+    assert result["state"] == "median_low_in_range_right_skew"
+
+
+def test_entropy_check() -> None:
+    result = analytics.entropy_check(
+        categories=10,
+        largest_share=0.35,
+    )
+    assert result["concentration_multiple"] == 3.5
+    assert result["state"] == "concentration_triple_uniform"
