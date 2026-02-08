@@ -516,3 +516,23 @@ def test_permit_lead_time() -> None:
     )
     assert result["approval_weeks"] == 7.5
     assert result["state"] == "permits_fit_window"
+
+
+def test_float_erosion() -> None:
+    result = planning.float_erosion(
+        original_float_days=40.0,
+        remaining_float_days=10.0,
+        work_complete_share=0.4,
+    )
+    assert result["consumed_share"] == 0.75
+    assert result["state"] == "float_eroding_ahead_of_progress"
+
+
+def test_milestone_slippage() -> None:
+    result = planning.milestone_slippage(
+        milestones_total=20,
+        milestones_late=12,
+        average_slip_days=10.0,
+    )
+    assert result["late_share"] == 0.6
+    assert result["state"] == "most_milestones_late"

@@ -17,10 +17,11 @@ from datetime import date
 from typing import Any
 
 from spanmark import reports
-from spanmark.errors import NotFoundError, ValidationError
+from spanmark.errors import NotFoundError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
+    require_above,
     require_below,
     require_cents,
     require_confidence_z,
@@ -152,8 +153,7 @@ def exposure_concentration(
         "low": require_finite_range(low_area_m2, "low_area_m2", 0.0, 1e9),
     }
     total_area = sum(areas.values())
-    if total_area <= 0.0:
-        raise ValidationError("at least one band must carry deck area")
+    require_above(total_area, "total deck area", 0.0, "zero")
     weighted = {band: areas[band] * BAND_EXPOSURE_WEIGHTS[band] for band in areas}
     total_weighted = sum(weighted.values())
     high_share = weighted["high"] / total_weighted if total_weighted else 0.0
