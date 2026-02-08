@@ -1074,3 +1074,55 @@ def risk_transfer_price(
         loading_multiple=round(loading, 4),
         relief_per_premium=round(relief / premium, 4),
     )
+
+
+def concentration_limit(
+    *,
+    largest_exposure_cents: int,
+    total_exposure_cents: int,
+    limit_share: float,
+) -> dict[str, Any]:
+    """Largest single exposure against its limit.
+
+    Concentration limits exist because single
+    names fail singly. Largest share against
+    limit states the headroom left.
+    """
+    largest = require_cents(largest_exposure_cents, "largest_exposure_cents")
+    total = require_cents(total_exposure_cents, "total_exposure_cents", allow_zero=False)
+    require_below(
+        largest, "largest_exposure_cents", total, "total_exposure_cents", allow_equal=True
+    )
+    limit = require_share(limit_share, "limit_share")
+    share = largest / total
+    return verdict_result(
+        (share > limit, "concentration_limit_breached"),
+        (share > limit * 0.9, "concentration_near_limit"),
+        ok_state="concentration_within_limit",
+        largest_share=round(share, 4),
+        headroom_cents=round(total * limit) - largest,
+    )
+
+
+def stress_loss_ratio(
+    *,
+    stressed_loss_cents: int,
+    expected_loss_cents: int,
+    capital_cents: int,
+) -> dict[str, Any]:
+    """Stressed loss against expectation and capital.
+
+    Stress multiples that dwarf expectation
+    reveal model fragility; stressed loss
+    against capital states survivability.
+    """
+    stressed = require_cents(stressed_loss_cents, "stressed_loss_cents")
+    expected = require_cents(expected_loss_cents, "expected_loss_cents", allow_zero=False)
+    capital = require_cents(capital_cents, "capital_cents", allow_zero=False)
+    return verdict_result(
+        (stressed > capital, "stress_loss_exceeds_capital"),
+        (stressed >= expected * 5, "stress_five_times_expected"),
+        ok_state="stress_loss_absorbable",
+        stress_multiple=round(stressed / expected, 4),
+        capital_share=round(stressed / capital, 4),
+    )

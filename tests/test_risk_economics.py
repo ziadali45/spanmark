@@ -823,3 +823,23 @@ def test_provisional_sum_drawdown() -> None:
     )
     assert result["drawdown_share"] == 0.8
     assert result["state"] == "drawdown_far_ahead_of_progress"
+
+
+def test_concentration_limit() -> None:
+    result = risk.concentration_limit(
+        largest_exposure_cents=30_000_000,
+        total_exposure_cents=100_000_000,
+        limit_share=0.25,
+    )
+    assert result["largest_share"] == 0.3
+    assert result["state"] == "concentration_limit_breached"
+
+
+def test_stress_loss_ratio() -> None:
+    result = risk.stress_loss_ratio(
+        stressed_loss_cents=12_000_000,
+        expected_loss_cents=2_000_000,
+        capital_cents=20_000_000,
+    )
+    assert result["stress_multiple"] == 6.0
+    assert result["state"] == "stress_five_times_expected"
