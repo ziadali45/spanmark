@@ -1127,3 +1127,56 @@ def permit_lead_time(
         approval_weeks=round(sequential, 2),
         slack_weeks=round(available - sequential, 2),
     )
+
+
+def float_erosion(
+    *,
+    original_float_days: float,
+    remaining_float_days: float,
+    work_complete_share: float,
+) -> dict[str, Any]:
+    """Float consumed against work completed.
+
+    Float eroding faster than progress means
+    the critical path is arriving early.
+    Erosion pace states the warning level.
+    """
+    original = require_positive(original_float_days, "original_float_days", max_value=36_500.0)
+    remaining = require_nonnegative(
+        remaining_float_days, "remaining_float_days", max_value=36_500.0
+    )
+    complete = require_share(work_complete_share, "work_complete_share")
+    consumed_share = 1.0 - remaining / original
+    return verdict_result(
+        (remaining == 0.0, "float_exhausted"),
+        (consumed_share > complete * 1.5 and complete > 0, "float_eroding_ahead_of_progress"),
+        ok_state="float_erosion_in_line",
+        consumed_share=round(consumed_share, 4),
+        remaining_days=remaining,
+    )
+
+
+def milestone_slippage(
+    *,
+    milestones_total: int,
+    milestones_late: int,
+    average_slip_days: float,
+) -> dict[str, Any]:
+    """Late milestone share and average slip.
+
+    Occasional late milestones are weather;
+    most milestones late is climate. Share
+    and slip size state which regime applies.
+    """
+    total = require_count(milestones_total, "milestones_total", max_count=1_000_000)
+    late = require_count(milestones_late, "milestones_late", max_count=1_000_000, min_count=0)
+    require_below(late, "milestones_late", total, "milestones_total", allow_equal=True)
+    slip = require_nonnegative(average_slip_days, "average_slip_days", max_value=36_500.0)
+    share = late / total
+    return verdict_result(
+        (share >= 0.5, "most_milestones_late"),
+        (slip >= 30.0 and late > 0, "average_slip_over_a_month"),
+        ok_state="milestones_tracking",
+        late_share=round(share, 4),
+        total_slip_days=round(late * slip, 2),
+    )
