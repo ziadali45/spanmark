@@ -12,7 +12,6 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     require_above,
@@ -223,8 +222,7 @@ def _quantities(cs1: float, cs2: float, cs3: float, cs4: float) -> list[float]:
         require_finite_range(value, name, 0.0, 1_000_000.0)
         for value, name in ((cs1, "cs1"), (cs2, "cs2"), (cs3, "cs3"), (cs4, "cs4"))
     ]
-    if sum(quantities) <= 0:
-        raise ValidationError("condition quantities must total more than zero")
+    require_above(sum(quantities), "condition quantities total", 0.0, "zero")
     return quantities
 
 

@@ -657,6 +657,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("control-effectiveness", risk.control_effectiveness),
     ("tail-dependence", risk.tail_dependence),
     ("transfer-price", risk.risk_transfer_price),
+    ("concentration-limit", risk.concentration_limit),
+    ("stress-loss-ratio", risk.stress_loss_ratio),
     ("appetite-utilisation", risk.risk_appetite_utilisation),
     ("bow-tie-barriers", risk.bow_tie_barrier_effect),
     ("outlook-scenario-spread", outlook.outlook_scenario_spread),
