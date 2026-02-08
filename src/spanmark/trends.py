@@ -22,6 +22,7 @@ from spanmark.validation import (
     DAYS_PER_YEAR,
     median,
     parse_date,
+    require_above,
     require_below,
     require_choice,
     require_count,
@@ -917,8 +918,7 @@ def rank_correlation_strength(
         discordant_pairs, "discordant_pairs", max_count=10_000_000, min_count=0
     )
     total = concordant + discordant
-    if total == 0:
-        raise ValidationError("at least one pair is required")
+    require_above(total, "total pairs", 0, "zero")
     tau = (concordant - discordant) / total
     return verdict_result(
         (total < 45, "too_few_pairs_to_judge_association"),

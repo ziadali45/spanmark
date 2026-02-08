@@ -1067,3 +1067,50 @@ def quantile_crossing_check(
         interval_width=round(width, 4),
         upper_share_of_width=round(asymmetry, 4) if asymmetry is not None else None,
     )
+
+
+def forecast_dispersion(
+    *,
+    member_forecasts_std: float,
+    outcome_std: float,
+) -> dict[str, Any]:
+    """Ensemble spread against outcome variability.
+
+    Under-dispersive ensembles are overconfident
+    in chorus. Spread ratio states whether the
+    ensemble knows what it does not know.
+    """
+    spread = require_nonnegative(member_forecasts_std, "member_forecasts_std", max_value=1e12)
+    outcome = require_positive(outcome_std, "outcome_std", max_value=1e12)
+    ratio = spread / outcome
+    return verdict_result(
+        (ratio < 0.5, "ensemble_under_dispersive"),
+        (ratio > 1.5, "ensemble_over_dispersive"),
+        ok_state="dispersion_calibrated",
+        spread_ratio=round(ratio, 4),
+    )
+
+
+def lead_time_skill(
+    *,
+    skill_at_lead: float,
+    skill_at_short_lead: float,
+    lead_steps: int,
+) -> dict[str, Any]:
+    """Skill retained at operational lead time.
+
+    Skill quoted at short lead flatters decisions
+    taken earlier. Retention share states what
+    survives to the decision horizon.
+    """
+    skill = require_share(skill_at_lead, "skill_at_lead")
+    short = require_positive(skill_at_short_lead, "skill_at_short_lead", max_value=1.0)
+    steps = require_count(lead_steps, "lead_steps", max_count=10_000)
+    retention = skill / short
+    return verdict_result(
+        (retention < 0.5, "half_skill_lost_by_lead_time"),
+        (skill < 0.1, "skill_negligible_at_lead"),
+        ok_state="skill_retained_at_lead",
+        retention_share=round(retention, 4),
+        lead_steps=steps,
+    )
