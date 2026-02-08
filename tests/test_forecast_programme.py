@@ -793,3 +793,22 @@ def test_benefits_realisation() -> None:
     )
     assert result["realised_share"] == 0.2
     assert result["state"] == "benefits_far_behind_promise"
+
+
+def test_forecast_dispersion() -> None:
+    result = forecast.forecast_dispersion(
+        member_forecasts_std=3.0,
+        outcome_std=10.0,
+    )
+    assert result["spread_ratio"] == 0.3
+    assert result["state"] == "ensemble_under_dispersive"
+
+
+def test_lead_time_skill() -> None:
+    result = forecast.lead_time_skill(
+        skill_at_lead=0.3,
+        skill_at_short_lead=0.8,
+        lead_steps=12,
+    )
+    assert result["retention_share"] == 0.375
+    assert result["state"] == "half_skill_lost_by_lead_time"
