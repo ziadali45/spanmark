@@ -733,6 +733,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("framework-calloff", economics.framework_calloff_value),
     ("variation-rate", economics.variation_rate_check),
     ("provisional-drawdown", economics.provisional_sum_drawdown),
+    ("daywork-share", economics.daywork_share),
+    ("preliminaries-share", economics.preliminaries_share),
     ("optimism-bias-check", whole_life.optimism_bias_check),
     ("common-cause-exposure", reliability.common_cause_exposure),
     ("compound-event-exposure", climate.compound_event_exposure),

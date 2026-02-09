@@ -6,11 +6,11 @@ import math
 from itertools import pairwise
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     median,
     percent_change,
+    require_above,
     require_below,
     require_cents,
     require_confidence_z,
@@ -1132,8 +1132,7 @@ def base_rate_neglect(
     true_flags = sensitivity * prevalence
     false_flags = false_positive * (1.0 - prevalence)
     total = true_flags + false_flags
-    if total == 0.0:
-        raise ValidationError("test never flags anything")
+    require_above(total, "flag rate", 0.0, "zero")
     posterior = true_flags / total
     return verdict_result(
         (posterior < 0.5, "most_flags_false_alarms"),

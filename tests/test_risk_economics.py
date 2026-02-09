@@ -843,3 +843,24 @@ def test_stress_loss_ratio() -> None:
     )
     assert result["stress_multiple"] == 6.0
     assert result["state"] == "stress_five_times_expected"
+
+
+def test_daywork_share() -> None:
+    result = economics.daywork_share(
+        daywork_cents=8_000_000,
+        contract_cents=100_000_000,
+        daywork_hours=1000.0,
+    )
+    assert result["daywork_share"] == 0.08
+    assert result["implied_rate_cents_per_hour"] == 8000
+    assert result["state"] == "daywork_share_material"
+
+
+def test_preliminaries_share() -> None:
+    result = economics.preliminaries_share(
+        preliminaries_cents=15_000_000,
+        contract_cents=100_000_000,
+        duration_months=10,
+    )
+    assert result["monthly_preliminaries_cents"] == 1_500_000
+    assert result["state"] == "preliminaries_share_high"
