@@ -890,3 +890,55 @@ def benefits_realisation(
         realised_share=round(realised_share, 4),
         time_share=round(time_share, 4),
     )
+
+
+def stakeholder_alignment(
+    *,
+    stakeholders: int,
+    aligned: int,
+    blocking: int,
+) -> dict[str, Any]:
+    """Aligned and blocking stakeholders.
+
+    Programmes stall on blockers, not averages.
+    Blocking count against alignment share
+    states where engagement effort belongs.
+    """
+    total = require_count(stakeholders, "stakeholders", max_count=1_000_000)
+    support = require_count(aligned, "aligned", max_count=1_000_000, min_count=0)
+    require_below(support, "aligned", total, "stakeholders", allow_equal=True)
+    blockers = require_count(blocking, "blocking", max_count=1_000_000, min_count=0)
+    require_below(blockers, "blocking", total, "stakeholders", allow_equal=True)
+    return verdict_result(
+        (blockers >= 3, "multiple_blocking_stakeholders"),
+        (support / total < 0.5, "minority_aligned"),
+        ok_state="alignment_workable",
+        aligned_share=round(support / total, 4),
+        blocking_share=round(blockers / total, 4),
+    )
+
+
+def assurance_findings(
+    *,
+    findings_total: int,
+    findings_closed: int,
+    overdue_findings: int,
+) -> dict[str, Any]:
+    """Assurance finding closure and overdue share.
+
+    Findings raised and never closed are
+    assurance theatre. Closure pace and
+    overdue count state the reality.
+    """
+    total = require_count(findings_total, "findings_total", max_count=1_000_000)
+    closed = require_count(findings_closed, "findings_closed", max_count=1_000_000, min_count=0)
+    require_below(closed, "findings_closed", total, "findings_total", allow_equal=True)
+    overdue = require_count(overdue_findings, "overdue_findings", max_count=1_000_000, min_count=0)
+    require_below(overdue, "overdue_findings", total - closed, "open findings", allow_equal=True)
+    return verdict_result(
+        (overdue >= 10, "overdue_findings_piling_up"),
+        (closed / total < 0.5, "most_findings_open"),
+        ok_state="findings_closing",
+        closure_share=round(closed / total, 4),
+        open_findings=total - closed,
+    )

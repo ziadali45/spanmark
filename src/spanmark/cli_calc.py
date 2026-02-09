@@ -707,6 +707,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("rework-rate", programme.rework_rate),
     ("scope-freeze", programme.scope_freeze_breaches),
     ("benefits-realisation", programme.benefits_realisation),
+    ("stakeholder-alignment", programme.stakeholder_alignment),
+    ("assurance-findings", programme.assurance_findings),
     ("portfolio-diversity", portfolio.portfolio_diversity),
     ("budget-flexibility", budgets.budget_flexibility),
     ("closure-notice-adequacy", closures.closure_notice_adequacy),
