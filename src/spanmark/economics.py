@@ -1067,3 +1067,53 @@ def provisional_sum_drawdown(
         drawdown_share=round(drawdown, 4),
         remaining_cents=provisional - drawn,
     )
+
+
+def daywork_share(
+    *,
+    daywork_cents: int,
+    contract_cents: int,
+    daywork_hours: float,
+) -> dict[str, Any]:
+    """Daywork value share of contract.
+
+    Daywork is work without a price agreed in
+    advance; its share states how much of the
+    contract escaped competition.
+    """
+    daywork = require_cents(daywork_cents, "daywork_cents")
+    contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
+    hours = require_nonnegative(daywork_hours, "daywork_hours", max_value=1e9)
+    share = daywork / contract
+    return verdict_result(
+        (share >= 0.1, "tenth_of_contract_on_daywork"),
+        (share >= 0.05, "daywork_share_material"),
+        ok_state="daywork_share_small",
+        daywork_share=round(share, 4),
+        implied_rate_cents_per_hour=round(daywork / hours) if hours else None,
+    )
+
+
+def preliminaries_share(
+    *,
+    preliminaries_cents: int,
+    contract_cents: int,
+    duration_months: int,
+) -> dict[str, Any]:
+    """Preliminaries share and monthly burn.
+
+    Site overheads priced as a lump hide their
+    time cost. Share and monthly rate state
+    what delay actually charges.
+    """
+    preliminaries = require_cents(preliminaries_cents, "preliminaries_cents")
+    contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
+    months = require_count(duration_months, "duration_months", max_count=1200)
+    share = preliminaries / contract
+    return verdict_result(
+        (share >= 0.2, "preliminaries_fifth_of_contract"),
+        (share >= 0.12, "preliminaries_share_high"),
+        ok_state="preliminaries_share_ordinary",
+        preliminaries_share=round(share, 4),
+        monthly_preliminaries_cents=round(preliminaries / months),
+    )
