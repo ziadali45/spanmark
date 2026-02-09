@@ -114,8 +114,7 @@ def least_squares(points: list[tuple[float, float]]) -> tuple[float, float, floa
     mean_x = sum(x for x, _ in points) / count
     mean_y = sum(y for _, y in points) / count
     sxx = sum((x - mean_x) ** 2 for x, _ in points)
-    if sxx == 0:
-        raise ValidationError("readings share one date; no trend can be fitted")
+    require_above(sxx, "reading date spread", 0, "zero")
     slope = sum((x - mean_x) * (y - mean_y) for x, y in points) / sxx
     intercept = mean_y - slope * mean_x
     rmse = math.sqrt(_residual_ss(points, slope, intercept) / count)
@@ -163,8 +162,7 @@ def robust_trend(readings: list[tuple[str, float]]) -> dict[str, Any]:
     pairwise_slopes = [(after[1] - before[1]) / (after[0] - before[0]) for before, after in pairs]
     rising = sum(1 for before, after in pairs if after[1] > before[1])
     falling = sum(1 for before, after in pairs if after[1] < before[1])
-    if not pairwise_slopes:
-        raise ValidationError("readings share one date; no trend can be fitted")
+    require_above(len(pairwise_slopes), "pairwise slopes", 0, "zero")
     sen_slope = median(pairwise_slopes)
     sen_intercept = median([value - sen_slope * day for day, value in points])
     ols_slope, _, _ = least_squares(points)
@@ -1298,4 +1296,65 @@ def gap_impact(
         ok_state="gaps_tolerable",
         missing_share=round(share, 4),
         present_days=total - missing,
+    )
+
+
+def regime_duration(
+    *,
+    observations_in_regime: int,
+    total_observations: int,
+    switches: int,
+) -> dict[str, Any]:
+    """Regime persistence against switching frequency.
+
+    Long regimes with rare switches are states;
+    frequent switches are noise wearing labels.
+    Mean duration states which.
+    """
+    in_regime = require_count(
+        observations_in_regime, "observations_in_regime", max_count=10_000_000, min_count=0
+    )
+    total = require_count(total_observations, "total_observations", max_count=10_000_000)
+    require_below(
+        in_regime, "observations_in_regime", total, "total_observations", allow_equal=True
+    )
+    changes = require_count(switches, "switches", max_count=10_000_000, min_count=0)
+    mean_duration = total / (changes + 1)
+    return verdict_result(
+        (mean_duration < 3.0, "regimes_too_short_to_name"),
+        (in_regime / total >= 0.9, "single_regime_dominates"),
+        ok_state="regimes_persistent",
+        regime_share=round(in_regime / total, 4),
+        mean_duration=round(mean_duration, 4),
+    )
+
+
+def volatility_clustering(
+    *,
+    high_volatility_periods: int,
+    total_periods: int,
+    adjacent_high_pairs: int,
+) -> dict[str, Any]:
+    """High-volatility periods clustering together.
+
+    Volatility that clusters breaks independence
+    assumptions in risk models. Adjacent pairs
+    against chance states the clustering.
+    """
+    high = require_count(
+        high_volatility_periods, "high_volatility_periods", max_count=1_000_000, min_count=0
+    )
+    total = require_count(total_periods, "total_periods", max_count=1_000_000)
+    require_below(high, "high_volatility_periods", total, "total_periods", allow_equal=True)
+    pairs = require_count(
+        adjacent_high_pairs, "adjacent_high_pairs", max_count=1_000_000, min_count=0
+    )
+    share = high / total
+    expected_pairs = (total - 1) * share * share
+    return verdict_result(
+        (expected_pairs > 0 and pairs >= expected_pairs * 2, "volatility_clusters_strongly"),
+        (share >= 0.5, "half_of_periods_high_volatility"),
+        ok_state="volatility_scattered",
+        high_share=round(share, 4),
+        expected_adjacent_pairs=round(expected_pairs, 4),
     )
