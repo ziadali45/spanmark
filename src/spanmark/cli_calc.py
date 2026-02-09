@@ -762,6 +762,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("ewma-weight", trends.ewma_weight_check),
     ("outlier-share", trends.outlier_share_check),
     ("gap-impact", trends.gap_impact),
+    ("regime-duration", trends.regime_duration),
+    ("volatility-clustering", trends.volatility_clustering),
     ("data-freshness-profile", quality.data_freshness_profile),
     ("schedule-adherence", scheduling.schedule_adherence),
     ("allocation-fairness", allocation.allocation_fairness),

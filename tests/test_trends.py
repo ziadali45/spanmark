@@ -629,3 +629,25 @@ def test_gap_impact() -> None:
     )
     assert result["present_days"] == 265
     assert result["state"] == "quarter_of_series_missing"
+
+
+def test_regime_duration() -> None:
+    result = trends.regime_duration(
+        observations_in_regime=80,
+        total_observations=100,
+        switches=4,
+    )
+    assert result["mean_duration"] == 20.0
+    assert result["state"] == "regimes_persistent"
+
+
+def test_volatility_clustering() -> None:
+    # Twenty high periods in a hundred, twelve
+    # adjacent pairs against about four expected.
+    result = trends.volatility_clustering(
+        high_volatility_periods=20,
+        total_periods=100,
+        adjacent_high_pairs=12,
+    )
+    assert result["expected_adjacent_pairs"] == 3.96
+    assert result["state"] == "volatility_clusters_strongly"
