@@ -15,7 +15,7 @@ import math
 from typing import Any
 
 from spanmark import reports
-from spanmark.errors import NotFoundError, ValidationError
+from spanmark.errors import NotFoundError
 from spanmark.store import Store
 from spanmark.validation import (
     require_above,
@@ -763,8 +763,7 @@ def price_elasticity_revenue(
     price_change = require_finite_range(price_change_share, "price_change_share", -0.99, 10.0)
     demand_change = require_finite_range(demand_change_share, "demand_change_share", -0.99, 10.0)
     revenue = require_cents(current_revenue_cents, "current_revenue_cents", allow_zero=False)
-    if price_change == 0.0:
-        raise ValidationError("price_change_share must be non-zero")
+    require_above(abs(price_change), "price_change_share magnitude", 0.0, "zero")
     elasticity = demand_change / price_change
     revenue_factor = (1.0 + price_change) * (1.0 + demand_change)
     return verdict_result(

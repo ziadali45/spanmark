@@ -812,3 +812,23 @@ def test_lead_time_skill() -> None:
     )
     assert result["retention_share"] == 0.375
     assert result["state"] == "half_skill_lost_by_lead_time"
+
+
+def test_stakeholder_alignment() -> None:
+    result = programme.stakeholder_alignment(
+        stakeholders=20,
+        aligned=14,
+        blocking=2,
+    )
+    assert result["aligned_share"] == 0.7
+    assert result["state"] == "alignment_workable"
+
+
+def test_assurance_findings() -> None:
+    result = programme.assurance_findings(
+        findings_total=40,
+        findings_closed=15,
+        overdue_findings=12,
+    )
+    assert result["open_findings"] == 25
+    assert result["state"] == "overdue_findings_piling_up"
