@@ -471,6 +471,13 @@ def require_confidence_z(confidence_pct: int) -> float:
     return CONFIDENCE_Z[confidence]
 
 
+def require_nonempty(items: Any, field: str) -> Any:
+    """A collection that must carry at least one entry."""
+    if not items:
+        raise ValidationError(f"{field} must not be empty")
+    return items
+
+
 def require_active(row: dict[str, Any], kind: str) -> None:
     """Refuse work for an inactive contractor or crew.
 

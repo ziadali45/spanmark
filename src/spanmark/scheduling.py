@@ -11,6 +11,7 @@ from spanmark.store import Store
 from spanmark.validation import (
     require_count,
     require_finite_range,
+    require_nonempty,
     require_positive,
     require_share,
     require_text,
@@ -130,8 +131,7 @@ def crew_day_route(
     crew returns to the depot, so the closing leg is priced
     too — a route that ends far from home is not short.
     """
-    if not visits:
-        raise ValidationError("visits must not be empty")
+    require_nonempty(visits, "visits")
     home = (
         require_finite_range(depot[0], "depot_east_km", -10_000.0, 10_000.0),
         require_finite_range(depot[1], "depot_north_km", -10_000.0, 10_000.0),
@@ -232,8 +232,7 @@ def critical_path(
     where contingency actually lives, instead of spreading
     it evenly over work that cannot delay anything.
     """
-    if not tasks:
-        raise ValidationError("tasks must not be empty")
+    require_nonempty(tasks, "tasks")
     durations: dict[str, float] = {}
     predecessors: dict[str, tuple[str, ...]] = {}
     for name, duration, before in tasks:

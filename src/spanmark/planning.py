@@ -1180,3 +1180,55 @@ def milestone_slippage(
         late_share=round(share, 4),
         total_slip_days=round(late * slip, 2),
     )
+
+
+def possession_utilisation(
+    *,
+    possession_hours: float,
+    productive_hours: float,
+    setup_hours: float,
+) -> dict[str, Any]:
+    """Productive share of a track possession.
+
+    Possessions consumed by setup and waiting
+    waste the scarcest resource on the railway.
+    Productive share states the waste.
+    """
+    possession = require_positive(possession_hours, "possession_hours", max_value=100_000.0)
+    productive = require_nonnegative(productive_hours, "productive_hours", max_value=100_000.0)
+    require_below(productive, "productive_hours", possession, "possession_hours", allow_equal=True)
+    setup = require_nonnegative(setup_hours, "setup_hours", max_value=100_000.0)
+    share = productive / possession
+    return verdict_result(
+        (share < 0.5, "half_possession_unproductive"),
+        (setup > productive, "setup_exceeds_productive_work"),
+        ok_state="possession_well_used",
+        productive_share=round(share, 4),
+        unproductive_hours=round(possession - productive, 2),
+    )
+
+
+def access_conflict_rate(
+    *,
+    access_requests: int,
+    conflicts: int,
+    resolved_share: float,
+) -> dict[str, Any]:
+    """Access conflicts against requests and resolution.
+
+    Conflicting access demands signal over-
+    subscription of the network. Conflict rate
+    and resolution state the pressure.
+    """
+    requests = require_count(access_requests, "access_requests", max_count=1_000_000)
+    conflict_count = require_count(conflicts, "conflicts", max_count=1_000_000, min_count=0)
+    require_below(conflict_count, "conflicts", requests, "access_requests", allow_equal=True)
+    resolved = require_share(resolved_share, "resolved_share")
+    rate = conflict_count / requests
+    return verdict_result(
+        (rate >= 0.25, "quarter_of_access_requests_conflict"),
+        (resolved < 0.8 and conflict_count > 0, "conflicts_left_unresolved"),
+        ok_state="access_conflicts_managed",
+        conflict_rate=round(rate, 4),
+        unresolved_conflicts=round(conflict_count * (1.0 - resolved)),
+    )
