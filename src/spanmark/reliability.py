@@ -12,8 +12,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
+    require_below,
     require_cents,
     require_count,
     require_finite_range,
@@ -130,8 +130,7 @@ def girder_line_survival(
     """
     total = require_count(girder_lines, "girder_lines", max_count=24)
     required = require_count(lines_required, "lines_required", max_count=24)
-    if required > total:
-        raise ValidationError("lines_required must not exceed girder_lines")
+    require_below(required, "lines_required", total, "girder_lines", allow_equal=True)
     failure = require_share(line_failure_probability, "line_failure_probability")
     system_survival = _binomial_survival(total, required, failure)
     spare = total - required
@@ -170,10 +169,8 @@ def inspection_interval(
     )
     visit = require_cents(inspection_cost_cents, "inspection_cost_cents", allow_zero=False)
     failure = require_cents(failure_cost_cents, "failure_cost_cents", allow_zero=False)
-    detection = require_share(detection_share, "detection_share")
+    detection = require_positive(detection_share, "detection_share", max_value=1.0)
     current = require_positive(current_interval_years, "current_interval_years", max_value=50.0)
-    if detection == 0.0:
-        raise ValidationError("detection_share must be above zero to price an interval")
     exposure_rate = arrival * failure * detection
 
     def annual_cost(interval: float) -> float:
@@ -214,9 +211,10 @@ def remaining_life_quantile(
     stretches as the weak cohort members fail around it.
     """
     age, life, beta = _weibull_inputs(age_years, characteristic_life_years, shape)
-    target = require_share(target_failure_probability, "target_failure_probability")
-    if target <= 0.0 or target >= 1.0:
-        raise ValidationError("target_failure_probability must lie between zero and one")
+    target = require_positive(
+        target_failure_probability, "target_failure_probability", max_value=1.0
+    )
+    require_below(target, "target_failure_probability", 1.0, "one")
     survived_exponent = (age / life) ** beta
     target_exponent = survived_exponent - math.log(1.0 - target)
     quantile_age = life * target_exponent ** (1.0 / beta)

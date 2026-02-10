@@ -1126,3 +1126,58 @@ def stress_loss_ratio(
         stress_multiple=round(stressed / expected, 4),
         capital_share=round(stressed / capital, 4),
     )
+
+
+def model_risk_tier(
+    *,
+    model_impact_cents: int,
+    model_complexity_score: float,
+    validation_age_months: int,
+) -> dict[str, Any]:
+    """Model risk from impact, complexity, validation age.
+
+    Unvalidated complex models moving large
+    money are unpriced risk. Tier inputs state
+    whether validation is overdue.
+    """
+    impact = require_cents(model_impact_cents, "model_impact_cents")
+    complexity = require_finite_range(model_complexity_score, "model_complexity_score", 0.0, 10.0)
+    age = require_count(validation_age_months, "validation_age_months", max_count=1200, min_count=0)
+    score = complexity * (1.0 + age / 12.0)
+    return verdict_result(
+        (age >= 24 and complexity >= 7.0, "complex_model_validation_stale"),
+        (score >= 10.0, "model_risk_score_high"),
+        ok_state="model_risk_workable",
+        risk_score=round(score, 4),
+        impact_cents=impact,
+    )
+
+
+def third_party_dependency(
+    *,
+    critical_suppliers: int,
+    single_source_suppliers: int,
+    exit_plan_share: float,
+) -> dict[str, Any]:
+    """Single-source dependency among critical suppliers.
+
+    Suppliers without alternatives or exit plans
+    hold the programme hostage. Share and exit
+    coverage state the exposure.
+    """
+    critical = require_count(critical_suppliers, "critical_suppliers", max_count=1_000_000)
+    single = require_count(
+        single_source_suppliers, "single_source_suppliers", max_count=1_000_000, min_count=0
+    )
+    require_below(
+        single, "single_source_suppliers", critical, "critical_suppliers", allow_equal=True
+    )
+    exit_share = require_share(exit_plan_share, "exit_plan_share")
+    share = single / critical
+    return verdict_result(
+        (share >= 0.5 and exit_share < 0.5, "single_source_without_exit_plans"),
+        (share >= 0.5, "half_of_critical_suppliers_single_source"),
+        ok_state="dependency_workable",
+        single_source_share=round(share, 4),
+        uncovered_suppliers=round(single * (1.0 - exit_share)),
+    )

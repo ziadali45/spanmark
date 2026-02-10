@@ -11,10 +11,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
+    require_below,
     require_count,
     require_finite_range,
+    require_nonempty,
     require_positive,
     require_share,
     require_text,
@@ -132,8 +133,7 @@ def allocate_diverted_traffic(
     diverted = require_positive(
         diverted_vehicles_per_day, "diverted_vehicles_per_day", max_value=1_000_000.0
     )
-    if not alternatives:
-        raise ValidationError("alternatives must not be empty")
+    require_nonempty(alternatives, "alternatives")
     cleaned = []
     for name, spare, minutes in alternatives:
         cleaned.append(
@@ -246,8 +246,7 @@ def recovery_curve(
     partial_share = require_share(partial_capacity_share, "partial_capacity_share")
     full_day = require_positive(full_reopen_day, "full_reopen_day", max_value=3_650.0)
     vehicles = require_positive(vehicles_per_day, "vehicles_per_day", max_value=1_000_000.0)
-    if full_day < partial_day:
-        raise ValidationError("full_reopen_day must not precede partial_reopen_day")
+    require_below(partial_day, "partial_reopen_day", full_day, "full_reopen_day", allow_equal=True)
     first_stage_lost = partial_day * (1.0 - partial_share / 2.0)
     second_stage_lost = (full_day - partial_day) * (1.0 - partial_share) / 2.0
     lost_capacity_days = first_stage_lost + second_stage_lost
