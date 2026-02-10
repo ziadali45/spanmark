@@ -864,3 +864,23 @@ def test_preliminaries_share() -> None:
     )
     assert result["monthly_preliminaries_cents"] == 1_500_000
     assert result["state"] == "preliminaries_share_high"
+
+
+def test_model_risk_tier() -> None:
+    result = risk.model_risk_tier(
+        model_impact_cents=50_000_000,
+        model_complexity_score=8.0,
+        validation_age_months=30,
+    )
+    assert result["risk_score"] == 28.0
+    assert result["state"] == "complex_model_validation_stale"
+
+
+def test_third_party_dependency() -> None:
+    result = risk.third_party_dependency(
+        critical_suppliers=20,
+        single_source_suppliers=12,
+        exit_plan_share=0.25,
+    )
+    assert result["single_source_share"] == 0.6
+    assert result["state"] == "single_source_without_exit_plans"
