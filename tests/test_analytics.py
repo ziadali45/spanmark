@@ -576,3 +576,22 @@ def test_entropy_check() -> None:
     )
     assert result["concentration_multiple"] == 3.5
     assert result["state"] == "concentration_triple_uniform"
+
+
+def test_coefficient_of_variation() -> None:
+    result = analytics.coefficient_of_variation(
+        mean_value=50.0,
+        std_value=30.0,
+    )
+    assert result["coefficient"] == 0.6
+    assert result["state"] == "relative_spread_high"
+
+
+def test_trimmed_share_check() -> None:
+    result = analytics.trimmed_share_check(
+        observations=200,
+        trimmed=34,
+        trim_share_each_tail=0.05,
+    )
+    assert result["actual_trim_share"] == 0.17
+    assert result["state"] == "trimmed_far_more_than_declared"

@@ -1193,3 +1193,52 @@ def entropy_check(
         uniform_share=round(uniform, 4),
         concentration_multiple=round(largest / uniform, 4),
     )
+
+
+def coefficient_of_variation(
+    *,
+    mean_value: float,
+    std_value: float,
+) -> dict[str, Any]:
+    """Spread relative to the mean.
+
+    Absolute spread misleads across scales;
+    coefficient of variation states whether
+    variability is large for the quantity.
+    """
+    mean = require_positive(mean_value, "mean_value", max_value=1e12)
+    std = require_nonnegative(std_value, "std_value", max_value=1e12)
+    coefficient = std / mean
+    return verdict_result(
+        (coefficient >= 1.0, "spread_exceeds_mean"),
+        (coefficient >= 0.5, "relative_spread_high"),
+        ok_state="relative_spread_moderate",
+        coefficient=round(coefficient, 4),
+    )
+
+
+def trimmed_share_check(
+    *,
+    observations: int,
+    trimmed: int,
+    trim_share_each_tail: float,
+) -> dict[str, Any]:
+    """Trimmed observations against the stated trim.
+
+    Trimming more than declared quietly edits
+    the evidence. Actual against declared
+    states whether the trim was honest.
+    """
+    count = require_count(observations, "observations", max_count=10_000_000)
+    removed = require_count(trimmed, "trimmed", max_count=10_000_000, min_count=0)
+    require_below(removed, "trimmed", count, "observations", allow_equal=True)
+    declared = require_share(trim_share_each_tail, "trim_share_each_tail")
+    actual = removed / count
+    expected = declared * 2.0
+    return verdict_result(
+        (actual > expected * 1.5 and expected > 0, "trimmed_far_more_than_declared"),
+        (actual > expected and expected > 0, "trimmed_more_than_declared"),
+        ok_state="trim_as_declared",
+        actual_trim_share=round(actual, 4),
+        expected_trim_share=round(expected, 4),
+    )
