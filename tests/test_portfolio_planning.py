@@ -536,3 +536,23 @@ def test_milestone_slippage() -> None:
     )
     assert result["late_share"] == 0.6
     assert result["state"] == "most_milestones_late"
+
+
+def test_possession_utilisation() -> None:
+    result = planning.possession_utilisation(
+        possession_hours=10.0,
+        productive_hours=4.0,
+        setup_hours=3.0,
+    )
+    assert result["productive_share"] == 0.4
+    assert result["state"] == "half_possession_unproductive"
+
+
+def test_access_conflict_rate() -> None:
+    result = planning.access_conflict_rate(
+        access_requests=80,
+        conflicts=20,
+        resolved_share=0.9,
+    )
+    assert result["conflict_rate"] == 0.25
+    assert result["state"] == "quarter_of_access_requests_conflict"
