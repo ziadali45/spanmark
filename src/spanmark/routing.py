@@ -17,8 +17,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import require_finite_range, verdict_result
+from spanmark.validation import require_above, require_finite_range, verdict_result
 
 
 def _distance_km(first: tuple[float, float], second: tuple[float, float]) -> float:
@@ -73,11 +72,10 @@ def inspection_tour(points: list[tuple[float, float]]) -> dict[str, Any]:
     the asset list, and the saving share against it says
     whether replanning the day is worth an argument.
     """
-    if len(points) < 2:
-        raise ValidationError("a tour needs a depot and at least one bridge")
+    require_above(len(points), "tour points", 1, "one")
     for x_km, y_km in points:
-        if not (math.isfinite(x_km) and math.isfinite(y_km)):
-            raise ValidationError("tour coordinates must be finite kilometres")
+        require_finite_range(x_km, "tour east km", -1e9, 1e9)
+        require_finite_range(y_km, "tour north km", -1e9, 1e9)
     register_order = list(range(len(points)))
     register_km = _tour_length_km(register_order, points)
     greedy_order = _nearest_neighbour_order(points)
