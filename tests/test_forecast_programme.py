@@ -832,3 +832,23 @@ def test_assurance_findings() -> None:
     )
     assert result["open_findings"] == 25
     assert result["state"] == "overdue_findings_piling_up"
+
+
+def test_forecast_update_frequency() -> None:
+    result = forecast.forecast_update_frequency(
+        updates_per_year=2,
+        decision_cycle_months=3,
+        data_lag_days=30,
+    )
+    assert result["update_interval_months"] == 6.0
+    assert result["state"] == "forecasts_slower_than_decisions"
+
+
+def test_scenario_coverage() -> None:
+    result = forecast.scenario_coverage(
+        scenarios_run=12,
+        plausible_scenarios=40,
+        tail_scenarios=3,
+    )
+    assert result["coverage_share"] == 0.3
+    assert result["state"] == "scenario_coverage_workable"

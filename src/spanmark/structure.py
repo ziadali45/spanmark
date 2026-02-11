@@ -91,8 +91,7 @@ def _check_condition_quantities(
     quantity: float, cs1: float, cs2: float, cs3: float, cs4: float
 ) -> None:
     for label, value in (("cs1", cs1), ("cs2", cs2), ("cs3", cs3), ("cs4", cs4)):
-        if value < 0:
-            raise ValidationError(f"{label} must not be negative")
+        require_nonnegative(value, label, max_value=1e12)
     if abs((cs1 + cs2 + cs3 + cs4) - quantity) > 1e-6:
         raise ValidationError("condition states cs1..cs4 must sum to the element quantity")
 

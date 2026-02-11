@@ -1114,3 +1114,54 @@ def lead_time_skill(
         retention_share=round(retention, 4),
         lead_steps=steps,
     )
+
+
+def forecast_update_frequency(
+    *,
+    updates_per_year: int,
+    decision_cycle_months: int,
+    data_lag_days: int,
+) -> dict[str, Any]:
+    """Forecast cadence against decision cycle and lag.
+
+    Forecasts updated slower than decisions
+    cycle are history. Cadence and lag state
+    whether numbers arrive in time.
+    """
+    updates = require_count(updates_per_year, "updates_per_year", max_count=10_000)
+    cycle = require_count(decision_cycle_months, "decision_cycle_months", max_count=1200)
+    lag = require_count(data_lag_days, "data_lag_days", max_count=36_500, min_count=0)
+    interval_months = 12.0 / updates
+    return verdict_result(
+        (interval_months > cycle, "forecasts_slower_than_decisions"),
+        (lag >= 90, "data_lag_quarter_year"),
+        ok_state="cadence_matches_decisions",
+        update_interval_months=round(interval_months, 4),
+        updates_per_cycle=round(cycle / interval_months, 4),
+    )
+
+
+def scenario_coverage(
+    *,
+    scenarios_run: int,
+    plausible_scenarios: int,
+    tail_scenarios: int,
+) -> dict[str, Any]:
+    """Scenario set coverage of the plausible space.
+
+    Three scenarios are a story, not a span.
+    Coverage and tail inclusion state whether
+    the set can surprise its authors.
+    """
+    run = require_count(scenarios_run, "scenarios_run", max_count=1_000_000)
+    plausible = require_count(plausible_scenarios, "plausible_scenarios", max_count=1_000_000)
+    tail = require_count(tail_scenarios, "tail_scenarios", max_count=1_000_000, min_count=0)
+    require_below(tail, "tail_scenarios", run, "scenarios_run", allow_equal=True)
+    coverage = run / plausible
+    return verdict_result(
+        (tail == 0, "no_tail_scenarios_run"),
+        (coverage < 0.25, "quarter_of_plausible_space_covered"),
+        ok_state="scenario_coverage_workable",
+        coverage_share=round(coverage, 4),
+        tail_share=round(tail / run, 4),
+    )
