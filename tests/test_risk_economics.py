@@ -884,3 +884,24 @@ def test_third_party_dependency() -> None:
     )
     assert result["single_source_share"] == 0.6
     assert result["state"] == "single_source_without_exit_plans"
+
+
+def test_claim_settlement_ratio() -> None:
+    result = economics.claim_settlement_ratio(
+        claimed_cents=20_000_000,
+        settled_cents=8_000_000,
+        claim_cost_cents=2_000_000,
+    )
+    assert result["recovery_share"] == 0.4
+    assert result["net_recovery_cents"] == 6_000_000
+    assert result["state"] == "claim_recovery_workable"
+
+
+def test_insurance_deductible_tradeoff() -> None:
+    result = economics.insurance_deductible_tradeoff(
+        premium_saving_cents=1_000_000,
+        deductible_increase_cents=5_000_000,
+        claim_probability_share=0.1,
+    )
+    assert result["expected_retained_cents"] == 500_000
+    assert result["state"] == "deductible_trade_pays_well"
