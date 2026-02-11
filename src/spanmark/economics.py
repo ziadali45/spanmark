@@ -1116,3 +1116,55 @@ def preliminaries_share(
         preliminaries_share=round(share, 4),
         monthly_preliminaries_cents=round(preliminaries / months),
     )
+
+
+def claim_settlement_ratio(
+    *,
+    claimed_cents: int,
+    settled_cents: int,
+    claim_cost_cents: int,
+) -> dict[str, Any]:
+    """Settled share of claims and their pursuit cost.
+
+    Claims settled for cents on the pound after
+    expensive pursuit destroy value twice.
+    Recovery net of cost states the truth.
+    """
+    claimed = require_cents(claimed_cents, "claimed_cents", allow_zero=False)
+    settled = require_cents(settled_cents, "settled_cents")
+    cost = require_cents(claim_cost_cents, "claim_cost_cents")
+    recovery = settled / claimed
+    return verdict_result(
+        (cost > settled, "pursuit_cost_exceeds_settlement"),
+        (recovery < 0.25, "quarter_recovery_on_claims"),
+        ok_state="claim_recovery_workable",
+        recovery_share=round(recovery, 4),
+        net_recovery_cents=settled - cost,
+    )
+
+
+def insurance_deductible_tradeoff(
+    *,
+    premium_saving_cents: int,
+    deductible_increase_cents: int,
+    claim_probability_share: float,
+) -> dict[str, Any]:
+    """Premium saving against expected deductible cost.
+
+    Higher deductibles trade certain premium
+    for uncertain retained loss. Expected
+    retained cost states whether the trade pays.
+    """
+    saving = require_cents(premium_saving_cents, "premium_saving_cents")
+    increase = require_cents(
+        deductible_increase_cents, "deductible_increase_cents", allow_zero=False
+    )
+    probability = require_share(claim_probability_share, "claim_probability_share")
+    expected_retained = probability * increase
+    return verdict_result(
+        (expected_retained > saving, "deductible_trade_loses_in_expectation"),
+        (saving >= expected_retained * 2, "deductible_trade_pays_well"),
+        ok_state="deductible_trade_marginal",
+        expected_retained_cents=round(expected_retained),
+        net_expected_cents=round(saving - expected_retained),
+    )

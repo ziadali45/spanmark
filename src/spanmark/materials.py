@@ -14,6 +14,7 @@ from spanmark.store import Store
 from spanmark.validation import (
     optional_text,
     parse_date,
+    require_above,
     require_cents,
     require_choice,
     require_code,
@@ -61,8 +62,7 @@ def move_material(
 ) -> dict[str, Any]:
     """Positive quantity receives stock; negative issues it."""
     amount = require_finite_range(quantity, "quantity", -1e9, 1e9)
-    if amount == 0:
-        raise ValidationError("quantity must not be zero")
+    require_above(abs(amount), "quantity magnitude", 0, "zero")
     day = parse_date(moved_on, "moved_on").isoformat()
     with store.transaction():
         material = store.require_row("materials", material_id)
