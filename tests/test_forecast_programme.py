@@ -852,3 +852,23 @@ def test_scenario_coverage() -> None:
     )
     assert result["coverage_share"] == 0.3
     assert result["state"] == "scenario_coverage_workable"
+
+
+def test_gateway_readiness() -> None:
+    result = programme.gateway_readiness(
+        criteria_total=20,
+        criteria_met=18,
+        critical_criteria_unmet=1,
+    )
+    assert result["met_share"] == 0.9
+    assert result["state"] == "critical_criteria_unmet"
+
+
+def test_dependency_health() -> None:
+    result = programme.dependency_health(
+        dependencies=40,
+        dependencies_late=12,
+        dependencies_without_owner=2,
+    )
+    assert result["late_share"] == 0.3
+    assert result["state"] == "quarter_of_dependencies_late"

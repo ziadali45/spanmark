@@ -942,3 +942,58 @@ def assurance_findings(
         closure_share=round(closed / total, 4),
         open_findings=total - closed,
     )
+
+
+def gateway_readiness(
+    *,
+    criteria_total: int,
+    criteria_met: int,
+    critical_criteria_unmet: int,
+) -> dict[str, Any]:
+    """Gateway criteria met against critical gaps.
+
+    A gateway passed with critical criteria
+    unmet is a waiver, not a pass. Met share
+    and critical gaps state which.
+    """
+    total = require_count(criteria_total, "criteria_total", max_count=1_000_000)
+    met = require_count(criteria_met, "criteria_met", max_count=1_000_000, min_count=0)
+    require_below(met, "criteria_met", total, "criteria_total", allow_equal=True)
+    critical = require_count(
+        critical_criteria_unmet, "critical_criteria_unmet", max_count=1_000_000, min_count=0
+    )
+    return verdict_result(
+        (critical > 0, "critical_criteria_unmet"),
+        (met / total < 0.8, "gateway_not_ready"),
+        ok_state="gateway_ready",
+        met_share=round(met / total, 4),
+        unmet_criteria=total - met,
+    )
+
+
+def dependency_health(
+    *,
+    dependencies: int,
+    dependencies_late: int,
+    dependencies_without_owner: int,
+) -> dict[str, Any]:
+    """Late and unowned programme dependencies.
+
+    Dependencies without owners are hopes.
+    Late share and unowned count state
+    whether the dependency register is managed.
+    """
+    total = require_count(dependencies, "dependencies", max_count=1_000_000)
+    late = require_count(dependencies_late, "dependencies_late", max_count=1_000_000, min_count=0)
+    require_below(late, "dependencies_late", total, "dependencies", allow_equal=True)
+    unowned = require_count(
+        dependencies_without_owner, "dependencies_without_owner", max_count=1_000_000, min_count=0
+    )
+    require_below(unowned, "dependencies_without_owner", total, "dependencies", allow_equal=True)
+    return verdict_result(
+        (unowned >= 5, "unowned_dependencies_piling_up"),
+        (late / total >= 0.25, "quarter_of_dependencies_late"),
+        ok_state="dependencies_managed",
+        late_share=round(late / total, 4),
+        unowned_share=round(unowned / total, 4),
+    )
