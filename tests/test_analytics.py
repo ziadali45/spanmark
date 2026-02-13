@@ -595,3 +595,21 @@ def test_trimmed_share_check() -> None:
     )
     assert result["actual_trim_share"] == 0.17
     assert result["state"] == "trimmed_far_more_than_declared"
+
+
+def test_gini_concentration() -> None:
+    result = analytics.gini_concentration(
+        gini_coefficient=0.65,
+        participants=50,
+    )
+    assert result["equal_share"] == 0.02
+    assert result["state"] == "shares_highly_unequal"
+
+
+def test_top_decile_share() -> None:
+    result = analytics.top_decile_share(
+        top_decile_value=45.0,
+        total_value=100.0,
+    )
+    assert result["top_decile_share"] == 0.45
+    assert result["state"] == "top_decile_holds_third"

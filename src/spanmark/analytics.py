@@ -1242,3 +1242,50 @@ def trimmed_share_check(
         actual_trim_share=round(actual, 4),
         expected_trim_share=round(expected, 4),
     )
+
+
+def gini_concentration(
+    *,
+    gini_coefficient: float,
+    participants: int,
+) -> dict[str, Any]:
+    """Inequality of shares across participants.
+
+    Gini near one means one holder owns the
+    programme. Coefficient against participant
+    count states concentration honestly.
+    """
+    gini = require_share(gini_coefficient, "gini_coefficient")
+    count = require_count(participants, "participants", max_count=10_000_000)
+    return verdict_result(
+        (gini >= 0.6, "shares_highly_unequal"),
+        (gini >= 0.4, "shares_unequal"),
+        ok_state="shares_reasonably_spread",
+        gini_coefficient=gini,
+        participants=count,
+        equal_share=round(1.0 / count, 4),
+    )
+
+
+def top_decile_share(
+    *,
+    top_decile_value: float,
+    total_value: float,
+) -> dict[str, Any]:
+    """Share held by the top tenth of bridges.
+
+    Defect burden concentrated in a decile
+    argues for targeted programmes. Share
+    against the uniform tenth states it.
+    """
+    top = require_nonnegative(top_decile_value, "top_decile_value", max_value=1e15)
+    total = require_positive(total_value, "total_value", max_value=1e15)
+    require_below(top, "top_decile_value", total, "total_value", allow_equal=True)
+    share = top / total
+    return verdict_result(
+        (share >= 0.5, "top_decile_holds_half"),
+        (share >= 0.3, "top_decile_holds_third"),
+        ok_state="burden_spread",
+        top_decile_share=round(share, 4),
+        multiple_of_uniform=round(share / 0.1, 4),
+    )
