@@ -1232,3 +1232,53 @@ def access_conflict_rate(
         conflict_rate=round(rate, 4),
         unresolved_conflicts=round(conflict_count * (1.0 - resolved)),
     )
+
+
+def resource_histogram_peak(
+    *,
+    peak_demand: float,
+    average_demand: float,
+    capacity: float,
+) -> dict[str, Any]:
+    """Peak-to-average resource demand against capacity.
+
+    Spiky histograms force hiring for the peak.
+    Peak ratio and capacity headroom state
+    whether levelling can save the plan.
+    """
+    peak = require_nonnegative(peak_demand, "peak_demand", max_value=1e9)
+    average = require_positive(average_demand, "average_demand", max_value=1e9)
+    cap = require_positive(capacity, "capacity", max_value=1e9)
+    ratio = peak / average
+    return verdict_result(
+        (peak > cap, "peak_exceeds_capacity"),
+        (ratio >= 2.0, "peak_double_average"),
+        ok_state="histogram_workable",
+        peak_to_average=round(ratio, 4),
+        capacity_headroom=round(cap - peak, 4),
+    )
+
+
+def schedule_compression_cost(
+    *,
+    days_saved: float,
+    compression_cost_cents: int,
+    daily_delay_cost_cents: int,
+) -> dict[str, Any]:
+    """Crashing cost against delay cost saved.
+
+    Compressing a schedule buys days at a price.
+    Cost per day against delay cost states
+    whether crashing pays.
+    """
+    days = require_positive(days_saved, "days_saved", max_value=36_500.0)
+    cost = require_cents(compression_cost_cents, "compression_cost_cents")
+    daily = require_cents(daily_delay_cost_cents, "daily_delay_cost_cents", allow_zero=False)
+    per_day = cost / days
+    return verdict_result(
+        (per_day > daily, "crashing_costs_more_than_delay"),
+        (per_day < daily * 0.5, "crashing_cheap_against_delay"),
+        ok_state="crashing_marginal",
+        cost_per_day_cents=round(per_day),
+        net_saving_cents=round(days * daily - cost),
+    )

@@ -556,3 +556,23 @@ def test_access_conflict_rate() -> None:
     )
     assert result["conflict_rate"] == 0.25
     assert result["state"] == "quarter_of_access_requests_conflict"
+
+
+def test_resource_histogram_peak() -> None:
+    result = planning.resource_histogram_peak(
+        peak_demand=30.0,
+        average_demand=12.0,
+        capacity=25.0,
+    )
+    assert result["peak_to_average"] == 2.5
+    assert result["state"] == "peak_exceeds_capacity"
+
+
+def test_schedule_compression_cost() -> None:
+    result = planning.schedule_compression_cost(
+        days_saved=10.0,
+        compression_cost_cents=2_000_000,
+        daily_delay_cost_cents=500_000,
+    )
+    assert result["cost_per_day_cents"] == 200_000
+    assert result["state"] == "crashing_cheap_against_delay"
