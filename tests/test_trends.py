@@ -651,3 +651,25 @@ def test_volatility_clustering() -> None:
     )
     assert result["expected_adjacent_pairs"] == 3.96
     assert result["state"] == "volatility_clusters_strongly"
+
+
+def test_persistence_forecast() -> None:
+    # Gap of twenty at 0.5 persistence for two
+    # steps leaves five.
+    result = trends.persistence_forecast(
+        current_value=70.0,
+        long_run_mean=50.0,
+        persistence_share=0.5,
+        steps=2,
+    )
+    assert result["forecast_value"] == 55.0
+    assert result["state"] == "mean_reversion_expected"
+
+
+def test_half_life_check() -> None:
+    result = trends.half_life_check(
+        persistence_share=0.5,
+        decision_horizon_steps=10,
+    )
+    assert result["half_life_steps"] == 1.0
+    assert result["state"] == "shock_decays_within_horizon"

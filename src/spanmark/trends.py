@@ -1358,3 +1358,53 @@ def volatility_clustering(
         high_share=round(share, 4),
         expected_adjacent_pairs=round(expected_pairs, 4),
     )
+
+
+def persistence_forecast(
+    *,
+    current_value: float,
+    long_run_mean: float,
+    persistence_share: float,
+    steps: int,
+) -> dict[str, Any]:
+    """Mean-reverting forecast from persistence.
+
+    Values far from their long-run mean decay
+    back at the persistence rate. Forecast and
+    remaining gap state the expected path.
+    """
+    current = require_finite_range(current_value, "current_value", -1e12, 1e12)
+    mean = require_finite_range(long_run_mean, "long_run_mean", -1e12, 1e12)
+    persistence = require_share(persistence_share, "persistence_share")
+    horizon = require_count(steps, "steps", max_count=10_000)
+    forecast = mean + (current - mean) * persistence**horizon
+    return verdict_result(
+        (persistence >= 0.95, "near_unit_root_persistence"),
+        (abs(forecast - mean) >= abs(current - mean) * 0.9, "gap_barely_closes"),
+        ok_state="mean_reversion_expected",
+        forecast_value=round(forecast, 4),
+        remaining_gap=round(forecast - mean, 4),
+    )
+
+
+def half_life_check(
+    *,
+    persistence_share: float,
+    decision_horizon_steps: int,
+) -> dict[str, Any]:
+    """Shock half-life against decision horizon.
+
+    Shocks outliving the decision horizon must
+    be planned around, not waited out. Half-life
+    in steps states which.
+    """
+    persistence = require_positive(persistence_share, "persistence_share", max_value=1.0)
+    require_below(persistence, "persistence_share", 1.0, "one")
+    horizon = require_count(decision_horizon_steps, "decision_horizon_steps", max_count=100_000)
+    half_life = math.log(0.5) / math.log(persistence)
+    return verdict_result(
+        (half_life > horizon, "shock_outlives_decision_horizon"),
+        (half_life < 1.0, "shock_dissipates_immediately"),
+        ok_state="shock_decays_within_horizon",
+        half_life_steps=round(half_life, 4),
+    )

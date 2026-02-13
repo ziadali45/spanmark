@@ -68,8 +68,7 @@ def issue_permit(
     start, end = require_window(
         valid_from, valid_to, start_field="valid_from", end_field="valid_to"
     )
-    if (end - start).days > 90:
-        raise ValidationError("a permit may span at most 90 days")
+    require_below((end - start).days, "permit span days", 90, "90 days", allow_equal=True)
     with store.transaction():
         bridge = store.require_row("bridges", bridge_id)
         if bridge["status"] in ("closed", "retired"):
