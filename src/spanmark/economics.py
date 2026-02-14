@@ -23,6 +23,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_life_years,
     require_nonnegative,
     require_percent,
     require_positive,
@@ -473,7 +474,7 @@ def equivalent_annual_cost(
     maintenance = require_cents(annual_maintenance_cents, "annual_maintenance_cents")
     residual = require_cents(residual_cents, "residual_cents")
     rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0) / 100.0
-    life = require_count(life_years, "life_years", max_count=500)
+    life = require_life_years(life_years)
     present: float
     if rate == 0.0:
         present = capital + maintenance * life - residual
@@ -550,7 +551,7 @@ def whole_life_carbon_cost(
     """
     embodied = require_finite_range(embodied_tonnes, "embodied_tonnes", 0.0, 1e9)
     annual = require_finite_range(annual_operational_tonnes, "annual_operational_tonnes", 0.0, 1e9)
-    life = require_count(life_years, "life_years", max_count=500)
+    life = require_life_years(life_years)
     price = require_cents(carbon_price_cents_per_tonne, "carbon_price_cents_per_tonne")
     replacement = require_finite_range(replacement_tonnes, "replacement_tonnes", 0.0, 1e9)
     operational = annual * life
@@ -662,7 +663,7 @@ def discounted_payback_years(
     initial = require_cents(initial_cost_cents, "initial_cost_cents", allow_zero=False)
     saving = require_cents(annual_saving_cents, "annual_saving_cents", allow_zero=False)
     rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0) / 100.0
-    life = require_count(life_years, "life_years", max_count=500)
+    life = require_life_years(life_years)
     simple = initial / saving
     if rate == 0.0:
         discounted = simple
@@ -822,7 +823,7 @@ def depreciation_tax_shield(
     treasury quietly refunds.
     """
     cost = require_cents(asset_cost_cents, "asset_cost_cents", allow_zero=False)
-    life = require_count(life_years, "life_years", max_count=500)
+    life = require_life_years(life_years)
     tax = require_share(tax_rate_share, "tax_rate_share")
     rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0) / 100.0
     annual_shield = cost / life * tax

@@ -905,3 +905,23 @@ def test_insurance_deductible_tradeoff() -> None:
     )
     assert result["expected_retained_cents"] == 500_000
     assert result["state"] == "deductible_trade_pays_well"
+
+
+def test_contingency_release() -> None:
+    result = risk.contingency_release(
+        contingency_cents=10_000_000,
+        released_cents=6_000_000,
+        risks_retired_share=0.3,
+    )
+    assert result["release_share"] == 0.6
+    assert result["state"] == "contingency_released_ahead_of_risks"
+
+
+def test_risk_register_ageing() -> None:
+    result = risk.risk_register_ageing(
+        risks_total=80,
+        risks_stale=10,
+        median_review_age_days=400.0,
+    )
+    assert result["stale_share"] == 0.125
+    assert result["state"] == "median_review_a_year_old"
