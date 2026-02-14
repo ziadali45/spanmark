@@ -471,6 +471,11 @@ def require_confidence_z(confidence_pct: int) -> float:
     return CONFIDENCE_Z[confidence]
 
 
+def require_life_years(life_years: int) -> int:
+    """Design or service life bound shared by lifecycle arithmetic."""
+    return require_count(life_years, "life_years", max_count=500)
+
+
 def require_nonempty(items: Any, field: str) -> Any:
     """A collection that must carry at least one entry."""
     if not items:

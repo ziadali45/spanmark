@@ -27,6 +27,8 @@ from spanmark.validation import (
     require_confidence_z,
     require_count,
     require_finite_range,
+    require_life_years,
+    require_nonnegative,
     require_positive,
     require_share,
     verdict_result,
@@ -557,7 +559,7 @@ def mitigation_payback(
     cost = require_cents(mitigation_cost_cents, "mitigation_cost_cents", allow_zero=False)
     annual = require_cents(annual_risk_reduction_cents, "annual_risk_reduction_cents")
     rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 50.0) / 100.0
-    life = require_count(life_years, "life_years", max_count=500)
+    life = require_life_years(life_years)
     benefit = annual * life if rate == 0.0 else annual * (1.0 - (1.0 + rate) ** -life) / rate
     ratio = benefit / cost
     payback = cost / annual if annual else None
@@ -700,7 +702,7 @@ def risk_reduction_value(
     before = require_share(probability_before_share, "probability_before_share")
     after = require_share(probability_after_share, "probability_after_share")
     severity = require_cents(severity_cents, "severity_cents")
-    life = require_count(life_years, "life_years", max_count=500)
+    life = require_life_years(life_years)
     reduction = before - after
     annual_benefit = reduction * severity
     lifetime_benefit = annual_benefit * life
@@ -1180,4 +1182,53 @@ def third_party_dependency(
         ok_state="dependency_workable",
         single_source_share=round(share, 4),
         uncovered_suppliers=round(single * (1.0 - exit_share)),
+    )
+
+
+def contingency_release(
+    *,
+    contingency_cents: int,
+    released_cents: int,
+    risks_retired_share: float,
+) -> dict[str, Any]:
+    """Contingency released against risks retired.
+
+    Releasing contingency faster than risks
+    retire spends the buffer on hope. Release
+    pace against retirement states discipline.
+    """
+    contingency = require_cents(contingency_cents, "contingency_cents", allow_zero=False)
+    released = require_cents(released_cents, "released_cents")
+    retired = require_share(risks_retired_share, "risks_retired_share")
+    release_share = released / contingency
+    return verdict_result(
+        (release_share > retired * 1.5 and retired > 0, "contingency_released_ahead_of_risks"),
+        (released > contingency, "released_more_than_held"),
+        ok_state="release_in_line_with_retirement",
+        release_share=round(release_share, 4),
+        remaining_cents=contingency - released,
+    )
+
+
+def risk_register_ageing(
+    *,
+    risks_total: int,
+    risks_stale: int,
+    median_review_age_days: float,
+) -> dict[str, Any]:
+    """Stale risks and review age in the register.
+
+    A register reviewed annually describes
+    last year's dangers. Stale share and age
+    state whether it is a living document.
+    """
+    total = require_count(risks_total, "risks_total", max_count=1_000_000)
+    stale = require_count(risks_stale, "risks_stale", max_count=1_000_000, min_count=0)
+    require_below(stale, "risks_stale", total, "risks_total", allow_equal=True)
+    age = require_nonnegative(median_review_age_days, "median_review_age_days", max_value=36_500.0)
+    return verdict_result(
+        (age >= 365.0, "median_review_a_year_old"),
+        (stale / total >= 0.25, "quarter_of_register_stale"),
+        ok_state="register_current",
+        stale_share=round(stale / total, 4),
     )
