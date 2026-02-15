@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_finite_range,
     require_nonnegative,
     require_positive,
+    require_sample_count,
     require_share,
     verdict_result,
 )
@@ -686,7 +687,7 @@ def brier_skill_score(
     """
     score = require_share(brier_score, "brier_score")
     climatology = require_positive(climatology_brier, "climatology_brier", max_value=1.0)
-    count = require_count(cases, "cases", max_count=10_000_000)
+    count = require_sample_count(cases, "cases")
     skill = 1.0 - score / climatology
     return verdict_result(
         (count < 30, "too_few_cases_to_judge_skill"),
@@ -744,7 +745,7 @@ def forecast_bias_correction(
     """
     bias = require_finite_range(mean_error, "mean_error", -1e9, 1e9)
     error = require_positive(rmse, "rmse", max_value=1e9)
-    count = require_count(cases, "cases", max_count=10_000_000)
+    count = require_sample_count(cases, "cases")
     require_below(abs(bias), "mean_error magnitude", error, "rmse", allow_equal=True)
     corrected = math.sqrt(error**2 - bias**2)
     return verdict_result(
@@ -869,7 +870,7 @@ def forecast_value_added(
     """
     naive = require_positive(naive_rmse, "naive_rmse", max_value=1e12)
     model = require_nonnegative(model_rmse, "model_rmse", max_value=1e12)
-    count = require_count(cases, "cases", max_count=10_000_000)
+    count = require_sample_count(cases, "cases")
     improvement = 1.0 - model / naive
     return verdict_result(
         (count < 30, "too_few_cases_to_judge_value"),
@@ -1164,4 +1165,52 @@ def scenario_coverage(
         ok_state="scenario_coverage_workable",
         coverage_share=round(coverage, 4),
         tail_share=round(tail / run, 4),
+    )
+
+
+def forecast_horizon_value(
+    *,
+    decisions_per_year: int,
+    forecast_horizon_months: int,
+    decision_lead_months: int,
+) -> dict[str, Any]:
+    """Forecast horizon against decision lead time.
+
+    Horizons shorter than the lead time of the
+    decisions they feed are decoration. Coverage
+    states whether forecasts can matter.
+    """
+    decisions = require_count(decisions_per_year, "decisions_per_year", max_count=100_000)
+    horizon = require_count(forecast_horizon_months, "forecast_horizon_months", max_count=1200)
+    lead = require_count(decision_lead_months, "decision_lead_months", max_count=1200)
+    return verdict_result(
+        (horizon < lead, "horizon_shorter_than_decision_lead"),
+        (horizon < lead * 2, "horizon_barely_covers_lead"),
+        ok_state="horizon_covers_decisions",
+        coverage_multiple=round(horizon / lead, 4) if lead else None,
+        decisions_per_year=decisions,
+    )
+
+
+def prediction_market_calibration(
+    *,
+    forecast_probability_share: float,
+    outcome_frequency_share: float,
+    forecasts_made: int,
+) -> dict[str, Any]:
+    """Stated probabilities against outcome frequency.
+
+    Probabilities that never match frequencies
+    are rhetoric. Calibration gap against sample
+    size states whether to trust the numbers.
+    """
+    stated = require_share(forecast_probability_share, "forecast_probability_share")
+    frequency = require_share(outcome_frequency_share, "outcome_frequency_share")
+    made = require_count(forecasts_made, "forecasts_made", max_count=10_000_000)
+    gap = stated - frequency
+    return verdict_result(
+        (made < 30, "too_few_forecasts_to_judge_calibration"),
+        (abs(gap) >= 0.2, "probabilities_badly_calibrated"),
+        ok_state="probabilities_calibrated",
+        calibration_gap=round(gap, 4),
     )

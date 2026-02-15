@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_nonnegative,
     require_positive,
+    require_sample_count,
     require_share,
     verdict_result,
 )
@@ -1229,7 +1230,7 @@ def trimmed_share_check(
     the evidence. Actual against declared
     states whether the trim was honest.
     """
-    count = require_count(observations, "observations", max_count=10_000_000)
+    count = require_sample_count(observations, "observations")
     removed = require_count(trimmed, "trimmed", max_count=10_000_000, min_count=0)
     require_below(removed, "trimmed", count, "observations", allow_equal=True)
     declared = require_share(trim_share_each_tail, "trim_share_each_tail")

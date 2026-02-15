@@ -872,3 +872,23 @@ def test_dependency_health() -> None:
     )
     assert result["late_share"] == 0.3
     assert result["state"] == "quarter_of_dependencies_late"
+
+
+def test_forecast_horizon_value() -> None:
+    result = forecast.forecast_horizon_value(
+        decisions_per_year=4,
+        forecast_horizon_months=6,
+        decision_lead_months=12,
+    )
+    assert result["coverage_multiple"] == 0.5
+    assert result["state"] == "horizon_shorter_than_decision_lead"
+
+
+def test_prediction_market_calibration() -> None:
+    result = forecast.prediction_market_calibration(
+        forecast_probability_share=0.8,
+        outcome_frequency_share=0.5,
+        forecasts_made=100,
+    )
+    assert result["calibration_gap"] == 0.3
+    assert result["state"] == "probabilities_badly_calibrated"

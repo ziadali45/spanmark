@@ -476,6 +476,11 @@ def require_life_years(life_years: int) -> int:
     return require_count(life_years, "life_years", max_count=500)
 
 
+def require_sample_count(count: int, field: str) -> int:
+    """Sample-size bound shared by statistical screens."""
+    return require_count(count, field, max_count=10_000_000)
+
+
 def require_nonempty(items: Any, field: str) -> Any:
     """A collection that must carry at least one entry."""
     if not items:

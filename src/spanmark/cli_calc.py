@@ -646,6 +646,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("lead-time-skill", forecast.lead_time_skill),
     ("update-frequency", forecast.forecast_update_frequency),
     ("scenario-coverage", forecast.scenario_coverage),
+    ("horizon-value", forecast.forecast_horizon_value),
+    ("market-calibration", forecast.prediction_market_calibration),
     ("risk-appetite-gap", risk.risk_appetite_gap),
     ("correlated-risk", risk.correlated_risk_portfolio),
     ("reserve-drawdown", risk.risk_reserve_drawdown),
