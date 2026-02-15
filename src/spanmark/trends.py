@@ -30,6 +30,7 @@ from spanmark.validation import (
     require_int_range,
     require_nonnegative,
     require_positive,
+    require_sample_count,
     require_share,
     verdict_result,
 )
@@ -703,7 +704,7 @@ def cusum_drift(
     baseline = require_finite_range(baseline_mean, "baseline_mean", -1_000_000.0, 1_000_000.0)
     observed = require_finite_range(observed_mean, "observed_mean", -1_000_000.0, 1_000_000.0)
     std = require_positive(std_dev, "std_dev", max_value=1_000_000.0)
-    count = require_count(observations, "observations", max_count=10_000_000)
+    count = require_sample_count(observations, "observations")
     interval = require_positive(decision_interval, "decision_interval", max_value=100.0)
     shift = observed - baseline
     standard_error = std / math.sqrt(count)
@@ -774,7 +775,7 @@ def outlier_influence(
     and the slope with and without the point states the
     damage in units the planner actually uses.
     """
-    count = require_count(observations, "observations", max_count=10_000_000)
+    count = require_sample_count(observations, "observations")
     leverage = require_share(leverage_share, "leverage_share")
     residual = require_finite_range(residual_std_multiple, "residual_std_multiple", 0.0, 100.0)
     with_point = require_finite_range(slope_with_per_year, "slope_with_per_year", -1_000.0, 1_000.0)
@@ -845,7 +846,7 @@ def autocorrelation_effective_sample(
     Standard errors fitted as if independent understate
     uncertainty by the square root of that ratio.
     """
-    count = require_count(observations, "observations", max_count=10_000_000)
+    count = require_sample_count(observations, "observations")
     correlation = require_finite_range(lag1_correlation, "lag1_correlation", -0.99, 0.99)
     std_error = require_finite_range(slope_std_error, "slope_std_error", 0.0, 1_000_000.0)
     effective = count * (1.0 - correlation) / (1.0 + correlation)
@@ -1258,7 +1259,7 @@ def outlier_share_check(
     means the model, not the data, is wrong.
     Observed against expected states the excess.
     """
-    count = require_count(observations, "observations", max_count=10_000_000)
+    count = require_sample_count(observations, "observations")
     flagged = require_count(outliers, "outliers", max_count=10_000_000, min_count=0)
     require_below(flagged, "outliers", count, "observations", allow_equal=True)
     expected = require_share(expected_share, "expected_share")
