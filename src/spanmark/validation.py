@@ -481,6 +481,11 @@ def require_sample_count(count: int, field: str) -> int:
     return require_count(count, field, max_count=10_000_000)
 
 
+def require_months(months: int, field: str) -> int:
+    """Month-count bound shared by contract arithmetic."""
+    return require_count(months, field, max_count=1200)
+
+
 def require_nonempty(items: Any, field: str) -> Any:
     """A collection that must carry at least one entry."""
     if not items:
