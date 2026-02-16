@@ -925,3 +925,24 @@ def test_risk_register_ageing() -> None:
     )
     assert result["stale_share"] == 0.125
     assert result["state"] == "median_review_a_year_old"
+
+
+def test_subcontract_share() -> None:
+    result = economics.subcontract_share(
+        subcontract_cents=85_000_000,
+        contract_cents=100_000_000,
+        tiers=3,
+    )
+    assert result["subcontract_share"] == 0.85
+    assert result["state"] == "contract_mostly_subcontracted"
+
+
+def test_plant_utilisation() -> None:
+    result = economics.plant_utilisation(
+        plant_hours_available=1000.0,
+        plant_hours_used=600.0,
+        hire_rate_cents_per_hour=5000,
+    )
+    assert result["utilisation_share"] == 0.6
+    assert result["idle_cost_cents"] == 2_000_000
+    assert result["state"] == "plant_utilisation_workable"

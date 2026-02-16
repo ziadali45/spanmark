@@ -24,6 +24,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_life_years,
+    require_months,
     require_nonnegative,
     require_percent,
     require_positive,
@@ -915,7 +916,7 @@ def bid_bond_cost(
     """
     contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
     share = require_share(bond_share, "bond_share")
-    months = require_count(duration_months, "duration_months", max_count=1200)
+    months = require_months(duration_months, "duration_months")
     premium = require_share(annual_premium_share, "annual_premium_share")
     bond = contract * share
     cost = bond * premium * months / 12.0
@@ -945,7 +946,7 @@ def retention_carrying_cost(
     """
     contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
     share = require_share(retention_share, "retention_share")
-    months = require_count(defects_liability_months, "defects_liability_months", max_count=1200)
+    months = require_months(defects_liability_months, "defects_liability_months")
     rate = require_share(finance_rate_share, "finance_rate_share")
     retention = contract * share
     cost = retention * rate * months / 12.0
@@ -1108,7 +1109,7 @@ def preliminaries_share(
     """
     preliminaries = require_cents(preliminaries_cents, "preliminaries_cents")
     contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
-    months = require_count(duration_months, "duration_months", max_count=1200)
+    months = require_months(duration_months, "duration_months")
     share = preliminaries / contract
     return verdict_result(
         (share >= 0.2, "preliminaries_fifth_of_contract"),
@@ -1168,4 +1169,55 @@ def insurance_deductible_tradeoff(
         ok_state="deductible_trade_marginal",
         expected_retained_cents=round(expected_retained),
         net_expected_cents=round(saving - expected_retained),
+    )
+
+
+def subcontract_share(
+    *,
+    subcontract_cents: int,
+    contract_cents: int,
+    tiers: int,
+) -> dict[str, Any]:
+    """Subcontracted share and supply chain depth.
+
+    Work subcontracted through tiers loses
+    margin and control at each layer. Share
+    and depth state the leakage.
+    """
+    subcontract = require_cents(subcontract_cents, "subcontract_cents")
+    contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
+    depth = require_count(tiers, "tiers", max_count=100)
+    share = subcontract / contract
+    return verdict_result(
+        (share >= 0.8, "contract_mostly_subcontracted"),
+        (depth >= 4, "deep_supply_chain_tiers"),
+        ok_state="subcontract_share_workable",
+        subcontract_share=round(share, 4),
+        retained_share=round(1.0 - share, 4),
+    )
+
+
+def plant_utilisation(
+    *,
+    plant_hours_available: float,
+    plant_hours_used: float,
+    hire_rate_cents_per_hour: int,
+) -> dict[str, Any]:
+    """Owned plant utilisation against hire cost.
+
+    Idle owned plant still depreciates.
+    Utilisation and idle cost state whether
+    ownership beats hiring.
+    """
+    available = require_positive(plant_hours_available, "plant_hours_available", max_value=1e9)
+    used = require_nonnegative(plant_hours_used, "plant_hours_used", max_value=1e9)
+    require_below(used, "plant_hours_used", available, "plant_hours_available", allow_equal=True)
+    rate = require_cents(hire_rate_cents_per_hour, "hire_rate_cents_per_hour")
+    utilisation = used / available
+    return verdict_result(
+        (utilisation < 0.4, "plant_mostly_idle"),
+        (utilisation >= 0.85, "plant_fully_stretched"),
+        ok_state="plant_utilisation_workable",
+        utilisation_share=round(utilisation, 4),
+        idle_cost_cents=round((available - used) * rate),
     )

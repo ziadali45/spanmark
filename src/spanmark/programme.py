@@ -22,6 +22,7 @@ from spanmark.validation import (
     require_choice,
     require_count,
     require_finite_range,
+    require_months,
     require_nonnegative,
     require_positive,
     require_share,
@@ -848,7 +849,7 @@ def scope_freeze_breaches(
     changes = require_count(
         changes_after_freeze, "changes_after_freeze", max_count=1_000_000, min_count=0
     )
-    months = require_count(freeze_months, "freeze_months", max_count=1200)
+    months = require_months(freeze_months, "freeze_months")
     items = require_count(scope_items, "scope_items", max_count=10_000_000)
     monthly = changes / months
     return verdict_result(
