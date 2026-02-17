@@ -998,3 +998,54 @@ def dependency_health(
         late_share=round(late / total, 4),
         unowned_share=round(unowned / total, 4),
     )
+
+
+def mobilisation_curve(
+    *,
+    peak_workforce: int,
+    weeks_to_peak: int,
+    total_weeks: int,
+) -> dict[str, Any]:
+    """Workforce ramp against programme length.
+
+    Peaking late leaves no plateau to produce
+    in. Ramp share states whether mobilisation
+    eats the programme.
+    """
+    peak = require_count(peak_workforce, "peak_workforce", max_count=1_000_000)
+    ramp = require_count(weeks_to_peak, "weeks_to_peak", max_count=5200)
+    total = require_count(total_weeks, "total_weeks", max_count=5200)
+    require_below(ramp, "weeks_to_peak", total, "total_weeks", allow_equal=True)
+    return verdict_result(
+        (ramp / total >= 0.5, "half_programme_spent_mobilising"),
+        (ramp / total >= 0.25, "slow_mobilisation_ramp"),
+        ok_state="mobilisation_prompt",
+        ramp_share=round(ramp / total, 4),
+        plateau_weeks=total - ramp,
+        peak_workforce=peak,
+    )
+
+
+def demobilisation_tail(
+    *,
+    tail_weeks: int,
+    total_weeks: int,
+    tail_cost_cents: int,
+) -> dict[str, Any]:
+    """Demobilisation tail against programme length.
+
+    Long tails burn preliminaries after the
+    work is done. Tail share and cost state
+    the drag.
+    """
+    tail = require_count(tail_weeks, "tail_weeks", max_count=5200)
+    total = require_count(total_weeks, "total_weeks", max_count=5200)
+    require_below(tail, "tail_weeks", total, "total_weeks", allow_equal=True)
+    cost = require_cents(tail_cost_cents, "tail_cost_cents")
+    return verdict_result(
+        (tail / total >= 0.2, "long_demobilisation_tail"),
+        (tail / total >= 0.1, "noticeable_demobilisation_tail"),
+        ok_state="tail_tight",
+        tail_share=round(tail / total, 4),
+        weekly_tail_cost_cents=round(cost / tail),
+    )
