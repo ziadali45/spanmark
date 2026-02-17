@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_months,
     require_nonnegative,
     require_positive,
     require_sample_count,
@@ -1130,7 +1131,7 @@ def forecast_update_frequency(
     whether numbers arrive in time.
     """
     updates = require_count(updates_per_year, "updates_per_year", max_count=10_000)
-    cycle = require_count(decision_cycle_months, "decision_cycle_months", max_count=1200)
+    cycle = require_months(decision_cycle_months, "decision_cycle_months")
     lag = require_count(data_lag_days, "data_lag_days", max_count=36_500, min_count=0)
     interval_months = 12.0 / updates
     return verdict_result(
@@ -1181,8 +1182,8 @@ def forecast_horizon_value(
     states whether forecasts can matter.
     """
     decisions = require_count(decisions_per_year, "decisions_per_year", max_count=100_000)
-    horizon = require_count(forecast_horizon_months, "forecast_horizon_months", max_count=1200)
-    lead = require_count(decision_lead_months, "decision_lead_months", max_count=1200)
+    horizon = require_months(forecast_horizon_months, "forecast_horizon_months")
+    lead = require_months(decision_lead_months, "decision_lead_months")
     return verdict_result(
         (horizon < lead, "horizon_shorter_than_decision_lead"),
         (horizon < lead * 2, "horizon_barely_covers_lead"),

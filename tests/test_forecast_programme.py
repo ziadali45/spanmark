@@ -892,3 +892,23 @@ def test_prediction_market_calibration() -> None:
     )
     assert result["calibration_gap"] == 0.3
     assert result["state"] == "probabilities_badly_calibrated"
+
+
+def test_mobilisation_curve() -> None:
+    result = programme.mobilisation_curve(
+        peak_workforce=120,
+        weeks_to_peak=30,
+        total_weeks=52,
+    )
+    assert result["plateau_weeks"] == 22
+    assert result["state"] == "half_programme_spent_mobilising"
+
+
+def test_demobilisation_tail() -> None:
+    result = programme.demobilisation_tail(
+        tail_weeks=8,
+        total_weeks=52,
+        tail_cost_cents=4_000_000,
+    )
+    assert result["weekly_tail_cost_cents"] == 500_000
+    assert result["state"] == "noticeable_demobilisation_tail"
