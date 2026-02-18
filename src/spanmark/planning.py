@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_below,
     require_cents,
     require_count,
+    require_days,
     require_horizon_years,
     require_nonnegative,
     require_percent,
@@ -1065,8 +1066,8 @@ def mobilisation_lead(
     actually needs to give.
     """
     notice = require_count(notice_days, "notice_days", max_count=36_500, min_count=0)
-    mobilisation = require_count(mobilisation_days, "mobilisation_days", max_count=36_500)
-    window = require_count(window_days, "window_days", max_count=36_500)
+    mobilisation = require_days(mobilisation_days, "mobilisation_days")
+    window = require_days(window_days, "window_days")
     lead = notice + mobilisation
     return verdict_result(
         (mobilisation > window, "mobilisation_longer_than_window"),
@@ -1281,4 +1282,53 @@ def schedule_compression_cost(
         ok_state="crashing_marginal",
         cost_per_day_cents=round(per_day),
         net_saving_cents=round(days * daily - cost),
+    )
+
+
+def weather_window_reliability(
+    *,
+    workable_days: int,
+    total_days: int,
+    required_days: int,
+) -> dict[str, Any]:
+    """Workable weather days against required days.
+
+    Marine and lifting work lives on weather
+    windows. Workable share against requirement
+    states whether the season suffices.
+    """
+    workable = require_days(workable_days, "workable_days")
+    total = require_days(total_days, "total_days")
+    required = require_days(required_days, "required_days")
+    require_below(workable, "workable_days", total, "total_days", allow_equal=True)
+    return verdict_result(
+        (workable < required, "weather_window_short_of_requirement"),
+        (workable < required * 1.25, "weather_window_tight"),
+        ok_state="weather_window_ample",
+        workable_share=round(workable / total, 4),
+        spare_days=workable - required,
+    )
+
+
+def possession_productivity(
+    *,
+    productive_hours: float,
+    possession_hours: float,
+    setup_hours: float,
+) -> dict[str, Any]:
+    """Productive share of a track possession.
+
+    Setup and handback eat short possessions.
+    Productive share states whether longer
+    possessions would pay.
+    """
+    productive = require_nonnegative(productive_hours, "productive_hours", max_value=1e9)
+    possession = require_positive(possession_hours, "possession_hours", max_value=1e9)
+    setup = require_nonnegative(setup_hours, "setup_hours", max_value=1e9)
+    require_below(productive, "productive_hours", possession, "possession_hours", allow_equal=True)
+    return verdict_result(
+        (productive / possession < 0.5, "half_possession_unproductive"),
+        (setup / possession >= 0.25, "setup_eats_possession"),
+        ok_state="possession_productive",
+        productive_share=round(productive / possession, 4),
     )

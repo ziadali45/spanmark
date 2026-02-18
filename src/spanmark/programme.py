@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_cents,
     require_choice,
     require_count,
+    require_days,
     require_finite_range,
     require_months,
     require_nonnegative,
@@ -768,7 +769,7 @@ def escalation_path(
     """
     tiers = require_count(levels, "levels", max_count=100)
     per_level = require_positive(days_per_level, "days_per_level", max_value=365.0)
-    deadline = require_count(decision_deadline_days, "decision_deadline_days", max_count=36_500)
+    deadline = require_days(decision_deadline_days, "decision_deadline_days")
     latency = tiers * per_level
     return verdict_result(
         (latency > deadline, "escalation_exceeds_deadline"),
