@@ -26,6 +26,7 @@ from spanmark.validation import (
     require_cents,
     require_confidence_z,
     require_count,
+    require_days,
     require_finite_range,
     require_life_years,
     require_nonnegative,
@@ -925,8 +926,8 @@ def risk_velocity(
     the contingency plan can physically keep up.
     """
     impact = require_cents(impact_cents, "impact_cents", allow_zero=False)
-    onset = require_count(onset_days, "onset_days", max_count=36_500)
-    response = require_count(response_days, "response_days", max_count=36_500)
+    onset = require_days(onset_days, "onset_days")
+    response = require_days(response_days, "response_days")
     return verdict_result(
         (response > onset * 2, "response_far_slower_than_onset"),
         (response > onset, "response_slower_than_onset"),

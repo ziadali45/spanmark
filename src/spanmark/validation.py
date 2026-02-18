@@ -491,6 +491,11 @@ def require_weeks(weeks: int, field: str) -> int:
     return require_count(weeks, field, max_count=5200)
 
 
+def require_days(days: int, field: str) -> int:
+    """Day-count bound shared by schedule arithmetic."""
+    return require_count(days, field, max_count=36_500)
+
+
 def require_nonempty(items: Any, field: str) -> Any:
     """A collection that must carry at least one entry."""
     if not items:

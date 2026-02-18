@@ -576,3 +576,23 @@ def test_schedule_compression_cost() -> None:
     )
     assert result["cost_per_day_cents"] == 200_000
     assert result["state"] == "crashing_cheap_against_delay"
+
+
+def test_weather_window_reliability() -> None:
+    result = planning.weather_window_reliability(
+        workable_days=40,
+        total_days=90,
+        required_days=50,
+    )
+    assert result["spare_days"] == -10
+    assert result["state"] == "weather_window_short_of_requirement"
+
+
+def test_possession_productivity() -> None:
+    result = planning.possession_productivity(
+        productive_hours=4.0,
+        possession_hours=10.0,
+        setup_hours=3.0,
+    )
+    assert result["productive_share"] == 0.4
+    assert result["state"] == "half_possession_unproductive"
