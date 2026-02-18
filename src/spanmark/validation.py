@@ -486,6 +486,11 @@ def require_months(months: int, field: str) -> int:
     return require_count(months, field, max_count=1200)
 
 
+def require_weeks(weeks: int, field: str) -> int:
+    """Week-count bound shared by programme arithmetic."""
+    return require_count(weeks, field, max_count=5200)
+
+
 def require_nonempty(items: Any, field: str) -> Any:
     """A collection that must carry at least one entry."""
     if not items:

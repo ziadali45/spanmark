@@ -1409,3 +1409,49 @@ def half_life_check(
         ok_state="shock_decays_within_horizon",
         half_life_steps=round(half_life, 4),
     )
+
+
+def moving_average_lag(
+    *,
+    window_periods: int,
+    trend_per_period: float,
+) -> dict[str, Any]:
+    """Lag bias of a moving average in a trend.
+
+    A trailing average trails a rising series
+    by half its window. Lag periods and bias
+    state how stale the signal is.
+    """
+    window = require_count(window_periods, "window_periods", max_count=10_000)
+    trend = require_finite_range(trend_per_period, "trend_per_period", -1e9, 1e9)
+    lag = (window - 1) / 2.0
+    return verdict_result(
+        (window >= 24, "long_window_heavy_lag"),
+        (window >= 12, "window_lags_a_year_of_months"),
+        ok_state="lag_modest",
+        lag_periods=lag,
+        lag_bias=round(lag * trend, 4),
+    )
+
+
+def exponential_smoothing_weight(
+    *,
+    smoothing_share: float,
+    periods_back: int,
+) -> dict[str, Any]:
+    """Weight left on an old observation.
+
+    Exponential smoothing forgets geometrically.
+    Remaining weight states how much history
+    still speaks in the forecast.
+    """
+    alpha = require_share(smoothing_share, "smoothing_share")
+    periods = require_count(periods_back, "periods_back", max_count=10_000, min_count=0)
+    weight = alpha * (1.0 - alpha) ** periods
+    return verdict_result(
+        (alpha >= 0.8, "smoothing_chases_noise"),
+        (alpha <= 0.05, "smoothing_barely_reacts"),
+        ok_state="smoothing_balanced",
+        remaining_weight=round(weight, 6),
+        effective_memory_periods=round(1.0 / alpha, 4) if alpha else None,
+    )

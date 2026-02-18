@@ -27,6 +27,7 @@ from spanmark.validation import (
     require_positive,
     require_share,
     require_text,
+    require_weeks,
     require_whole,
     require_window,
     verdict_result,
@@ -678,7 +679,7 @@ def workload_levelling(
     deferral the shape of work demands.
     """
     work = require_nonnegative(total_work_weeks, "total_work_weeks", max_value=1e9)
-    term = require_count(weeks, "weeks", max_count=5200)
+    term = require_weeks(weeks, "weeks")
     peak = require_count(peak_demand_staff, "peak_demand_staff", max_count=1_000_000)
     available = require_count(available_staff, "available_staff", max_count=1_000_000)
     average = work / term
@@ -1013,8 +1014,8 @@ def mobilisation_curve(
     eats the programme.
     """
     peak = require_count(peak_workforce, "peak_workforce", max_count=1_000_000)
-    ramp = require_count(weeks_to_peak, "weeks_to_peak", max_count=5200)
-    total = require_count(total_weeks, "total_weeks", max_count=5200)
+    ramp = require_weeks(weeks_to_peak, "weeks_to_peak")
+    total = require_weeks(total_weeks, "total_weeks")
     require_below(ramp, "weeks_to_peak", total, "total_weeks", allow_equal=True)
     return verdict_result(
         (ramp / total >= 0.5, "half_programme_spent_mobilising"),
@@ -1038,8 +1039,8 @@ def demobilisation_tail(
     work is done. Tail share and cost state
     the drag.
     """
-    tail = require_count(tail_weeks, "tail_weeks", max_count=5200)
-    total = require_count(total_weeks, "total_weeks", max_count=5200)
+    tail = require_weeks(tail_weeks, "tail_weeks")
+    total = require_weeks(total_weeks, "total_weeks")
     require_below(tail, "tail_weeks", total, "total_weeks", allow_equal=True)
     cost = require_cents(tail_cost_cents, "tail_cost_cents")
     return verdict_result(
