@@ -613,3 +613,21 @@ def test_top_decile_share() -> None:
     )
     assert result["top_decile_share"] == 0.45
     assert result["state"] == "top_decile_holds_third"
+
+
+def test_regression_dilution() -> None:
+    result = analytics.regression_dilution(
+        measurement_error_variance=60.0,
+        true_variance=40.0,
+    )
+    assert result["reliability_ratio"] == 0.4
+    assert result["state"] == "measurement_error_dominates"
+
+
+def test_simpson_paradox_check() -> None:
+    result = analytics.simpson_paradox_check(
+        aggregate_rate_share=0.7,
+        subgroup_rate_share=0.45,
+    )
+    assert result["rate_gap"] == 0.25
+    assert result["state"] == "aggregate_far_from_subgroups"
