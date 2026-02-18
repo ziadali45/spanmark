@@ -580,6 +580,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("trimmed-share", analytics.trimmed_share_check),
     ("gini-concentration", analytics.gini_concentration),
     ("top-decile-share", analytics.top_decile_share),
+    ("regression-dilution", analytics.regression_dilution),
+    ("simpson-check", analytics.simpson_paradox_check),
     ("market-concentration", analytics.market_concentration),
     ("percentile-rank", analytics.percentile_rank),
     ("candidate-pool-health", allocation.candidate_pool_health),
