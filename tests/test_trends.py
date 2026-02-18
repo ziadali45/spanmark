@@ -673,3 +673,22 @@ def test_half_life_check() -> None:
     )
     assert result["half_life_steps"] == 1.0
     assert result["state"] == "shock_decays_within_horizon"
+
+
+def test_moving_average_lag() -> None:
+    result = trends.moving_average_lag(
+        window_periods=13,
+        trend_per_period=2.0,
+    )
+    assert result["lag_periods"] == 6.0
+    assert result["lag_bias"] == 12.0
+    assert result["state"] == "window_lags_a_year_of_months"
+
+
+def test_exponential_smoothing_weight() -> None:
+    result = trends.exponential_smoothing_weight(
+        smoothing_share=0.5,
+        periods_back=2,
+    )
+    assert result["remaining_weight"] == 0.125
+    assert result["state"] == "smoothing_balanced"
