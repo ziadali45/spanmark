@@ -932,3 +932,24 @@ def test_base_rate_forecast() -> None:
     )
     assert result["blended_share"] == 0.5
     assert result["state"] == "base_rate_respected"
+
+
+def test_shift_pattern_fatigue() -> None:
+    result = programme.shift_pattern_fatigue(
+        shift_hours=12.0,
+        consecutive_shifts=7,
+        rest_days_between_blocks=2,
+    )
+    assert result["exposure_hours"] == 84.0
+    assert result["state"] == "fatigue_exposure_high"
+
+
+def test_night_work_share() -> None:
+    result = programme.night_work_share(
+        night_hours=300.0,
+        total_hours=1000.0,
+        night_premium_share=0.5,
+    )
+    assert result["night_share"] == 0.3
+    assert result["cost_uplift_share"] == 0.15
+    assert result["state"] == "quarter_work_at_night"
