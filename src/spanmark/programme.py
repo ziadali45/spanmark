@@ -934,7 +934,7 @@ def assurance_findings(
     assurance theatre. Closure pace and
     overdue count state the reality.
     """
-    total = require_count(findings_total, "findings_total", max_count=1_000_000)
+    total = require_population(findings_total, "findings_total")
     closed = require_count(findings_closed, "findings_closed", max_count=1_000_000, min_count=0)
     require_below(closed, "findings_closed", total, "findings_total", allow_equal=True)
     overdue = require_count(overdue_findings, "overdue_findings", max_count=1_000_000, min_count=0)
@@ -960,7 +960,7 @@ def gateway_readiness(
     unmet is a waiver, not a pass. Met share
     and critical gaps state which.
     """
-    total = require_count(criteria_total, "criteria_total", max_count=1_000_000)
+    total = require_population(criteria_total, "criteria_total")
     met = require_count(criteria_met, "criteria_met", max_count=1_000_000, min_count=0)
     require_below(met, "criteria_met", total, "criteria_total", allow_equal=True)
     critical = require_count(
@@ -987,7 +987,7 @@ def dependency_health(
     Late share and unowned count state
     whether the dependency register is managed.
     """
-    total = require_count(dependencies, "dependencies", max_count=1_000_000)
+    total = require_population(dependencies, "dependencies")
     late = require_count(dependencies_late, "dependencies_late", max_count=1_000_000, min_count=0)
     require_below(late, "dependencies_late", total, "dependencies", allow_equal=True)
     unowned = require_count(
@@ -1051,4 +1051,57 @@ def demobilisation_tail(
         ok_state="tail_tight",
         tail_share=round(tail / total, 4),
         weekly_tail_cost_cents=round(cost / tail),
+    )
+
+
+def shift_pattern_fatigue(
+    *,
+    shift_hours: float,
+    consecutive_shifts: int,
+    rest_days_between_blocks: int,
+) -> dict[str, Any]:
+    """Shift length and block fatigue exposure.
+
+    Long shifts in long blocks accumulate
+    fatigue accidents. Exposure hours state
+    the load before rest.
+    """
+    hours = require_positive(shift_hours, "shift_hours", max_value=24.0)
+    shifts = require_count(consecutive_shifts, "consecutive_shifts", max_count=365)
+    rest = require_count(
+        rest_days_between_blocks, "rest_days_between_blocks", max_count=365, min_count=0
+    )
+    exposure = hours * shifts
+    return verdict_result(
+        (exposure >= 84.0, "fatigue_exposure_high"),
+        (hours >= 12.0 and rest < 2, "long_shifts_short_rest"),
+        ok_state="shift_pattern_sustainable",
+        exposure_hours=round(exposure, 4),
+        weekly_hours=round(hours * min(shifts, 7), 4),
+    )
+
+
+def night_work_share(
+    *,
+    night_hours: float,
+    total_hours: float,
+    night_premium_share: float,
+) -> dict[str, Any]:
+    """Night work share and premium burden.
+
+    Night possessions cost premiums and
+    fatigue. Share and uplift state the price
+    of working dark.
+    """
+    night = require_nonnegative(night_hours, "night_hours", max_value=1e9)
+    total = require_positive(total_hours, "total_hours", max_value=1e9)
+    require_below(night, "night_hours", total, "total_hours", allow_equal=True)
+    premium = require_share(night_premium_share, "night_premium_share")
+    share = night / total
+    return verdict_result(
+        (share >= 0.5, "half_work_at_night"),
+        (share >= 0.25, "quarter_work_at_night"),
+        ok_state="night_work_limited",
+        night_share=round(share, 4),
+        cost_uplift_share=round(share * premium, 4),
     )
