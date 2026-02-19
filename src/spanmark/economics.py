@@ -27,6 +27,7 @@ from spanmark.validation import (
     require_months,
     require_nonnegative,
     require_percent,
+    require_population,
     require_positive,
     require_share,
     verdict_result,
@@ -1220,4 +1221,54 @@ def plant_utilisation(
         ok_state="plant_utilisation_workable",
         utilisation_share=round(utilisation, 4),
         idle_cost_cents=round((available - used) * rate),
+    )
+
+
+def materials_waste_cost(
+    *,
+    materials_cents: int,
+    waste_share: float,
+    benchmark_waste_share: float,
+) -> dict[str, Any]:
+    """Materials waste against benchmark.
+
+    Waste above benchmark is bought material
+    thrown away. Excess share and cost state
+    the avoidable spend.
+    """
+    materials = require_cents(materials_cents, "materials_cents", allow_zero=False)
+    waste = require_share(waste_share, "waste_share")
+    benchmark = require_share(benchmark_waste_share, "benchmark_waste_share")
+    excess = waste - benchmark
+    return verdict_result(
+        (excess >= 0.1, "waste_far_above_benchmark"),
+        (excess > 0, "waste_above_benchmark"),
+        ok_state="waste_at_or_below_benchmark",
+        waste_cost_cents=round(materials * waste),
+        excess_waste_cents=round(materials * excess),
+    )
+
+
+def rework_cost_share(
+    *,
+    rework_cents: int,
+    contract_cents: int,
+    defects_found: int,
+) -> dict[str, Any]:
+    """Rework cost share and cost per defect.
+
+    Rework is quality failure priced. Share
+    and per-defect cost state whether
+    prevention would pay.
+    """
+    rework = require_cents(rework_cents, "rework_cents")
+    contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
+    defects = require_population(defects_found, "defects_found")
+    share = rework / contract
+    return verdict_result(
+        (share >= 0.05, "rework_five_percent_of_contract"),
+        (share >= 0.02, "rework_material"),
+        ok_state="rework_contained",
+        rework_share=round(share, 4),
+        cost_per_defect_cents=round(rework / defects),
     )

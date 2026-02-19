@@ -966,3 +966,24 @@ def test_cascade_failure_reach() -> None:
     )
     assert result["expected_failures"] == 11.0
     assert result["state"] == "cascade_reaches_half_system"
+
+
+def test_materials_waste_cost() -> None:
+    result = economics.materials_waste_cost(
+        materials_cents=10_000_000,
+        waste_share=0.18,
+        benchmark_waste_share=0.05,
+    )
+    assert result["waste_cost_cents"] == 1_800_000
+    assert result["state"] == "waste_far_above_benchmark"
+
+
+def test_rework_cost_share() -> None:
+    result = economics.rework_cost_share(
+        rework_cents=3_000_000,
+        contract_cents=100_000_000,
+        defects_found=60,
+    )
+    assert result["rework_share"] == 0.03
+    assert result["cost_per_defect_cents"] == 50_000
+    assert result["state"] == "rework_material"
