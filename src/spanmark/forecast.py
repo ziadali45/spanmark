@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_finite_range,
     require_months,
     require_nonnegative,
+    require_population,
     require_positive,
     require_sample_count,
     require_share,
@@ -1155,8 +1156,8 @@ def scenario_coverage(
     Coverage and tail inclusion state whether
     the set can surprise its authors.
     """
-    run = require_count(scenarios_run, "scenarios_run", max_count=1_000_000)
-    plausible = require_count(plausible_scenarios, "plausible_scenarios", max_count=1_000_000)
+    run = require_population(scenarios_run, "scenarios_run")
+    plausible = require_population(plausible_scenarios, "plausible_scenarios")
     tail = require_count(tail_scenarios, "tail_scenarios", max_count=1_000_000, min_count=0)
     require_below(tail, "tail_scenarios", run, "scenarios_run", allow_equal=True)
     coverage = run / plausible
@@ -1214,4 +1215,53 @@ def prediction_market_calibration(
         (abs(gap) >= 0.2, "probabilities_badly_calibrated"),
         ok_state="probabilities_calibrated",
         calibration_gap=round(gap, 4),
+    )
+
+
+def trend_extrapolation_risk(
+    *,
+    observed_years: int,
+    extrapolated_years: int,
+    annual_change_share: float,
+) -> dict[str, Any]:
+    """Extrapolation length against observation.
+
+    Projecting twice as far as observed is
+    speculation. Ratio and compounded change
+    state the exposure.
+    """
+    observed = require_count(observed_years, "observed_years", max_count=500)
+    extrapolated = require_count(extrapolated_years, "extrapolated_years", max_count=500)
+    change = require_finite_range(annual_change_share, "annual_change_share", -1.0, 10.0)
+    ratio = extrapolated / observed
+    return verdict_result(
+        (ratio >= 2.0, "extrapolating_twice_the_evidence"),
+        (ratio >= 1.0, "extrapolating_beyond_evidence"),
+        ok_state="extrapolation_within_evidence",
+        extrapolation_ratio=round(ratio, 4),
+        compounded_change_share=round((1.0 + change) ** extrapolated - 1.0, 4),
+    )
+
+
+def base_rate_forecast(
+    *,
+    base_rate_share: float,
+    case_specific_share: float,
+    weight_on_case_share: float,
+) -> dict[str, Any]:
+    """Base rate blended with case specifics.
+
+    Ignoring base rates overweights the vivid
+    case. Blend against base states the pull.
+    """
+    base = require_share(base_rate_share, "base_rate_share")
+    case = require_share(case_specific_share, "case_specific_share")
+    weight = require_share(weight_on_case_share, "weight_on_case_share")
+    blended = base * (1.0 - weight) + case * weight
+    return verdict_result(
+        (weight >= 0.9, "base_rate_ignored"),
+        (weight >= 0.7, "case_dominates_base_rate"),
+        ok_state="base_rate_respected",
+        blended_share=round(blended, 4),
+        pull_from_base=round(blended - base, 4),
     )
