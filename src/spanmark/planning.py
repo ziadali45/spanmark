@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_horizon_years,
     require_nonnegative,
     require_percent,
+    require_population,
     require_positive,
     require_share,
     require_whole,
@@ -1008,7 +1009,7 @@ def lookahead_reliability(
     points at lookahead discipline. The pair states
     which failure the weekly plan is showing.
     """
-    planned = require_count(planned_tasks, "planned_tasks", max_count=1_000_000)
+    planned = require_population(planned_tasks, "planned_tasks")
     completed = require_count(completed_tasks, "completed_tasks", max_count=1_000_000, min_count=0)
     require_below(completed, "completed_tasks", planned, "planned_tasks", allow_equal=True)
     ready = require_share(constraint_free_share, "constraint_free_share")
@@ -1090,7 +1091,7 @@ def work_front_readiness(
     ready without crews decay. The balance
     states which side of the match to fix.
     """
-    total = require_count(fronts_total, "fronts_total", max_count=1_000_000)
+    total = require_population(fronts_total, "fronts_total")
     ready = require_count(fronts_ready, "fronts_ready", max_count=1_000_000, min_count=0)
     require_below(ready, "fronts_ready", total, "fronts_total", allow_equal=True)
     crews = require_count(crews_available, "crews_available", max_count=1_000_000, min_count=0)
@@ -1169,7 +1170,7 @@ def milestone_slippage(
     most milestones late is climate. Share
     and slip size state which regime applies.
     """
-    total = require_count(milestones_total, "milestones_total", max_count=1_000_000)
+    total = require_population(milestones_total, "milestones_total")
     late = require_count(milestones_late, "milestones_late", max_count=1_000_000, min_count=0)
     require_below(late, "milestones_late", total, "milestones_total", allow_equal=True)
     slip = require_nonnegative(average_slip_days, "average_slip_days", max_value=36_500.0)
@@ -1221,7 +1222,7 @@ def access_conflict_rate(
     subscription of the network. Conflict rate
     and resolution state the pressure.
     """
-    requests = require_count(access_requests, "access_requests", max_count=1_000_000)
+    requests = require_population(access_requests, "access_requests")
     conflict_count = require_count(conflicts, "conflicts", max_count=1_000_000, min_count=0)
     require_below(conflict_count, "conflicts", requests, "access_requests", allow_equal=True)
     resolved = require_share(resolved_share, "resolved_share")
