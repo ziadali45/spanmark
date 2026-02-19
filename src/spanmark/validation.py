@@ -496,6 +496,11 @@ def require_days(days: int, field: str) -> int:
     return require_count(days, field, max_count=36_500)
 
 
+def require_population(count: int, field: str) -> int:
+    """Population-count bound shared by register arithmetic."""
+    return require_count(count, field, max_count=1_000_000)
+
+
 def require_nonempty(items: Any, field: str) -> Any:
     """A collection that must carry at least one entry."""
     if not items:
