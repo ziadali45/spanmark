@@ -692,3 +692,21 @@ def test_exponential_smoothing_weight() -> None:
     )
     assert result["remaining_weight"] == 0.125
     assert result["state"] == "smoothing_balanced"
+
+
+def test_seasonal_strength() -> None:
+    result = trends.seasonal_strength(
+        seasonal_variance=80.0,
+        residual_variance=20.0,
+    )
+    assert result["seasonal_strength"] == 0.8
+    assert result["state"] == "seasonality_dominates"
+
+
+def test_trend_strength() -> None:
+    result = trends.trend_strength(
+        trend_variance=10.0,
+        residual_variance=90.0,
+    )
+    assert result["trend_strength"] == 0.1
+    assert result["state"] == "trend_buried_in_noise"

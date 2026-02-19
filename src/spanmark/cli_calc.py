@@ -804,6 +804,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("half-life-check", trends.half_life_check),
     ("moving-average-lag", trends.moving_average_lag),
     ("smoothing-weight", trends.exponential_smoothing_weight),
+    ("seasonal-strength", trends.seasonal_strength),
+    ("trend-strength", trends.trend_strength),
     ("data-freshness-profile", quality.data_freshness_profile),
     ("schedule-adherence", scheduling.schedule_adherence),
     ("allocation-fairness", allocation.allocation_fairness),
