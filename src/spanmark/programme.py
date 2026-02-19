@@ -25,6 +25,7 @@ from spanmark.validation import (
     require_finite_range,
     require_months,
     require_nonnegative,
+    require_population,
     require_positive,
     require_share,
     require_text,
@@ -681,8 +682,8 @@ def workload_levelling(
     """
     work = require_nonnegative(total_work_weeks, "total_work_weeks", max_value=1e9)
     term = require_weeks(weeks, "weeks")
-    peak = require_count(peak_demand_staff, "peak_demand_staff", max_count=1_000_000)
-    available = require_count(available_staff, "available_staff", max_count=1_000_000)
+    peak = require_population(peak_demand_staff, "peak_demand_staff")
+    available = require_population(available_staff, "available_staff")
     average = work / term
     return verdict_result(
         (peak > available, "peak_demand_exceeds_available_staff"),
@@ -820,7 +821,7 @@ def rework_rate(
     and rushed starts. Package share times cost
     share states the programme-level drag.
     """
-    packages = require_count(work_packages, "work_packages", max_count=1_000_000)
+    packages = require_population(work_packages, "work_packages")
     reworked = require_count(
         packages_reworked, "packages_reworked", max_count=1_000_000, min_count=0
     )
@@ -907,7 +908,7 @@ def stakeholder_alignment(
     Blocking count against alignment share
     states where engagement effort belongs.
     """
-    total = require_count(stakeholders, "stakeholders", max_count=1_000_000)
+    total = require_population(stakeholders, "stakeholders")
     support = require_count(aligned, "aligned", max_count=1_000_000, min_count=0)
     require_below(support, "aligned", total, "stakeholders", allow_equal=True)
     blockers = require_count(blocking, "blocking", max_count=1_000_000, min_count=0)
@@ -1014,7 +1015,7 @@ def mobilisation_curve(
     in. Ramp share states whether mobilisation
     eats the programme.
     """
-    peak = require_count(peak_workforce, "peak_workforce", max_count=1_000_000)
+    peak = require_population(peak_workforce, "peak_workforce")
     ramp = require_weeks(weeks_to_peak, "weeks_to_peak")
     total = require_weeks(total_weeks, "total_weeks")
     require_below(ramp, "weeks_to_peak", total, "total_weeks", allow_equal=True)

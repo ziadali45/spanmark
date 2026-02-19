@@ -946,3 +946,23 @@ def test_plant_utilisation() -> None:
     assert result["utilisation_share"] == 0.6
     assert result["idle_cost_cents"] == 2_000_000
     assert result["state"] == "plant_utilisation_workable"
+
+
+def test_single_point_of_failure() -> None:
+    result = risk.single_point_of_failure(
+        critical_components=8,
+        redundant_components=3,
+        failure_probability_share=0.1,
+    )
+    assert result["exposed_components"] == 5
+    assert result["state"] == "many_single_points_of_failure"
+
+
+def test_cascade_failure_reach() -> None:
+    result = risk.cascade_failure_reach(
+        initial_failures=2,
+        total_components=20,
+        coupling_share=0.5,
+    )
+    assert result["expected_failures"] == 11.0
+    assert result["state"] == "cascade_reaches_half_system"

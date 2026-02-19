@@ -30,6 +30,7 @@ from spanmark.validation import (
     require_finite_range,
     require_life_years,
     require_nonnegative,
+    require_population,
     require_positive,
     require_share,
     verdict_result,
@@ -433,7 +434,7 @@ def correlated_risk_portfolio(
     correlated spread, with the benefit still remaining
     stated so nobody spends it twice.
     """
-    count = require_count(risk_count, "risk_count", max_count=1_000_000)
+    count = require_population(risk_count, "risk_count")
     mean = require_cents(mean_loss_cents, "mean_loss_cents")
     std = require_cents(loss_std_cents, "loss_std_cents")
     correlation = require_share(correlation_share, "correlation_share")
@@ -1168,7 +1169,7 @@ def third_party_dependency(
     hold the programme hostage. Share and exit
     coverage state the exposure.
     """
-    critical = require_count(critical_suppliers, "critical_suppliers", max_count=1_000_000)
+    critical = require_population(critical_suppliers, "critical_suppliers")
     single = require_count(
         single_source_suppliers, "single_source_suppliers", max_count=1_000_000, min_count=0
     )
@@ -1223,7 +1224,7 @@ def risk_register_ageing(
     last year's dangers. Stale share and age
     state whether it is a living document.
     """
-    total = require_count(risks_total, "risks_total", max_count=1_000_000)
+    total = require_population(risks_total, "risks_total")
     stale = require_count(risks_stale, "risks_stale", max_count=1_000_000, min_count=0)
     require_below(stale, "risks_stale", total, "risks_total", allow_equal=True)
     age = require_nonnegative(median_review_age_days, "median_review_age_days", max_value=36_500.0)
@@ -1232,4 +1233,58 @@ def risk_register_ageing(
         (stale / total >= 0.25, "quarter_of_register_stale"),
         ok_state="register_current",
         stale_share=round(stale / total, 4),
+    )
+
+
+def single_point_of_failure(
+    *,
+    critical_components: int,
+    redundant_components: int,
+    failure_probability_share: float,
+) -> dict[str, Any]:
+    """Critical components without redundancy.
+
+    One unredundant component caps system
+    reliability at its own. Exposed count and
+    probability state the cap.
+    """
+    critical = require_population(critical_components, "critical_components")
+    redundant = require_count(
+        redundant_components, "redundant_components", max_count=1_000_000, min_count=0
+    )
+    probability = require_share(failure_probability_share, "failure_probability_share")
+    exposed = max(critical - redundant, 0)
+    system_failure = 1.0 - (1.0 - probability) ** exposed if exposed else 0.0
+    return verdict_result(
+        (exposed >= 5, "many_single_points_of_failure"),
+        (exposed >= 1, "single_point_of_failure_present"),
+        ok_state="fully_redundant",
+        exposed_components=exposed,
+        system_failure_share=round(system_failure, 4),
+    )
+
+
+def cascade_failure_reach(
+    *,
+    initial_failures: int,
+    total_components: int,
+    coupling_share: float,
+) -> dict[str, Any]:
+    """Cascade reach from initial failures.
+
+    Coupled components fail together. Expected
+    cascade size states whether local damage
+    stays local.
+    """
+    initial = require_population(initial_failures, "initial_failures")
+    total = require_population(total_components, "total_components")
+    require_below(initial, "initial_failures", total, "total_components", allow_equal=True)
+    coupling = require_share(coupling_share, "coupling_share")
+    expected = initial + coupling * (total - initial)
+    return verdict_result(
+        (expected / total >= 0.5, "cascade_reaches_half_system"),
+        (coupling >= 0.5, "tightly_coupled_components"),
+        ok_state="cascade_contained",
+        expected_failures=round(expected, 4),
+        cascade_share=round(expected / total, 4),
     )
