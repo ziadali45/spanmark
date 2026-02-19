@@ -1456,3 +1456,50 @@ def exponential_smoothing_weight(
         remaining_weight=round(weight, 6),
         effective_memory_periods=round(1.0 / alpha, 4) if alpha else None,
     )
+
+
+def _variance_strength(component: float, residual: float, field: str) -> float:
+    """Component share of component plus residual variance."""
+    checked = require_nonnegative(component, field, max_value=1e15)
+    noise = require_positive(residual, "residual_variance", max_value=1e15)
+    return checked / (checked + noise)
+
+
+def seasonal_strength(
+    *,
+    seasonal_variance: float,
+    residual_variance: float,
+) -> dict[str, Any]:
+    """Seasonal variance against residual noise.
+
+    Strong seasonality justifies seasonal
+    adjustment; weak seasonality makes it
+    noise-fitting. Strength states which.
+    """
+    strength = _variance_strength(seasonal_variance, residual_variance, "seasonal_variance")
+    return verdict_result(
+        (strength >= 0.7, "seasonality_dominates"),
+        (strength < 0.2, "seasonality_weak"),
+        ok_state="seasonality_moderate",
+        seasonal_strength=round(strength, 4),
+    )
+
+
+def trend_strength(
+    *,
+    trend_variance: float,
+    residual_variance: float,
+) -> dict[str, Any]:
+    """Trend variance against residual noise.
+
+    A trend buried in noise cannot be
+    extrapolated honestly. Strength states
+    whether direction is real.
+    """
+    strength = _variance_strength(trend_variance, residual_variance, "trend_variance")
+    return verdict_result(
+        (strength >= 0.7, "trend_dominates_series"),
+        (strength < 0.2, "trend_buried_in_noise"),
+        ok_state="trend_moderate",
+        trend_strength=round(strength, 4),
+    )
