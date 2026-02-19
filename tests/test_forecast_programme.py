@@ -912,3 +912,23 @@ def test_demobilisation_tail() -> None:
     )
     assert result["weekly_tail_cost_cents"] == 500_000
     assert result["state"] == "noticeable_demobilisation_tail"
+
+
+def test_trend_extrapolation_risk() -> None:
+    result = forecast.trend_extrapolation_risk(
+        observed_years=5,
+        extrapolated_years=15,
+        annual_change_share=0.1,
+    )
+    assert result["extrapolation_ratio"] == 3.0
+    assert result["state"] == "extrapolating_twice_the_evidence"
+
+
+def test_base_rate_forecast() -> None:
+    result = forecast.base_rate_forecast(
+        base_rate_share=0.2,
+        case_specific_share=0.8,
+        weight_on_case_share=0.5,
+    )
+    assert result["blended_share"] == 0.5
+    assert result["state"] == "base_rate_respected"

@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_nonnegative,
+    require_population,
     require_positive,
     require_sample_count,
     require_share,
@@ -1027,7 +1028,7 @@ def multiple_comparisons(
     arithmetic. Familywise error and the Bonferroni
     level state the correction the screen needs.
     """
-    tests = require_count(tests_run, "tests_run", max_count=1_000_000)
+    tests = require_population(tests_run, "tests_run")
     level = require_share(alpha, "alpha")
     familywise = 1.0 - (1.0 - level) ** tests
     return verdict_result(
@@ -1183,7 +1184,7 @@ def entropy_check(
     states whether a classification carries
     information or merely labels.
     """
-    count = require_count(categories, "categories", max_count=1_000_000)
+    count = require_population(categories, "categories")
     largest = require_share(largest_share, "largest_share")
     uniform = 1.0 / count
     require_below(uniform, "uniform share", largest, "largest_share", allow_equal=True)

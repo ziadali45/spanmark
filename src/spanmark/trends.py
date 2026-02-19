@@ -29,6 +29,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_nonnegative,
+    require_population,
     require_positive,
     require_sample_count,
     require_share,
@@ -1285,7 +1286,7 @@ def gap_impact(
     long gap breaks it. Share and longest gap
     state whether trend fitting is honest.
     """
-    total = require_count(series_days, "series_days", max_count=1_000_000)
+    total = require_population(series_days, "series_days")
     missing = require_count(missing_days, "missing_days", max_count=1_000_000, min_count=0)
     require_below(missing, "missing_days", total, "series_days", allow_equal=True)
     longest = require_count(longest_gap_days, "longest_gap_days", max_count=1_000_000, min_count=0)
@@ -1345,7 +1346,7 @@ def volatility_clustering(
     high = require_count(
         high_volatility_periods, "high_volatility_periods", max_count=1_000_000, min_count=0
     )
-    total = require_count(total_periods, "total_periods", max_count=1_000_000)
+    total = require_population(total_periods, "total_periods")
     require_below(high, "high_volatility_periods", total, "total_periods", allow_equal=True)
     pairs = require_count(
         adjacent_high_pairs, "adjacent_high_pairs", max_count=1_000_000, min_count=0
