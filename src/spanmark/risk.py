@@ -28,6 +28,7 @@ from spanmark.validation import (
     require_count,
     require_days,
     require_finite_range,
+    require_fleet,
     require_life_years,
     require_nonnegative,
     require_population,
@@ -114,7 +115,7 @@ def bridge_risk(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any]:
 
 
 def risk_ranking(store: Store, *, as_of: str, limit: int = 50) -> list[dict[str, Any]]:
-    limit = require_count(limit, "limit", max_count=100_000)
+    limit = require_fleet(limit, "limit")
     ranked = risk_rows(store, as_of=as_of, bridge_ids=None)
     ranked.sort(key=lambda row: (-float(row["risk_score"]), str(row["bridge_code"])))
     return ranked[:limit]
@@ -256,7 +257,7 @@ def tail_risk_share(
     decile_count = require_count(
         bridges_in_worst_decile, "bridges_in_worst_decile", max_count=100_000
     )
-    stock = require_count(bridges_total, "bridges_total", max_count=100_000)
+    stock = require_fleet(bridges_total, "bridges_total")
     tail_share = decile_sum / total_sum
     worst_share_of_tail = worst / decile_sum if decile_sum else 0.0
     decile_mean = decile_sum / decile_count if decile_count else 0.0
@@ -737,7 +738,7 @@ def probable_maximum_loss(
     expected retained loss state what the balance
     sheet actually carries.
     """
-    period = require_count(return_period_years, "return_period_years", max_count=100_000)
+    period = require_fleet(return_period_years, "return_period_years")
     severity = require_cents(severity_cents, "severity_cents")
     deductible = require_cents(deductible_cents, "deductible_cents")
     limit = require_cents(limit_cents, "limit_cents")
