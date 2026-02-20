@@ -987,3 +987,23 @@ def test_rework_cost_share() -> None:
     assert result["rework_share"] == 0.03
     assert result["cost_per_defect_cents"] == 50_000
     assert result["state"] == "rework_material"
+
+
+def test_warning_time_adequacy() -> None:
+    result = risk.warning_time_adequacy(
+        warning_hours=6.0,
+        response_hours=4.0,
+        evacuation_hours=4.0,
+    )
+    assert result["margin_hours"] == -2.0
+    assert result["state"] == "warning_shorter_than_response_need"
+
+
+def test_detour_consequence() -> None:
+    result = risk.detour_consequence(
+        detour_km=25.0,
+        vehicles_per_day=4000,
+        closure_days=30,
+    )
+    assert result["vehicle_km"] == 3_000_000.0
+    assert result["state"] == "detour_burden_material"
