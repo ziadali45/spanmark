@@ -23,6 +23,7 @@ from spanmark.validation import (
     require_count,
     require_days,
     require_finite_range,
+    require_fleet,
     require_months,
     require_nonnegative,
     require_population,
@@ -344,7 +345,7 @@ def inspector_utilisation_queue(
     planned at full utilisation has planned a queue
     that never drains.
     """
-    team = require_count(inspectors, "inspectors", max_count=100_000)
+    team = require_fleet(inspectors, "inspectors")
     rate = require_nonnegative(
         inspections_per_inspector_year, "inspections_per_inspector_year", max_value=100_000.0
     )
@@ -384,7 +385,7 @@ def report_review_turnaround(
     """
     pending = require_count(reports_pending, "reports_pending", max_count=10_000_000, min_count=0)
     arrivals = require_nonnegative(arrivals_per_week, "arrivals_per_week", max_value=100_000.0)
-    team = require_count(reviewers, "reviewers", max_count=100_000)
+    team = require_fleet(reviewers, "reviewers")
     per_report = require_finite_range(review_hours_each, "review_hours_each", 0.01, 1_000.0)
     hours = require_finite_range(hours_per_week_each, "hours_per_week_each", 0.0, 168.0)
     capacity = team * hours / per_report
@@ -558,7 +559,7 @@ def absenteeism_cover(
     cover a programme must buy before it promises
     dates.
     """
-    headcount = require_count(staff, "staff", max_count=100_000)
+    headcount = require_fleet(staff, "staff")
     absence = require_share(absence_share, "absence_share")
     minimum = require_count(minimum_staff, "minimum_staff", max_count=100_000, min_count=0)
     available = headcount * (1.0 - absence)
@@ -588,7 +589,7 @@ def meeting_load_cost(
     what coordination actually charges the programme,
     so attendance lists get edited with evidence.
     """
-    attendees = require_count(people, "people", max_count=100_000)
+    attendees = require_fleet(people, "people")
     hours = require_nonnegative(hours_per_week, "hours_per_week", max_value=168.0)
     term = require_count(weeks, "weeks", max_count=520)
     rate = require_cents(hourly_cost_cents, "hourly_cost_cents")

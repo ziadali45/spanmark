@@ -1289,3 +1289,53 @@ def cascade_failure_reach(
         expected_failures=round(expected, 4),
         cascade_share=round(expected / total, 4),
     )
+
+
+def warning_time_adequacy(
+    *,
+    warning_hours: float,
+    response_hours: float,
+    evacuation_hours: float,
+) -> dict[str, Any]:
+    """Flood warning time against response need.
+
+    Warning shorter than response plus
+    evacuation is information without use.
+    Margin states adequacy.
+    """
+    warning = require_nonnegative(warning_hours, "warning_hours", max_value=8760.0)
+    response = require_nonnegative(response_hours, "response_hours", max_value=8760.0)
+    evacuation = require_nonnegative(evacuation_hours, "evacuation_hours", max_value=8760.0)
+    needed = response + evacuation
+    return verdict_result(
+        (warning < needed, "warning_shorter_than_response_need"),
+        (warning < needed * 1.5, "warning_margin_thin"),
+        ok_state="warning_adequate",
+        margin_hours=round(warning - needed, 4),
+        needed_hours=round(needed, 4),
+    )
+
+
+def detour_consequence(
+    *,
+    detour_km: float,
+    vehicles_per_day: int,
+    closure_days: int,
+) -> dict[str, Any]:
+    """Detour vehicle-kilometres from a closure.
+
+    Closure consequence is detour length times
+    traffic times days. Vehicle-kilometres
+    state the network burden.
+    """
+    detour = require_nonnegative(detour_km, "detour_km", max_value=100_000.0)
+    vehicles = require_count(vehicles_per_day, "vehicles_per_day", max_count=10_000_000)
+    days = require_days(closure_days, "closure_days")
+    burden = detour * vehicles * days
+    return verdict_result(
+        (burden >= 10_000_000, "detour_burden_severe"),
+        (burden >= 1_000_000, "detour_burden_material"),
+        ok_state="detour_burden_modest",
+        vehicle_km=round(burden, 4),
+        daily_vehicle_km=round(detour * vehicles, 4),
+    )
