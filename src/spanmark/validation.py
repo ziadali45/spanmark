@@ -501,6 +501,11 @@ def require_population(count: int, field: str) -> int:
     return require_count(count, field, max_count=1_000_000)
 
 
+def require_fleet(count: int, field: str) -> int:
+    """Fleet-scale count bound shared by portfolio arithmetic."""
+    return require_count(count, field, max_count=100_000)
+
+
 def require_nonempty(items: Any, field: str) -> Any:
     """A collection that must carry at least one entry."""
     if not items:
