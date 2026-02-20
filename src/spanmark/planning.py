@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_days,
+    require_fleet,
     require_horizon_years,
     require_nonnegative,
     require_percent,
@@ -852,7 +853,7 @@ def critical_chain_buffer(
     """
     mean = require_positive(chain_mean_weeks, "chain_mean_weeks", max_value=10_000.0)
     std = require_nonnegative(task_std_weeks, "task_std_weeks", max_value=10_000.0)
-    count = require_count(tasks, "tasks", max_count=100_000)
+    count = require_fleet(tasks, "tasks")
     pooled_std = math.sqrt(count) * std
     buffer_weeks = 1.645 * pooled_std
     naive_pad = count * 1.645 * std
@@ -885,10 +886,10 @@ def resource_constrained_duration(
     achieve.
     """
     work = require_positive(work_hours, "work_hours", max_value=1e12)
-    people = require_count(crew, "crew", max_count=100_000)
+    people = require_fleet(crew, "crew")
     productivity = require_positive(productivity_share, "productivity_share", max_value=1.0)
     availability = require_positive(availability_share, "availability_share", max_value=1.0)
-    limit = require_count(parallel_limit, "parallel_limit", max_count=100_000)
+    limit = require_fleet(parallel_limit, "parallel_limit")
     effective_crew = min(people, limit) * productivity * availability
     duration_hours = work / effective_crew
     return verdict_result(
@@ -1117,7 +1118,7 @@ def permit_lead_time(
     work starts. Parallel share states how
     much of the queue can run at once.
     """
-    permits = require_count(permits_needed, "permits_needed", max_count=100_000)
+    permits = require_fleet(permits_needed, "permits_needed")
     each = require_positive(approval_weeks_each, "approval_weeks_each", max_value=520.0)
     parallel = require_share(parallel_share, "parallel_share")
     available = require_positive(weeks_available, "weeks_available", max_value=5200.0)

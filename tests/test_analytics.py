@@ -631,3 +631,22 @@ def test_simpson_paradox_check() -> None:
     )
     assert result["rate_gap"] == 0.25
     assert result["state"] == "aggregate_far_from_subgroups"
+
+
+def test_outlier_leverage() -> None:
+    result = analytics.outlier_leverage(
+        leverage_share=0.2,
+        predictors=4,
+        observations=100,
+    )
+    assert result["average_leverage"] == 0.05
+    assert result["state"] == "leverage_triple_average"
+
+
+def test_cooks_distance_check() -> None:
+    result = analytics.cooks_distance_check(
+        cooks_distance=0.5,
+        observations=100,
+    )
+    assert result["threshold"] == 0.04
+    assert result["state"] == "observation_influential"
