@@ -25,6 +25,7 @@ from spanmark.validation import (
     require_population,
     require_positive,
     require_share,
+    require_weeks,
     require_whole,
     require_window,
     verdict_result,
@@ -1333,4 +1334,53 @@ def possession_productivity(
         (setup / possession >= 0.25, "setup_eats_possession"),
         ok_state="possession_productive",
         productive_share=round(productive / possession, 4),
+    )
+
+
+def access_scaffold_cost(
+    *,
+    scaffold_area_m2: float,
+    hire_cents_per_m2_week: int,
+    weeks_erected: int,
+) -> dict[str, Any]:
+    """Scaffold hire cost over erected weeks.
+
+    Access left standing burns hire. Area,
+    rate and weeks state the standing cost.
+    """
+    area = require_positive(scaffold_area_m2, "scaffold_area_m2", max_value=1e9)
+    rate = require_cents(hire_cents_per_m2_week, "hire_cents_per_m2_week")
+    weeks = require_weeks(weeks_erected, "weeks_erected")
+    total = area * rate * weeks
+    return verdict_result(
+        (weeks >= 52, "scaffold_standing_a_year"),
+        (weeks >= 26, "scaffold_standing_half_year"),
+        ok_state="scaffold_duration_ordinary",
+        total_hire_cents=round(total),
+        weekly_hire_cents=round(area * rate),
+    )
+
+
+def crane_lift_window(
+    *,
+    lifts_required: int,
+    lifts_per_day: float,
+    window_days: int,
+) -> dict[str, Any]:
+    """Crane lifts against the available window.
+
+    Lifts that cannot fit the window need a
+    bigger crane or a longer possession.
+    Capacity states the fit.
+    """
+    lifts = require_population(lifts_required, "lifts_required")
+    per_day = require_positive(lifts_per_day, "lifts_per_day", max_value=10_000.0)
+    window = require_days(window_days, "window_days")
+    capacity = per_day * window
+    return verdict_result(
+        (lifts > capacity, "lifts_exceed_window_capacity"),
+        (lifts > capacity * 0.8, "lift_window_tight"),
+        ok_state="lift_window_ample",
+        capacity_lifts=round(capacity, 4),
+        days_required=round(lifts / per_day, 4),
     )

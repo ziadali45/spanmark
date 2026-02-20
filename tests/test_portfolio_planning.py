@@ -596,3 +596,23 @@ def test_possession_productivity() -> None:
     )
     assert result["productive_share"] == 0.4
     assert result["state"] == "half_possession_unproductive"
+
+
+def test_access_scaffold_cost() -> None:
+    result = planning.access_scaffold_cost(
+        scaffold_area_m2=500.0,
+        hire_cents_per_m2_week=200,
+        weeks_erected=30,
+    )
+    assert result["total_hire_cents"] == 3_000_000
+    assert result["state"] == "scaffold_standing_half_year"
+
+
+def test_crane_lift_window() -> None:
+    result = planning.crane_lift_window(
+        lifts_required=120,
+        lifts_per_day=8.0,
+        window_days=10,
+    )
+    assert result["capacity_lifts"] == 80.0
+    assert result["state"] == "lifts_exceed_window_capacity"
