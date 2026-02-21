@@ -1007,3 +1007,23 @@ def test_detour_consequence() -> None:
     )
     assert result["vehicle_km"] == 3_000_000.0
     assert result["state"] == "detour_burden_material"
+
+
+def test_insurance_premium_rate() -> None:
+    result = economics.insurance_premium_rate(
+        premium_cents=4_000_000,
+        contract_cents=100_000_000,
+        claims_cents=2_000_000,
+    )
+    assert result["premium_rate"] == 0.04
+    assert result["state"] == "premium_rate_high"
+
+
+def test_bond_cost_rate() -> None:
+    result = economics.bond_cost_rate(
+        bond_cents=10_000_000,
+        fee_cents=200_000,
+        duration_months=12,
+    )
+    assert result["annual_fee_rate"] == 0.02
+    assert result["state"] == "bond_fee_material"
