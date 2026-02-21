@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_fleet,
     require_months,
     require_nonnegative,
     require_population,
@@ -951,7 +952,7 @@ def ensemble_diversity(
     correlation so ensemble confidence is claimed
     only for genuinely diverse members.
     """
-    count = require_count(members, "members", max_count=100_000)
+    count = require_fleet(members, "members")
     correlation = require_finite_range(
         mean_pairwise_correlation, "mean_pairwise_correlation", -1.0, 1.0
     )
@@ -1182,7 +1183,7 @@ def forecast_horizon_value(
     decisions they feed are decoration. Coverage
     states whether forecasts can matter.
     """
-    decisions = require_count(decisions_per_year, "decisions_per_year", max_count=100_000)
+    decisions = require_fleet(decisions_per_year, "decisions_per_year")
     horizon = require_months(forecast_horizon_months, "forecast_horizon_months")
     lead = require_months(decision_lead_months, "decision_lead_months")
     return verdict_result(
@@ -1264,4 +1265,52 @@ def base_rate_forecast(
         ok_state="base_rate_respected",
         blended_share=round(blended, 4),
         pull_from_base=round(blended - base, 4),
+    )
+
+
+def forecast_update_value(
+    *,
+    error_before: float,
+    error_after: float,
+    updates_per_year: int,
+) -> dict[str, Any]:
+    """Error reduction from forecast updates.
+
+    Updating forecasts that do not improve
+    accuracy is churn. Reduction share states
+    whether updates earn their effort.
+    """
+    before = require_positive(error_before, "error_before", max_value=1e15)
+    after = require_nonnegative(error_after, "error_after", max_value=1e15)
+    updates = require_count(updates_per_year, "updates_per_year", max_count=10_000)
+    reduction = (before - after) / before
+    return verdict_result(
+        (reduction < 0, "updates_worsen_forecast"),
+        (reduction < 0.05, "updates_barely_improve"),
+        ok_state="updates_improve_forecast",
+        error_reduction_share=round(reduction, 4),
+        updates_per_year=updates,
+    )
+
+
+def climatology_skill(
+    *,
+    forecast_error: float,
+    climatology_error: float,
+) -> dict[str, Any]:
+    """Forecast error against climatology error.
+
+    Beating the long-run average is the
+    minimum skill bar. Ratio states whether
+    the forecast adds anything.
+    """
+    forecast_err = require_nonnegative(forecast_error, "forecast_error", max_value=1e15)
+    climatology = require_positive(climatology_error, "climatology_error", max_value=1e15)
+    ratio = forecast_err / climatology
+    return verdict_result(
+        (ratio >= 1.0, "no_better_than_climatology"),
+        (ratio >= 0.8, "barely_beats_climatology"),
+        ok_state="beats_climatology",
+        error_ratio=round(ratio, 4),
+        skill_share=round(1.0 - ratio, 4),
     )

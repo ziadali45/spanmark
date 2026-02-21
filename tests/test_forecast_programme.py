@@ -953,3 +953,22 @@ def test_night_work_share() -> None:
     assert result["night_share"] == 0.3
     assert result["cost_uplift_share"] == 0.15
     assert result["state"] == "quarter_work_at_night"
+
+
+def test_forecast_update_value() -> None:
+    result = forecast.forecast_update_value(
+        error_before=100.0,
+        error_after=70.0,
+        updates_per_year=12,
+    )
+    assert result["error_reduction_share"] == 0.3
+    assert result["state"] == "updates_improve_forecast"
+
+
+def test_climatology_skill() -> None:
+    result = forecast.climatology_skill(
+        forecast_error=90.0,
+        climatology_error=100.0,
+    )
+    assert result["error_ratio"] == 0.9
+    assert result["state"] == "barely_beats_climatology"
