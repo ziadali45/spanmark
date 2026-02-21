@@ -650,7 +650,7 @@ def onboarding_ramp_cost(
     hours over a linear ramp, priced, state what
     turnover really costs beyond recruitment fees.
     """
-    hires = require_count(new_hires, "new_hires", max_count=100_000)
+    hires = require_fleet(new_hires, "new_hires")
     weeks = require_count(weeks_to_full, "weeks_to_full", max_count=520)
     start = require_share(starting_productivity_share, "starting_productivity_share")
     hours = require_nonnegative(hours_per_week, "hours_per_week", max_value=168.0)
@@ -711,7 +711,7 @@ def handover_risk(
     and handover shortfall state whether departure is
     an inconvenience or an amnesia event.
     """
-    people = require_count(key_people, "key_people", max_count=100_000)
+    people = require_fleet(key_people, "key_people")
     documented = require_share(documented_share, "documented_share")
     notice = require_count(notice_weeks, "notice_weeks", max_count=520, min_count=0)
     needed = require_count(handover_weeks_needed, "handover_weeks_needed", max_count=520)
@@ -739,7 +739,7 @@ def succession_coverage(
     and ready-now share state whether departure
     is a transition or a vacancy crisis.
     """
-    roles = require_count(critical_roles, "critical_roles", max_count=100_000)
+    roles = require_fleet(critical_roles, "critical_roles")
     covered = require_count(
         roles_with_successor, "roles_with_successor", max_count=100_000, min_count=0
     )

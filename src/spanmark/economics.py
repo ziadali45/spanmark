@@ -1272,3 +1272,53 @@ def rework_cost_share(
         rework_share=round(share, 4),
         cost_per_defect_cents=round(rework / defects),
     )
+
+
+def insurance_premium_rate(
+    *,
+    premium_cents: int,
+    contract_cents: int,
+    claims_cents: int,
+) -> dict[str, Any]:
+    """Premium rate and claims ratio.
+
+    Premiums priced far above claims history
+    transfer margin to insurers. Rate and
+    ratio state the bargain.
+    """
+    premium = require_cents(premium_cents, "premium_cents")
+    contract = require_cents(contract_cents, "contract_cents", allow_zero=False)
+    claims = require_cents(claims_cents, "claims_cents")
+    rate = premium / contract
+    return verdict_result(
+        (rate >= 0.03, "premium_rate_high"),
+        (premium > 0 and claims / premium < 0.3, "claims_far_below_premiums"),
+        ok_state="premium_rate_ordinary",
+        premium_rate=round(rate, 4),
+        claims_ratio=round(claims / premium, 4) if premium else None,
+    )
+
+
+def bond_cost_rate(
+    *,
+    bond_cents: int,
+    fee_cents: int,
+    duration_months: int,
+) -> dict[str, Any]:
+    """Performance bond fee rate annualised.
+
+    Bond fees are financing cost in disguise.
+    Annualised rate states the true price of
+    the guarantee.
+    """
+    bond = require_cents(bond_cents, "bond_cents", allow_zero=False)
+    fee = require_cents(fee_cents, "fee_cents")
+    months = require_months(duration_months, "duration_months")
+    annual_rate = (fee / bond) * (12.0 / months)
+    return verdict_result(
+        (annual_rate >= 0.03, "bond_fee_expensive"),
+        (annual_rate >= 0.015, "bond_fee_material"),
+        ok_state="bond_fee_modest",
+        annual_fee_rate=round(annual_rate, 4),
+        total_fee_cents=fee,
+    )
