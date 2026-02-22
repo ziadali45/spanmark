@@ -1503,3 +1503,48 @@ def trend_strength(
         ok_state="trend_moderate",
         trend_strength=round(strength, 4),
     )
+
+
+def forecastability_entropy(
+    *,
+    spectral_entropy_share: float,
+) -> dict[str, Any]:
+    """Spectral entropy as forecastability.
+
+    Entropy near one is white noise; no model
+    forecasts it. Share states whether
+    forecasting effort can pay.
+    """
+    entropy = require_share(spectral_entropy_share, "spectral_entropy_share")
+    return verdict_result(
+        (entropy >= 0.9, "series_near_white_noise"),
+        (entropy >= 0.7, "series_weakly_forecastable"),
+        ok_state="series_forecastable",
+        forecastability=round(1.0 - entropy, 4),
+    )
+
+
+def intermittency_check(
+    *,
+    zero_periods: int,
+    total_periods: int,
+    average_demand: float,
+) -> dict[str, Any]:
+    """Intermittent demand zero share.
+
+    Demand that is mostly zeros breaks normal
+    forecasting. Zero share states the
+    intermittency class.
+    """
+    zeros = require_count(zero_periods, "zero_periods", max_count=1_000_000, min_count=0)
+    total = require_population(total_periods, "total_periods")
+    require_below(zeros, "zero_periods", total, "total_periods", allow_equal=True)
+    demand = require_nonnegative(average_demand, "average_demand", max_value=1e15)
+    share = zeros / total
+    return verdict_result(
+        (share >= 0.7, "demand_highly_intermittent"),
+        (share >= 0.4, "demand_intermittent"),
+        ok_state="demand_regular",
+        zero_share=round(share, 4),
+        average_demand=demand,
+    )
