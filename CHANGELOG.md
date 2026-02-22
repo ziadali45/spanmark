@@ -5,6 +5,25 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-28
+
+### Added
+
+- Programme, risk, forecast, economics, planning,
+  analytics, and trends calculations with exact-value
+  tests and `calc` leaves, covering mobilisation,
+  contingency, calibration, waste, leverage, and
+  forecastability.
+- Shared validation spines for confidence levels,
+  sample, population, fleet, month, week, and day
+  counts, replacing repeated bound checks.
+
+### Fixed
+
+- Backup verification guards table identifiers against
+  the allowlist before interpolation.
+- Duplication ceiling ratcheted down to 17.0 percent.
+
 ## [0.12.0] - 2026-12-28
 
 ### Added
