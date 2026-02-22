@@ -1106,3 +1106,53 @@ def night_work_share(
         night_share=round(share, 4),
         cost_uplift_share=round(share * premium, 4),
     )
+
+
+def toolbox_talk_coverage(
+    *,
+    talks_held: int,
+    talks_planned: int,
+    attendance_share: float,
+) -> dict[str, Any]:
+    """Toolbox talk delivery and attendance.
+
+    Safety talks undelivered or unattended
+    protect nobody. Delivery and attendance
+    state real coverage.
+    """
+    held = require_count(talks_held, "talks_held", max_count=1_000_000, min_count=0)
+    planned = require_population(talks_planned, "talks_planned")
+    attendance = require_share(attendance_share, "attendance_share")
+    delivery = held / planned
+    return verdict_result(
+        (delivery < 0.8, "toolbox_talks_missing"),
+        (attendance < 0.8, "toolbox_attendance_low"),
+        ok_state="toolbox_coverage_good",
+        delivery_share=round(delivery, 4),
+        effective_coverage=round(delivery * attendance, 4),
+    )
+
+
+def near_miss_reporting(
+    *,
+    near_misses: int,
+    incidents: int,
+    workforce: int,
+) -> dict[str, Any]:
+    """Near-miss reports against incidents.
+
+    Healthy sites report many near misses per
+    incident. Ratio states whether reporting
+    culture sees danger early.
+    """
+    misses = require_count(near_misses, "near_misses", max_count=1_000_000, min_count=0)
+    events = require_count(incidents, "incidents", max_count=1_000_000, min_count=0)
+    people = require_fleet(workforce, "workforce")
+    ratio = misses / events if events else None
+    return verdict_result(
+        (misses == 0, "no_near_misses_reported"),
+        (ratio is not None and ratio < 5.0, "near_miss_reporting_thin"),
+        ok_state="near_miss_culture_healthy",
+        misses_per_incident=round(ratio, 4) if ratio is not None else None,
+        reports_per_worker=round(misses / people, 4),
+    )

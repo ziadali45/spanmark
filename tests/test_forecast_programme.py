@@ -972,3 +972,23 @@ def test_climatology_skill() -> None:
     )
     assert result["error_ratio"] == 0.9
     assert result["state"] == "barely_beats_climatology"
+
+
+def test_toolbox_talk_coverage() -> None:
+    result = programme.toolbox_talk_coverage(
+        talks_held=40,
+        talks_planned=52,
+        attendance_share=0.9,
+    )
+    assert result["delivery_share"] == 0.7692
+    assert result["state"] == "toolbox_talks_missing"
+
+
+def test_near_miss_reporting() -> None:
+    result = programme.near_miss_reporting(
+        near_misses=120,
+        incidents=10,
+        workforce=200,
+    )
+    assert result["misses_per_incident"] == 12.0
+    assert result["state"] == "near_miss_culture_healthy"
