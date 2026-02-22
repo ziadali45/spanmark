@@ -818,6 +818,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("smoothing-weight", trends.exponential_smoothing_weight),
     ("seasonal-strength", trends.seasonal_strength),
     ("trend-strength", trends.trend_strength),
+    ("forecastability", trends.forecastability_entropy),
+    ("intermittency", trends.intermittency_check),
     ("data-freshness-profile", quality.data_freshness_profile),
     ("schedule-adherence", scheduling.schedule_adherence),
     ("allocation-fairness", allocation.allocation_fairness),

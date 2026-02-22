@@ -710,3 +710,21 @@ def test_trend_strength() -> None:
     )
     assert result["trend_strength"] == 0.1
     assert result["state"] == "trend_buried_in_noise"
+
+
+def test_forecastability_entropy() -> None:
+    result = trends.forecastability_entropy(
+        spectral_entropy_share=0.95,
+    )
+    assert result["forecastability"] == 0.05
+    assert result["state"] == "series_near_white_noise"
+
+
+def test_intermittency_check() -> None:
+    result = trends.intermittency_check(
+        zero_periods=60,
+        total_periods=100,
+        average_demand=2.5,
+    )
+    assert result["zero_share"] == 0.6
+    assert result["state"] == "demand_intermittent"
