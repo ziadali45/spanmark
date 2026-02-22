@@ -242,7 +242,9 @@ def verify_backup(path: str | Path) -> dict[str, Any]:
         missing = [table for table in EXPORT_TABLES if table not in tables]
         counts = {}
         for table in EXPORT_TABLES:
-            if table in tables:
+            # Identifiers cannot be bound parameters, so only
+            # allowlisted table names ever reach the SQL text.
+            if table in tables and table in TABLES:
                 counts[table] = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
     except sqlite3.Error as exc:
         raise EnvironmentError_(f"backup verification failed: {exc}") from exc
