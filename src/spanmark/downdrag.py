@@ -15,13 +15,12 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_design_life_years,
     require_finite_range,
     require_pile_length_m,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Drag load beyond this share of working load consumes the
@@ -82,13 +81,10 @@ def downdrag_assessment(
         beta=beta,
     )
     total = working + drag
-    state = first_failure_state(
+    return verdict_result(
         (total > capacity, "pile_overloaded_with_drag"),
         (drag / working > DRAG_SHARE_LIMIT, "drag_share_high"),
         (settling_depth_m >= pile_length_m, "no_bearing_layer_reached"),
-    )
-    return state_result(
-        state,
         drag_load_kn=drag,
         total_load_kn=round(total, 3),
         drag_share=round(drag / working, 4),
@@ -123,10 +119,10 @@ def slip_layer_assessment(
     design = require_design_life_years(design_life_years)
     coating = require_positive(coating_life_years, "coating_life_years", max_value=200.0)
     effective = drag * residual
-    state = first_failure_state(
+    return verdict_result(
         (coating < design, "coating_life_short"),
         (temperature < 5.0, "coating_stiffened_cold"),
         (thickness < 1.0, "coating_too_thin"),
         (residual > 0.3, "residual_drag_high"),
+        effective_drag_kn=round(effective, 4),
     )
-    return state_result(state, effective_drag_kn=round(effective, 4))

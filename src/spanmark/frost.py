@@ -15,11 +15,10 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_choice,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Stefan coefficient for frost penetration in moist soil,
@@ -73,14 +72,11 @@ def heave_assessment(
     depth = frost_depth_m(freezing_index_degree_days=freezing_index_degree_days)
     heave_mm, water_factor = _heave_mm(depth, layer, kind, water)
     gradient = heave_mm / (slab * 1000.0)
-    state = first_failure_state(
+    return verdict_result(
         (heave_mm > HEAVE_ALERT_MM * 2, "heave_severe"),
         (heave_mm > HEAVE_ALERT_MM, "heave_alert"),
         (depth > layer and kind in ("silt", "clay"), "frost_below_susceptible"),
         ok_state="heave_acceptable",
-    )
-    return state_result(
-        state,
         frost_depth_m=depth,
         heave_mm=round(heave_mm, 1),
         heave_gradient=round(gradient, 5),
@@ -110,14 +106,11 @@ def thaw_assessment(
     excess = max(thaw - drainage, 0.0)
     saturation = min(excess / thaw, 1.0)
     wet_cbr = cbr * (1.0 - 0.75 * saturation)
-    state = first_failure_state(
+    return verdict_result(
         (wet_cbr < 2.0, "subgrade_failed"),
         (saturation > 0.5, "thaw_weakening_severe"),
         (saturation > 0.0, "thaw_weakening"),
         ok_state="thaw_drained",
-    )
-    return state_result(
-        state,
         excess_melt_mm_day=round(excess, 2),
         saturation_share=round(saturation, 3),
         wet_cbr=round(wet_cbr, 2),
@@ -150,13 +143,10 @@ def insulation_assessment(
     effective_index = freezing_index_degree_days * 0.8**r_value
     insulated_depth = frost_depth_m(freezing_index_degree_days=effective_index)
     residual_mm, _factor = _heave_mm(insulated_depth, layer, kind, water)
-    state = first_failure_state(
+    return verdict_result(
         (residual_mm > HEAVE_ALERT_MM, "insulation_insufficient"),
         (insulated_depth > layer, "frost_reaches_susceptible"),
         ok_state="insulation_adequate",
-    )
-    return state_result(
-        state,
         bare_frost_depth_m=bare_depth,
         insulated_frost_depth_m=insulated_depth,
         residual_heave_mm=round(residual_mm, 1),

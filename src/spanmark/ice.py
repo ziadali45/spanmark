@@ -16,11 +16,10 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_finite_range,
     require_pier_width_m,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 ICE_DENSITY_KG_M3 = 917.0
@@ -138,14 +137,11 @@ def ice_assessment(
     years_to_alert = (
         (ABRASION_ALERT_MM - depth) / rate if rate > 0 and depth < ABRASION_ALERT_MM else 0.0
     )
-    state = first_failure_state(
+    return verdict_result(
         (thrust > capacity, "thrust_exceeds_capacity"),
         (depth >= ABRASION_ALERT_MM, "abrasion_alert"),
         (thrust > 0.8 * capacity, "thrust_high"),
         (years_to_alert < 10.0, "abrasion_watch"),
-    )
-    return state_result(
-        state,
         crushing_thrust_kn=thrust,
         pier_capacity_kn=capacity,
         capacity_utilisation=round(thrust / capacity, 3),

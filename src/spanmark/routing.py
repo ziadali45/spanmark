@@ -17,8 +17,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import first_failure_state, require_finite_range, state_result
+from spanmark.validation import require_above, require_finite_range, verdict_result
 
 
 def _distance_km(first: tuple[float, float], second: tuple[float, float]) -> float:
@@ -73,25 +72,21 @@ def inspection_tour(points: list[tuple[float, float]]) -> dict[str, Any]:
     the asset list, and the saving share against it says
     whether replanning the day is worth an argument.
     """
-    if len(points) < 2:
-        raise ValidationError("a tour needs a depot and at least one bridge")
+    require_above(len(points), "tour points", 1, "one")
     for x_km, y_km in points:
-        if not (math.isfinite(x_km) and math.isfinite(y_km)):
-            raise ValidationError("tour coordinates must be finite kilometres")
+        require_finite_range(x_km, "tour east km", -1e9, 1e9)
+        require_finite_range(y_km, "tour north km", -1e9, 1e9)
     register_order = list(range(len(points)))
     register_km = _tour_length_km(register_order, points)
     greedy_order = _nearest_neighbour_order(points)
     tour_order = _two_opt(greedy_order, points)
     tour_km = _tour_length_km(tour_order, points)
     saving_share = (register_km - tour_km) / register_km if register_km else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (saving_share >= 0.25, "reordering_saves_a_quarter_of_driving"),
         (saving_share >= 0.1, "reordering_worth_doing"),
         (saving_share > 0.0, "register_order_nearly_optimal"),
         ok_state="register_order_already_optimal",
-    )
-    return state_result(
-        state,
         visit_order=tour_order,
         tour_km=round(tour_km, 3),
         register_order_km=round(register_km, 3),
@@ -133,15 +128,12 @@ def tour_day_feasibility(
     site_hours = bridges * (inspection + setup)
     total = driving_hours + site_hours
     setup_share = bridges * setup / total if total else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (total > working * 1.25, "tour_overruns_day_badly_split_it"),
         (total > working, "tour_overruns_working_day"),
         (setup_share >= 0.4, "setup_dominates_tour_day"),
         (total >= working * 0.9, "tour_fits_without_slack"),
         ok_state="tour_day_feasible",
-    )
-    return state_result(
-        verdict,
         total_hours=round(total, 2),
         driving_hours=round(driving_hours, 2),
         site_hours=round(site_hours, 2),

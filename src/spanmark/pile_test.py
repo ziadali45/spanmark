@@ -14,11 +14,10 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_modulus_gpa,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Settlement at working load beyond this share of pile
@@ -92,14 +91,11 @@ def pile_test_assessment(
     shortening = elastic_shortening_mm(
         load_kn=test, length_m=length_m, area_mm2=area_mm2, modulus_gpa=modulus_gpa
     )
-    state = first_failure_state(
+    return verdict_result(
         (test < 1.5 * working, "test_load_insufficient"),
         (at_working / diameter > SETTLEMENT_RATIO_LIMIT, "working_settlement_high"),
         (creep > CREEP_RATE_LIMIT_MM, "creep_rate_high"),
         (residual > 0.5 * at_test, "residual_settlement_high"),
-    )
-    return state_result(
-        state,
         proof_ratio=round(test / working, 3),
         creep_rate_mm_per_cycle=creep,
         elastic_shortening_mm=shortening,
@@ -129,10 +125,10 @@ def integrity_assessment(
         expected_wave_speed_m_s, "expected_wave_speed_m_s", max_value=10_000.0
     )
     change = require_finite_range(impedance_change_share, "impedance_change_share", -1.0, 1.0)
-    state = first_failure_state(
+    return verdict_result(
         (depth > length, "reflection_beyond_toe"),
         (speed < 0.85 * expected, "wave_speed_low"),
         (change < -0.3 and depth < length, "section_loss_suspected"),
         (change > 0.5, "bulge_suspected"),
+        depth_share=round(depth / length, 4),
     )
-    return state_result(state, depth_share=round(depth / length, 4))

@@ -13,11 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_named_row,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Tie load beyond this share of capacity leaves no room
@@ -71,13 +70,10 @@ def formwork_assessment(
     load = tie_load_kn(
         pressure_kpa=pressure, tie_spacing_x_m=tie_spacing_x_m, tie_spacing_y_m=tie_spacing_y_m
     )
-    state = first_failure_state(
+    return verdict_result(
         (load > capacity, "tie_capacity_exceeded"),
         (deflection > limit, "face_deflection_excessive"),
         (load / capacity > TIE_SHARE_LIMIT, "tie_load_high"),
-    )
-    return state_result(
-        state,
         fluid_depth_m=round(fluid_depth, 4),
         pressure_kpa=pressure,
         tie_load_kn=load,
@@ -129,15 +125,12 @@ def formwork_reuse_economics(
     repair_cost_cents = area * purchase * repair * total_uses
     owned_cost_per_use = (area * purchase + repair_cost_cents) / total_uses
     hire_cost_total = area * hire_rate * total_uses
-    reuse_verdict = first_failure_state(
+    return verdict_result(
         (not material_known, "face_material_unknown_plywood_assumed"),
         (total_uses > face_life, "face_life_exhausted_before_last_pour"),
         (life_share_used >= 0.85, "face_near_end_of_life_finish_risk"),
         (owned_cost_per_use > hire_cost_total / total_uses, "owning_costs_more_than_hire"),
         ok_state="formwork_reuse_economical",
-    )
-    reuse_result = state_result(
-        reuse_verdict,
         face_material=face_material,
         face_life_uses=face_life,
         total_uses=total_uses,
@@ -145,4 +138,3 @@ def formwork_reuse_economics(
         owned_cost_per_use_cents=round(owned_cost_per_use, 2),
         hire_cost_total_cents=round(hire_cost_total, 2),
     )
-    return reuse_result

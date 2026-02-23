@@ -8,16 +8,28 @@ from typing import Any
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
-    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
     require_int_range,
+    require_nonnegative,
+    require_percent,
     require_positive,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 COUNT_METHODS = ("automatic", "manual", "estimate")
+
+
+def _trucks_pct(trucks_pct: float) -> float:
+    """Truck share of traffic as a percent, bounded once for count and exposure."""
+    return require_percent(trucks_pct, "trucks_pct")
+
+
+def _growth_pct(annual_growth_pct: float) -> float:
+    """Annual traffic growth percent, bounded once for forecast and reliability."""
+    return require_finite_range(annual_growth_pct, "annual_growth_pct", -20.0, 20.0)
 
 
 def record_count(
@@ -30,7 +42,7 @@ def record_count(
     trucks_pct: float,
     method: str,
 ) -> dict[str, Any]:
-    trucks = require_finite_range(trucks_pct, "trucks_pct", 0.0, 100.0)
+    trucks = _trucks_pct(trucks_pct)
     values: dict[str, Any] = {
         "bridge_id": bridge_id,
         "counted_on": parse_date(counted_on, "counted_on").isoformat(),
@@ -58,16 +70,16 @@ def exposure(store: Store, bridge_id: int) -> dict[str, Any]:
     bridge = store.require_row("bridges", bridge_id)
     latest = latest_count(store, bridge_id)
     if latest is None:
-        return state_result(
-            "traffic_not_counted",
+        return verdict_result(
+            ok_state="traffic_not_counted",
             bridge_id=bridge_id,
             bridge_code=bridge["code"],
             counted=False,
             trucks_per_day=None,
         )
     trucks = round(int(latest["vehicles_per_day"]) * float(latest["trucks_pct"]) / 100.0, 1)
-    return state_result(
-        "traffic_exposure_counted",
+    return verdict_result(
+        ok_state="traffic_exposure_counted",
         bridge_id=bridge_id,
         bridge_code=bridge["code"],
         counted=True,
@@ -101,8 +113,11 @@ def count_growth(store: Store, bridge_id: int) -> dict[str, Any]:
     store.require_row("bridges", bridge_id)
     rows = store.rows("traffic_counts", "counted_on, id", "bridge_id = ?", (bridge_id,))
     if len(rows) < 2:
-        return state_result(
-            "growth_needs_two_counts", bridge_id=bridge_id, counts=len(rows), growth_pct=None
+        return verdict_result(
+            ok_state="growth_needs_two_counts",
+            bridge_id=bridge_id,
+            counts=len(rows),
+            growth_pct=None,
         )
     first, last = rows[0], rows[-1]
     years = (
@@ -110,16 +125,20 @@ def count_growth(store: Store, bridge_id: int) -> dict[str, Any]:
         - parse_date(str(first["counted_on"]), "counted_on")
     ).days / DAYS_PER_YEAR
     if years <= 0 or int(first["vehicles_per_day"]) == 0:
-        return state_result(
-            "growth_not_measurable", bridge_id=bridge_id, counts=len(rows), growth_pct=None
+        return verdict_result(
+            ok_state="growth_not_measurable",
+            bridge_id=bridge_id,
+            counts=len(rows),
+            growth_pct=None,
         )
     total = (
         100.0
         * (int(last["vehicles_per_day"]) - int(first["vehicles_per_day"]))
         / int(first["vehicles_per_day"])
     )
-    return state_result(
-        "traffic_growing" if total > 0 else "traffic_flat_or_falling",
+    return verdict_result(
+        (total > 0, "traffic_growing"),
+        ok_state="traffic_flat_or_falling",
         bridge_id=bridge_id,
         counts=len(rows),
         years=round(years, 2),
@@ -157,12 +176,12 @@ def daily_esals(
     and fatigue details spend their lives.
     """
     vehicles = require_int_range(vehicles_per_day, "vehicles_per_day", 0, 2_000_000)
-    trucks = require_finite_range(trucks_pct, "trucks_pct", 0.0, 100.0)
+    trucks = _trucks_pct(trucks_pct)
     axles = require_positive(axles_per_truck, "axles_per_truck", max_value=12.0)
     trucks_per_day = vehicles * trucks / 100.0
     esals = trucks_per_day * axles * axle_damage_factor(mean_axle_load_kn)
-    return state_result(
-        "axle_exposure_stated",
+    return verdict_result(
+        ok_state="axle_exposure_stated",
         vehicles_per_day=vehicles,
         trucks_per_day=round(trucks_per_day, 2),
         axle_damage_factor=axle_damage_factor(mean_axle_load_kn),
@@ -184,8 +203,8 @@ def forecast_vehicles_per_day(
     sized on today's count expire early against it.
     """
     current = require_int_range(current_vehicles_per_day, "current_vehicles_per_day", 0, 2_000_000)
-    growth = require_finite_range(annual_growth_pct, "annual_growth_pct", -20.0, 20.0)
-    horizon = require_finite_range(years, "years", 0.0, 100.0)
+    growth = _growth_pct(annual_growth_pct)
+    horizon = require_nonnegative(years, "years", max_value=100.0)
     forecast: int = round(float(current) * (1.0 + growth / 100.0) ** horizon)
     return forecast
 
@@ -216,25 +235,22 @@ def count_reliability(
     instruction, not a wider confidence interval nobody
     reads.
     """
-    age = require_finite_range(count_age_years, "count_age_years", 0.0, 60.0)
-    duration = require_finite_range(count_duration_days, "count_duration_days", 0.0, 366.0)
+    age = require_nonnegative(count_age_years, "count_age_years", max_value=60.0)
+    duration = require_nonnegative(count_duration_days, "count_duration_days", max_value=366.0)
     seasonal = require_int_range(seasonal_factor_applied, "seasonal_factor_applied", 0, 1)
     automatic = require_int_range(method_is_automatic, "method_is_automatic", 0, 1)
-    growth = require_finite_range(annual_growth_pct, "annual_growth_pct", -20.0, 20.0)
+    growth = _growth_pct(annual_growth_pct)
     drift_share = abs((1.0 + growth / 100.0) ** age - 1.0)
     age_score = max(0.0, 1.0 - drift_share)
     duration_score = min(duration / 7.0, 1.0)
     method_score = 1.0 if automatic else 0.5
     seasonal_score = 1.0 if seasonal or duration >= 30.0 else 0.6
     score = 0.4 * age_score + 0.25 * duration_score + 0.2 * method_score + 0.15 * seasonal_score
-    verdict = first_failure_state(
+    return verdict_result(
         (score >= 0.85, "count_reliable_for_exposure"),
         (drift_share >= 0.25, "count_stale_against_growth_recount"),
         (score >= 0.6, "count_usable_with_caution"),
         ok_state="count_too_weak_recount",
-    )
-    return state_result(
-        verdict,
         reliability_score=round(score, 4),
         traffic_drift_share=round(drift_share, 4),
         count_age_years=age,
@@ -265,15 +281,17 @@ def heavy_vehicle_burden(
     loads is an enforcement failure wearing an
     engineering costume.
     """
-    trucks = require_finite_range(trucks_per_day, "trucks_per_day", 0.0, 1_000_000.0)
-    vehicles = require_finite_range(vehicles_per_day, "vehicles_per_day", 1.0, 10_000_000.0)
-    axles = require_finite_range(mean_truck_axles, "mean_truck_axles", 0.0, 20.0)
-    overloaded = require_finite_range(overloaded_share, "overloaded_share", 0.0, 1.0)
-    design = require_finite_range(design_esals_per_day, "design_esals_per_day", 1.0, 10_000_000.0)
-    actual = require_finite_range(actual_esals_per_day, "actual_esals_per_day", 0.0, 10_000_000.0)
+    trucks = require_nonnegative(trucks_per_day, "trucks_per_day", max_value=1_000_000.0)
+    vehicles = require_positive(vehicles_per_day, "vehicles_per_day", max_value=10_000_000.0)
+    axles = require_nonnegative(mean_truck_axles, "mean_truck_axles", max_value=20.0)
+    overloaded = require_share(overloaded_share, "overloaded_share")
+    design = require_positive(design_esals_per_day, "design_esals_per_day", max_value=10_000_000.0)
+    actual = require_nonnegative(
+        actual_esals_per_day, "actual_esals_per_day", max_value=10_000_000.0
+    )
     consumption = actual / design
     truck_share = trucks / vehicles
-    verdict = first_failure_state(
+    return verdict_result(
         (
             consumption >= 2.0 and overloaded >= 0.1,
             "overloading_consuming_fatigue_life_enforce",
@@ -282,9 +300,6 @@ def heavy_vehicle_burden(
         (consumption >= 1.25, "heavy_traffic_above_design"),
         (overloaded >= 0.2, "overload_share_high_despite_design_headroom"),
         ok_state="heavy_traffic_within_design",
-    )
-    return state_result(
-        verdict,
         truck_share=round(truck_share, 4),
         mean_truck_axles=axles,
         design_consumption_ratio=round(consumption, 4),
@@ -317,8 +332,8 @@ def traffic_growth_risk(
         capacity_vehicles_per_day, "capacity_vehicles_per_day", 1.0, 10_000_000.0
     )
     freight = require_finite_range(freight_growth_share, "freight_growth_share", -0.5, 1.0)
-    planned = require_finite_range(
-        years_to_capacity_planned, "years_to_capacity_planned", 0.0, 1_000.0
+    planned = require_nonnegative(
+        years_to_capacity_planned, "years_to_capacity_planned", max_value=1_000.0
     )
     if growth > 0 and capacity > current:
         years = math.log(capacity / current) / math.log(1.0 + growth)
@@ -326,15 +341,12 @@ def traffic_growth_risk(
         years = 0.0
     else:
         years = 999.0
-    verdict = first_failure_state(
+    return verdict_result(
         (years == 0.0, "already_at_capacity"),
         (freight >= growth * 2.0 and freight > 0, "freight_outgrowing_traffic_fatigue_first"),
         (years < planned, "saturation_before_planned_date"),
         (years <= 10.0, "capacity_consumed_within_decade"),
         ok_state="growth_within_capacity",
-    )
-    return state_result(
-        verdict,
         years_to_capacity=round(years, 2),
         utilisation_share=round(current / capacity, 4),
         freight_growth_share=freight,

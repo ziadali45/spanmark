@@ -15,10 +15,10 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_cents,
     require_finite_range,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 # Priority weights: emergency work dominates any number of low items
@@ -53,8 +53,9 @@ def _candidates(store: Store, bridge_id: int | None) -> list[dict[str, Any]]:
 def _candidate_fields(priority: str, severity: int, estimated_cents: int) -> dict[str, Any]:
     """Priority value and rounded-up budget units for one candidate."""
     value = PRIORITY_WEIGHT[priority] + severity * 25
-    return state_result(
-        "candidate_severe" if severity >= 4 else "candidate_ranked",
+    return verdict_result(
+        (severity >= 4, "candidate_severe"),
+        ok_state="candidate_ranked",
         value=value,
         units=max(1, -(-estimated_cents // UNIT_CENTS)),
     )
@@ -111,8 +112,9 @@ def allocate_budget(
     chosen_indexes, total_value = _knapsack(candidates, capacity)
     chosen = [candidates[index] for index in chosen_indexes]
     spent = sum(int(item["estimated_cents"]) for item in chosen)
-    return state_result(
-        "programme_selected" if chosen else "nothing_affordable_selected",
+    return verdict_result(
+        (bool(chosen), "programme_selected"),
+        ok_state="nothing_affordable_selected",
         budget_cents=budget,
         candidates=len(candidates),
         selected=len(chosen),
@@ -125,8 +127,8 @@ def allocate_budget(
 
 def _selected_item(item: dict[str, Any]) -> dict[str, Any]:
     """The public shape of one selected candidate."""
-    return state_result(
-        "selected_for_programme",
+    return verdict_result(
+        ok_state="selected_for_programme",
         work_order_id=item["id"],
         code=item["code"],
         bridge_id=item["bridge_id"],
@@ -160,15 +162,12 @@ def allocation_efficiency(
     candidate_cost = require_cents(candidate_cost_cents, "candidate_cost_cents")
     spend_share = spent / budget if budget else 0.0
     value_share = selected / available if available else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (available == 0, "no_candidate_value"),
         (value_share >= 0.9, "budget_captures_most_value"),
         (spend_share >= 0.95 and value_share < 0.5, "budget_spent_on_low_value"),
         (value_share < 0.5, "most_value_unfunded"),
         ok_state="allocation_balanced",
-    )
-    return state_result(
-        state,
         spend_share=round(spend_share, 4),
         value_capture_share=round(value_share, 4),
         unallocated_cents=budget - spent,
@@ -206,14 +205,11 @@ def marginal_budget_value(
     )
     gained = enlarged - current
     rate = gained / (increment / 100_000_000.0)
-    verdict = first_failure_state(
+    return verdict_result(
         (gained <= 0, "increment_buys_no_value"),
         (bool(previous_rate) and rate < 0.25 * previous_rate, "marginal_value_collapsed"),
         (bool(previous_rate) and rate < 0.6 * previous_rate, "marginal_value_fading"),
         ok_state="increment_still_buys_real_work",
-    )
-    return state_result(
-        verdict,
         value_gained=gained,
         value_per_million_cents=round(rate, 2),
         previous_value_per_million=previous_rate,
@@ -254,7 +250,7 @@ def allocation_regret(
     count = require_finite_range(float(candidates), "candidates", 0.0, 1_000_000.0)
     regret = optimal - greedy
     regret_share = regret / optimal if optimal else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (regret <= 0, "greedy_matches_optimum_here"),
         (regret_share >= 0.15, "greedy_leaves_material_value"),
         (
@@ -262,9 +258,6 @@ def allocation_regret(
             "greedy_defensible_simplification",
         ),
         ok_state="exact_programme_earns_its_keep",
-    )
-    return state_result(
-        verdict,
         regret_value=regret,
         regret_share=round(regret_share, 4),
         spend_difference_cents=optimal_spent - greedy_spent,
@@ -300,20 +293,17 @@ def candidate_pool_health(
     linked = require_finite_range(
         float(candidates_with_defect_link), "candidates_with_defect_link", 0.0, 1_000_000.0
     )
-    stale = require_finite_range(stale_estimate_share, "stale_estimate_share", 0.0, 1.0)
+    stale = require_share(stale_estimate_share, "stale_estimate_share")
     budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
     pool = require_cents(pool_cost_cents, "pool_cost_cents")
     costed_share = costed / total
     linked_share = linked / total
-    verdict = first_failure_state(
+    return verdict_result(
         (costed_share < 0.9, "pool_uncosted_optimisation_premature"),
         (linked_share < 0.7, "pool_value_unlinked_to_defects"),
         (stale >= 0.4, "pool_estimates_stale_reprice_first"),
         (pool <= budget, "pool_fits_budget_no_choice_needed"),
         ok_state="pool_ready_for_exact_programme",
-    )
-    return state_result(
-        verdict,
         costed_share=round(costed_share, 4),
         defect_linked_share=round(linked_share, 4),
         pool_to_budget_ratio=round(pool / budget, 4),
@@ -338,24 +328,17 @@ def allocation_fairness(
     """
     regions = require_finite_range(float(regions_total), "regions_total", 1.0, 100_000.0)
     funded = require_finite_range(float(regions_funded), "regions_funded", 0.0, 100_000.0)
-    largest = require_finite_range(largest_region_share, "largest_region_share", 0.0, 1.0)
-    need = require_finite_range(
-        need_share_of_largest_region, "need_share_of_largest_region", 0.0, 1.0
-    )
-    smallest = require_finite_range(
-        smallest_region_funded_share, "smallest_region_funded_share", 0.0, 1.0
-    )
+    largest = require_share(largest_region_share, "largest_region_share")
+    need = require_share(need_share_of_largest_region, "need_share_of_largest_region")
+    smallest = require_share(smallest_region_funded_share, "smallest_region_funded_share")
     funded_share = funded / regions
     tilt = largest - need
-    verdict = first_failure_state(
+    return verdict_result(
         (tilt >= 0.2, "largest_region_funded_beyond_need"),
         (funded_share < 0.5, "half_the_regions_unreached"),
         (smallest == 0.0, "smallest_region_never_funded"),
         (abs(tilt) <= 0.05, "allocation_follows_need"),
         ok_state="allocation_tilted_but_broad",
-    )
-    return state_result(
-        verdict,
         regions_funded_share=round(funded_share, 4),
         largest_region_tilt_share=round(tilt, 4),
         smallest_region_funded_share=smallest,

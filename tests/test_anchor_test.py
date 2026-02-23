@@ -49,3 +49,34 @@ def test_acceptable_and_failure_states() -> None:
 def test_anchor_test_rejects_bad_inputs() -> None:
     with pytest.raises(ValidationError):
         _assess(creep_mm_per_cycle=-1.0)
+
+
+def test_anchor_group_capacity_adequate() -> None:
+    result = anchor_test.anchor_group_capacity(
+        ground_type="dense_gravel",
+        anchor_count=20,
+        working_load_kn=500.0,
+        borehole_diameter_mm=150.0,
+        bonded_length_m=10.0,
+        spacing_m=3.0,
+        creep_mm_per_cycle=0.5,
+        required_total_kn=6_000.0,
+    )
+    assert result["group_efficiency"] == 0.685
+    assert result["group_capacity_kn"] == 6_850.0
+    assert result["state"] == "anchor_group_capacity_adequate"
+
+
+def test_anchor_group_creep_over_limit() -> None:
+    result = anchor_test.anchor_group_capacity(
+        ground_type="soft_clay",
+        anchor_count=20,
+        working_load_kn=200.0,
+        borehole_diameter_mm=150.0,
+        bonded_length_m=10.0,
+        spacing_m=3.0,
+        creep_mm_per_cycle=1.0,
+        required_total_kn=2_000.0,
+    )
+    assert result["long_term_creep_mm"] == 2.5
+    assert result["state"] == "long_term_creep_over_limit"

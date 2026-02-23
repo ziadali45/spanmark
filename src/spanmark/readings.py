@@ -12,10 +12,9 @@ import statistics
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
-    state_result,
+    verdict_result,
 )
 
 
@@ -38,13 +37,10 @@ def reading_summary(readings: list[float]) -> dict[str, Any]:
     """
     mean = statistics.fmean(readings)
     spread = statistics.pstdev(readings)
-    verdict = first_failure_state(
+    return verdict_result(
         (mean != 0 and spread >= abs(mean), "spread_rivals_mean_two_conditions"),
         (mean != 0 and spread >= abs(mean) * 0.5, "spread_wide_check_extremes"),
         ok_state="readings_consistent",
-    )
-    return state_result(
-        verdict,
         readings=len(readings),
         mean=round(mean, 2),
         minimum=round(min(readings), 2),

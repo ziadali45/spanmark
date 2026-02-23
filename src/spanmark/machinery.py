@@ -16,7 +16,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import first_failure_state, state_result
+from spanmark.validation import verdict_result
 
 UNIT_TYPES = (
     "main_drive",
@@ -71,11 +71,9 @@ record_health = registers.reading_recorder(
 list_units, transition_unit = registers.list_and_transition(_SPEC, "unit_id")
 
 
-_LATEST_HEALTH_SQL = registers.latest_reading_sql(
-    _SPEC,
-    "unit_id",
-    ("current_a", "vibration_mm_s", "oil_temperature_c", "operating_hours"),
-)
+_READING_COLUMNS = ("current_a", "vibration_mm_s", "oil_temperature_c", "operating_hours")
+_LATEST_HEALTH_SQL = registers.latest_reading_sql(_SPEC, "unit_id", _READING_COLUMNS)
+_BRIDGE_SQL = registers.bridge_latest_reading_sql(_SPEC, "unit_id", _READING_COLUMNS)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -86,28 +84,27 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     current_share = float(current) / rated_current if current is not None else None
     vibration = float(row["vibration_mm_s"]) if current is not None else None
     oil_temperature = float(row["oil_temperature_c"]) if current is not None else None
-    state = first_failure_state(
-        (current is None, "no_reading"),
-        (current_share is not None and current_share > 1.0, "motor_overloaded"),
-        (vibration is not None and vibration > VIBRATION_ALERT_MM_S, "vibration_alert"),
-        (
-            oil_temperature is not None and oil_temperature > OIL_TEMPERATURE_ALERT_C,
-            "oil_overheated",
-        ),
-        (
-            current_share is not None and current_share > CURRENT_ALERT_SHARE,
-            "current_margin_low",
-        ),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "unit_id",
         "unit_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (current is None, "no_reading"),
+            (current_share is not None and current_share > 1.0, "motor_overloaded"),
+            (vibration is not None and vibration > VIBRATION_ALERT_MM_S, "vibration_alert"),
+            (
+                oil_temperature is not None and oil_temperature > OIL_TEMPERATURE_ALERT_C,
+                "oil_overheated",
+            ),
+            (
+                current_share is not None and current_share > CURRENT_ALERT_SHARE,
+                "current_margin_low",
+            ),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "rated_torque_knm": float(row["rated_torque_knm"]),
             "rated_power_kw": float(row["rated_power_kw"]),
@@ -147,27 +144,34 @@ def opening_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     unproven until it is measured. Margin and end-of-life units
     may open but are named as warnings.
     """
-    units = list_units(store, bridge_id)
-    assessed = [unit_assessment(store, int(unit["id"]), as_of=as_of) for unit in units]
+    assessed = registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
+    return opening_verdict(bridge_id, assessed, as_of)
+
+
+def assessed_units_by_bridge(store: Store, *, as_of: str) -> dict[int, list[dict[str, Any]]]:
+    """Every in-service unit assessed, grouped by bridge, one query."""
+    return registers.assessed_by_bridge(store, _LATEST_HEALTH_SQL, _assess, as_of)
+
+
+def opening_verdict(bridge_id: int, assessed: list[dict[str, Any]], as_of: str) -> dict[str, Any]:
+    """Opening verdict over already-assessed units, no queries."""
     blockers = [row for row in assessed if row["state"] in BLOCKING_STATES]
     unknown = [row for row in assessed if row["state"] == "no_reading"]
     warnings = [row for row in assessed if row["state"] in ("current_margin_low", "end_of_life")]
-    verdict = first_failure_state(
+    result = verdict_result(
         (not assessed, "no_units"),
         (bool(blockers), "blocked"),
         (bool(unknown), "unproven"),
         ok_state="ready",
-    )
-    return state_result(
-        verdict,
         bridge_id=bridge_id,
         as_of=as_of,
-        verdict=verdict,
         units_checked=len(assessed),
         blockers=registers.code_state_rows(blockers),
         unknown=[row["code"] for row in unknown],
         warnings=registers.code_state_rows(warnings),
     )
+    result["verdict"] = result["state"]
+    return result
 
 
 def fleet_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
@@ -177,8 +181,8 @@ def fleet_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     no drive, so its absence from the ready count is not a
     fault, but the operator should still see it was not checked.
     """
-    rows, without_units = registers.fleet_verdicts(
-        store, as_of, opening_readiness, skip_verdict="no_units"
+    rows, without_units = registers.fleet_assessed_verdicts(
+        store, _LATEST_HEALTH_SQL, _assess, as_of, opening_verdict, skip_verdict="no_units"
     )
     return registers.fleet_verdict_summary(
         as_of,

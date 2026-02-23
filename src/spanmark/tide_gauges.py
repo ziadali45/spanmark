@@ -14,7 +14,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import first_failure_state, state_result
+from spanmark.validation import verdict_result
 
 GAUGE_TYPES = ("pressure", "radar", "float", "staff", "acoustic")
 _SPEC = registers.RegisterSpec("tide_gauges", "tide_readings", "tide gauge")
@@ -52,11 +52,9 @@ record_level = registers.reading_recorder(
 list_gauges, transition_gauge = registers.list_and_transition(_SPEC, "gauge_id")
 
 
-_LATEST_SQL = registers.latest_reading_sql(
-    _SPEC,
-    "gauge_id",
-    ("water_level_m", "rate_of_rise_m_h", "battery_voltage_v", "signal_pct"),
-)
+_READING_COLUMNS = ("water_level_m", "rate_of_rise_m_h", "battery_voltage_v", "signal_pct")
+_LATEST_SQL = registers.latest_reading_sql(_SPEC, "gauge_id", _READING_COLUMNS)
+_BRIDGE_SQL = registers.bridge_latest_reading_sql(_SPEC, "gauge_id", _READING_COLUMNS)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -71,22 +69,21 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     hours_to_alert = None
     if seen is not None and rise is not None and rise > 0 and seen < alert:
         hours_to_alert = round((alert - seen) / rise, 2)
-    state = first_failure_state(
-        (level is None, "no_reading"),
-        (seen is not None and seen >= alert, "alert_level_reached"),
-        (rise is not None and rise > RAPID_RISE_M_H, "rapid_rise"),
-        (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
-        (signal is not None and signal < SIGNAL_LOW_PCT, "signal_weak"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "gauge_id",
         "gauge_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (level is None, "no_reading"),
+            (seen is not None and seen >= alert, "alert_level_reached"),
+            (rise is not None and rise > RAPID_RISE_M_H, "rapid_rise"),
+            (voltage is not None and voltage < BATTERY_LOW_V, "battery_low"),
+            (signal is not None and signal < SIGNAL_LOW_PCT, "signal_weak"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "alert_level_m": alert,
             "water_level_m": seen,
@@ -121,38 +118,40 @@ def flood_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, An
     exactly when the reading mattered. Rapid rise warns
     before the alert level is reached.
     """
-    gauges = list_gauges(store, bridge_id)
-    assessed = [gauge_assessment(store, int(gauge["id"]), as_of=as_of) for gauge in gauges]
+    assessed = registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
+    return _flood_verdict(bridge_id, assessed, as_of)
+
+
+def _flood_verdict(bridge_id: int, assessed: list[dict[str, Any]], as_of: str) -> dict[str, Any]:
+    """Flood verdict over already-assessed gauges, no queries."""
     alerting = [row for row in assessed if row["state"] == "alert_level_reached"]
     dark = [row for row in assessed if row["state"] in ("no_reading", "battery_low", "signal_weak")]
     rising = [row for row in assessed if row["state"] in ("rapid_rise", "end_of_life")]
     margins = [
         float(row["level_margin_m"]) for row in assessed if row["level_margin_m"] is not None
     ]
-    verdict = first_failure_state(
+    result = verdict_result(
         (not assessed, "no_gauges"),
         (bool(alerting), "flood_alert"),
         (bool(dark), "unproven"),
         (bool(rising), "watch"),
         ok_state="clear",
-    )
-    return state_result(
-        verdict,
         bridge_id=bridge_id,
         as_of=as_of,
-        verdict=verdict,
         gauges_checked=len(assessed),
         alerting=[row["code"] for row in alerting],
         dark=[row["code"] for row in dark],
         warnings=registers.code_state_rows(rising),
         least_level_margin_m=min(margins) if margins else None,
     )
+    result["verdict"] = result["state"]
+    return result
 
 
 def fleet_flood_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     """Flood readiness for every bridge that has gauges."""
-    rows, without_gauges = registers.fleet_verdicts(
-        store, as_of, flood_readiness, skip_verdict="no_gauges"
+    rows, without_gauges = registers.fleet_assessed_verdicts(
+        store, _LATEST_SQL, _assess, as_of, _flood_verdict, skip_verdict="no_gauges"
     )
     return registers.fleet_verdict_summary(
         as_of,

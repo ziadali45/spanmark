@@ -13,12 +13,11 @@ from typing import Any
 
 from spanmark.validation import (
     band_value,
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
-    utilisation_state,
+    require_share,
+    verdict_result,
 )
 
 # Modular ratio steel to concrete for short-term loading.
@@ -69,9 +68,9 @@ def stud_assessment(
     spacing = require_positive(spacing_m, "spacing_m", max_value=10.0)
     demand_per_section = flow * spacing
     section_capacity = capacity * studs
-    state = utilisation_state(demand_per_section / section_capacity, over_state="studs_overloaded")
-    return state_result(
-        state,
+    return verdict_result(
+        (demand_per_section / section_capacity > 1.0, "studs_overloaded"),
+        (demand_per_section / section_capacity > 0.85, "margin_low"),
         demand_per_section_kn=round(demand_per_section, 2),
         section_capacity_kn=round(section_capacity, 2),
     )
@@ -109,7 +108,7 @@ def creep_redistribution(
     age = require_positive(age_at_loading_days, "age_at_loading_days", max_value=36_500.0)
     stress = require_positive(steel_stress_mpa, "steel_stress_mpa", max_value=2_000.0)
     capacity = require_positive(steel_capacity_mpa, "steel_capacity_mpa", max_value=2_000.0)
-    sustained = require_finite_range(sustained_share, "sustained_share", 0.0, 1.0)
+    sustained = require_share(sustained_share, "sustained_share")
     creep_coefficient = band_value(age, CREEP_BY_LOADING_AGE)
     long_term_ratio = MODULAR_RATIO * (1.0 + creep_coefficient * sustained)
     short_term_width = width / MODULAR_RATIO
@@ -117,19 +116,15 @@ def creep_redistribution(
     width_loss_share = 1.0 - long_term_width / short_term_width
     migrated_stress = stress * (1.0 + width_loss_share * sustained)
     creep_utilisation = migrated_stress / capacity
-    creep_verdict = first_failure_state(
+    return verdict_result(
         (creep_utilisation > 1.0, "creep_migration_overstresses_steel"),
         (age < 28.0 and sustained > 0.7, "early_loading_high_creep"),
         (creep_utilisation > 0.85, "long_term_steel_margin_thin"),
         (width_loss_share > 0.5, "deck_contribution_halved_by_creep"),
         ok_state="creep_redistribution_workable",
-    )
-    creep_result = state_result(
-        creep_verdict,
         creep_coefficient=creep_coefficient,
         long_term_modular_ratio=round(long_term_ratio, 4),
         transformed_width_loss_share=round(width_loss_share, 4),
         migrated_steel_stress_mpa=round(migrated_stress, 3),
         long_term_utilisation=round(creep_utilisation, 4),
     )
-    return creep_result

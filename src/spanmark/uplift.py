@@ -11,10 +11,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 WATER_DENSITY_KN_M3 = 9.81
@@ -40,13 +39,10 @@ def uplift_assessment(
     submerged = min(depth / height, 1.0)
     uplift = round(WATER_DENSITY_KN_M3 * volume * submerged, 3)
     safety = round((weight + anchors) / uplift, 4) if uplift else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (safety < 1.0, "flotation"),
         (safety < FLOTATION_SAFETY_MIN, "flotation_safety_thin"),
         (submerged >= 1.0, "fully_submerged"),
-    )
-    return state_result(
-        state,
         uplift_kn=uplift,
         flotation_safety=safety,
         submerged_share=round(submerged, 4),
@@ -79,14 +75,11 @@ def ballast_required(
     required_resistance = target * uplift
     deficit = max(required_resistance - weight - anchors, 0.0)
     current_safety = (weight + anchors) / uplift
-    state = first_failure_state(
+    return verdict_result(
         (current_safety < 1.0, "flotation_without_ballast"),
         (deficit > weight and weight > 0.0, "ballast_exceeds_structure_weight"),
         (deficit > 0.0, "ballast_required_to_reach_target"),
         ok_state="no_ballast_required",
-    )
-    return state_result(
-        state,
         uplift_kn=round(uplift, 3),
         current_safety_factor=round(current_safety, 4),
         ballast_required_kn=round(deficit, 3),

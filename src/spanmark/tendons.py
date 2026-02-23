@@ -18,13 +18,11 @@ from spanmark.errors import ValidationError
 from spanmark.prestress import STRAND_MODULUS_GPA
 from spanmark.store import Store
 from spanmark.validation import (
-    deviation_state,
-    first_failure_state,
     percent_change,
     require_finite_range,
     require_int_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 DUCT_TYPES = ("corrugated_steel", "plastic", "external_hdpe", "unbonded_sheathed")
@@ -128,7 +126,6 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
     broken = int(row["broken_strands"]) if row["broken_strands"] is not None else None
     void = float(row["grout_void_pct"]) if row["grout_void_pct"] is not None else None
     if force is None or broken is None or void is None:
-        state = "no_reading"
         stress_ratio = None
         loss_pct = None
         surviving_capacity_kn = None
@@ -141,20 +138,27 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         stress_ratio = force * 1000.0 / surviving_area / ultimate if surviving_area else 1.0
         loss_pct = -percent_change(force, jacking)
         surviving_capacity_kn = surviving_area * ultimate / 1000.0
-        state = first_failure_state(
-            (broken > 0 and stress_ratio > SERVICE_STRESS_LIMIT, "strand_failure_overstressed"),
-            (broken > 0, "broken_strands"),
-            (stress_ratio > SERVICE_STRESS_LIMIT, "overstressed"),
-            (loss_pct > LOSS_ALERT_PCT, "excessive_loss"),
-            (void > VOID_ALERT_PCT, "grout_voids"),
-            ok_state="holding",
-        )
     return registers.identity_result(
         row,
         "tendon_id",
         "duct_type",
-        state_result(
-            state,
+        verdict_result(
+            (force is None or broken is None or void is None, "no_reading"),
+            (
+                broken is not None
+                and broken > 0
+                and stress_ratio is not None
+                and stress_ratio > SERVICE_STRESS_LIMIT,
+                "strand_failure_overstressed",
+            ),
+            (broken is not None and broken > 0, "broken_strands"),
+            (
+                stress_ratio is not None and stress_ratio > SERVICE_STRESS_LIMIT,
+                "overstressed",
+            ),
+            (loss_pct is not None and loss_pct > LOSS_ALERT_PCT, "excessive_loss"),
+            (void is not None and void > VOID_ALERT_PCT, "grout_voids"),
+            ok_state="holding",
             location=row["location"],
             strand_count=strands,
             breaking_force_kn=round(breaking_kn, 1),
@@ -178,12 +182,14 @@ def tendon_assessment(store: Store, tendon_id: int) -> dict[str, Any]:
 
 def tendon_attention(store: Store) -> dict[str, Any]:
     """Tendons not holding their design force, worst stress first."""
-    return registers.assessed_attention(
-        store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None)),
-        assess=_assess,
+    return registers.attention_by_severity(
+        store,
+        _LATEST_LIFT_OFF_SQL,
+        _assess,
         checked_key="tendons_checked",
         healthy_states=("holding", "no_reading"),
-        sort_key=lambda row: (-float(row["stress_ratio"] or 0.0), int(row["tendon_id"])),
+        severity_key="stress_ratio",
+        id_key="tendon_id",
     )
 
 
@@ -231,11 +237,9 @@ def elongation_assessment(
         steel_area_mm2=steel_area_mm2,
     )
     deviation_pct = (measured - predicted) / predicted * 100.0
-    state = deviation_state(
-        deviation_pct, tolerance_pct=7.0, low_state="short_extension", high_state="long_extension"
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (deviation_pct < -7.0, "short_extension"),
+        (deviation_pct > 7.0, "long_extension"),
         predicted_elongation_mm=predicted,
         measured_elongation_mm=measured,
         deviation_pct=round(deviation_pct, 2),

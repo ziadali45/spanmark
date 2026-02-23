@@ -14,10 +14,9 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
-    require_finite_range,
     require_positive,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 # Layer thinner than this many stone diameters leaves
@@ -72,14 +71,11 @@ def riprap_assessment(
         stone_density_kg_m3=stone_density_kg_m3,
         water_density_kg_m3=water_density_kg_m3,
     )
-    state = first_failure_state(
+    return verdict_result(
         (placed < required, "stone_undersized"),
         (layer / placed < LAYER_DIAMETERS_LIMIT, "layer_too_thin"),
         (placed / filter_stone > FILTER_RATIO_LIMIT, "filter_incompatible"),
         (apron < 2.0 * scour, "apron_too_narrow"),
-    )
-    return state_result(
-        state,
         required_stone_mm=required,
         layer_diameters=round(layer / placed, 3),
         filter_ratio=round(placed / filter_stone, 3),
@@ -102,17 +98,17 @@ def grouted_assessment(
     panels articulate, and partial grout is worse than
     none because it traps pressure under a rigid skin.
     """
-    coverage = require_finite_range(grout_coverage_share, "grout_coverage_share", 0.0, 1.0)
+    coverage = require_share(grout_coverage_share, "grout_coverage_share")
     area = require_positive(panel_area_m2, "panel_area_m2", max_value=100_000.0)
     uplift = require_positive(uplift_pressure_kpa, "uplift_pressure_kpa", max_value=1_000.0)
     weight = require_positive(panel_weight_kpa, "panel_weight_kpa", max_value=1_000.0)
     spacing = require_positive(joint_spacing_m, "joint_spacing_m", max_value=100.0)
-    drainage = require_finite_range(drainage_share, "drainage_share", 0.0, 1.0)
+    drainage = require_share(drainage_share, "drainage_share")
     net = uplift * (1.0 - drainage)
-    state = first_failure_state(
+    return verdict_result(
         (0.2 < coverage < 0.8, "partial_grout_traps_pressure"),
         (net > weight, "panel_uplift_expected"),
         (spacing > 10.0, "joint_spacing_excessive"),
         (area > 500.0 and drainage < 0.5, "large_panel_undrained"),
+        net_uplift_kpa=round(net, 4),
     )
-    return state_result(state, net_uplift_kpa=round(net, 4))

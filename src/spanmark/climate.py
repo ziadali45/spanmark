@@ -14,13 +14,12 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.validation import (
-    first_failure_state,
     require_cents,
     require_count,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 
@@ -56,13 +55,10 @@ def flood_frequency_shift(
     effective_return = historic / factor
     encounter = _encounter_probability(effective_return, life)
     remaining_freeboard = freeboard - shift * stage_rate
-    state = first_failure_state(
+    return verdict_result(
         (remaining_freeboard < 0.0, "freeboard_lost"),
         (encounter > 0.5, "flood_likely_in_life"),
         (remaining_freeboard < 0.3, "freeboard_thin"),
-    )
-    return state_result(
-        state,
         effective_return_years=round(effective_return, 1),
         encounter_probability=round(encounter, 4),
         remaining_freeboard_m=round(remaining_freeboard, 3),
@@ -92,12 +88,9 @@ def heat_expansion_margin(
     extra_movement = length * 1_000.0 * 12e-6 * warming
     utilisation = extra_movement / capacity
     locked_force_mn = restraint * 200_000.0 * 12e-6 * warming / 1_000.0
-    state = first_failure_state(
+    return verdict_result(
         (utilisation > 1.0, "joint_locks"),
         (utilisation > 0.7, "joint_margin_thin"),
-    )
-    return state_result(
-        state,
         future_max_deck_c=round(historic + warming, 1),
         extra_movement_mm=round(extra_movement, 2),
         capacity_utilisation=round(utilisation, 4),
@@ -130,12 +123,9 @@ def freeze_thaw_exposure(
     future_cycles = historic * (1.0 + shift / 100.0)
     salt_factor = 1.0 + 0.35 * math.sqrt(salt)
     field_years = resistance / (future_cycles * salt_factor)
-    state = first_failure_state(
+    return verdict_result(
         (field_years < 15.0, "scaling_life_short"),
         (field_years < 30.0, "scaling_life_moderate"),
-    )
-    return state_result(
-        state,
         future_cycles_per_year=round(future_cycles, 1),
         salt_damage_factor=round(salt_factor, 3),
         field_life_years=round(field_years, 1),
@@ -181,13 +171,10 @@ def gumbel_return_level(
     level = location + scale * reduced_variate
     encounter = _encounter_probability(period, life)
     extrapolation = period / len(values)
-    state = first_failure_state(
+    return verdict_result(
         (extrapolation > 10.0, "return_level_far_beyond_record"),
         (extrapolation > 4.0, "return_level_extrapolated"),
         ok_state="return_level_within_record_reach",
-    )
-    return state_result(
-        state,
         record_years=len(values),
         mean_annual_maximum=round(mean, 3),
         scale=round(scale, 3),
@@ -229,14 +216,11 @@ def adaptation_benefit(
         if payback_year is None and present_benefit >= cost:
             payback_year = year
     benefit_ratio = present_benefit / cost if cost else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (annual_benefit <= 0.0, "no_damage_avoided"),
         (benefit_ratio < 1.0, "adaptation_does_not_pay"),
         (benefit_ratio < 1.5, "adaptation_marginal"),
         ok_state="adaptation_pays",
-    )
-    return state_result(
-        state,
         annual_benefit_cents=round(annual_benefit),
         present_benefit_cents=round(present_benefit),
         benefit_cost_ratio=round(benefit_ratio, 3),
@@ -281,14 +265,11 @@ def sea_level_freeboard(
     else:
         discriminant = closing_rate**2 + 2.0 * acceleration * freeboard_mm
         years_to_exhaust = (-closing_rate + math.sqrt(discriminant)) / acceleration
-    state = first_failure_state(
+    return verdict_result(
         (remaining_mm < 0.0, "freeboard_exhausted_within_horizon"),
         (remaining_mm < 300.0, "freeboard_thin_at_horizon"),
         (subsidence > rise, "subsidence_dominates_rise"),
         ok_state="freeboard_holds_at_horizon",
-    )
-    return state_result(
-        state,
         rise_at_horizon_mm=round(rise_at_horizon, 1),
         remaining_freeboard_m=round(remaining_mm / 1_000.0, 3),
         years_until_freeboard_gone=(
@@ -330,12 +311,10 @@ def design_storm_currency(
     intensity = require_finite_range(
         rainfall_intensity_change_pct, "rainfall_intensity_change_pct", -100.0, 1_000.0
     )
-    floodplain = require_finite_range(
-        bridges_in_floodplain_share, "bridges_in_floodplain_share", 0.0, 1.0
-    )
+    floodplain = require_share(bridges_in_floodplain_share, "bridges_in_floodplain_share")
     expected = 10.0 / period
     ratio = exceedances / expected if expected else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (
             exceedances >= 3 and ratio >= 3.0,
             "design_storm_arriving_repeatedly_hydrology_stale",
@@ -347,9 +326,6 @@ def design_storm_currency(
         (intensity >= 15.0, "rainfall_intensity_outgrown_design"),
         (stale >= 10.0, "hydrology_update_due"),
         ok_state="design_storm_current",
-    )
-    return state_result(
-        verdict,
         expected_exceedances_per_decade=round(expected, 4),
         exceedance_ratio=round(ratio, 2),
         years_since_hydrology_updated=stale,
@@ -377,18 +353,14 @@ def compound_event_exposure(
     surge = require_finite_range(
         storm_surge_return_years, "storm_surge_return_years", 1.0, 100_000.0
     )
-    correlation = require_finite_range(correlation_share, "correlation_share", 0.0, 1.0)
-    exposed = require_finite_range(
-        bridges_exposed_to_both_share, "bridges_exposed_to_both_share", 0.0, 1.0
-    )
-    assumes = require_finite_range(
-        design_assumes_independence_share, "design_assumes_independence_share", 0.0, 1.0
-    )
+    correlation = require_share(correlation_share, "correlation_share")
+    exposed = require_share(bridges_exposed_to_both_share, "bridges_exposed_to_both_share")
+    assumes = require_share(design_assumes_independence_share, "design_assumes_independence_share")
     independent = 1.0 / (flood * surge)
     single_driver = 1.0 / max(flood, surge)
     joint = independent + correlation * (single_driver - independent)
     joint_return = 1.0 / joint if joint else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (correlation >= 0.5 and assumes >= 0.5, "design_independence_assumption_false"),
         (
             exposed >= 0.3 and correlation >= 0.3,
@@ -399,9 +371,6 @@ def compound_event_exposure(
             "joint_event_more_frequent_than_either_alone",
         ),
         ok_state="compound_exposure_ordinary",
-    )
-    return state_result(
-        verdict,
         joint_annual_probability=round(joint, 6),
         joint_return_years=round(joint_return, 1),
         exposed_to_both_share=exposed,

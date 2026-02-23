@@ -13,12 +13,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_pile_length_m,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Blow count beyond this per metre is practical refusal:
@@ -62,12 +61,12 @@ def drivability_assessment(
         efficiency=efficiency,
         soil_resistance_kn=soil_resistance_kn,
     )
-    state = first_failure_state(
+    return verdict_result(
         (stress > limit, "driving_stress_exceeded"),
         (blows > REFUSAL_BLOWS_PER_M, "practical_refusal"),
         (driven < length, "pile_not_at_depth"),
+        blow_count_per_m=blows,
     )
-    return state_result(state, blow_count_per_m=blows)
 
 
 def pile_setup_capacity(
@@ -91,14 +90,11 @@ def pile_setup_capacity(
     days = require_positive(days_since_driving, "days_since_driving", max_value=36_500.0)
     required = require_positive(required_capacity_kn, "required_capacity_kn", max_value=100_000.0)
     capacity = initial * (1.0 + setup * math.log10(days)) if days > 1.0 else initial
-    state = first_failure_state(
+    return verdict_result(
         (capacity < required, "setup_capacity_still_short"),
         (days < 7.0 and capacity < 1.2 * required, "restrike_too_early_to_prove_setup"),
         (capacity < 1.1 * required, "setup_margin_thin"),
         ok_state="setup_capacity_adequate",
-    )
-    return state_result(
-        state,
         setup_capacity_kn=round(capacity, 3),
         capacity_gain_share=round(capacity / initial - 1.0, 4),
         capacity_to_required_ratio=round(capacity / required, 4),

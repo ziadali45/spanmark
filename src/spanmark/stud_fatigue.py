@@ -13,13 +13,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_count,
     require_design_life_years,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Remaining life below this horizon puts stud fatigue on
@@ -67,14 +66,11 @@ def stud_fatigue_assessment(
     )
     years_to_failure = design / cycles
     remaining = years_to_failure - age
-    state = first_failure_state(
+    return verdict_result(
         (range_kn > strength, "shear_range_exceeded"),
         (remaining < 0.0, "fatigue_life_exhausted"),
         (remaining < LIFE_HORIZON_YEARS, "remaining_life_short"),
         (age > life, "beyond_design_life"),
-    )
-    return state_result(
-        state,
         shear_range_kn=range_kn,
         years_to_failure=round(years_to_failure, 4),
         remaining_years=round(remaining, 4),
@@ -133,15 +129,12 @@ def stud_spacing_upgrade(
     upgraded_years = base_years * life_multiplier
     remaining_before = base_years - age
     remaining_after = upgraded_years - age
-    stud_verdict = first_failure_state(
+    stud_result = verdict_result(
         (not arrangement_known, "arrangement_unknown_paired_rows_assumed"),
         (proposed_range > strength, "proposed_spacing_still_over_strength"),
         (remaining_after < LIFE_HORIZON_YEARS, "upgraded_life_still_short"),
         (life_multiplier < 1.5, "spacing_change_buys_little_life"),
         ok_state="spacing_upgrade_extends_life",
-    )
-    stud_result = state_result(
-        stud_verdict,
         arrangement=arrangement,
         current_shear_range_kn=current_range,
         proposed_shear_range_kn=proposed_range,

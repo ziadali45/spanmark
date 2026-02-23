@@ -17,12 +17,12 @@ from typing import Any
 from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
-    deviation_state,
-    first_failure_state,
+    lookup_table_value,
     percent_change,
+    require_count,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 from spanmark.wind import scruton_number as _scruton_number
 
@@ -90,8 +90,8 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
     }
     if latest is None:
         result.update(
-            state_result(
-                "no_reading",
+            verdict_result(
+                ok_state="no_reading",
                 latest_tension_kn=None,
                 deviation_pct=None,
                 broken_wires=None,
@@ -102,21 +102,17 @@ def _assess(cable: dict[str, Any], latest: dict[str, Any] | None) -> dict[str, A
     measured = float(latest["tension_kn"])
     deviation = tension_deviation_pct(design, measured)
     broken = int(latest["broken_wires"])
-    state = deviation_state(
-        deviation,
-        tolerance_pct=TENSION_TOLERANCE_PCT,
-        low_state="under_tensioned",
-        high_state="over_tensioned",
-        ok_state="within_tolerance",
-    )
-    state = first_failure_state(
-        (broken >= BROKEN_WIRE_ALERT, "wire_breaks"),
-        (broken > 0 and state == "within_tolerance", "monitor"),
-        ok_state=state,
-    )
+    if deviation < -TENSION_TOLERANCE_PCT:
+        state = "under_tensioned"
+    elif deviation > TENSION_TOLERANCE_PCT:
+        state = "over_tensioned"
+    else:
+        state = "within_tolerance"
     result.update(
-        state_result(
-            state,
+        verdict_result(
+            (broken >= BROKEN_WIRE_ALERT, "wire_breaks"),
+            (broken > 0 and state == "within_tolerance", "monitor"),
+            ok_state=state,
             latest_tension_kn=measured,
             deviation_pct=deviation,
             broken_wires=broken,
@@ -220,8 +216,9 @@ def fan_summary(store: Store, bridge_id: int) -> dict[str, Any]:
     for plane in planes.values():
         plane["design_tension_kn"] = round(float(plane["design_tension_kn"]), 2)
         plane["measured_tension_kn"] = round(float(plane["measured_tension_kn"]), 2)
-    return state_result(
-        "cables_unmeasured_present" if unmeasured else "all_cables_measured",
+    return verdict_result(
+        (bool(unmeasured), "cables_unmeasured_present"),
+        ok_state="all_cables_measured",
         bridge_id=bridge_id,
         cables_in_service=len(assessed_rows),
         unmeasured_cables=unmeasured,
@@ -302,8 +299,134 @@ def vibration_assessment(
     scruton = cable_scruton_number(
         mass_per_m_kg=mass_per_m_kg, log_decrement=log_decrement, diameter_m=diameter_m
     )
-    state = first_failure_state(
+    return verdict_result(
         (scruton < CABLE_SCRUTON_ALERT and has_damper, "damper_required_and_fitted"),
         (scruton < CABLE_SCRUTON_ALERT, "vibration_susceptible"),
+        scruton_number=scruton,
+        has_damper=has_damper,
     )
-    return state_result(state, scruton_number=scruton, has_damper=has_damper)
+
+
+# Anchorage protection system and the corrosion rate it
+# still allows at the socket, micrometres per year: the
+# socket is where stay cables actually die.
+SOCKET_PROTECTION_RATE = {
+    "sealed_grease_cap": 2.0,
+    "dehumidified": 1.0,
+    "painted_only": 12.0,
+    "unprotected": 30.0,
+}
+# Wire section loss share at which remaining wires carry
+# enough extra stress to accelerate further breaks.
+SECTION_LOSS_ALERT_SHARE = 0.05
+
+
+def socket_corrosion_assessment(
+    *,
+    socket_protection: str,
+    years_since_sealed: float,
+    wire_diameter_mm: float,
+    broken_wires: int,
+    total_wires: int,
+    tension_utilisation: float,
+) -> dict[str, Any]:
+    """Socket corrosion and broken wires against remaining section.
+
+    Water sits in the socket, wires corrode where nobody can
+    see, and each break loads its neighbours harder. Section
+    loss from corrosion depth and broken wires together state
+    how much of the cable is still really there, and tension
+    utilisation states how much that matters today.
+    """
+    rate, known = lookup_table_value(SOCKET_PROTECTION_RATE, socket_protection, "unprotected")
+    years = require_finite_range(years_since_sealed, "years_since_sealed", 0.0, 200.0)
+    wire = require_positive(wire_diameter_mm, "wire_diameter_mm", max_value=50.0)
+    broken = require_count(broken_wires, "broken_wires", max_count=100_000, min_count=0)
+    total = require_count(total_wires, "total_wires", max_count=100_000)
+    utilisation = require_finite_range(tension_utilisation, "tension_utilisation", 0.0, 2.0)
+    corrosion_depth_mm = rate * years / 1000.0
+    remaining_diameter = max(wire - 2.0 * corrosion_depth_mm, 0.0)
+    corrosion_loss_share = 1.0 - (remaining_diameter / wire) ** 2
+    broken_share = broken / total if total else 0.0
+    section_loss_share = 1.0 - (1.0 - corrosion_loss_share) * (1.0 - broken_share)
+    effective_utilisation = utilisation / max(1.0 - section_loss_share, 0.01)
+    return verdict_result(
+        (not known, "protection_unknown_unprotected_assumed"),
+        (effective_utilisation >= 1.0, "remaining_section_overloaded"),
+        (broken >= BROKEN_WIRE_ALERT, "wire_breaks_clustering"),
+        (section_loss_share >= SECTION_LOSS_ALERT_SHARE, "section_loss_significant"),
+        (socket_protection == "unprotected", "socket_unprotected"),
+        ok_state="socket_protection_holding",
+        socket_protection=socket_protection,
+        corrosion_depth_mm=round(corrosion_depth_mm, 3),
+        section_loss_share=round(section_loss_share, 4),
+        effective_utilisation=round(effective_utilisation, 3),
+        broken_wires=broken,
+    )
+
+
+# Frequency gain a cross-tie network gives a stay, by tie
+# arrangement: a single tie to a neighbour couples two
+# cables, a full net couples the fan, and a rigid spacer
+# mostly moves the problem to its own connections.
+CROSS_TIE_FREQUENCY_GAIN = {
+    "single_tie": 1.15,
+    "double_tie": 1.3,
+    "full_net": 1.55,
+    "rigid_spacer": 1.05,
+}
+# Tie spacing beyond this share of cable length leaves the
+# longest free segment free to gallop on its own.
+TIE_SPACING_SHARE_LIMIT = 0.4
+
+
+def cross_tie_assessment(
+    *,
+    tie_arrangement: str,
+    cable_length_m: float,
+    tie_spacing_m: float,
+    fundamental_frequency_hz: float,
+    amplitude_mm: float,
+    allowable_amplitude_mm: float,
+    tie_force_capacity_kn: float,
+    tie_force_demand_kn: float,
+) -> dict[str, Any]:
+    """Screen a cross-tie network against stay vibration.
+
+    Ties raise the cable's effective frequency and split
+    its free length, but only where they actually are: a
+    net tied near the deck leaves the upper segment to
+    gallop alone, and a tie asked for more force than
+    its clamps hold becomes debris in the first storm.
+    Amplitude after tying is estimated from the frequency
+    gain, because response falls as the cable stiffens
+    out of the wind's preferred band.
+    """
+    gain, known = lookup_table_value(CROSS_TIE_FREQUENCY_GAIN, tie_arrangement, "rigid_spacer")
+    length = require_positive(cable_length_m, "cable_length_m", max_value=2_000.0)
+    spacing = require_positive(tie_spacing_m, "tie_spacing_m", max_value=2_000.0)
+    frequency = require_positive(
+        fundamental_frequency_hz, "fundamental_frequency_hz", max_value=50.0
+    )
+    amplitude = require_finite_range(amplitude_mm, "amplitude_mm", 0.0, 5_000.0)
+    allowable = require_positive(
+        allowable_amplitude_mm, "allowable_amplitude_mm", max_value=5_000.0
+    )
+    capacity = require_positive(tie_force_capacity_kn, "tie_force_capacity_kn", max_value=100_000.0)
+    demand = require_finite_range(tie_force_demand_kn, "tie_force_demand_kn", 0.0, 100_000.0)
+    spacing_share = spacing / length
+    tied_frequency = frequency * gain
+    tied_amplitude = amplitude / gain**2
+    return verdict_result(
+        (not known, "tie_arrangement_unknown_rigid_assumed"),
+        (demand > capacity, "tie_clamp_overloaded"),
+        (spacing_share > TIE_SPACING_SHARE_LIMIT, "free_segment_too_long"),
+        (tied_amplitude > allowable, "amplitude_still_excessive"),
+        (tied_amplitude > 0.8 * allowable, "amplitude_margin_thin"),
+        ok_state="cross_ties_effective",
+        tie_arrangement=tie_arrangement,
+        tied_frequency_hz=round(tied_frequency, 4),
+        tied_amplitude_mm=round(tied_amplitude, 2),
+        spacing_share=round(spacing_share, 4),
+        tie_utilisation=round(demand / capacity, 4),
+    )

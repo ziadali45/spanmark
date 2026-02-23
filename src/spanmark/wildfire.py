@@ -14,10 +14,9 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Smoke extinction per unit concentration, screening value
@@ -82,15 +81,12 @@ def wildfire_assessment(
         emissive_power_kw_m2=emissive_power_kw_m2,
     )
     heat_dose = round(flux * exposure, 2)
-    state = first_failure_state(
+    return verdict_result(
         (visibility < SMOKE_CLOSURE_VISIBILITY_M, "smoke_closure"),
         (flux > SEAL_FLUX_LIMIT_KW_M2 and exposure > 1.0, "seal_damage_expected"),
         (flux > SEAL_FLUX_LIMIT_KW_M2, "heat_flux_high"),
         (visibility < 200.0, "smoke_restricted"),
         ok_state="fire_clear_of_crossing",
-    )
-    return state_result(
-        state,
         visibility_m=visibility,
         radiant_flux_kw_m2=flux,
         heat_dose_kwh_m2=heat_dose,

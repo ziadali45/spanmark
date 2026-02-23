@@ -11,11 +11,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_diameter_m,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Strouhal number for a circular cylinder in the usual
@@ -57,13 +56,10 @@ def vortex_assessment(
     damping = require_finite_range(log_decrement, "log_decrement", 0.0, 2.0)
     wind = require_positive(site_wind_m_s, "site_wind_m_s", max_value=120.0)
     everyday = 3.0 <= critical <= 15.0
-    state = first_failure_state(
+    return verdict_result(
         (everyday and damping < DAMPING_ALERT, "lock_in_fatigue_risk"),
         (everyday, "lock_in_everyday_wind"),
         (critical <= wind and damping < DAMPING_ALERT, "lock_in_possible"),
-    )
-    return state_result(
-        state,
         critical_wind_m_s=critical,
         shedding_at_site_hz=shedding_frequency_hz(wind_m_s=wind, diameter_m=diameter_m),
         log_decrement=damping,
@@ -96,14 +92,11 @@ def scruton_amplitude(
     scruton = mass * damping / (density * diameter**2)
     amplitude_share = 1.0 / scruton if scruton else 999.0
     amplitude_mm = amplitude_share * diameter * 1_000.0
-    state = first_failure_state(
+    return verdict_result(
         (amplitude_share > allowable, "lock_in_amplitude_beyond_allowable"),
         (scruton < 5.0, "scruton_number_low_damper_needed"),
         (amplitude_share > 0.8 * allowable, "lock_in_amplitude_margin_thin"),
         ok_state="lock_in_amplitude_workable",
-    )
-    return state_result(
-        state,
         scruton_number=round(scruton, 4),
         amplitude_share_of_diameter=round(amplitude_share, 4),
         amplitude_mm=round(amplitude_mm, 3),

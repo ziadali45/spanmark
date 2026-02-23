@@ -13,11 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_deck_width_m,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Unbalanced moment beyond this share of pier capacity
@@ -81,13 +80,10 @@ def cantilever_assessment(
         gust_factor=gust_factor,
     )
     total = unbalance + wind
-    state = first_failure_state(
+    return verdict_result(
         (total > capacity, "pier_moment_exceeded"),
         (deflection > tolerance, "closure_mismatch"),
         (total / capacity > UNBALANCE_SHARE_LIMIT, "unbalance_share_high"),
-    )
-    return state_result(
-        state,
         unbalanced_moment_knm=unbalance,
         wind_moment_knm=wind,
         total_moment_knm=round(total, 3),
@@ -124,9 +120,9 @@ def closure_assessment(
     window = require_positive(pour_window_hours, "pour_window_hours", max_value=48.0)
     duration = require_positive(pour_duration_hours, "pour_duration_hours", max_value=48.0)
     movement_mm = arm * 1_000.0 * expansion * swing
-    state = first_failure_state(
+    return verdict_result(
         (error > tolerance, "alignment_out_of_tolerance"),
         (duration > window, "pour_outlasts_window"),
         (movement_mm > 20.0 and jack < 500.0, "thermal_movement_unrestrained"),
+        thermal_movement_mm=round(movement_mm, 4),
     )
-    return state_result(state, thermal_movement_mm=round(movement_mm, 4))

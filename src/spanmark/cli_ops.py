@@ -41,7 +41,7 @@ from spanmark.cli import (
     forward,
 )
 from spanmark.store import Store
-from spanmark.validation import parse_cents, state_result
+from spanmark.validation import parse_cents, verdict_result
 
 
 def add_inspection_commands(subparsers: Subparsers) -> None:
@@ -161,7 +161,9 @@ forward(
 def _rating_current(store: Store, args: argparse.Namespace) -> Any:
     result = ratings.current_rating(store, args.bridge_id, as_of=args.as_of)
     if result is None:
-        return state_result("no_current_rating", bridge_id=args.bridge_id, current_rating=None)
+        return verdict_result(
+            ok_state="no_current_rating", bridge_id=args.bridge_id, current_rating=None
+        )
     return result
 
 

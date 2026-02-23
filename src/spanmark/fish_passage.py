@@ -13,10 +13,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Outlet drop beyond this defeats weak-swimming species
@@ -60,14 +59,11 @@ def fish_passage_assessment(
     length = require_positive(barrel_length_m, "barrel_length_m", max_value=1_000.0)
     spacing = require_positive(resting_pool_spacing_m, "resting_pool_spacing_m", max_value=1_000.0)
     velocity = barrel_velocity_m_s(flow_m3_s=flow_m3_s, width_m=width_m, depth_m=depth_m)
-    state = first_failure_state(
+    return verdict_result(
         (drop > OUTLET_DROP_LIMIT_M, "outlet_perched"),
         (velocity > swim, "velocity_barrier"),
         (depth_m < minimum, "depth_insufficient"),
         (spacing > length, "no_resting_pools"),
-    )
-    return state_result(
-        state,
         barrel_velocity_m_s=velocity,
         velocity_share=round(velocity / swim, 4),
     )
@@ -97,15 +93,12 @@ def swim_endurance_transit(
     burst_ground = burst - velocity
     sustained_ground = sustained - velocity
     transit_s = length / burst_ground if burst_ground > 0.0 else 999_999.0
-    state = first_failure_state(
+    return verdict_result(
         (burst_ground <= 0.0, "velocity_exceeds_burst_speed"),
         (transit_s > endurance, "barrel_longer_than_burst_endurance"),
         (sustained_ground <= 0.0 and transit_s > 0.5 * endurance, "no_sustained_progress"),
         (transit_s > 0.8 * endurance, "transit_margin_thin"),
         ok_state="swim_transit_workable",
-    )
-    return state_result(
-        state,
         burst_ground_speed_m_s=round(burst_ground, 4),
         sustained_ground_speed_m_s=round(sustained_ground, 4),
         transit_time_s=round(transit_s, 3),

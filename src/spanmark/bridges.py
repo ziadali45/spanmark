@@ -8,16 +8,16 @@ from spanmark.errors import NotFoundError, StateError
 from spanmark.store import Store, utc_now
 from spanmark.transitions import require_transition
 from spanmark.validation import (
-    first_failure_state,
     optional_choice,
     require_choice,
     require_code,
     require_finite_range,
     require_int_range,
     require_positive,
+    require_share,
     require_text,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 BRIDGE_STATUSES = ("open", "restricted", "closed", "retired")
@@ -150,22 +150,17 @@ def record_completeness(
     one field whose absence should stop a restriction
     decision being made from the desk at all.
     """
-    elements = require_finite_range(elements_recorded_share, "elements_recorded_share", 0.0, 1.0)
-    spans = require_finite_range(spans_recorded_share, "spans_recorded_share", 0.0, 1.0)
-    inspections = require_finite_range(
-        inspections_recorded_share, "inspections_recorded_share", 0.0, 1.0
-    )
-    drawings = require_finite_range(drawings_held_share, "drawings_held_share", 0.0, 1.0)
+    elements = require_share(elements_recorded_share, "elements_recorded_share")
+    spans = require_share(spans_recorded_share, "spans_recorded_share")
+    inspections = require_share(inspections_recorded_share, "inspections_recorded_share")
+    drawings = require_share(drawings_held_share, "drawings_held_share")
     rating = require_int_range(load_rating_current, "load_rating_current", 0, 1)
     score = 0.3 * elements + 0.2 * spans + 0.2 * inspections + 0.15 * drawings + 0.15 * rating
-    verdict = first_failure_state(
+    return verdict_result(
         (rating == 0, "no_current_load_rating_on_record"),
         (score >= 0.9, "record_complete_for_decisions"),
         (score >= 0.7, "record_usable_with_gaps_named"),
         ok_state="record_too_thin_to_rely_on",
-    )
-    return state_result(
-        verdict,
         completeness_score=round(score, 4),
         weakest_part=min(
             (
@@ -215,7 +210,7 @@ def status_dwell(
         0.0,
         1_000_000.0,
     )
-    verdict = first_failure_state(
+    return verdict_result(
         (
             restricted > 0 and unreviewed / restricted >= 0.5,
             "restrictions_without_review_dates",
@@ -224,9 +219,6 @@ def status_dwell(
         (closed_days >= 1_825.0 and closed > 0, "closed_bridges_awaiting_a_decision"),
         (restricted_days <= 180.0, "restrictions_turning_over"),
         ok_state="status_dwell_watch",
-    )
-    return state_result(
-        verdict,
         bridges_restricted=int(restricted),
         bridges_closed=int(closed),
         median_restricted_days=restricted_days,
@@ -256,18 +248,15 @@ def inventory_currency(
     median = require_finite_range(
         median_years_since_verification, "median_years_since_verification", 0.0, 1_000.0
     )
-    changed = require_finite_range(fields_changed_share, "fields_changed_share", 0.0, 1.0)
-    missing = require_finite_range(bridges_not_found_share, "bridges_not_found_share", 0.0, 1.0)
+    changed = require_share(fields_changed_share, "fields_changed_share")
+    missing = require_share(bridges_not_found_share, "bridges_not_found_share")
     coverage = verified / total
-    verdict = first_failure_state(
+    return verdict_result(
         (missing >= 0.02, "register_invents_bridges_ground_lost"),
         (median >= 10.0, "median_bridge_unverified_a_decade"),
         (coverage < 0.5, "half_the_inventory_unverified"),
         (changed >= 0.3, "inventory_drifts_fast_verify_often"),
         ok_state="inventory_current",
-    )
-    return state_result(
-        verdict,
         verification_coverage_share=round(coverage, 4),
         median_years_since_verification=median,
         bridges_not_found_share=missing,

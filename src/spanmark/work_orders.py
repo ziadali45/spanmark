@@ -14,16 +14,18 @@ from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.transitions import require_transition
 from spanmark.validation import (
-    first_failure_state,
     optional_choice,
     parse_date,
     require_cents,
     require_choice,
     require_code,
     require_finite_range,
+    require_nonnegative,
+    require_share,
     require_text,
+    require_whole,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 PRIORITIES = ("emergency", "high", "normal", "low")
@@ -94,9 +96,14 @@ def _move(order: dict[str, Any], target: str) -> None:
     )
 
 
+def _require_order(store: Store, order_id: int) -> dict[str, Any]:
+    """The work order row every lifecycle step re-reads in its transaction."""
+    return store.require_row("work_orders", order_id)
+
+
 def approve_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
-        order = store.require_row("work_orders", order_id)
+        order = _require_order(store, order_id)
         _move(order, "approved")
         if order["budget_id"] is not None:
             remaining = budgets.remaining_cents(store, int(order["budget_id"]))
@@ -117,7 +124,7 @@ def assign_contractor(
 ) -> dict[str, Any]:
     start = parse_date(start_on, "start_on")
     with store.transaction():
-        order = store.require_row("work_orders", order_id)
+        order = _require_order(store, order_id)
         if order["status"] not in ("approved", "scheduled"):
             raise StateError("only approved or scheduled work can be assigned")
         contractors.require_assignable(store, contractor_id, start)
@@ -134,7 +141,7 @@ def assign_contractor(
 
 def start_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
-        order = store.require_row("work_orders", order_id)
+        order = _require_order(store, order_id)
         _move(order, "in_progress")
         if order["contractor_id"] is None:
             raise StateError("work order has no contractor assigned")
@@ -153,7 +160,7 @@ def complete_work_order(
     actual = require_cents(actual_cents, "actual_cents")
     completed = parse_date(completed_on, "completed_on")
     with store.transaction():
-        order = store.require_row("work_orders", order_id)
+        order = _require_order(store, order_id)
         _move(order, "completed")
         if order["planned_start"] is not None and completed < parse_date(
             str(order["planned_start"]), "planned_start"
@@ -177,7 +184,7 @@ def complete_work_order(
 
 def cancel_work_order(store: Store, *, actor: str, order_id: int) -> dict[str, Any]:
     with store.transaction():
-        order = store.require_row("work_orders", order_id)
+        order = _require_order(store, order_id)
         _move(order, "cancelled")
         if order["defect_id"] is not None:
             # Cancelling the repair returns the defect to the open backlog;
@@ -243,23 +250,18 @@ def estimate_maturity(
     produces the variance the analytics later report.
     """
     estimate = require_cents(estimated_cents, "estimated_cents", allow_zero=False)
-    scope = require_finite_range(scope_defined_share, "scope_defined_share", 0.0, 1.0)
-    quantities = require_finite_range(
-        quantities_measured_share, "quantities_measured_share", 0.0, 1.0
-    )
-    rates = require_finite_range(rates_from_history_share, "rates_from_history_share", 0.0, 1.0)
+    scope = require_share(scope_defined_share, "scope_defined_share")
+    quantities = require_share(quantities_measured_share, "quantities_measured_share")
+    rates = require_share(rates_from_history_share, "rates_from_history_share")
     contingency = require_finite_range(contingency_share, "contingency_share", 0.0, 2.0)
     maturity = 0.4 * scope + 0.35 * quantities + 0.25 * rates
     implied_contingency = 0.5 * (1.0 - maturity)
     contingency_gap = implied_contingency - contingency
-    verdict = first_failure_state(
+    return verdict_result(
         (maturity >= 0.85, "estimate_mature_for_approval"),
         (contingency_gap > 0.1, "contingency_thin_for_estimate_maturity"),
         (maturity >= 0.6, "estimate_approvable_with_contingency"),
         ok_state="estimate_too_immature_to_approve",
-    )
-    return state_result(
-        verdict,
         maturity_score=round(maturity, 4),
         implied_contingency_share=round(implied_contingency, 4),
         contingency_share=contingency,
@@ -289,24 +291,23 @@ def estimate_accuracy(
     it is usually accurate, which budgets experience as
     the same thing until the double lands.
     """
-    completed = require_finite_range(float(orders_completed), "orders_completed", 1.0, 1_000_000.0)
-    bias = require_finite_range(mean_estimate_error_share, "mean_estimate_error_share", -10.0, 10.0)
-    absolute = require_finite_range(
-        mean_absolute_error_share, "mean_absolute_error_share", 0.0, 10.0
+    completed = require_whole(
+        orders_completed, "orders_completed", max_value=1_000_000.0, min_value=1.0
     )
-    within = require_finite_range(share_within_ten_percent, "share_within_ten_percent", 0.0, 1.0)
+    bias = require_finite_range(mean_estimate_error_share, "mean_estimate_error_share", -10.0, 10.0)
+    absolute = require_nonnegative(
+        mean_absolute_error_share, "mean_absolute_error_share", max_value=10.0
+    )
+    within = require_share(share_within_ten_percent, "share_within_ten_percent")
     largest = require_finite_range(largest_overrun_share, "largest_overrun_share", -10.0, 100.0)
     bias_ratio = abs(bias) / absolute if absolute else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (completed < 20, "too_few_completed_orders_to_judge"),
         (bias_ratio >= 0.8 and bias > 0, "estimates_systematically_low_apply_factor"),
         (largest >= 1.0 and within >= 0.8, "usually_accurate_with_a_doubling_tail"),
         (within >= 0.8, "estimates_predict_outturn"),
         (within < 0.5, "estimates_do_not_predict_outturn"),
         ok_state="estimate_accuracy_partial",
-    )
-    return state_result(
-        verdict,
         bias_ratio=round(bias_ratio, 4),
         mean_estimate_error_share=bias,
         share_within_ten_percent=within,

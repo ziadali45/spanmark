@@ -138,3 +138,30 @@ def test_tide_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str])
     assert main([*base, "tide", "attention", "--as-of", "2026-01-01"]) == 0
     attention = json.loads(capsys.readouterr().out)
     assert attention["gauges_checked"] >= 1
+
+
+def test_flood_readiness_uses_one_query(store: Store) -> None:
+    bridge = make_bridge(store)
+    bridge_id = int(bridge["id"])
+    for code in ("TG-1", "TG-2", "TG-3"):
+        gauge = _gauge(store, bridge_id, code=code)
+        _level(store, int(gauge["id"]))
+    statements: list[str] = []
+    store.conn.set_trace_callback(statements.append)
+    try:
+        flood = tide_gauges.flood_readiness(store, bridge_id, as_of="2026-01-04")
+    finally:
+        store.conn.set_trace_callback(None)
+    selects = [text for text in statements if text.lstrip().upper().startswith("SELECT")]
+    assert flood["verdict"] == "clear"
+    assert flood["gauges_checked"] == 3
+    assert len(selects) == 1
+    statements.clear()
+    store.conn.set_trace_callback(statements.append)
+    try:
+        fleet = tide_gauges.fleet_flood_readiness(store, as_of="2026-01-04")
+    finally:
+        store.conn.set_trace_callback(None)
+    fleet_selects = [text for text in statements if text.lstrip().upper().startswith("SELECT")]
+    assert fleet["bridges_checked"] == 1
+    assert len(fleet_selects) == 2

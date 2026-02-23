@@ -15,11 +15,10 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_below,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 WATER_DENSITY_KG_M3 = 1000.0
@@ -78,14 +77,11 @@ def blockage_assessment(
     )
     constriction = 1.0 / max(1.0 - blockage_share, 0.01) ** 2 - 1.0
     afflux_m = round(constriction * flow_velocity_m_s**2 / (2.0 * GRAVITY_M_S2), 3)
-    state = first_failure_state(
+    return verdict_result(
         (drag > capacity, "drag_exceeds_capacity"),
         (blockage_share > BLOCKAGE_SEVERE_SHARE, "blockage_severe"),
         (blockage_share > BLOCKAGE_ALERT_SHARE, "blockage_alert"),
         ok_state="blockage_acceptable",
-    )
-    return state_result(
-        state,
         blocked_width_m=round(blocked, 2),
         blockage_share=round(blockage_share, 4),
         raft_drag_kn=drag,
@@ -114,14 +110,11 @@ def clearance_assessment(
     rise = require_finite_range(forecast_rise_m, "forecast_rise_m", 0.0, 50.0)
     forecast_top = top + rise
     forecast_freeboard = soffit - forecast_top
-    state = first_failure_state(
+    return verdict_result(
         (level >= soffit, "soffit_submerged"),
         (forecast_freeboard <= 0, "raft_strikes_deck"),
         (forecast_freeboard < 0.5, "raft_clearance_low"),
         ok_state="raft_clearance_adequate",
-    )
-    return state_result(
-        state,
         freeboard_now_m=round(soffit - top, 3),
         forecast_raft_top_m=round(forecast_top, 3),
         forecast_freeboard_m=round(forecast_freeboard, 3),
@@ -157,15 +150,12 @@ def removal_assessment(
     )
     lift_demand = weight_kn * 1.25
     pull_demand = drag * 1.5
-    state = first_failure_state(
+    return verdict_result(
         (width == 0, "no_raft"),
         (lift_demand > crane and pull_demand > winch, "removal_plant_insufficient"),
         (lift_demand > crane, "winch_pull_only"),
         (pull_demand > winch, "crane_lift_only"),
         ok_state="removal_feasible",
-    )
-    return state_result(
-        state,
         raft_weight_kn=round(weight_kn, 2),
         lift_demand_kn=round(lift_demand, 2),
         pull_demand_kn=round(pull_demand, 2),

@@ -14,12 +14,12 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_named_row,
     require_deck_area_m2,
     require_finite_range,
     require_positive,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 # Ice density of a hailstone, kilograms per cubic metre.
@@ -70,15 +70,12 @@ def hail_assessment(
     duration = require_positive(storm_duration_min, "storm_duration_min", max_value=600.0)
     energy = stone_energy_j(stone_diameter_mm=stone_diameter_mm)
     total_stones = round(density * area)
-    state = first_failure_state(
+    return verdict_result(
         (energy > MEMBRANE_PUNCTURE_J, "membrane_puncture_expected"),
         (stone_diameter_mm >= SEVERE_DIAMETER_MM, "severe_hail"),
         (density > 100.0, "deck_covered"),
         (stone_diameter_mm >= 10.0, "traffic_hazard"),
         ok_state="hail_light",
-    )
-    return state_result(
-        state,
         terminal_velocity_m_s=terminal_velocity_m_s(stone_diameter_mm=stone_diameter_mm),
         stone_energy_j=energy,
         total_stones=total_stones,
@@ -117,7 +114,7 @@ def hail_damage_estimate(
     """
     density = require_finite_range(stones_per_m2, "stones_per_m2", 0.0, 100_000.0)
     area = require_deck_area_m2(deck_area_m2)
-    vulnerable = require_finite_range(vulnerable_share, "vulnerable_share", 0.0, 1.0)
+    vulnerable = require_share(vulnerable_share, "vulnerable_share")
     inspection = require_positive(
         float(inspection_cost_cents), "inspection_cost_cents", max_value=100_000_000.0
     )
@@ -131,15 +128,12 @@ def hail_damage_estimate(
     expected_punctures = density * damaged_area_m2 if punctures else 0.0
     repair_cost_cents = damaged_area_m2 * repair_rate
     total_cost_cents = repair_cost_cents + inspection
-    damage_verdict = first_failure_state(
+    return verdict_result(
         (not surface_known, "surface_type_unknown_asphalt_assumed"),
         (punctures and vulnerable >= 0.5, "membrane_repair_programme_needed"),
         (punctures, "localised_puncture_repair"),
         (stone_diameter_mm >= SEVERE_DIAMETER_MM, "severe_stones_inspect_surface"),
         ok_state="hail_damage_unlikely",
-    )
-    damage_result = state_result(
-        damage_verdict,
         surface_type=surface_type,
         stone_energy_j=energy,
         puncture_threshold_j=threshold_j,
@@ -147,4 +141,3 @@ def hail_damage_estimate(
         expected_punctures=round(expected_punctures, 1),
         total_cost_cents=round(total_cost_cents, 2),
     )
-    return damage_result

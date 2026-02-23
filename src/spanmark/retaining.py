@@ -12,10 +12,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
+    lookup_table_value,
     require_finite_range,
+    require_percent,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 
@@ -84,13 +85,72 @@ def wall_stability_assessment(
     overturning_factor = (
         restoring_moment / overturning_moment if overturning_moment else float("inf")
     )
-    state = first_failure_state(
+    return verdict_result(
         (sliding_factor < 1.5, "sliding_risk"),
         (overturning_factor < 2.0, "overturning_risk"),
-    )
-    return state_result(
-        state,
         earth_thrust_kn_per_m=thrust,
         sliding_factor=round(sliding_factor, 3),
         overturning_factor=round(overturning_factor, 3),
+    )
+
+
+# Anchor bond strength by ground the fixed length sits
+# in, kilopascals of grout-to-ground shear: rock holds
+# an order of magnitude more than the clay it weathers
+# into, which is why the fixed length must reach past
+# the failure wedge into ground that is not moving.
+ANCHOR_BOND_KPA = {
+    "sound_rock": 1_000.0,
+    "weathered_rock": 400.0,
+    "dense_gravel": 250.0,
+    "stiff_clay": 120.0,
+    "soft_clay": 50.0,
+}
+# Proof load factor anchors are tested to before
+# lock-off, as a multiple of working load.
+ANCHOR_PROOF_FACTOR = 1.25
+
+
+def anchor_pullout_assessment(
+    *,
+    anchor_ground: str,
+    bore_diameter_mm: float,
+    fixed_length_m: float,
+    working_load_kn: float,
+    tendon_capacity_kn: float,
+    corrosion_loss_pct: float,
+) -> dict[str, Any]:
+    """Ground anchor bond, tendon, and proof load screening.
+
+    An anchor fails by pulling its grout bulb out of the
+    ground, by snapping a corroded tendon, or by creeping
+    under sustained load in clay. Bond capacity, tendon
+    margin after corrosion, and proof headroom name which
+    failure is closest.
+    """
+    bond, known = lookup_table_value(ANCHOR_BOND_KPA, anchor_ground, "soft_clay")
+    bore = require_positive(bore_diameter_mm, "bore_diameter_mm", max_value=1_000.0)
+    fixed = require_positive(fixed_length_m, "fixed_length_m", max_value=100.0)
+    working = require_positive(working_load_kn, "working_load_kn", max_value=100_000.0)
+    tendon = require_positive(tendon_capacity_kn, "tendon_capacity_kn", max_value=100_000.0)
+    loss = require_percent(corrosion_loss_pct, "corrosion_loss_pct")
+    bond_capacity = bond * math.pi * (bore / 1_000.0) * fixed
+    tendon_remaining = tendon * (1.0 - loss / 100.0)
+    proof_load = working * ANCHOR_PROOF_FACTOR
+    governing = min(bond_capacity, tendon_remaining)
+    return verdict_result(
+        (not known, "anchor_ground_unknown_soft_clay_assumed"),
+        (working > governing, "anchor_overloaded"),
+        (proof_load > governing, "proof_load_would_fail_anchor"),
+        (
+            anchor_ground in ("soft_clay", "stiff_clay") and working > 0.6 * bond_capacity,
+            "clay_anchor_creep_risk",
+        ),
+        (loss >= 20.0, "tendon_corrosion_governs"),
+        ok_state="anchor_holds_with_margin",
+        anchor_ground=anchor_ground,
+        bond_capacity_kn=round(bond_capacity, 2),
+        tendon_remaining_kn=round(tendon_remaining, 2),
+        proof_load_kn=round(proof_load, 2),
+        utilisation=round(working / governing, 4),
     )

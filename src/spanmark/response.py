@@ -16,12 +16,24 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     natural_period_s,
     require_finite_range,
+    require_nonnegative,
     require_positive,
-    state_result,
+    require_share,
+    verdict_result,
 )
+
+
+def _spectral_input(spectral_acceleration: float) -> float:
+    """Spectral acceleration handed between seismic screens, in g.
+
+    Base shear and displacement demand consume the same
+    spectrum ordinate; bounding it once keeps a value one
+    screen accepts from being rejected by the next.
+    """
+    return require_nonnegative(spectral_acceleration, "spectral_acceleration_g", max_value=5.0)
+
 
 # Ductility demand beyond this on ordinary reinforced concrete
 # columns consumes the confinement detailing faster than it can
@@ -51,7 +63,7 @@ def spectral_acceleration_g(
 def base_shear_kn(*, seismic_weight_kn: float, spectral_acceleration: float) -> float:
     """Lateral force the piers and foundations must resist, in kN."""
     weight = require_positive(seismic_weight_kn, "seismic_weight_kn", max_value=10_000_000.0)
-    acceleration = require_finite_range(spectral_acceleration, "spectral_acceleration_g", 0.0, 5.0)
+    acceleration = _spectral_input(spectral_acceleration)
     return round(weight * acceleration, 1)
 
 
@@ -62,7 +74,7 @@ def displacement_demand_mm(*, spectral_acceleration: float, period_s: float) -> 
     so the isolation that cuts force by lengthening period pays
     for it in travel the bearings and joints must accommodate.
     """
-    acceleration = require_finite_range(spectral_acceleration, "spectral_acceleration_g", 0.0, 5.0)
+    acceleration = _spectral_input(spectral_acceleration)
     period = require_positive(period_s, "period_s", max_value=20.0)
     metres = acceleration * GRAVITY_M_S2 * (period / (2.0 * math.pi)) ** 2
     return round(metres * 1000.0, 2)
@@ -114,14 +126,11 @@ def seismic_assessment(
     shear = base_shear_kn(seismic_weight_kn=seismic_weight_kn, spectral_acceleration=spectrum)
     displacement = displacement_demand_mm(spectral_acceleration=spectrum, period_s=period_s)
     ductility = ductility_demand(displacement, yield_displacement_mm)
-    state = first_failure_state(
+    return verdict_result(
         (displacement > seat, "unseating_risk"),
         (ductility > DUCTILITY_ALERT, "ductility_alert"),
         (ductility > 1.0, "yielding_expected"),
         ok_state="elastic",
-    )
-    return state_result(
-        state,
         spectral_acceleration_g=spectrum,
         base_shear_kn=shear,
         displacement_demand_mm=displacement,
@@ -172,8 +181,9 @@ def isolation_assessment(
     reduction = damping_reduction_factor(damping_ratio)
     damped = round(spectrum * reduction, 4)
     displacement = displacement_demand_mm(spectral_acceleration=damped, period_s=period)
-    return state_result(
-        "travel_exceeded" if displacement > capacity else "acceptable",
+    return verdict_result(
+        (displacement > capacity, "travel_exceeded"),
+        ok_state="acceptable",
         isolated_period_s=period,
         spectral_acceleration_g=spectrum,
         damping_reduction_factor=reduction,
@@ -227,14 +237,11 @@ def retrofit_benefit(
     event_probability = 1.0 - (1.0 - probability) ** horizon
     avoided = event_probability * (damage_before - damage_after) * replacement_cents
     ratio = avoided / retrofit_cost_cents if retrofit_cost_cents else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (damage_after >= damage_before, "retrofit_does_not_reduce_damage"),
         (ratio >= 1.0, "expected_benefit_covers_cost"),
         (ratio >= 0.5, "benefit_partial_life_safety_case"),
         ok_state="expected_benefit_well_below_cost",
-    )
-    return state_result(
-        verdict,
         damage_share_before=round(damage_before, 4),
         damage_share_after=round(damage_after, 4),
         event_probability_in_horizon=round(event_probability, 4),
@@ -280,7 +287,7 @@ def post_event_readiness(
     days_all = zone / daily if daily else None
     days_priority = priority / daily if daily else None
     plan_share = planned / zone
-    verdict = first_failure_state(
+    return verdict_result(
         (daily == 0, "no_inspection_teams_for_event"),
         (
             days_priority is not None and days_priority > 3.0,
@@ -292,9 +299,6 @@ def post_event_readiness(
             "full_network_assessment_over_a_month",
         ),
         ok_state="post_event_readiness_sound",
-    )
-    return state_result(
-        verdict,
         plan_coverage_share=round(plan_share, 4),
         days_to_clear_priority=round(days_priority, 2) if days_priority is not None else None,
         days_to_assess_all=round(days_all, 2) if days_all is not None else None,
@@ -320,23 +324,18 @@ def exercise_realism(
     exercises = require_finite_range(
         float(exercises_last_five_years), "exercises_last_five_years", 0.0, 100_000.0
     )
-    live = require_finite_range(live_exercise_share, "live_exercise_share", 0.0, 1.0)
-    beyond = require_finite_range(
-        scenarios_beyond_design_share, "scenarios_beyond_design_share", 0.0, 1.0
-    )
-    closed = require_finite_range(findings_closed_share, "findings_closed_share", 0.0, 1.0)
+    live = require_share(live_exercise_share, "live_exercise_share")
+    beyond = require_share(scenarios_beyond_design_share, "scenarios_beyond_design_share")
+    closed = require_share(findings_closed_share, "findings_closed_share")
     aid = require_finite_range(
         float(mutual_aid_agreements), "mutual_aid_agreements", 0.0, 100_000.0
     )
-    verdict = first_failure_state(
+    return verdict_result(
         (exercises == 0, "no_exercises_event_will_be_first_test"),
         (closed < 0.5, "exercise_findings_unclosed_theatre"),
         (live == 0, "tabletop_only_never_live"),
         (beyond == 0, "scenarios_never_beyond_design"),
         ok_state="exercises_rehearse_reality",
-    )
-    return state_result(
-        verdict,
         exercises_last_five_years=int(exercises),
         live_exercise_share=live,
         findings_closed_share=closed,

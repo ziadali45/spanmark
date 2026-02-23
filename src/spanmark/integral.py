@@ -15,12 +15,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Abutment movement beyond this needs compressible
@@ -86,13 +85,10 @@ def integral_assessment(
         friction_angle_deg=friction_angle_deg,
     )
     pile_strain = 3.0 * movement * diameter / (flexible * 1_000.0) ** 2
-    state = first_failure_state(
+    return verdict_result(
         (movement > MOVEMENT_LIMIT_MM, "movement_excessive"),
         (pressure > capacity, "passive_pressure_exceeded"),
         (pile_strain > 0.002, "pile_bending_yield"),
-    )
-    return state_result(
-        state,
         abutment_movement_mm=movement,
         passive_pressure_kpa=pressure,
         pile_bending_strain=round(pile_strain, 6),
@@ -122,9 +118,9 @@ def ratcheting_soil_assessment(
     slab = require_positive(slab_length_m, "slab_length_m", max_value=100.0)
     limit = require_positive(settlement_limit_mm, "settlement_limit_mm", max_value=5_000.0)
     accumulated = count * movement * share
-    state = first_failure_state(
+    return verdict_result(
         (void > limit, "void_settlement_excessive"),
         (accumulated > slab * 100.0, "ratcheting_accumulation_high"),
         (share > 0.5, "densification_share_high"),
+        accumulated_movement_mm=round(accumulated, 4),
     )
-    return state_result(state, accumulated_movement_mm=round(accumulated, 4))

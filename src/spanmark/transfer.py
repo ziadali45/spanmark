@@ -20,10 +20,9 @@ from spanmark import bridges, structure
 from spanmark.errors import EnvironmentError_, SpanError, ValidationError
 from spanmark.store import TABLES, Store
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_int_range,
-    state_result,
+    verdict_result,
 )
 
 EXPORT_TABLES = (
@@ -217,7 +216,9 @@ def import_structure(store: Store, *, actor: str, document: dict[str, Any]) -> d
                     elements_created += 1
             except SpanError as exc:
                 raise type(exc)(f"spans[{span_index}]: {exc}") from None
-    return state_result("structure_imported", spans=spans_created, elements=elements_created)
+    return verdict_result(
+        ok_state="structure_imported", spans=spans_created, elements=elements_created
+    )
 
 
 def verify_backup(path: str | Path) -> dict[str, Any]:
@@ -241,15 +242,18 @@ def verify_backup(path: str | Path) -> dict[str, Any]:
         missing = [table for table in EXPORT_TABLES if table not in tables]
         counts = {}
         for table in EXPORT_TABLES:
-            if table in tables:
+            # Identifiers cannot be bound parameters, so only
+            # allowlisted table names ever reach the SQL text.
+            if table in tables and table in TABLES:
                 counts[table] = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
     except sqlite3.Error as exc:
         raise EnvironmentError_(f"backup verification failed: {exc}") from exc
     finally:
         conn.close()
     verified = bool(integrity and integrity[0] == "ok" and not missing)
-    return state_result(
-        "backup_verified" if verified else "backup_unusable",
+    return verdict_result(
+        (verified, "backup_verified"),
+        ok_state="backup_unusable",
         path=str(target),
         integrity=integrity[0] if integrity else "unknown",
         missing_tables=missing,
@@ -292,15 +296,12 @@ def backup_posture(
     offsite = require_int_range(offsite_copies, "offsite_copies", 0, 1_000)
     mutations = require_finite_range(mutations_per_day, "mutations_per_day", 0.0, 1_000_000.0)
     exposed = mutations * hours / 24.0
-    verdict = first_failure_state(
+    return verdict_result(
         (retained == 0, "no_backups_retained"),
         (offsite == 0, "backups_share_the_building_risk"),
         (tested > 90.0, "restore_never_recently_tested"),
         (exposed > 500.0, "backup_interval_exposes_too_much_work"),
         ok_state="backup_posture_sound",
-    )
-    return state_result(
-        verdict,
         mutations_exposed=round(exposed, 2),
         backups_retained=retained,
         offsite_copies=offsite,
@@ -334,15 +335,12 @@ def migration_rehearsal(
     window = require_finite_range(cutover_window_hours, "cutover_window_hours", 0.0, 100_000.0)
     coverage = rehearsal / production
     projected = duration / coverage if coverage else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (rehearsals == 0, "migration_never_rehearsed"),
         (coverage < 0.5, "rehearsal_at_fraction_of_scale"),
         (projected > window, "projected_cutover_exceeds_window"),
         (rehearsals >= 2 and coverage >= 0.9, "migration_rehearsed_at_scale"),
         ok_state="migration_partially_rehearsed",
-    )
-    return state_result(
-        verdict,
         rehearsal_coverage_share=round(coverage, 4),
         projected_duration_hours=round(projected, 2),
         cutover_window_hours=window,

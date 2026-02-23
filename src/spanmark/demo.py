@@ -23,10 +23,10 @@ from spanmark import (
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_int_range,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 
@@ -184,19 +184,16 @@ def demo_fidelity(
     clean its data.
     """
     seeded = require_int_range(bridges_seeded, "bridges_seeded", 0, 100_000)
-    registers = require_finite_range(registers_seeded_share, "registers_seeded_share", 0.0, 1.0)
-    states = require_finite_range(states_exercised_share, "states_exercised_share", 0.0, 1.0)
+    registers = require_share(registers_seeded_share, "registers_seeded_share")
+    states = require_share(states_exercised_share, "states_exercised_share")
     history = require_finite_range(years_of_history, "years_of_history", 0.0, 100.0)
-    backlog = require_finite_range(defects_open_share, "defects_open_share", 0.0, 1.0)
+    backlog = require_share(defects_open_share, "defects_open_share")
     score = 0.3 * registers + 0.35 * states + 0.2 * min(history / 5.0, 1.0) + 0.15 * backlog
-    verdict = first_failure_state(
+    return verdict_result(
         (states < 0.3, "demo_cannot_produce_a_red_verdict"),
         (score >= 0.8, "demo_teaches_the_real_system"),
         (score >= 0.55, "demo_usable_but_thin"),
         ok_state="demo_is_a_menu_tour_only",
-    )
-    return state_result(
-        verdict,
         fidelity_score=round(score, 4),
         bridges_seeded=seeded,
         states_exercised_share=states,
@@ -230,18 +227,15 @@ def seed_safety(
     mutations = require_finite_range(
         float(existing_mutations), "existing_mutations", 0.0, 100_000_000.0
     )
-    actor_share = require_finite_range(demo_actor_share, "demo_actor_share", 0.0, 1.0)
+    actor_share = require_share(demo_actor_share, "demo_actor_share")
     age = require_finite_range(days_since_seed, "days_since_seed", 0.0, 100_000.0)
-    deleted = require_finite_range(demo_rows_deleted_share, "demo_rows_deleted_share", 0.0, 1.0)
-    verdict = first_failure_state(
+    deleted = require_share(demo_rows_deleted_share, "demo_rows_deleted_share")
+    return verdict_result(
         (mutations > 0 and actor_share < 0.9, "demo_mixed_with_real_data_restore_only"),
         (bridges > 0 and deleted < 1.0 and age >= 30.0, "demo_rows_lingering_in_reports"),
         (deleted >= 1.0, "demo_fully_removed"),
         (actor_share >= 0.99, "demo_rows_distinguishable_and_removable"),
         ok_state="seed_safety_watch",
-    )
-    return state_result(
-        verdict,
         existing_bridges=int(bridges),
         demo_actor_share=actor_share,
         days_since_seed=age,
@@ -274,15 +268,12 @@ def demo_coverage(
     edge = require_finite_range(float(edge_cases_seeded), "edge_cases_seeded", 0.0, 100_000.0)
     workflow_share = exercised / workflows
     register_share = seeded / registers
-    verdict = first_failure_state(
+    return verdict_result(
         (workflow_share < 0.5, "demo_exercises_minority_of_workflows"),
         (edge == 0, "demo_happy_path_only"),
         (register_share < 0.5, "half_the_registers_empty_in_demo"),
         (workflow_share >= 0.9, "demo_covers_the_system"),
         ok_state="demo_coverage_partial",
-    )
-    return state_result(
-        verdict,
         workflow_coverage_share=round(workflow_share, 4),
         register_coverage_share=round(register_share, 4),
         edge_cases_seeded=int(edge),

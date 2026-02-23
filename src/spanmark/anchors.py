@@ -17,11 +17,10 @@ from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     cylindrical_area_m2,
-    first_failure_state,
     percent_change,
     require_choice,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 ANCHOR_TYPES = ("strand", "bar", "removable_strand", "double_corrosion_protected")
@@ -75,7 +74,7 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
     lock_off = float(row["lock_off_load_kn"])
     lift_off = row["lift_off_load_kn"]
     if lift_off is None:
-        state = "no_reading"
+        load = 0.0
         load_loss_pct = None
         design_utilisation = None
         displacement = None
@@ -86,19 +85,23 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
         design_utilisation = load / design if design > 0 else 0.0
         displacement = float(row["head_displacement_mm"])
         corrosion = float(row["corrosion_pct"])
-        state = first_failure_state(
-            (load > design, "over_design_load"),
-            (load_loss_pct > LOAD_LOSS_ALERT_PCT, "load_loss_alert"),
-            (corrosion > CORROSION_ALERT_PCT, "corrosion_alert"),
-            (displacement > DISPLACEMENT_ALERT_MM, "displacement_alert"),
-            ok_state="sound",
-        )
     return registers.identity_result(
         row,
         "anchor_id",
         "anchor_type",
-        state_result(
-            state,
+        verdict_result(
+            (lift_off is None, "no_reading"),
+            (load > design, "over_design_load"),
+            (
+                load_loss_pct is not None and load_loss_pct > LOAD_LOSS_ALERT_PCT,
+                "load_loss_alert",
+            ),
+            (corrosion is not None and corrosion > CORROSION_ALERT_PCT, "corrosion_alert"),
+            (
+                displacement is not None and displacement > DISPLACEMENT_ALERT_MM,
+                "displacement_alert",
+            ),
+            ok_state="sound",
             location=row["location"],
             design_load_kn=design,
             lock_off_load_kn=lock_off,
@@ -125,12 +128,14 @@ def anchor_assessment(store: Store, anchor_id: int) -> dict[str, Any]:
 
 def anchor_attention(store: Store) -> dict[str, Any]:
     """Anchors losing load or section, largest load loss first."""
-    return registers.assessed_attention(
-        store.fetch_all(_LATEST_LIFT_OFF_SQL, (None, None)),
-        assess=_assess,
+    return registers.attention_by_severity(
+        store,
+        _LATEST_LIFT_OFF_SQL,
+        _assess,
         checked_key="anchors_checked",
         healthy_states=("sound", "no_reading"),
-        sort_key=lambda row: (-float(row["load_loss_pct"] or 0.0), int(row["anchor_id"])),
+        severity_key="load_loss_pct",
+        id_key="anchor_id",
     )
 
 

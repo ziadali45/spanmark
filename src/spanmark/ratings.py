@@ -12,20 +12,30 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     parse_date,
     require_below,
     require_choice,
     require_count,
     require_finite_range,
     require_positive,
+    require_share,
     require_text,
     require_window,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 RATING_METHODS = ("lrfd", "lfr", "asr", "engineering_judgement")
+
+
+def _require_bridge(store: Store, bridge_id: int) -> None:
+    """Fail before rating work touches a bridge that does not exist."""
+    store.require_row("bridges", bridge_id)
+
+
+def _as_of_day(as_of: str) -> str:
+    """The rating date as an ISO day, parsed the same way in every view."""
+    return parse_date(as_of, "as_of").isoformat()
 
 
 def record_rating(
@@ -66,15 +76,15 @@ def record_rating(
         "expires_on": expires.isoformat(),
     }
     with store.transaction():
-        store.require_row("bridges", bridge_id)
+        _require_bridge(store, bridge_id)
         detail = f"posted {posted}"
         return store.create_row("load_ratings", values, actor, "load_rating", detail, "record")
 
 
 def current_rating(store: Store, bridge_id: int, *, as_of: str) -> dict[str, Any] | None:
     """The rating in force on a date: latest effective, not yet expired."""
-    store.require_row("bridges", bridge_id)
-    day = parse_date(as_of, "as_of").isoformat()
+    _require_bridge(store, bridge_id)
+    day = _as_of_day(as_of)
     return store.fetch_one(
         """
         SELECT * FROM load_ratings
@@ -94,7 +104,7 @@ def list_ratings(store: Store, bridge_id: int) -> list[dict[str, Any]]:
 
 def expiring_ratings(store: Store, *, as_of: str, within_days: int = 90) -> list[dict[str, Any]]:
     window = require_count(within_days, "within_days", max_count=36_500, min_count=0)
-    day = parse_date(as_of, "as_of").isoformat()
+    day = _as_of_day(as_of)
     return store.fetch_all(
         """
         SELECT r.*, b.code AS bridge_code,
@@ -143,15 +153,12 @@ def posting_consistency(
         heaviest_regular_tonnes, "heaviest_regular_tonnes", 0.0, 1_000.0
     )
     detour = require_finite_range(detour_km, "detour_km", 0.0, 2_000.0)
-    verdict = first_failure_state(
+    return verdict_result(
         (posted > operating, "posted_above_operating_rating_correct_sign"),
         (inventory > operating, "inventory_above_operating_rating_recheck"),
         (heaviest > posted, "regular_traffic_exceeds_posting"),
         (posted < 0.7 * inventory, "posting_wastes_rated_capacity"),
         ok_state="posting_consistent_with_ratings",
-    )
-    return state_result(
-        verdict,
         posting_headroom_tonnes=round(posted - heaviest, 2),
         unused_inventory_tonnes=round(inventory - posted, 2),
         detour_km_if_enforced=detour,
@@ -193,15 +200,12 @@ def rating_currency(
     posted = require_finite_range(float(posted_bridges), "posted_bridges", 0.0, 1_000_000.0)
     current_share = current / total
     never_share = never / total
-    verdict = first_failure_state(
+    return verdict_result(
         (never_share >= 0.1, "tenth_of_network_never_rated"),
         (stale / total >= 0.3, "ratings_predate_a_decade_of_decay"),
         (posted > 0 and current_share < 0.8, "posted_bridges_on_stale_ratings"),
         (current_share >= 0.95, "ratings_current_across_network"),
         ok_state="rating_currency_partial",
-    )
-    return state_result(
-        verdict,
         current_rating_share=round(current_share, 4),
         never_rated_share=round(never_share, 4),
         stale_rating_share=round(stale / total, 4),
@@ -234,20 +238,15 @@ def rating_margin_distribution(
         1_000_000.0,
     )
     median = require_finite_range(median_rating_factor, "median_rating_factor", 0.0, 100.0)
-    below = require_finite_range(bridges_below_one_share, "bridges_below_one_share", 0.0, 1.0)
-    permits = require_finite_range(
-        permit_loads_over_rating_share, "permit_loads_over_rating_share", 0.0, 1.0
-    )
+    below = require_share(bridges_below_one_share, "bridges_below_one_share")
+    permits = require_share(permit_loads_over_rating_share, "permit_loads_over_rating_share")
     near_share = near / rated
-    verdict = first_failure_state(
+    return verdict_result(
         (permits >= 0.05, "permits_routinely_over_rating"),
         (below >= 0.1, "tenth_of_stock_below_rating_one"),
         (near_share >= 0.3, "third_of_stock_near_posting"),
         (median >= 1.5, "ratings_carry_comfortable_margin"),
         ok_state="rating_margins_ordinary",
-    )
-    return state_result(
-        verdict,
         near_limit_share=round(near_share, 4),
         median_rating_factor=median,
         below_one_share=below,

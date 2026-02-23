@@ -14,10 +14,9 @@ from typing import Any
 
 from spanmark.validation import (
     elastic_extension_mm,
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Force below this share of design means losses have
@@ -48,13 +47,10 @@ def liftoff_assessment(
         force_kn=measured, length_m=length_m, area_mm2=area_mm2, modulus_gpa=modulus_gpa
     )
     deviation = abs(elongation - expected - seating) / expected
-    state = first_failure_state(
+    return verdict_result(
         (measured / design < FORCE_SHARE_MIN, "force_below_design_share"),
         (deviation > 0.1, "elongation_deviation_high"),
         (seating > 6.0, "wedge_seating_excessive"),
-    )
-    return state_result(
-        state,
         force_share=round(measured / design, 4),
         expected_elongation_mm=expected,
         elongation_deviation=round(deviation, 4),
@@ -84,10 +80,10 @@ def restress_assessment(
     tail = require_finite_range(tail_length_mm, "tail_length_mm", 0.0, 5_000.0)
     grip = require_positive(grip_length_mm, "grip_length_mm", max_value=5_000.0)
     deficit = target - current
-    state = first_failure_state(
+    return verdict_result(
         (tail < grip, "tail_too_short_to_grip"),
         (target > 0.8 * yield_force, "target_above_yield_share"),
         (target > jack, "jack_capacity_insufficient"),
         (deficit <= 0, "no_restress_needed"),
+        force_deficit_kn=round(deficit, 4),
     )
-    return state_result(state, force_deficit_kn=round(deficit, 4))

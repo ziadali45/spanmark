@@ -14,11 +14,10 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Sustained stress beyond this share of compressive
@@ -63,14 +62,11 @@ def geofoam_assessment(
         submerged_depth_m=submerged_depth_m,
         foam_density_kn_m3=foam_density_kn_m3,
     )
-    state = first_failure_state(
+    return verdict_result(
         (stress > resistance, "compressive_resistance_exceeded"),
         (uplift > ballast, "buoyancy_exceeds_ballast"),
         (cover < 0.6, "cover_depth_insufficient"),
         (stress / resistance > CREEP_SHARE_LIMIT, "creep_stress_high"),
-    )
-    return state_result(
-        state,
         stress_share=round(stress / resistance, 4),
         uplift_kn_per_m=uplift,
     )
@@ -101,9 +97,9 @@ def sliding_assessment(
     effective = friction * (0.5 if membrane >= 1.0 else 1.0)
     resistance = vertical * effective
     factor = resistance / horizontal if horizontal > 0 else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (factor < 1.0, "sliding_expected"),
         (slope > 5.0 and key < 100.0, "slope_unkeyed"),
         (factor < 1.5, "sliding_factor_low"),
+        sliding_factor=round(factor, 4),
     )
-    return state_result(state, sliding_factor=round(factor, 4))

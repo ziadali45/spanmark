@@ -12,16 +12,36 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import (
-    first_failure_state,
+    require_below,
     require_cents,
     require_count,
     require_finite_range,
+    require_nonnegative,
     require_positive,
     require_share,
-    state_result,
+    require_whole,
+    verdict_result,
 )
+
+
+def _weibull_inputs(
+    age_years: float, characteristic_life_years: float, shape: float
+) -> tuple[float, float, float]:
+    """Validated age, characteristic life, and shape for Weibull screens.
+
+    Both the forward probability and the inverse quantile
+    judge the same cohort; validating the triple once keeps
+    their bounds from drifting apart, which would let one
+    screen accept a shape the other rejects for the same
+    bridge stock.
+    """
+    age = require_nonnegative(age_years, "age_years", max_value=500.0)
+    life = require_positive(
+        characteristic_life_years, "characteristic_life_years", max_value=1_000.0
+    )
+    beta = require_finite_range(shape, "shape", 0.1, 10.0)
+    return age, life, beta
 
 
 def weibull_failure_probability(
@@ -38,23 +58,16 @@ def weibull_failure_probability(
     and pricing its next decade as if it were overstates
     the risk the owner carries.
     """
-    age = require_finite_range(age_years, "age_years", 0.0, 500.0)
-    life = require_positive(
-        characteristic_life_years, "characteristic_life_years", max_value=1_000.0
-    )
-    beta = require_finite_range(shape, "shape", 0.1, 10.0)
+    age, life, beta = _weibull_inputs(age_years, characteristic_life_years, shape)
     horizon = require_positive(horizon_years, "horizon_years", max_value=200.0)
     survived = math.exp(-((age / life) ** beta))
     survives_horizon = math.exp(-(((age + horizon) / life) ** beta))
     conditional = 1.0 - survives_horizon / survived if survived else 1.0
     annual_hazard = (beta / life) * (age / life) ** (beta - 1.0) if age else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (conditional > 0.20, "failure_likely"),
         (conditional > 0.05, "failure_credible"),
         (conditional > 0.01, "failure_possible"),
-    )
-    return state_result(
-        state,
         survival_to_date=round(survived, 4),
         failure_probability=round(conditional, 4),
         annual_hazard=round(annual_hazard, 5),
@@ -81,12 +94,9 @@ def redundancy_benefit(
     independent = (single * (1.0 - correlation)) ** count
     system = common_cause + (1.0 - common_cause) * independent
     improvement = single / system if system else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (correlation > 0.5, "common_cause_dominates"),
         (improvement < 2.0, "redundancy_weak"),
-    )
-    return state_result(
-        state,
         system_failure_probability=round(system, 6),
         common_cause_share=round(common_cause / system, 4) if system else 0.0,
         improvement_factor=round(improvement, 2),
@@ -120,18 +130,14 @@ def girder_line_survival(
     """
     total = require_count(girder_lines, "girder_lines", max_count=24)
     required = require_count(lines_required, "lines_required", max_count=24)
-    if required > total:
-        raise ValidationError("lines_required must not exceed girder_lines")
+    require_below(required, "lines_required", total, "girder_lines", allow_equal=True)
     failure = require_share(line_failure_probability, "line_failure_probability")
     system_survival = _binomial_survival(total, required, failure)
     spare = total - required
-    state = first_failure_state(
+    return verdict_result(
         (spare == 0, "fracture_critical_no_spare_line"),
         (spare == 1, "one_spare_line_only"),
         ok_state="load_path_redundancy_present",
-    )
-    return state_result(
-        state,
         girder_lines=total,
         lines_required=required,
         spare_lines=spare,
@@ -163,10 +169,8 @@ def inspection_interval(
     )
     visit = require_cents(inspection_cost_cents, "inspection_cost_cents", allow_zero=False)
     failure = require_cents(failure_cost_cents, "failure_cost_cents", allow_zero=False)
-    detection = require_share(detection_share, "detection_share")
+    detection = require_positive(detection_share, "detection_share", max_value=1.0)
     current = require_positive(current_interval_years, "current_interval_years", max_value=50.0)
-    if detection == 0.0:
-        raise ValidationError("detection_share must be above zero to price an interval")
     exposure_rate = arrival * failure * detection
 
     def annual_cost(interval: float) -> float:
@@ -176,14 +180,11 @@ def inspection_interval(
     optimal_cost = annual_cost(optimal)
     current_cost = annual_cost(current)
     saving_share = (current_cost - optimal_cost) / current_cost if current_cost else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (optimal < 0.5, "inspect_more_than_twice_a_year"),
         (current > optimal * 1.5, "current_interval_too_long"),
         (current < optimal / 1.5, "current_interval_wastefully_short"),
         ok_state="current_interval_near_optimal",
-    )
-    return state_result(
-        state,
         optimal_interval_years=round(optimal, 3),
         optimal_annual_cost_cents=round(optimal_cost),
         current_annual_cost_cents=round(current_cost),
@@ -209,26 +210,20 @@ def remaining_life_quantile(
     mortality, and a survivor's remaining life actually
     stretches as the weak cohort members fail around it.
     """
-    age = require_finite_range(age_years, "age_years", 0.0, 500.0)
-    life = require_positive(
-        characteristic_life_years, "characteristic_life_years", max_value=1_000.0
+    age, life, beta = _weibull_inputs(age_years, characteristic_life_years, shape)
+    target = require_positive(
+        target_failure_probability, "target_failure_probability", max_value=1.0
     )
-    beta = require_finite_range(shape, "shape", 0.1, 10.0)
-    target = require_share(target_failure_probability, "target_failure_probability")
-    if target <= 0.0 or target >= 1.0:
-        raise ValidationError("target_failure_probability must lie between zero and one")
+    require_below(target, "target_failure_probability", 1.0, "one")
     survived_exponent = (age / life) ** beta
     target_exponent = survived_exponent - math.log(1.0 - target)
     quantile_age = life * target_exponent ** (1.0 / beta)
     remaining = max(quantile_age - age, 0.0)
-    state = first_failure_state(
+    return verdict_result(
         (beta > 1.5, "wear_out_quantile_closing_fast"),
         (beta < 0.8, "survivor_quantile_stretching"),
         (remaining < 5.0, "target_probability_near"),
         ok_state="quantile_beyond_planning_horizon",
-    )
-    return state_result(
-        state,
         remaining_years_to_target=round(remaining, 2),
         age_at_target_years=round(quantile_age, 2),
         target_failure_probability=target,
@@ -252,29 +247,20 @@ def common_cause_exposure(
     is common — states how much of the redundancy
     arithmetic survives contact with reality.
     """
-    elements = require_finite_range(float(redundant_elements), "redundant_elements", 1.0, 100_000.0)
-    environment = require_finite_range(
-        shared_environment_share, "shared_environment_share", 0.0, 1.0
+    elements = require_whole(
+        redundant_elements, "redundant_elements", max_value=100_000.0, min_value=1.0
     )
-    batch = require_finite_range(
-        shared_material_batch_share, "shared_material_batch_share", 0.0, 1.0
-    )
-    method = require_finite_range(
-        inspection_method_same_share, "inspection_method_same_share", 0.0, 1.0
-    )
-    probability = require_finite_range(
-        independent_failure_probability, "independent_failure_probability", 0.0, 1.0
-    )
+    environment = require_share(shared_environment_share, "shared_environment_share")
+    batch = require_share(shared_material_batch_share, "shared_material_batch_share")
+    method = require_share(inspection_method_same_share, "inspection_method_same_share")
+    probability = require_share(independent_failure_probability, "independent_failure_probability")
     beta = min(1.0, 0.5 * environment + 0.3 * batch + 0.2 * method)
     system_failure = beta * probability + (1.0 - beta) * probability**elements
-    verdict = first_failure_state(
+    return verdict_result(
         (beta >= 0.5, "redundancy_mostly_common_cause"),
         (environment >= 0.8, "shared_environment_defeats_redundancy"),
         (beta <= 0.1, "redundancy_genuinely_independent"),
         ok_state="common_cause_material_but_partial",
-    )
-    return state_result(
-        verdict,
         beta_factor=round(beta, 4),
         system_failure_probability=round(system_failure, 6),
         redundant_elements=int(elements),

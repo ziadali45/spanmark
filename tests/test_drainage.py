@@ -104,3 +104,91 @@ def test_runoff_and_scupper_spacing() -> None:
     )
     assert result["spacing_m"] == 50.0
     assert result["state"] == "acceptable"
+
+
+def test_carrier_pipe_capacity_and_blockage() -> None:
+    # 300 mm concrete at 1%: Manning velocity 1.368 m/s,
+    # full capacity 96.7 l/s; 20% blockage leaves 77.4.
+    result = drainage.carrier_pipe_assessment(
+        pipe_material="concrete",
+        diameter_mm=300.0,
+        gradient_pct=1.0,
+        blockage_pct=20.0,
+        design_flow_l_s=60.0,
+    )
+    assert result["velocity_m_s"] == 1.368
+    assert result["clear_capacity_l_s"] == pytest.approx(77.4, abs=0.2)
+    assert result["state"] == "carrier_pipe_adequate"
+    blocked = drainage.carrier_pipe_assessment(
+        pipe_material="concrete",
+        diameter_mm=300.0,
+        gradient_pct=1.0,
+        blockage_pct=55.0,
+        design_flow_l_s=80.0,
+    )
+    assert blocked["state"] == "carrier_pipe_blocked_clean_first"
+    flat = drainage.carrier_pipe_assessment(
+        pipe_material="pvc",
+        diameter_mm=150.0,
+        gradient_pct=0.05,
+        blockage_pct=0.0,
+        design_flow_l_s=2.0,
+    )
+    assert flat["state"] == "silting_velocity"
+    unknown = drainage.carrier_pipe_assessment(
+        pipe_material="lead",
+        diameter_mm=300.0,
+        gradient_pct=1.0,
+        blockage_pct=0.0,
+        design_flow_l_s=10.0,
+    )
+    assert unknown["state"] == "pipe_material_unknown_cast_iron_assumed"
+
+
+def test_ponding_spread_between_gullies() -> None:
+    # 36 mm/h over 10 m width and 20 m spacing on concrete
+    # (0.95 runoff) is 36*200*0.95/3,600 = 1.9 litres/s.
+    clear = drainage.ponding_spread_assessment(
+        deck_surface="concrete",
+        rainfall_mm_per_hour=36.0,
+        deck_width_m=10.0,
+        crossfall_pct=2.5,
+        gully_spacing_m=20.0,
+        gully_capacity_litres_s=10.0,
+        blockage_pct=0.0,
+    )
+    assert clear["flow_per_gully_litres_s"] == 1.9
+    assert clear["utilisation"] == 0.19
+    assert clear["state"] == "deck_drains_clear"
+    flat = drainage.ponding_spread_assessment(
+        deck_surface="concrete",
+        rainfall_mm_per_hour=36.0,
+        deck_width_m=10.0,
+        crossfall_pct=0.2,
+        gully_spacing_m=20.0,
+        gully_capacity_litres_s=10.0,
+        blockage_pct=0.0,
+    )
+    assert flat["state"] == "crossfall_too_flat_to_drain"
+    overwhelmed = drainage.ponding_spread_assessment(
+        deck_surface="steel_plate",
+        rainfall_mm_per_hour=100.0,
+        deck_width_m=10.0,
+        crossfall_pct=2.5,
+        gully_spacing_m=50.0,
+        gully_capacity_litres_s=10.0,
+        blockage_pct=50.0,
+    )
+    assert overwhelmed["flow_per_gully_litres_s"] == pytest.approx(13.889, abs=0.01)
+    assert overwhelmed["effective_capacity_litres_s"] == 5.0
+    assert overwhelmed["state"] == "gully_capacity_exceeded"
+    unknown = drainage.ponding_spread_assessment(
+        deck_surface="gravel",
+        rainfall_mm_per_hour=10.0,
+        deck_width_m=10.0,
+        crossfall_pct=2.5,
+        gully_spacing_m=20.0,
+        gully_capacity_litres_s=10.0,
+        blockage_pct=0.0,
+    )
+    assert unknown["state"] == "deck_surface_unknown_concrete_assumed"

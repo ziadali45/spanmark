@@ -15,7 +15,6 @@ from spanmark import registers, traffic
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     parse_date,
     require_choice,
     require_finite_range,
@@ -23,8 +22,7 @@ from spanmark.validation import (
     require_text,
     require_window,
     rows_with_state,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 BARRIER_TYPES = ("steel_beam", "concrete_step", "wire_rope", "aluminium_rail", "timber")
@@ -142,14 +140,11 @@ def barrier_assessment(store: Store, barrier_id: int) -> dict[str, Any]:
     trucks = exposure.get("trucks_per_day")
     required = required_containment(float(trucks)) if trucks is not None else None
     provided_rank = CONTAINMENT_RANK[str(barrier["containment"])]
-    state = first_failure_state(
+    return verdict_result(
         (unrepaired > 0, "damaged"),
         (required is not None and provided_rank < CONTAINMENT_RANK[required], "under_contained"),
         (required is None, "unknown_exposure"),
         ok_state="adequate",
-    )
-    return state_result(
-        state,
         barrier_id=barrier["id"],
         bridge_id=barrier["bridge_id"],
         code=barrier["code"],
@@ -196,8 +191,9 @@ def barrier_attention(store: Store) -> dict[str, Any]:
         )
         if unrepaired > 0 or under:
             items.append(
-                state_result(
-                    "damaged" if unrepaired > 0 else "under_contained",
+                verdict_result(
+                    (unrepaired > 0, "damaged"),
+                    ok_state="under_contained",
                     barrier_id=row["id"],
                     bridge_id=bridge_id,
                     code=row["code"],
@@ -239,9 +235,9 @@ def working_width_assessment(
     clearance = require_finite_range(clearance_behind_m, "clearance_behind_m", 0.0, 50.0)
     width = WORKING_WIDTH_CLASSES_M[working_width_class]
     ratio = width / clearance if clearance else float("inf")
-    state = utilisation_state(ratio, over_state="working_width_exceeds_clearance")
-    return state_result(
-        state,
+    return verdict_result(
+        (ratio > 1.0, "working_width_exceeds_clearance"),
+        (ratio > 0.85, "margin_low"),
         working_width_class=working_width_class,
         working_width_m=width,
         clearance_behind_m=clearance,

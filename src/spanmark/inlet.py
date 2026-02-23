@@ -13,11 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Interception below this share leaves carryover flow
@@ -87,13 +86,10 @@ def inlet_assessment(
         grade_pct=grade_pct,
         roughness_n=roughness_n,
     )
-    state = first_failure_state(
+    return verdict_result(
         (spread > lane, "spread_into_lane"),
         (intercepted / arriving < INTERCEPTION_LIMIT, "interception_low"),
         (carryover > 0.0, "carryover_flow"),
-    )
-    return state_result(
-        state,
         runoff_l_s=arriving,
         intercepted_l_s=round(intercepted, 4),
         carryover_l_s=round(carryover, 4),
@@ -125,9 +121,9 @@ def clogging_assessment(
         cleaning_interval_months, "cleaning_interval_months", max_value=120.0
     )
     effective = capacity * (1.0 - blockage)
-    state = first_failure_state(
+    return verdict_result(
         (ponding > kerb, "ponding_overtops_kerb"),
         (effective < arriving, "clogged_capacity_insufficient"),
         (interval > 12.0 and blockage > 0.3, "cleaning_interval_excessive"),
+        effective_capacity_l_s=round(effective, 4),
     )
-    return state_result(state, effective_capacity_l_s=round(effective, 4))

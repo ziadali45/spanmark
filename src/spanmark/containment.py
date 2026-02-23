@@ -14,11 +14,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Capture below this share of removed coating mass fails
@@ -57,13 +56,10 @@ def containment_assessment(
     pressure = wind_pressure_kpa(wind_speed_m_s=wind_speed_m_s, drag_coefficient=drag_coefficient)
     wind_load = pressure * area
     air_changes = exhaust * 3_600.0 / volume
-    state = first_failure_state(
+    return verdict_result(
         (wind_load > ties, "tie_capacity_exceeded"),
         (capture < CAPTURE_SHARE_MIN, "capture_rate_low"),
         (air_changes < 4.0, "air_changes_insufficient"),
-    )
-    return state_result(
-        state,
         wind_pressure_kpa=pressure,
         wind_load_kn=round(wind_load, 4),
         air_changes_per_hour=round(air_changes, 4),
@@ -93,9 +89,9 @@ def blast_vent_assessment(
     capacity = require_positive(structure_capacity_kpa, "structure_capacity_kpa", max_value=1_000.0)
     clear = require_share(vent_direction_clear, "vent_direction_clear")
     vent_ratio = vent / volume ** (2.0 / 3.0)
-    state = first_failure_state(
+    return verdict_result(
         (release > capacity, "panel_stronger_than_structure"),
         (vent_ratio < ratio, "vent_area_insufficient"),
         (clear < 1.0, "vent_discharge_obstructed"),
+        vent_ratio=round(vent_ratio, 4),
     )
-    return state_result(state, vent_ratio=round(vent_ratio, 4))

@@ -14,10 +14,9 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Inverse barometer response: sea level rise per hectopascal
@@ -74,15 +73,12 @@ def deck_inundation_assessment(
     still_water, crest = _levels(tide_level_m, surge_m, wave_height_m)
     soffit = require_finite_range(soffit_m, "soffit_m", -10.0, 200.0)
     road = require_finite_range(approach_road_m, "approach_road_m", -10.0, 200.0)
-    state = first_failure_state(
+    return verdict_result(
         (crest >= soffit, "wave_strikes_soffit"),
         (still_water >= soffit, "deck_inundated"),
         (still_water > road + 0.3, "approach_impassable"),
         (still_water > road, "approach_flooded"),
         ok_state="surge_clear",
-    )
-    return state_result(
-        state,
         still_water_m=round(still_water, 3),
         wave_crest_m=round(crest, 3),
         soffit_clearance_m=round(soffit - crest, 3),
@@ -118,14 +114,11 @@ def wave_uplift_assessment(
     trapped_air_m = min(wave, girder)
     resistance = weight + hold_down
     utilisation = uplift_kn_m / resistance
-    state = first_failure_state(
+    return verdict_result(
         (utilisation > 1.0, "deck_lifts"),
         (utilisation > 0.8, "uplift_margin_low"),
         (trapped_air_m >= girder, "girders_submerged"),
         ok_state="uplift_adequate",
-    )
-    return state_result(
-        state,
         uplift_kn_m=round(uplift_kn_m, 2),
         resistance_kn_m=round(resistance, 2),
         utilisation=round(utilisation, 4),
@@ -155,14 +148,11 @@ def evacuation_assessment(
     hours = require_positive(evacuation_hours, "evacuation_hours", max_value=240.0)
     final_level = still_water + rise * hours
     hours_to_road = (road - still_water) / rise if rise > 0 and still_water < road else None
-    state = first_failure_state(
+    return verdict_result(
         (still_water > road + 0.3, "already_impassable"),
         (final_level > road + 0.3, "closes_during_evacuation"),
         (final_level > road, "floods_during_evacuation"),
         ok_state="evacuation_window_adequate",
-    )
-    return state_result(
-        state,
         still_water_m=round(still_water, 3),
         final_level_m=round(final_level, 3),
         hours_until_road_floods=round(hours_to_road, 2) if hours_to_road is not None else None,

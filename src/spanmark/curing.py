@@ -10,12 +10,11 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Evaporation above this rate outruns bleed; cracking is likely.
@@ -82,14 +81,11 @@ def curing_assessment(
         wind_speed_kmh=wind_speed_kmh,
     )
     shortfall = curing_shortfall_days(required_days=required_days, elapsed_days=elapsed_days)
-    verdict = first_failure_state(
+    return verdict_result(
         (rate >= CRACKING_EVAPORATION_KG_M2_H, "plastic_shrinkage_risk_fog_and_cover_now"),
         (rate >= CAUTION_EVAPORATION_KG_M2_H, "apply_compound_with_the_screed"),
         (shortfall > 0, "curing_still_owed"),
         ok_state="curing_complete",
-    )
-    return state_result(
-        verdict,
         evaporation_rate_kg_m2_h=rate,
         compound_litres_one_coat=compound_litres(deck_area_m2=deck_area_m2, coats=1),
         curing_shortfall_days=shortfall,

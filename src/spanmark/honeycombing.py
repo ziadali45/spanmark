@@ -13,10 +13,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Strength falls faster than void share because voids cluster
@@ -81,14 +80,11 @@ def honeycombing_assessment(
     depth = require_positive(depth_mm, "depth_mm", max_value=1_000.0)
     retained = retained_strength_share(void_share=void_share)
     depth_share = round(depth / member, 4)
-    verdict = first_failure_state(
+    return verdict_result(
         (depth_share >= 0.5 and retained < SECTION_LOSS_FACTOR, "reduced_section_reassess_member"),
         (retained < SECTION_LOSS_FACTOR, "break_out_and_recast"),
         (void_share >= 0.08, "pressure_grout_voids"),
         ok_state="surface_seal_and_monitor",
-    )
-    return state_result(
-        verdict,
         retained_strength_share=retained,
         depth_share_of_member=depth_share,
         grout_volume_litres=grout_volume_litres(

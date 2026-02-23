@@ -14,11 +14,10 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # S-N slope for welded details: damage grows with stress
@@ -49,13 +48,10 @@ def spectrum_damage(
     annual_damage = cycles / allowable
     consumed = annual_damage * elapsed
     remaining_years = (1.0 - consumed) / annual_damage if annual_damage else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (consumed >= 1.0, "fatigue_life_exhausted"),
         (remaining_years < 10.0, "fatigue_life_short"),
         (remaining_years < 25.0, "fatigue_life_moderate"),
-    )
-    return state_result(
-        state,
         allowable_cycles=round(allowable),
         annual_damage=round(annual_damage, 6),
         consumed_share=round(consumed, 4),
@@ -87,12 +83,9 @@ def spectrum_equivalent_range(
     equivalent: float = weighted ** (1.0 / SN_SLOPE)
     heavy_damage_share = share * heavy**SN_SLOPE / weighted if weighted else 0.0
     life_years = _allowable_cycles(equivalent, category) / cycles
-    state = first_failure_state(
+    return verdict_result(
         (life_years < 10.0, "spectrum_life_short"),
         (heavy_damage_share > 0.9, "heavy_bin_dominates"),
-    )
-    return state_result(
-        state,
         equivalent_range_mpa=round(equivalent, 2),
         heavy_damage_share=round(heavy_damage_share, 4),
         life_years=round(life_years, 1),
@@ -119,12 +112,9 @@ def growth_adjusted_life(
         # Sum of (1+g)^t for t in years equals remaining years
         # of today's damage; invert the geometric series.
         adjusted = math.log(1.0 + remaining * growth) / math.log(1.0 + growth)
-    state = first_failure_state(
+    return verdict_result(
         (adjusted < remaining * 0.6, "growth_erodes_life"),
         (adjusted < remaining * 0.85, "growth_shortens_life"),
-    )
-    return state_result(
-        state,
         adjusted_years=round(adjusted, 1),
         years_lost=round(remaining - adjusted, 1),
     )
@@ -169,13 +159,10 @@ def spectrum_bins_damage(
     rows.sort(key=lambda row: -float(row["annual_damage"]))
     consumed = annual_damage * elapsed
     remaining_years = (1.0 - consumed) / annual_damage if annual_damage else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (consumed >= 1.0, "fatigue_life_exhausted"),
         (remaining_years < 10.0, "fatigue_life_short"),
         (remaining_years < 25.0, "fatigue_life_moderate"),
-    )
-    return state_result(
-        state,
         bins=len(rows),
         annual_damage=round(annual_damage, 6),
         consumed_share=round(consumed, 4),

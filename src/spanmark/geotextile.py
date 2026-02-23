@@ -13,10 +13,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Fabric permeability must exceed soil permeability by
@@ -56,14 +55,11 @@ def geotextile_assessment(
     load = require_positive(installation_load_kn_m, "installation_load_kn_m", max_value=1_000.0)
     retention = retention_ratio(fabric_opening_mm=fabric_opening_mm, soil_d85_mm=soil_d85_mm)
     permeability_ratio = fabric_perm / soil_perm
-    state = first_failure_state(
+    return verdict_result(
         (retention > 1.0, "soil_piping_risk"),
         (permeability_ratio < PERMEABILITY_RATIO_MIN, "permeability_too_low"),
         (gradient > 3.0, "clogging_risk"),
         (load > strength, "installation_strength_exceeded"),
-    )
-    return state_result(
-        state,
         retention_ratio=retention,
         permeability_ratio=round(permeability_ratio, 4),
     )
@@ -96,14 +92,11 @@ def filter_drainage_capacity(
     transmissivity = permeability * thickness / 1_000.0
     capacity_l_s_per_m = transmissivity * gradient * 1_000.0
     utilisation = inflow / capacity_l_s_per_m if capacity_l_s_per_m else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (utilisation > 1.0, "filter_conveyance_exceeded_ponding"),
         (gradient < 0.01 and inflow > 0.0, "drain_gradient_too_flat"),
         (utilisation > 0.85, "filter_conveyance_margin_thin"),
         ok_state="filter_drainage_adequate",
-    )
-    return state_result(
-        state,
         transmissivity_m2_s=round(transmissivity, 8),
         capacity_l_s_per_m=round(capacity_l_s_per_m, 4),
         conveyance_utilisation=round(utilisation, 4),

@@ -394,3 +394,337 @@ def test_trend_break_reversed() -> None:
     )
     assert result["slope_change_per_year"] == 0.8
     assert result["state"] == "trend_reversed_without_intervention_find_cause"
+
+
+def test_cusum_drift_sustained_shift() -> None:
+    # Mean shift 2 with std 2 over 16 observations: the
+    # standard error is 0.5, so the evidence is 4 sigmas.
+    result = trends.cusum_drift(
+        baseline_mean=10.0,
+        observed_mean=12.0,
+        std_dev=2.0,
+        observations=16,
+        decision_interval=4.0,
+    )
+    assert result["standard_error"] == 0.5
+    assert result["cusum_statistic"] == 4.0
+    assert result["state"] == "sustained_drift_beyond_decision_interval"
+
+
+def test_seasonal_swing_dwarfs_trend() -> None:
+    result = trends.seasonal_adjustment_check(
+        seasonal_amplitude=3.0,
+        trend_slope_per_year=0.5,
+        observations_per_year=4,
+        years_observed=5.0,
+        residual_std=1.0,
+    )
+    assert result["signal_ratio"] == 3.0
+    assert result["annual_swing"] == 6.0
+    assert result["state"] == "seasonal_swing_dwarfs_trend"
+
+
+def test_outlier_influence_cook_distance() -> None:
+    # Residual 2 sigmas at leverage 0.5: distance is
+    # (4/2) * (0.5/0.25) = 4, well past influential.
+    result = trends.outlier_influence(
+        observations=20,
+        leverage_share=0.5,
+        residual_std_multiple=2.0,
+        slope_with_per_year=0.8,
+        slope_without_per_year=0.3,
+    )
+    assert result["cook_distance"] == 4.0
+    assert result["slope_change_per_year"] == 0.5
+    assert result["state"] == "influential_reading_investigate_before_fitting"
+
+
+def test_measurement_reliability_averaging_buys_it_back() -> None:
+    # True variance 9, error 4 averaged over 4 readings
+    # leaves error 1: reliability 9/10.
+    result = trends.measurement_reliability(
+        true_variance=9.0,
+        error_variance=4.0,
+        readings_per_visit=4,
+        visits=12,
+    )
+    assert result["reliability_share"] == 0.9
+    assert result["attenuation_factor"] == 0.9487
+    assert result["state"] == "measurement_reliability_adequate"
+
+
+def test_autocorrelation_effective_sample() -> None:
+    # Correlation 0.5: 100 readings argue like 33.33,
+    # standard errors inflate by sqrt(3).
+    result = trends.autocorrelation_effective_sample(
+        observations=100,
+        lag1_correlation=0.5,
+        slope_std_error=0.1,
+    )
+    assert result["effective_observations"] == 33.33
+    assert result["std_error_inflation"] == 1.7321
+    assert result["state"] == "standard_errors_understated_by_half_again"
+
+
+def test_changepoint_evidence_strong_shift() -> None:
+    # Shift 4 with pooled std 2 and 25 a side: standard
+    # error 0.5657, t about 7.07.
+    result = trends.changepoint_evidence(
+        mean_before=10.0,
+        mean_after=14.0,
+        pooled_std=2.0,
+        observations_before=25,
+        observations_after=25,
+    )
+    assert result["effect_size_std"] == 2.0
+    assert result["t_statistic"] == 7.0711
+    assert result["state"] == "level_shift_evidence_strong"
+
+
+def test_rank_correlation_strength() -> None:
+    # 80 concordant against 20 discordant: tau 0.6.
+    result = trends.rank_correlation_strength(
+        concordant_pairs=80,
+        discordant_pairs=20,
+    )
+    assert result["kendall_tau"] == 0.6
+    assert result["state"] == "rank_association_moderate"
+
+
+def test_variance_change_check() -> None:
+    # Variance 4 to 9 with 50 samples each: ratio
+    # 2.25, clearly beyond sampling noise.
+    result = trends.variance_change_check(
+        variance_before=4.0,
+        variance_after=9.0,
+        samples_each=50,
+    )
+    assert result["variance_ratio"] == 2.25
+    assert result["std_deviation_ratio"] == 1.5
+    assert result["state"] == "variance_change_clearly_real"
+
+
+def test_event_rate_change() -> None:
+    # Twenty events per hundred exposure doubling to
+    # forty: rate ratio two, likely real.
+    result = trends.event_rate_change(
+        events_before=20,
+        exposure_before=100.0,
+        events_after=40,
+        exposure_after=100.0,
+    )
+    assert result["rate_ratio"] == 2.0
+    assert result["state"] == "rate_change_likely_real"
+
+
+def test_runs_randomness_check() -> None:
+    # Eight runs in twenty-twenty split against 21
+    # expected: clustering beyond chance.
+    result = trends.runs_randomness_check(
+        runs=8,
+        first_group=20,
+        second_group=20,
+    )
+    assert result["expected_runs"] == 21.0
+    assert result["state"] == "clustering_clearly_beyond_chance"
+
+
+def test_mann_whitney_check() -> None:
+    # U of 80 in ten-ten groups against 50 expected:
+    # z 2.27, likely real.
+    result = trends.mann_whitney_check(
+        u_statistic=80.0,
+        first_group=10,
+        second_group=10,
+    )
+    assert result["expected_u"] == 50.0
+    assert result["probability_superiority"] == 0.8
+    assert result["state"] == "group_difference_likely_real"
+
+
+def test_spearman_significance() -> None:
+    # Rho 0.6 on 27 samples: t 3.75.
+    result = trends.spearman_significance(rho=0.6, samples=27)
+    assert result["t_statistic"] == 3.75
+    assert result["state"] == "correlation_clearly_beyond_chance"
+
+
+def test_seasonal_amplitude() -> None:
+    result = trends.seasonal_amplitude(
+        peak_month_share=0.14,
+        trough_month_share=0.04,
+    )
+    assert result["peak_to_trough_ratio"] == 3.5
+    assert result["state"] == "peak_triple_trough"
+
+
+def test_error_decomposition() -> None:
+    # MSE 25 with bias two: bias share sixteen percent.
+    result = trends.error_decomposition(
+        mean_squared_error=25.0,
+        bias=2.0,
+    )
+    assert result["bias_share"] == 0.16
+    assert result["rmse"] == 5.0
+    assert result["state"] == "error_mixed_bias_and_variance"
+
+
+def test_trend_significance() -> None:
+    result = trends.trend_significance(
+        slope_per_year=0.5,
+        slope_standard_error=0.1,
+        years_observed=10.0,
+    )
+    assert result["t_ratio"] == 5.0
+    assert result["total_change"] == 5.0
+    assert result["state"] == "slope_significant"
+
+
+def test_level_shift_magnitude() -> None:
+    result = trends.level_shift_magnitude(
+        before_mean=10.0,
+        after_mean=13.0,
+        pooled_std=2.0,
+    )
+    assert result["effect_size"] == 1.5
+    assert result["state"] == "large_level_shift"
+
+
+def test_trend_break_test() -> None:
+    result = trends.trend_break_test(
+        slope_before=0.2,
+        slope_after=0.8,
+        difference_standard_error=0.15,
+    )
+    assert result["slope_difference"] == 0.6
+    assert result["break_ratio"] == 4.0
+    assert result["state"] == "trend_break_clear"
+
+
+def test_ewma_weight_check() -> None:
+    # Smoothing 0.2 remembers about nine samples.
+    result = trends.ewma_weight_check(
+        smoothing_share=0.2,
+        shift_size_std=0.5,
+    )
+    assert result["effective_memory_samples"] == 9.0
+    assert result["state"] == "ewma_weight_workable"
+
+
+def test_outlier_share_check() -> None:
+    result = trends.outlier_share_check(
+        observations=200,
+        outliers=14,
+        expected_share=0.02,
+    )
+    assert result["observed_share"] == 0.07
+    assert result["state"] == "outliers_triple_expected"
+
+
+def test_gap_impact() -> None:
+    result = trends.gap_impact(
+        series_days=365,
+        missing_days=100,
+        longest_gap_days=30,
+    )
+    assert result["present_days"] == 265
+    assert result["state"] == "quarter_of_series_missing"
+
+
+def test_regime_duration() -> None:
+    result = trends.regime_duration(
+        observations_in_regime=80,
+        total_observations=100,
+        switches=4,
+    )
+    assert result["mean_duration"] == 20.0
+    assert result["state"] == "regimes_persistent"
+
+
+def test_volatility_clustering() -> None:
+    # Twenty high periods in a hundred, twelve
+    # adjacent pairs against about four expected.
+    result = trends.volatility_clustering(
+        high_volatility_periods=20,
+        total_periods=100,
+        adjacent_high_pairs=12,
+    )
+    assert result["expected_adjacent_pairs"] == 3.96
+    assert result["state"] == "volatility_clusters_strongly"
+
+
+def test_persistence_forecast() -> None:
+    # Gap of twenty at 0.5 persistence for two
+    # steps leaves five.
+    result = trends.persistence_forecast(
+        current_value=70.0,
+        long_run_mean=50.0,
+        persistence_share=0.5,
+        steps=2,
+    )
+    assert result["forecast_value"] == 55.0
+    assert result["state"] == "mean_reversion_expected"
+
+
+def test_half_life_check() -> None:
+    result = trends.half_life_check(
+        persistence_share=0.5,
+        decision_horizon_steps=10,
+    )
+    assert result["half_life_steps"] == 1.0
+    assert result["state"] == "shock_decays_within_horizon"
+
+
+def test_moving_average_lag() -> None:
+    result = trends.moving_average_lag(
+        window_periods=13,
+        trend_per_period=2.0,
+    )
+    assert result["lag_periods"] == 6.0
+    assert result["lag_bias"] == 12.0
+    assert result["state"] == "window_lags_a_year_of_months"
+
+
+def test_exponential_smoothing_weight() -> None:
+    result = trends.exponential_smoothing_weight(
+        smoothing_share=0.5,
+        periods_back=2,
+    )
+    assert result["remaining_weight"] == 0.125
+    assert result["state"] == "smoothing_balanced"
+
+
+def test_seasonal_strength() -> None:
+    result = trends.seasonal_strength(
+        seasonal_variance=80.0,
+        residual_variance=20.0,
+    )
+    assert result["seasonal_strength"] == 0.8
+    assert result["state"] == "seasonality_dominates"
+
+
+def test_trend_strength() -> None:
+    result = trends.trend_strength(
+        trend_variance=10.0,
+        residual_variance=90.0,
+    )
+    assert result["trend_strength"] == 0.1
+    assert result["state"] == "trend_buried_in_noise"
+
+
+def test_forecastability_entropy() -> None:
+    result = trends.forecastability_entropy(
+        spectral_entropy_share=0.95,
+    )
+    assert result["forecastability"] == 0.05
+    assert result["state"] == "series_near_white_noise"
+
+
+def test_intermittency_check() -> None:
+    result = trends.intermittency_check(
+        zero_periods=60,
+        total_periods=100,
+        average_demand=2.5,
+    )
+    assert result["zero_share"] == 0.6
+    assert result["state"] == "demand_intermittent"

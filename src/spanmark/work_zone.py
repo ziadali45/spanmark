@@ -13,12 +13,11 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     kmh_to_m_s,
     lookup_named_row,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Advance warning signs closer than this at highway speed
@@ -74,14 +73,11 @@ def work_zone_assessment(
     stopping = stopping_distance_m(
         speed_kmh=speed_kmh, reaction_s=reaction_s, deceleration_m_s2=deceleration_m_s2
     )
-    state = first_failure_state(
+    return verdict_result(
         (taper_provided < taper, "taper_too_short"),
         (buffer < stopping, "buffer_insufficient"),
         (queue > warning, "queue_beyond_warning"),
         (spacing < SIGN_SPACING_MIN_M, "signs_too_close"),
-    )
-    return state_result(
-        state,
         taper_length_m=taper,
         stopping_distance_m=stopping,
     )
@@ -139,15 +135,12 @@ def closure_delay_estimate(
     vehicle_hours_delay = 0.5 * peak_queue_vehicles * hours * delay_multiplier
     detour_vehicle_km = demand * hours * detour if capacity_share == 0.0 else 0.0
     delay_cost_cents = vehicle_hours_delay * value
-    delay_verdict = first_failure_state(
+    delay_result = verdict_result(
         (not closure_known, "closure_type_unknown_one_lane_assumed"),
         (capacity_share == 0.0 and detour <= 0.0, "full_closure_without_detour"),
         (peak_queue_vehicles > 5_000.0, "queue_spills_beyond_network"),
         (queue_growth_per_hour > 0.0 and hours >= 8.0, "all_day_queue_growth"),
         ok_state="closure_delay_manageable",
-    )
-    delay_result = state_result(
-        delay_verdict,
         closure_type=closure_type,
         remaining_capacity_vehicles_per_hour=round(remaining_capacity, 2),
         peak_queue_vehicles=round(peak_queue_vehicles, 2),

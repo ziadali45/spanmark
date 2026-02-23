@@ -12,11 +12,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_choice,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Crack width limits by exposure, millimetres.
@@ -67,11 +66,13 @@ def crack_assessment(
         bar_diameter_mm=bar_diameter_mm,
     )
     limit = CRACK_LIMIT_MM[exposure]
-    state = first_failure_state(
+    return verdict_result(
         (width > limit, "crack_width_exceeded"),
         (width > 0.8 * limit, "crack_width_marginal"),
+        exposure=exposure,
+        crack_width_mm=width,
+        limit_mm=limit,
     )
-    return state_result(state, exposure=exposure, crack_width_mm=width, limit_mm=limit)
 
 
 def crack_growth_forecast(
@@ -101,15 +102,12 @@ def crack_growth_forecast(
     structural_width = max(width - swing, 0.0)
     margin = limit - structural_width
     years_to_limit = margin / rate if rate > 0.0 and margin > 0.0 else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (structural_width > limit, "crack_beyond_exposure_limit"),
         (rate > 0.0 and years_to_limit < interval, "crack_crosses_limit_before_inspection"),
         (swing >= width and width > 0.0, "width_is_seasonal_breathing"),
         (rate > 0.0 and years_to_limit < 3.0 * interval, "crack_growth_watch"),
         ok_state="crack_growth_tolerable",
-    )
-    return state_result(
-        state,
         exposure=exposure,
         limit_mm=limit,
         structural_width_mm=round(structural_width, 4),

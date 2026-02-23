@@ -87,3 +87,16 @@ def test_every_leaf_command_has_a_handler() -> None:
     walk(parser)
     assert leaves == set(HANDLERS)
     assert len(HANDLERS) >= 40
+
+
+def test_factory_register_fields_are_explicit_data() -> None:
+    from spanmark import pumps
+    from spanmark.cli import _signature_fields
+
+    assert not hasattr(pumps.register_pump, "__signature__")
+    fields = _signature_fields(pumps.register_pump, {"renewal_cost_cents"})
+    assert fields[:4] == ("actor", "bridge_id", "code", "location")
+    assert "pump_type" in fields
+    assert "renewal_cost_cents" not in fields
+    reading_fields = _signature_fields(pumps.record_run, set())
+    assert reading_fields[:3] == ("actor", "pump_id", "measured_on")

@@ -15,13 +15,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_deck_area_m2,
     require_finite_range,
     require_int_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Day-of-year bounds of the usual nesting season for the
@@ -80,14 +79,11 @@ def nesting_assessment(
     distance = require_finite_range(nest_distance_m, "nest_distance_m", 0.0, 10_000.0)
     nests = require_int_range(active_nests, "active_nests", 0, 1_000)
     inside_buffer = nests > 0 and distance < NEST_BUFFER_M
-    state = first_failure_state(
+    return verdict_result(
         (inside_buffer and overlap > 0, "active_nest_in_buffer"),
         (overlap > 0, "survey_before_works"),
         (inside_buffer, "nest_outside_season"),
         ok_state="clear_to_work",
-    )
-    return state_result(
-        state,
         season_overlap_days=overlap,
         earliest_clear_start_day=earliest_clear_start_day(works_duration_days=works_duration_days),
         active_nests=nests,
@@ -146,14 +142,11 @@ def guano_assessment(
     days = require_finite_range(days_since_wash, "days_since_wash", 0.0, 3_650.0)
     paint_age = require_positive(paint_age_years, "paint_age_years", max_value=100.0)
     acidic = days > ACID_AGE_DAYS and deposit > 0.0
-    state = first_failure_state(
+    return verdict_result(
         (acidic and paint_age > 15.0, "acid_on_old_paint"),
         (deposit >= DAMP_FILM_KG_M2, "damp_film_established"),
         (acidic, "wash_overdue"),
         ok_state="roost_tolerable",
-    )
-    return state_result(
-        state,
         deposit_kg_per_m2=deposit,
         wash_interval_days=wash_interval_days(birds=birds, roost_area_m2=roost_area_m2),
         days_since_wash=days,
