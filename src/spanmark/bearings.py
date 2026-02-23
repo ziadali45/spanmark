@@ -15,14 +15,13 @@ from spanmark import registers
 from spanmark.thermal import expansion_mm as thermal_expansion_mm
 from spanmark.validation import (
     circle_area,
-    first_failure_state,
     life_due_on,
+    lookup_table_value,
     parse_date,
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 BEARING_TYPES = ("elastomeric", "pot", "spherical", "roller", "rocker", "sliding", "fixed")
@@ -93,18 +92,15 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     due = replacement_due_on(str(row["installed_on"]), int(row["design_life_years"]))
     remaining = (parse_date(due, "due_on") - parse_date(as_of, "as_of")).days
     offset = float(row["offset_mm"]) if row["offset_mm"] is not None else None
-    state = first_failure_state(
-        (remaining < 0, "overdue"),
-        (offset is not None and abs(offset) >= OFFSET_ALERT_MM, "offset_alert"),
-        (remaining <= DUE_SOON_DAYS, "due_soon"),
-        ok_state="in_life",
-    )
     return registers.identity_result(
         row,
         "bearing_id",
         "bearing_type",
-        state_result(
-            state,
+        verdict_result(
+            (remaining < 0, "overdue"),
+            (offset is not None and abs(offset) >= OFFSET_ALERT_MM, "offset_alert"),
+            (remaining <= DUE_SOON_DAYS, "due_soon"),
+            ok_state="in_life",
             installed_on=row["installed_on"],
             replacement_due_on=due,
             remaining_days=remaining,
@@ -170,14 +166,9 @@ def movement_assessment(
         shrinkage_microstrain=shrinkage_microstrain,
     )
     usable = capacity * (1.0 - MOVEMENT_RESERVE_SHARE)
-    state = utilisation_state(
-        demand / capacity,
-        over_state="capacity_exceeded",
-        low_margin_state="reserve_consumed",
-        alert=1.0 - MOVEMENT_RESERVE_SHARE,
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (demand / capacity > 1.0, "capacity_exceeded"),
+        (demand / capacity > 1.0 - MOVEMENT_RESERVE_SHARE, "reserve_consumed"),
         movement_demand_mm=demand,
         movement_capacity_mm=capacity,
         usable_capacity_mm=round(usable, 2),
@@ -213,12 +204,9 @@ def jacking_assessment(
     gap = require_finite_range(plinth_gap_mm, "plinth_gap_mm", 0.0, 500.0)
     per_jack = reaction / jacks
     required_capacity = per_jack * JACK_MARGIN
-    state = first_failure_state(
+    return verdict_result(
         (capacity < required_capacity, "jacks_undersized"),
         (lift <= gap, "insufficient_lift"),
-    )
-    return state_result(
-        state,
         load_per_jack_kn=round(per_jack, 2),
         required_jack_capacity_kn=round(required_capacity, 2),
         lift_mm=lift,
@@ -253,12 +241,9 @@ def elastomeric_assessment(
     area = require_positive(plan_area_mm2, "plan_area_mm2", max_value=1e8)
     strain = movement / thickness
     stress_mpa = load * 1000.0 / area
-    state = first_failure_state(
+    return verdict_result(
         (strain > SHEAR_STRAIN_LIMIT, "shear_strain_exceeded"),
         (stress_mpa > 15.0, "compressive_stress_high"),
-    )
-    return state_result(
-        state,
         shear_strain=round(strain, 4),
         compressive_stress_mpa=round(stress_mpa, 3),
     )
@@ -282,10 +267,128 @@ def pot_bearing_rotation_assessment(
     load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=200_000.0)
     diameter = require_positive(pot_diameter_mm, "pot_diameter_mm", max_value=3_000.0)
     pressure_mpa = load * 1000.0 / circle_area(diameter)
-    state = utilisation_state(rotation / capacity, over_state="rotation_capacity_exceeded")
-    return state_result(
-        state,
+    return verdict_result(
+        (rotation / capacity > 1.0, "rotation_capacity_exceeded"),
+        (rotation / capacity > 0.85, "margin_low"),
         rotation_rad=rotation,
         rotation_capacity_rad=capacity,
         contact_pressure_mpa=round(pressure_mpa, 2),
+    )
+
+
+# Sliding friction coefficient by bearing surface pair, dry:
+# PTFE on stainless is the design assumption, steel on steel
+# is what a seized sliding bearing becomes.
+FRICTION_COEFFICIENT = {
+    "ptfe_stainless": 0.03,
+    "ptfe_mild_steel": 0.06,
+    "bronze_steel": 0.12,
+    "steel_steel": 0.30,
+    "elastomer_concrete": 0.40,
+}
+# Horizontal restraint above this share of vertical load
+# starts designing the pier for a load it never carried.
+RESTRAINT_SHARE_ALERT = 0.10
+
+
+def bearing_friction_assessment(
+    *,
+    surface_pair: str,
+    vertical_load_kn: float,
+    pier_horizontal_capacity_kn: float,
+    movement_demand_mm: float,
+    movement_capacity_mm: float,
+) -> dict[str, Any]:
+    """Horizontal restraint a sliding bearing passes to its pier.
+
+    A sliding bearing is a promise that thermal movement
+    costs almost no horizontal force. Friction breaks that
+    promise in proportion to vertical load, and a surface
+    pair worse than PTFE on stainless is the usual reason a
+    pier cracks at the bearing shelf. Movement demand past
+    capacity turns friction into impact.
+    """
+    coefficient, known = lookup_table_value(FRICTION_COEFFICIENT, surface_pair, "steel_steel")
+    load = require_positive(vertical_load_kn, "vertical_load_kn", max_value=200_000.0)
+    pier_capacity = require_positive(
+        pier_horizontal_capacity_kn, "pier_horizontal_capacity_kn", max_value=200_000.0
+    )
+    demand = require_finite_range(movement_demand_mm, "movement_demand_mm", 0.0, 2_000.0)
+    capacity = require_positive(movement_capacity_mm, "movement_capacity_mm", max_value=2_000.0)
+    restraint_kn = coefficient * load
+    restraint_share = restraint_kn / load
+    pier_utilisation = restraint_kn / pier_capacity
+    return verdict_result(
+        (not known, "surface_pair_unknown_steel_assumed"),
+        (demand > capacity, "movement_capacity_exceeded"),
+        (pier_utilisation > 1.0, "pier_horizontal_overload"),
+        (restraint_share > RESTRAINT_SHARE_ALERT, "friction_restraint_high"),
+        ok_state="bearing_slides_freely",
+        surface_pair=surface_pair,
+        friction_coefficient=coefficient,
+        restraint_kn=round(restraint_kn, 2),
+        pier_utilisation=round(pier_utilisation, 3),
+        movement_margin_mm=round(capacity - demand, 2),
+    )
+
+
+# Hold-down capacity retained after corrosion and fatigue,
+# by restraint detail: a cast-in anchor keeps most of its
+# grip, a bolted keeper plate loses it at the bolt holes
+# first, and a loose keeper is a stop, not a restraint.
+HOLD_DOWN_RETENTION = {
+    "cast_in_anchor": 0.9,
+    "bolted_keeper": 0.75,
+    "welded_keeper": 0.85,
+    "loose_keeper": 0.4,
+}
+# Uplift demand above this share of retained capacity
+# leaves no room for the gust that has not been measured.
+UPLIFT_UTILISATION_ALERT = 0.8
+
+
+def bearing_uplift_assessment(
+    *,
+    restraint_detail: str,
+    dead_load_kn: float,
+    wind_uplift_kn: float,
+    traffic_uplift_kn: float,
+    hold_down_capacity_kn: float,
+    gap_mm: float,
+) -> dict[str, Any]:
+    """Screen a bearing against net uplift and keeper duty.
+
+    Bearings are seated by dead load; wind suction and
+    eccentric traffic try to lift the girder off its
+    plinth, and the keeper detail is all that answers
+    once dead load is beaten. The gap already open at
+    the bearing says whether uplift is a calculation or
+    a measurement, and retained capacity after corrosion
+    decides whether the keeper is a restraint or a
+    witness. A loose keeper is reported as its own
+    state because tightening it is cheaper than any
+    strengthening that follows.
+    """
+    retention, known = lookup_table_value(HOLD_DOWN_RETENTION, restraint_detail, "loose_keeper")
+    dead = require_positive(dead_load_kn, "dead_load_kn", max_value=200_000.0)
+    wind = require_finite_range(wind_uplift_kn, "wind_uplift_kn", 0.0, 200_000.0)
+    traffic = require_finite_range(traffic_uplift_kn, "traffic_uplift_kn", 0.0, 200_000.0)
+    capacity = require_positive(hold_down_capacity_kn, "hold_down_capacity_kn", max_value=200_000.0)
+    gap = require_finite_range(gap_mm, "gap_mm", 0.0, 500.0)
+    net_uplift = max(0.0, wind + traffic - dead)
+    retained = capacity * retention
+    utilisation = net_uplift / retained if retained else 0.0
+    return verdict_result(
+        (not known, "restraint_detail_unknown_loose_assumed"),
+        (gap > 0.0 and net_uplift > 0.0, "bearing_lifting_gap_open"),
+        (utilisation > 1.0, "hold_down_overloaded"),
+        (restraint_detail == "loose_keeper" and net_uplift > 0.0, "loose_keeper_on_uplift_duty"),
+        (utilisation > UPLIFT_UTILISATION_ALERT, "uplift_margin_low"),
+        (gap > 0.0, "gap_open_without_uplift_check_seating"),
+        ok_state="bearing_seated",
+        restraint_detail=restraint_detail,
+        net_uplift_kn=round(net_uplift, 2),
+        retained_capacity_kn=round(retained, 2),
+        utilisation=round(utilisation, 4),
+        seating_margin_kn=round(dead - wind - traffic, 2),
     )

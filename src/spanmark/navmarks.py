@@ -12,7 +12,8 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark import registers
-from spanmark.validation import first_failure_state
+from spanmark.store import Store
+from spanmark.validation import verdict_result
 
 MARK_TYPES = ("channel_light", "pier_light", "dayboard", "racon", "fog_signal", "leading_light")
 _SPEC = registers.RegisterSpec("navmark_units", "navmark_readings", "navigation mark")
@@ -49,11 +50,9 @@ record_observation = registers.reading_recorder(
 list_marks, transition_mark = registers.list_and_transition(_SPEC, "unit_id")
 
 
-_LATEST_SQL = registers.latest_reading_sql(
-    _SPEC,
-    "unit_id",
-    ("visible_range_nm", "battery_voltage_v", "lamp_current_a", "outage_hours"),
-)
+_READING_COLUMNS = ("visible_range_nm", "battery_voltage_v", "lamp_current_a", "outage_hours")
+_LATEST_SQL = registers.latest_reading_sql(_SPEC, "unit_id", _READING_COLUMNS)
+_BRIDGE_SQL = registers.bridge_latest_reading_sql(_SPEC, "unit_id", _READING_COLUMNS)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -69,23 +68,22 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     autonomy = None
     if voltage is not None and watts > 0:
         autonomy = round(float(row["battery_capacity_ah"]) * voltage / watts, 1)
-    state = first_failure_state(
-        (visible is None, "no_reading"),
-        (current is not None and watts > 0 and current == 0, "lamp_dark"),
-        (seen is not None and seen < required, "range_short"),
-        (voltage is not None and watts > 0 and voltage < BATTERY_LOW_V, "battery_low"),
-        (outage is not None and outage > OUTAGE_ALERT_HOURS, "outage_excessive"),
-        (seen is not None and seen < RANGE_MARGIN_SHARE * required, "range_margin_low"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "unit_id",
         "mark_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (visible is None, "no_reading"),
+            (current is not None and watts > 0 and current == 0, "lamp_dark"),
+            (seen is not None and seen < required, "range_short"),
+            (voltage is not None and watts > 0 and voltage < BATTERY_LOW_V, "battery_low"),
+            (outage is not None and outage > OUTAGE_ALERT_HOURS, "outage_excessive"),
+            (seen is not None and seen < RANGE_MARGIN_SHARE * required, "range_margin_low"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "required_range_nm": required,
             "visible_range_nm": seen,
@@ -109,3 +107,13 @@ mark_assessment, navmark_attention, renewal_programme = registers.dated_views(
     failed_states=("lamp_dark", "range_short", "battery_low"),
     summary_key="marks_due",
 )
+
+
+def assessed_marks_on_bridge(store: Store, bridge_id: int, *, as_of: str) -> list[dict[str, Any]]:
+    """Every in-service mark on one bridge, assessed in one query."""
+    return registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
+
+
+def assessed_marks_by_bridge(store: Store, *, as_of: str) -> dict[int, list[dict[str, Any]]]:
+    """Every in-service mark assessed, grouped by bridge, one query."""
+    return registers.assessed_by_bridge(store, _LATEST_SQL, _assess, as_of)

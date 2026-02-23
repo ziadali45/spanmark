@@ -15,7 +15,7 @@ from spanmark.validation import (
     require_finite_range,
     require_text,
     require_window,
-    state_result,
+    verdict_result,
 )
 
 DIRECTIONS = ("upstream", "downstream")
@@ -83,8 +83,9 @@ def opening_summary(store: Store, bridge_id: int) -> dict[str, Any]:
     by_reason: dict[str, int] = {}
     for row in rows:
         by_reason[str(row["reason"])] = by_reason.get(str(row["reason"]), 0) + 1
-    return state_result(
-        "openings_delay_traffic" if delayed else "openings_without_material_delay",
+    return verdict_result(
+        (bool(delayed), "openings_delay_traffic"),
+        ok_state="openings_without_material_delay",
         bridge_id=bridge_id,
         openings=len(rows),
         total_duration_minutes=round(total_duration, 1),
@@ -105,8 +106,9 @@ def fleet_opening_summary(store: Store) -> dict[str, Any]:
         if summary["openings"]:
             rows.append({"bridge_code": bridge["code"], **summary})
     delayed_total = sum(int(row["delayed_openings"]) for row in rows)
-    return state_result(
-        "fleet_openings_delay_traffic" if delayed_total else "fleet_openings_smooth",
+    return verdict_result(
+        (bool(delayed_total), "fleet_openings_delay_traffic"),
+        ok_state="fleet_openings_smooth",
         bridges_opening=len(rows),
         openings=sum(int(row["openings"]) for row in rows),
         total_delay_minutes=round(sum(float(row["total_delay_minutes"]) for row in rows), 1),
@@ -127,8 +129,9 @@ def delay_breakdown(store: Store, bridge_id: int) -> dict[str, Any]:
     for bucket in breakdown.values():
         bucket["delay_minutes"] = round(bucket["delay_minutes"], 1)
         bucket["mean_delay_minutes"] = round(bucket["delay_minutes"] / bucket["openings"], 1)
-    return state_result(
-        "delay_breakdown_stated" if breakdown else "no_openings_to_break_down",
+    return verdict_result(
+        (bool(breakdown), "delay_breakdown_stated"),
+        ok_state="no_openings_to_break_down",
         bridge_id=bridge_id,
         facets=breakdown,
     )

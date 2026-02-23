@@ -14,14 +14,14 @@ from typing import Any
 from spanmark.errors import ConflictError, StateError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     optional_text,
     require_count,
     require_finite_range,
     require_int_range,
+    require_share,
     require_text,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 
@@ -150,14 +150,11 @@ def inspector_agreement(
     severe = require_int_range(severe_disagreements, "severe_disagreements", 0, 1_000_000)
     exact_share = exact / paired
     within_share = within / paired
-    verdict = first_failure_state(
+    return verdict_result(
         (severe > 0, "severe_disagreements_investigate_access"),
         (abs(bias) >= 0.5, "inspector_bias_calibrate"),
         (within_share < 0.8, "condition_scale_used_inconsistently"),
         ok_state="inspectors_agree_on_condition",
-    )
-    return state_result(
-        verdict,
         exact_agreement_share=round(exact_share, 4),
         within_one_share=round(within_share, 4),
         mean_signed_difference=bias,
@@ -194,15 +191,12 @@ def finding_closure_rate(
     )
     closure_share = closed / raised
     amendment_share = amended / raised
-    verdict = first_failure_state(
+    return verdict_result(
         (severe > 0 and median >= 180.0, "severe_findings_ageing_open"),
         (closure_share < 0.5, "findings_accumulating_faster_than_closure"),
         (amendment_share >= 0.3, "first_recording_needs_correction_often"),
         (closure_share >= 0.9 and median <= 90.0, "findings_close_promptly"),
         ok_state="finding_closure_partial",
-    )
-    return state_result(
-        verdict,
         closure_share=round(closure_share, 4),
         amendment_share=round(amendment_share, 4),
         median_days_open=median,
@@ -227,26 +221,17 @@ def finding_evidence_quality(
     share states what missing evidence costs.
     """
     total = require_finite_range(float(findings_total), "findings_total", 1.0, 10_000_000.0)
-    photos = require_finite_range(
-        findings_with_photos_share, "findings_with_photos_share", 0.0, 1.0
-    )
-    measured = require_finite_range(
-        findings_with_measurements_share, "findings_with_measurements_share", 0.0, 1.0
-    )
-    located = require_finite_range(
-        findings_with_location_share, "findings_with_location_share", 0.0, 1.0
-    )
-    disputed = require_finite_range(findings_disputed_share, "findings_disputed_share", 0.0, 1.0)
+    photos = require_share(findings_with_photos_share, "findings_with_photos_share")
+    measured = require_share(findings_with_measurements_share, "findings_with_measurements_share")
+    located = require_share(findings_with_location_share, "findings_with_location_share")
+    disputed = require_share(findings_disputed_share, "findings_disputed_share")
     evidence = (photos + measured + located) / 3.0
-    verdict = first_failure_state(
+    return verdict_result(
         (located < 0.5, "half_the_findings_cannot_be_found_again"),
         (evidence < 0.5, "findings_are_opinions_not_evidence"),
         (disputed >= 0.2, "missing_evidence_invites_disputes"),
         (evidence >= 0.9, "findings_fully_evidenced"),
         ok_state="evidence_quality_partial",
-    )
-    return state_result(
-        verdict,
         evidence_share=round(evidence, 4),
         findings_total=int(total),
         disputed_share=disputed,

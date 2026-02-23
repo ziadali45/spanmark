@@ -14,11 +14,10 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Kilograms of CO2e per unit, cradle to gate. Concrete is per
@@ -58,13 +57,10 @@ def intervention_carbon(
     plant = days * PLANT_KG_PER_DAY
     total = materials + transport + plant
     annual = total / life
-    state = first_failure_state(
+    return verdict_result(
         (annual > ANNUAL_RATE_ALERT_KG * 5, "carbon_heavy"),
         (annual > ANNUAL_RATE_ALERT_KG, "carbon_rate_high"),
         (life < 10.0 and total > 50_000.0, "short_life_heavy"),
-    )
-    return state_result(
-        state,
         materials_kg=round(materials, 1),
         transport_kg=round(transport, 1),
         plant_kg=round(plant, 1),
@@ -107,12 +103,9 @@ def carbon_payback(
         lifetime_avoided = ceiling * (1.0 - math.exp(-decay * life))
         payback = -math.log(1.0 - upfront / ceiling) / decay if upfront < ceiling else float("inf")
     net = lifetime_avoided - upfront
-    state = first_failure_state(
+    return verdict_result(
         (payback > life, "never_pays_back"),
         (payback > life / 2.0, "slow_payback"),
-    )
-    return state_result(
-        state,
         payback_years=round(payback, 2) if math.isfinite(payback) else None,
         lifetime_avoided_kg=round(lifetime_avoided, 1),
         avoided_ceiling_kg=round(ceiling, 1) if ceiling is not None else None,

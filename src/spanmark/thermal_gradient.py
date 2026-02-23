@@ -11,10 +11,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Gradient beyond which continuity and bearing movements
@@ -41,13 +40,10 @@ def thermal_gradient_assessment(
     curvature = CONCRETE_EXPANSION_PER_C * gradient / depth
     camber_mm = round(curvature * span**2 / 8.0 * 1_000.0, 3)
     stress_mpa = round(modulus * 1_000.0 * CONCRETE_EXPANSION_PER_C * abs(gradient) / 2.0, 4)
-    state = first_failure_state(
+    return verdict_result(
         (abs(gradient) > GRADIENT_ALERT_C, "gradient_severe"),
         (stress_mpa > 3.0, "fibre_stress_high"),
         (abs(camber_mm) > 50.0, "camber_large"),
-    )
-    return state_result(
-        state,
         gradient_c=gradient,
         camber_mm=camber_mm,
         fibre_stress_mpa=stress_mpa,
@@ -80,14 +76,11 @@ def bearing_rotation_demand(
     curvature = CONCRETE_EXPANSION_PER_C * abs(gradient) / depth
     thermal_mrad = curvature * span / 2.0 * 1_000.0
     total_mrad = thermal_mrad + live
-    state = first_failure_state(
+    return verdict_result(
         (total_mrad > capacity, "bearing_rotation_beyond_capacity"),
         (thermal_mrad > live and total_mrad > 0.8 * capacity, "thermal_rotation_dominates"),
         (total_mrad > 0.85 * capacity, "bearing_rotation_margin_thin"),
         ok_state="bearing_rotation_workable",
-    )
-    return state_result(
-        state,
         thermal_rotation_mrad=round(thermal_mrad, 4),
         total_rotation_mrad=round(total_mrad, 4),
         rotation_utilisation=round(total_mrad / capacity, 4),

@@ -13,11 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Minimum factors of safety for gravity wall screening.
@@ -66,13 +65,10 @@ def gabion_assessment(
     sliding = weight * friction / thrust
     overturning = weight * base_width_m / 2.0 / (thrust * thrust_height)
     pressure = weight / base_width_m
-    state = first_failure_state(
+    return verdict_result(
         (sliding < SLIDING_FACTOR_MIN, "sliding_factor_low"),
         (overturning < OVERTURNING_FACTOR_MIN, "overturning_factor_low"),
         (pressure > bearing, "bearing_pressure_exceeded"),
-    )
-    return state_result(
-        state,
         wall_weight_kn_per_m=weight,
         sliding_factor=round(sliding, 4),
         overturning_factor=round(overturning, 4),
@@ -127,15 +123,12 @@ def mesh_corrosion_life(
         else 999.0
     )
     total_life_years = age + years_to_minimum
-    mesh_verdict = first_failure_state(
+    return verdict_result(
         (not environment_known, "environment_unknown_riverine_assumed"),
         (current_diameter <= minimum, "mesh_at_minimum_diameter_replace"),
         (total_life_years < life, "mesh_life_short_of_design_life"),
         (age > coating_years and section_loss_share >= 0.25, "coating_spent_section_loss_active"),
         ok_state="mesh_life_adequate",
-    )
-    mesh_result = state_result(
-        mesh_verdict,
         exposure_environment=exposure_environment,
         coating_life_years=coating_years,
         current_diameter_mm=round(current_diameter, 4),
@@ -143,4 +136,3 @@ def mesh_corrosion_life(
         remaining_years=round(years_to_minimum, 2),
         total_mesh_life_years=round(total_life_years, 2),
     )
-    return mesh_result

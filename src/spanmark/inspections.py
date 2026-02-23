@@ -14,16 +14,16 @@ from spanmark.errors import StateError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     add_months,
-    first_failure_state,
     optional_choice,
     parse_date,
     require_choice,
     require_finite_range,
     require_int_range,
+    require_share,
     require_text,
     require_window,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 INSPECTION_KINDS = ("routine", "in_depth", "fracture_critical", "underwater", "damage")
@@ -189,7 +189,7 @@ def interval_extension_risk(
     arrivals = require_finite_range(
         defect_arrival_per_year, "defect_arrival_per_year", 0.0, 1_000.0
     )
-    detection = require_finite_range(detection_share, "detection_share", 0.0, 1.0)
+    detection = require_share(detection_share, "detection_share")
     consequence = require_finite_range(float(consequence_cents), "consequence_cents", 0.0, 1e12)
 
     def exposure_defect_years(interval_months: int) -> float:
@@ -199,14 +199,11 @@ def interval_extension_risk(
     added_exposure = exposure_defect_years(proposed) - exposure_defect_years(current)
     visits_saved_per_decade = 120.0 / current - 120.0 / proposed
     expected_added_cost = added_exposure * consequence
-    verdict = first_failure_state(
+    return verdict_result(
         (proposed <= current, "interval_not_extended"),
         (added_exposure >= 1.0, "extension_adds_material_exposure"),
         (added_exposure > 0.0, "extension_adds_modest_exposure"),
         ok_state="extension_adds_no_exposure",
-    )
-    return state_result(
-        verdict,
         exposure_now_defect_years=round(exposure_defect_years(current), 4),
         exposure_proposed_defect_years=round(exposure_defect_years(proposed), 4),
         added_exposure_defect_years=round(added_exposure, 4),
@@ -249,13 +246,13 @@ def inspection_yield(
     clean = require_finite_range(
         float(inspections_with_no_findings), "inspections_with_no_findings", 0.0, 1_000_000.0
     )
-    repeat = require_finite_range(repeat_defect_share, "repeat_defect_share", 0.0, 1.0)
+    repeat = require_share(repeat_defect_share, "repeat_defect_share")
     report_days = require_finite_range(
         median_days_to_report, "median_days_to_report", 0.0, 10_000.0
     )
     severe_share = severe / completed
     clean_share = clean / completed
-    verdict = first_failure_state(
+    return verdict_result(
         (repeat >= 0.4, "inspections_documenting_not_triggering"),
         (report_days >= 90.0, "findings_waiting_in_report_queue"),
         (
@@ -264,9 +261,6 @@ def inspection_yield(
         ),
         (severe_share >= 0.1, "inspections_finding_serious_defects"),
         ok_state="inspection_yield_ordinary",
-    )
-    return state_result(
-        verdict,
         severe_finding_share=round(severe_share, 4),
         no_findings_share=round(clean_share, 4),
         repeat_defect_share=repeat,
@@ -297,18 +291,15 @@ def inspection_consistency(
     spread = require_finite_range(
         condition_score_spread_points, "condition_score_spread_points", 0.0, 100.0
     )
-    agreement = require_finite_range(severe_agreement_share, "severe_agreement_share", 0.0, 1.0)
+    agreement = require_share(severe_agreement_share, "severe_agreement_share")
     pairs = require_finite_range(float(inspector_pairs), "inspector_pairs", 0.0, 100_000.0)
     years = require_finite_range(years_since_calibration, "years_since_calibration", 0.0, 1_000.0)
-    verdict = first_failure_state(
+    return verdict_result(
         (double < 10, "consistency_unmeasured_too_few_doubles"),
         (agreement < 0.6, "severe_agreement_near_coin_flip"),
         (spread >= 20.0, "score_spread_calibration_drift"),
         (years >= 5.0, "calibration_half_decade_stale"),
         ok_state="inspectors_see_same_bridge",
-    )
-    return state_result(
-        verdict,
         severe_agreement_share=agreement,
         condition_score_spread_points=spread,
         inspector_pairs=int(pairs),

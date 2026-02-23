@@ -16,12 +16,12 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
+    lookup_table_value,
     require_below,
     require_finite_range,
+    require_percent,
     require_positive,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 AIR_DENSITY_KG_M3 = 1.225
@@ -153,13 +153,10 @@ def wind_assessment(
     margin = flutter / design if design > 0 else math.inf
     lock_in = lock_in_speed_m_s(natural_frequency_hz, deck_depth_m)
     scruton = scruton_number(mass_per_m_kg, log_decrement, deck_width_m)
-    state = first_failure_state(
+    return verdict_result(
         (margin < FLUTTER_MARGIN_ALERT, "flutter_margin_low"),
         (lock_in <= design and scruton < SCRUTON_ALERT, "vortex_lock_in_risk"),
         (lock_in <= design, "vortex_lock_in_damped"),
-    )
-    return state_result(
-        state,
         dynamic_pressure_pa=dynamic_pressure_pa(design),
         deck_load_kn_per_m=deck_wind_load_kn_per_m(design, deck_depth_m, drag_coefficient),
         shedding_hz_at_design=vortex_shedding_hz(design, deck_depth_m),
@@ -202,11 +199,9 @@ def buffeting_assessment(
     design = require_positive(design_load_kn_per_m, "design_load_kn_per_m", max_value=10_000.0)
     gust_load = deck_wind_load_kn_per_m(gust_speed_m_s_value, deck_depth_m, drag_coefficient)
     utilisation = gust_load / design
-    state = utilisation_state(
-        utilisation, over_state="gust_load_exceeds_design", low_margin_state="gust_margin_low"
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (utilisation > 1.0, "gust_load_exceeds_design"),
+        (utilisation > 0.85, "gust_margin_low"),
         turbulence_intensity=intensity,
         gust_load_kn_per_m=gust_load,
         design_load_kn_per_m=design,
@@ -228,9 +223,68 @@ def traffic_restriction_assessment(*, gust_speed_m_s: float) -> dict[str, Any]:
     of the hour it crossed in.
     """
     gust = require_finite_range(gust_speed_m_s, "gust_speed_m_s", 0.0, 100.0)
-    state = first_failure_state(
+    return verdict_result(
         (gust >= CLOSE_ALL_M_S, "close_all_traffic"),
         (gust >= RESTRICT_HIGH_SIDED_M_S, "restrict_high_sided"),
         ok_state="open",
+        gust_speed_m_s=gust,
     )
-    return state_result(state, gust_speed_m_s=gust)
+
+
+# Wind barrier screen types and the share of free-stream
+# gust speed that reaches a high-sided vehicle behind
+# them: a solid screen shelters best and loads the deck
+# most, which is the trade the porosity exists to soften.
+BARRIER_SHELTER_FACTOR = {
+    "solid_screen": 0.35,
+    "perforated_30pct": 0.55,
+    "perforated_50pct": 0.70,
+    "louvre_screen": 0.60,
+    "open_parapet": 1.0,
+}
+# Barrier height that shelters a lorry cab and trailer
+# side, metres; below it the gust strikes the load.
+BARRIER_SHELTER_HEIGHT_M = 3.0
+
+
+def wind_barrier_assessment(
+    *,
+    screen_type: str,
+    barrier_height_m: float,
+    design_gust_m_s: float,
+    vehicle_height_m: float,
+    barrier_load_capacity_kn_m: float,
+    panel_loss_pct: float,
+) -> dict[str, Any]:
+    """Wind barrier shelter against gust, height, and panel loss.
+
+    The barrier is judged on the gust the vehicle actually
+    meets, not the free stream: shelter factor, height
+    against the vehicle side, panels already missing, and
+    the load the screen itself hands to the parapet.
+    """
+    factor, known = lookup_table_value(BARRIER_SHELTER_FACTOR, screen_type, "open_parapet")
+    height = require_finite_range(barrier_height_m, "barrier_height_m", 0.0, 20.0)
+    gust = require_finite_range(design_gust_m_s, "design_gust_m_s", 0.0, 100.0)
+    vehicle = require_positive(vehicle_height_m, "vehicle_height_m", max_value=10.0)
+    capacity = require_positive(
+        barrier_load_capacity_kn_m, "barrier_load_capacity_kn_m", max_value=1_000.0
+    )
+    loss = require_percent(panel_loss_pct, "panel_loss_pct")
+    height_share = min(height / vehicle, 1.0)
+    effective_factor = 1.0 - (1.0 - factor) * height_share * (1.0 - loss / 100.0)
+    sheltered_gust = gust * effective_factor
+    screen_load = dynamic_pressure_pa(gust) * height * (1.0 - loss / 100.0) / 1_000.0
+    return verdict_result(
+        (not known, "screen_type_unknown_no_shelter_assumed"),
+        (screen_load > capacity, "screen_overloads_parapet"),
+        (sheltered_gust >= CLOSE_ALL_M_S, "sheltered_gust_still_closes_deck"),
+        (sheltered_gust >= RESTRICT_HIGH_SIDED_M_S, "sheltered_gust_restricts_high_sided"),
+        (height < BARRIER_SHELTER_HEIGHT_M, "barrier_below_vehicle_side"),
+        (loss >= 20.0, "panel_loss_opens_gust_gaps"),
+        ok_state="barrier_shelters_traffic",
+        screen_type=screen_type,
+        sheltered_gust_m_s=round(sheltered_gust, 2),
+        screen_load_kn_m=round(screen_load, 3),
+        panel_loss_pct=loss,
+    )

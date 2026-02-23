@@ -14,12 +14,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.validation import (
-    first_failure_state,
-    require_finite_range,
-    require_share,
-    state_result,
-)
+from spanmark.validation import require_finite_range, require_share, verdict_result
 
 # Wet friction coefficient of clean textured decking.
 CLEAN_FRICTION = 0.65
@@ -81,14 +76,11 @@ def algae_assessment(*, cover_share: float, ramp_slope_deg: float) -> dict[str, 
     friction = wet_friction(cover_share=cover_share)
     slope = require_finite_range(ramp_slope_deg, "ramp_slope_deg", 0.0, 45.0)
     climbable = climbable_slope_deg(cover_share=cover_share)
-    state = first_failure_state(
+    return verdict_result(
         (friction < CLOSE_FRICTION, "close_or_grit_until_cleaned"),
         (slope > climbable, "ramp_unclimbable_when_wet"),
         (friction < WARN_FRICTION, "warn_and_order_cleaning"),
         ok_state="grip_adequate",
-    )
-    return state_result(
-        state,
         wet_friction=friction,
         climbable_slope_deg=climbable,
         weeks_until_warn=weeks_until_warn(cover_share=cover_share),

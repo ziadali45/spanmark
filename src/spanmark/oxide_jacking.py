@@ -11,10 +11,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 EXPANSION_RATIO = 4.0
@@ -38,13 +37,10 @@ def oxide_jacking_assessment(
     expansion = round(loss * (EXPANSION_RATIO - 1.0) * count, 3)
     utilisation = round(expansion / capacity, 4)
     bow_ratio = round(distortion / spacing * 1_000.0, 4)
-    state = first_failure_state(
+    return verdict_result(
         (utilisation > 1.0, "plies_jacked"),
         (distortion > DISTORTION_ALERT_MM, "fasteners_bending"),
         (utilisation > 0.7, "expansion_closing_gap"),
-    )
-    return state_result(
-        state,
         expansion_mm=expansion,
         gap_utilisation=utilisation,
         bow_per_metre_mm=bow_ratio,
@@ -77,14 +73,11 @@ def section_loss_projection(
     )
     remaining = allowable - current
     years = coating + remaining / rate if remaining > 0.0 else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (remaining <= 0.0, "allowable_loss_already_exceeded"),
         (years < interval, "limit_before_next_inspection"),
         (years < 10.0, "limit_inside_ten_year_plan"),
         ok_state="section_loss_projection_workable",
-    )
-    return state_result(
-        state,
         remaining_loss_mm=round(remaining, 3),
         years_to_allowable=round(years, 4),
         inspections_before_limit=int(years // interval) if years else 0,

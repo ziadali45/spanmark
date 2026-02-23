@@ -12,10 +12,9 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 
@@ -62,14 +61,11 @@ def embankment_assessment(
         unit_weight_kn_m3=unit_weight_kn_m3,
         slip_depth_m=slip_depth_m,
     )
-    state = first_failure_state(
+    return verdict_result(
         (factor < 1.0, "slope_unstable"),
         (factor < 1.3, "slope_marginal"),
         (rate > 25.0, "settlement_active"),
         (rate > 10.0, "settlement_watch"),
-    )
-    return state_result(
-        state,
         factor_of_safety=factor,
         settlement_rate_mm_year=rate,
     )
@@ -95,13 +91,10 @@ def compaction_assessment(
     moisture = require_finite_range(moisture_pct, "moisture_pct", 0.0, 60.0)
     optimum = require_finite_range(optimum_moisture_pct, "optimum_moisture_pct", 0.0, 60.0)
     ratio = round(100.0 * density / maximum, 2)
-    state = first_failure_state(
+    return verdict_result(
         (ratio < 95.0, "under_compacted"),
         (abs(moisture - optimum) > 3.0, "moisture_off_optimum"),
         (ratio < 97.0, "compaction_marginal"),
-    )
-    return state_result(
-        state,
         compaction_pct=ratio,
         moisture_deviation_pct=round(moisture - optimum, 2),
     )

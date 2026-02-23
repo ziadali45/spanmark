@@ -13,12 +13,11 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     parse_date,
     require_cents,
     require_count,
-    require_finite_range,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 SEVERITY_POINTS = {1: 100, 2: 60, 3: 30, 4: 10}
@@ -28,6 +27,13 @@ STATUS_POINTS = {"closed": 25, "restricted": 15, "open": 0, "retired": -50}
 # defect is as old as the ranking can express, and only
 # severity or status can move it further.
 AGE_POINTS_CAP = 40
+
+
+def _budget(budget_cents: int) -> int:
+    """A positive prioritisation budget in cents, bounded once for both screens."""
+    return require_cents(budget_cents, "budget_cents", allow_zero=False)
+
+
 DAYS_PER_AGE_POINT = 30
 
 
@@ -40,8 +46,9 @@ def defect_score(
     criticality_points = 20 if element_kind in CRITICAL_KINDS else 0
     status_points = STATUS_POINTS.get(bridge_status, 0)
     score = severity_points + age_points + criticality_points + status_points
-    return state_result(
-        "defect_urgent" if score >= 100 else "defect_ranked",
+    return verdict_result(
+        (score >= 100, "defect_urgent"),
+        ok_state="defect_ranked",
         score=score,
         severity_points=severity_points,
         age_points=age_points,
@@ -120,7 +127,7 @@ def budget_selection(store: Store, *, as_of: str, budget_cents: int) -> dict[str
     Defects without an estimate cannot be priced into the
     set and are reported separately instead of guessed at.
     """
-    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    budget = _budget(budget_cents)
     ranked = ranked_defects(store, as_of=as_of, limit=10_000)
     priced = [row for row in ranked if int(row["estimated_cost_cents"] or 0) > 0]
     frontier: list[tuple[int, int, tuple[int, ...]]] = [(0, 0, ())]
@@ -137,8 +144,9 @@ def budget_selection(store: Store, *, as_of: str, budget_cents: int) -> dict[str
     severe_left = sum(
         1 for row in priced if int(row["severity"]) == 1 and int(row["id"]) not in chosen_ids
     )
-    return state_result(
-        "severe_defects_left_unfunded" if severe_left else "budget_clears_severe_defects",
+    return verdict_result(
+        (bool(severe_left), "severe_defects_left_unfunded"),
+        ok_state="budget_clears_severe_defects",
         budget_cents=budget,
         spend_cents=spend,
         unspent_cents=budget - spend,
@@ -169,19 +177,16 @@ def bundle_saving(
     count = require_count(defect_count, "defect_count", max_count=10_000)
     mobilisation = require_cents(mobilisation_cents, "mobilisation_cents")
     repair = require_cents(repair_cents_each, "repair_cents_each", allow_zero=False)
-    coordination = require_finite_range(coordination_share, "coordination_share", 0.0, 1.0)
+    coordination = require_share(coordination_share, "coordination_share")
     separate = count * (mobilisation + repair)
     bundled = mobilisation + round(count * repair * (1.0 + coordination))
     saving = separate - bundled
     saving_share = saving / separate if separate else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (count == 1, "single_defect_nothing_to_bundle"),
         (saving_share >= 0.2, "bundle_the_visit"),
         (saving > 0, "bundling_saves_a_little"),
         ok_state="coordination_eats_the_saving",
-    )
-    return state_result(
-        verdict,
         defect_count=count,
         separate_visits_cents=separate,
         bundled_visit_cents=bundled,
@@ -216,13 +221,10 @@ def score_ageing_outlook(
     age_points_now = min(AGE_POINTS_CAP, age // DAYS_PER_AGE_POINT)
     age_points_later = min(AGE_POINTS_CAP, (age + horizon) // DAYS_PER_AGE_POINT)
     days_to_cap = max(AGE_POINTS_CAP * DAYS_PER_AGE_POINT - age, 0)
-    verdict = first_failure_state(
+    return verdict_result(
         (age_points_now >= AGE_POINTS_CAP, "age_points_already_capped"),
         (days_to_cap <= horizon, "age_points_cap_within_horizon"),
         ok_state="score_still_ageing_at_horizon",
-    )
-    return state_result(
-        verdict,
         score_now=fixed_points + age_points_now,
         score_at_horizon=fixed_points + age_points_later,
         age_points_now=age_points_now,
@@ -302,14 +304,11 @@ def score_composition(
     dominant_driver = max(parts, key=lambda name: parts[name])
     dominant_share = parts[dominant_driver] / total_score if total_score else 0.0
     margin_to_cutoff = total_score - cutoff
-    verdict = first_failure_state(
+    return verdict_result(
         (total_score <= 0, "score_has_no_positive_driver"),
         (dominant_share >= 0.6, f"score_dominated_by_{dominant_driver}"),
         (margin_to_cutoff >= 0, "above_cutoff_mixed_drivers"),
         ok_state="below_cutoff_mixed_drivers",
-    )
-    return state_result(
-        verdict,
         total_score=total_score,
         dominant_driver=dominant_driver,
         dominant_share=round(dominant_share, 4),
@@ -352,11 +351,11 @@ def cutoff_sensitivity(
     band = require_count(
         defects_within_ten_points, "defects_within_ten_points", max_count=1_000_000, min_count=0
     )
-    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    budget = _budget(budget_cents)
     above_cost = require_cents(cost_above_cutoff_cents, "cost_above_cutoff_cents")
     band_cost = require_cents(cost_within_band_cents, "cost_within_band_cents")
     band_ratio = band / above if above else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (above == 0, "nothing_above_cutoff"),
         (
             band_cost <= budget - above_cost and band > 0,
@@ -365,9 +364,6 @@ def cutoff_sensitivity(
         (band_ratio >= 1.0, "cutoff_rations_among_equals"),
         (band_ratio >= 0.5, "cutoff_band_material"),
         ok_state="ranking_has_natural_break",
-    )
-    return state_result(
-        verdict,
         defects_above_cutoff=above,
         defects_in_band=band,
         band_to_funded_ratio=round(band_ratio, 4),

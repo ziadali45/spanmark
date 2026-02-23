@@ -19,12 +19,11 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_cover_mm,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Half-cell potential bands against copper/copper-sulfate, in
@@ -58,7 +57,7 @@ def half_cell_assessment(
     potential = require_finite_range(potential_mv, "potential_mv", -1_000.0, 500.0)
     active_share = require_share(active_area_share, "active_area_share")
     resistivity = require_positive(resistivity_kohm_cm, "resistivity_kohm_cm", max_value=1_000.0)
-    state = first_failure_state(
+    return verdict_result(
         (
             potential < POTENTIAL_PROBABLE_MV and resistivity < RESISTIVITY_FAST_KOHM_CM,
             "active_corrosion_fast",
@@ -67,9 +66,6 @@ def half_cell_assessment(
         (potential < POTENTIAL_PROBABLE_MV, "active_corrosion_probable"),
         (potential < POTENTIAL_UNLIKELY_MV, "corrosion_uncertain"),
         ok_state="passive_steel_likely",
-    )
-    return state_result(
-        state,
         potential_mv=potential,
         active_area_share=active_share,
         resistivity_kohm_cm=resistivity,
@@ -106,15 +102,12 @@ def cover_survey_assessment(
     specified = require_cover_mm(specified_cover_mm)
     front = require_finite_range(chloride_front_mm, "chloride_front_mm", 0.0, 500.0)
     margin = minimum_cover - front
-    state = first_failure_state(
+    return verdict_result(
         (front >= minimum_cover, "chlorides_reached_steel"),
         (minimum_cover < specified * 0.75, "cover_well_below_specification"),
         (margin < 10.0, "chloride_front_closing"),
         (minimum_cover < specified, "cover_below_specification"),
         ok_state="cover_adequate",
-    )
-    return state_result(
-        state,
         mean_cover_mm=mean_cover,
         minimum_cover_mm=minimum_cover,
         specified_cover_mm=specified,
@@ -154,15 +147,12 @@ def ndt_coverage(
         readings_per_element_median, "readings_per_element_median", 0.0, 1_000_000.0
     )
     coverage = tested / total
-    verdict = first_failure_state(
+    return verdict_result(
         (coverage < 0.3, "ndt_covers_minority_extrapolation_unsafe"),
         (cores == 0, "ndt_uncalibrated_no_cores"),
         (methods < 2, "single_method_blind_spots_uncorroborated"),
         (readings < 5.0, "elements_touched_not_characterised"),
         ok_state="ndt_coverage_sound",
-    )
-    return state_result(
-        verdict,
         tested_coverage_share=round(coverage, 4),
         methods_used=int(methods),
         cores_taken=int(cores),

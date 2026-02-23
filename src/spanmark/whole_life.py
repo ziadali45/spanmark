@@ -13,14 +13,19 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_cents,
     require_count,
     require_finite_range,
+    require_nonnegative,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
+
+
+def _discount_rate(discount_rate_pct: float) -> float:
+    """Discount rate as a share, bounded once for every whole-life screen."""
+    return require_nonnegative(discount_rate_pct, "discount_rate_pct", max_value=20.0) / 100.0
 
 
 def _cents_count(value: int, field: str) -> int:
@@ -65,7 +70,7 @@ def whole_life_cost(
         renewal_interval_years, "renewal_interval_years", max_count=200, min_count=1
     )
     horizon = require_count(horizon_years, "horizon_years", max_count=200, min_count=1)
-    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 20.0) / 100.0
+    rate = _discount_rate(discount_rate_pct)
     residual = require_share(residual_share, "residual_share")
     maintenance_pv = sum(
         _present_value(float(annual), float(year), rate) for year in range(1, horizon + 1)
@@ -82,8 +87,8 @@ def whole_life_cost(
     residual_pv = _present_value(renewal * unused_share * residual, float(horizon), rate)
     total = upfront + maintenance_pv + renewal_pv - residual_pv
     undiscounted = upfront + annual * horizon + renewal * len(renewal_years)
-    return state_result(
-        "whole_life_cost_stated",
+    return verdict_result(
+        ok_state="whole_life_cost_stated",
         upfront_cents=upfront,
         maintenance_present_cents=round(maintenance_pv),
         renewal_present_cents=round(renewal_pv),
@@ -119,13 +124,10 @@ def option_comparison(
     first_annual = first / first_life
     second_annual = second / second_life
     margin = abs(first_annual - second_annual) / max(first_annual, second_annual)
-    state = first_failure_state(
+    return verdict_result(
         (margin < 0.02, "options_indistinguishable"),
         (first_annual < second_annual, "first_option_wins"),
         ok_state="second_option_wins",
-    )
-    return state_result(
-        state,
         first_annual_cents=round(first_annual),
         second_annual_cents=round(second_annual),
         margin_share=round(margin, 4),
@@ -183,8 +185,8 @@ def cost_sensitivity(
             }
         )
     drivers.sort(key=lambda item: -int(item["swing_cents"]))
-    return state_result(
-        "sensitivity_ranked",
+    return verdict_result(
+        ok_state="sensitivity_ranked",
         base_net_present_cents=base,
         swing_share=swing,
         dominant_input=drivers[0]["input"],
@@ -230,9 +232,9 @@ def break_even_discount(
     low, high = 0.0, 0.5
     low_diff, high_diff = difference(low), difference(high)
     if low_diff == 0.0 or high_diff == 0.0 or (low_diff < 0.0) == (high_diff < 0.0):
-        verdict = "first_always_cheaper" if low_diff < 0.0 else "second_always_cheaper"
-        return state_result(
-            verdict,
+        return verdict_result(
+            (low_diff < 0.0, "first_always_cheaper"),
+            ok_state="second_always_cheaper",
             break_even_discount_pct=None,
             difference_at_zero_cents=round(low_diff),
             difference_at_fifty_pct_cents=round(high_diff),
@@ -243,8 +245,8 @@ def break_even_discount(
             low = middle
         else:
             high = middle
-    return state_result(
-        "crossover_within_range",
+    return verdict_result(
+        ok_state="crossover_within_range",
         break_even_discount_pct=round(100.0 * (low + high) / 2.0, 3),
         difference_at_zero_cents=round(low_diff),
         difference_at_fifty_pct_cents=round(high_diff),
@@ -275,9 +277,9 @@ def carbon_priced_life(
     upfront = _cents_count(upfront_cents, "upfront_cents")
     annual = _cents_count(annual_maintenance_cents, "annual_maintenance_cents")
     horizon = require_count(horizon_years, "horizon_years", max_count=200, min_count=1)
-    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 20.0) / 100.0
-    embodied = require_finite_range(embodied_tonnes, "embodied_tonnes", 0.0, 1_000_000.0)
-    yearly_tonnes = require_finite_range(annual_tonnes, "annual_tonnes", 0.0, 100_000.0)
+    rate = _discount_rate(discount_rate_pct)
+    embodied = require_nonnegative(embodied_tonnes, "embodied_tonnes", max_value=1_000_000.0)
+    yearly_tonnes = require_nonnegative(annual_tonnes, "annual_tonnes", max_value=100_000.0)
     carbon_price = _cents_count(carbon_price_cents_per_tonne, "carbon_price_cents_per_tonne")
     cash_present = _option_present_cents(upfront, annual, horizon, rate)
     carbon_present = embodied * carbon_price + sum(
@@ -286,14 +288,11 @@ def carbon_priced_life(
     )
     total_present = cash_present + carbon_present
     carbon_share = carbon_present / total_present if total_present else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (carbon_share >= 0.25, "carbon_dominates_the_decision"),
         (carbon_share >= 0.1, "carbon_material_to_choice"),
         (carbon_present > 0.0, "carbon_priced_but_minor"),
         ok_state="no_carbon_priced",
-    )
-    return state_result(
-        state,
         cash_present_cents=round(cash_present),
         carbon_present_cents=round(carbon_present),
         total_present_cents=round(total_present),
@@ -333,21 +332,18 @@ def residual_value_credit(
     cost = _cents_count(intervention_cost_cents, "intervention_cost_cents")
     life = require_positive(design_life_years, "design_life_years", max_value=300.0)
     horizon = require_positive(horizon_years, "horizon_years", max_value=300.0)
-    rate = require_finite_range(discount_rate_pct, "discount_rate_pct", 0.0, 20.0) / 100.0
+    rate = _discount_rate(discount_rate_pct)
     condition = require_share(condition_share_at_horizon, "condition_share_at_horizon")
     remaining_share = max(0.0, (life - horizon) / life)
     undiscounted_credit = cost * remaining_share * condition
     credit = _present_value(undiscounted_credit, horizon, rate)
     credit = min(credit, float(cost))
     credit_share = credit / cost if cost else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (remaining_share == 0.0, "life_ends_inside_horizon_no_credit"),
         (credit_share >= 0.3, "ranking_dominated_by_horizon_choice"),
         (credit_share >= 0.1, "residual_credit_material"),
         ok_state="residual_credit_minor",
-    )
-    return state_result(
-        verdict,
         remaining_life_share=round(remaining_share, 4),
         undiscounted_credit_cents=round(undiscounted_credit),
         residual_credit_cents=round(credit),
@@ -377,21 +373,18 @@ def option_value_waiting(
     present terms.
     """
     cost = require_cents(decision_cost_cents, "decision_cost_cents", allow_zero=False)
-    uncertainty = require_finite_range(uncertainty_share, "uncertainty_share", 0.0, 1.0)
-    years = require_finite_range(years_until_information, "years_until_information", 0.0, 50.0)
+    uncertainty = require_share(uncertainty_share, "uncertainty_share")
+    years = require_nonnegative(years_until_information, "years_until_information", max_value=50.0)
     decay = require_cents(deterioration_cost_per_year_cents, "deterioration_cost_per_year_cents")
-    discount = require_finite_range(discount_pct, "discount_pct", 0.0, 25.0) / 100.0
+    discount = require_nonnegative(discount_pct, "discount_pct", max_value=25.0) / 100.0
     information_value = cost * uncertainty / (1.0 + discount) ** years
     waiting_cost = decay * years
     net = information_value - waiting_cost
-    verdict = first_failure_state(
+    return verdict_result(
         (uncertainty < 0.05, "little_uncertainty_waiting_buys_nothing"),
         (net > 0 and years <= 2.0, "wait_for_information_worth_decay"),
         (net > 0, "information_valuable_but_slow"),
         ok_state="decide_now_decay_exceeds_information",
-    )
-    return state_result(
-        verdict,
         information_value_cents=round(information_value),
         waiting_cost_cents=round(waiting_cost),
         net_waiting_value_cents=round(net),
@@ -434,14 +427,11 @@ def optimism_bias_check(
     uplift_needed = max(overrun - contingency, 0.0)
     adjusted_benefit = benefit * (1.0 - shortfall)
     adjusted_cost_share = 1.0 + uplift_needed
-    verdict = first_failure_state(
+    return verdict_result(
         (uplift_needed >= 0.2, "contingency_below_reference_class_history"),
         (adjusted_benefit < adjusted_cost_share, "benefits_below_cost_after_honesty"),
         (contingency >= overrun, "optimism_priced_at_reference_class"),
         ok_state="optimism_partially_priced",
-    )
-    return state_result(
-        verdict,
         forecast_cost_cents=cost,
         uplift_still_needed_share=round(uplift_needed, 4),
         adjusted_benefit_share=round(adjusted_benefit, 4),

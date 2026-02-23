@@ -15,7 +15,7 @@ from typing import Any
 
 from spanmark import registers
 from spanmark.store import Store
-from spanmark.validation import first_failure_state, state_result
+from spanmark.validation import verdict_result
 
 DEVICE_TYPES = (
     "viscous_damper",
@@ -66,23 +66,24 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
     capacity = float(row["force_capacity_kn"])
     displacement = float(row["displacement_mm"]) if row["displacement_mm"] is not None else None
     force = float(row["force_kn"]) if row["force_kn"] is not None else None
-    if displacement is None or force is None:
-        state = "no_reading"
-        utilisation = None
-    else:
-        utilisation = max(abs(displacement) / design, force / capacity)
-        state = first_failure_state(
-            (utilisation > 1.0, "over_capacity"),
-            (utilisation >= HIGH_UTILISATION, "high_utilisation"),
-            (abs(displacement) > float(row["gap_mm"]), "engaged"),
-            ok_state="within_gap",
-        )
+    utilisation = (
+        None
+        if displacement is None or force is None
+        else max(abs(displacement) / design, force / capacity)
+    )
     return registers.identity_result(
         row,
         "device_id",
         "device_type",
-        state_result(
-            state,
+        verdict_result(
+            (utilisation is None, "no_reading"),
+            (utilisation is not None and utilisation > 1.0, "over_capacity"),
+            (utilisation is not None and utilisation >= HIGH_UTILISATION, "high_utilisation"),
+            (
+                displacement is not None and abs(displacement) > float(row["gap_mm"]),
+                "engaged",
+            ),
+            ok_state="within_gap",
             location=row["location"],
             design_displacement_mm=design,
             force_capacity_kn=capacity,
@@ -106,10 +107,12 @@ def device_assessment(store: Store, device_id: int) -> dict[str, Any]:
 
 def seismic_attention(store: Store) -> dict[str, Any]:
     """Devices at or beyond most of their design capacity, worst first."""
-    return registers.assessed_attention(
-        store.fetch_all(_LATEST_MOVEMENT_SQL, (None, None)),
-        assess=_assess,
+    return registers.attention_by_severity(
+        store,
+        _LATEST_MOVEMENT_SQL,
+        _assess,
         checked_key="devices_checked",
         healthy_states=("within_gap", "engaged", "no_reading"),
-        sort_key=lambda row: (-float(row["utilisation"]), int(row["device_id"])),
+        severity_key="utilisation",
+        id_key="device_id",
     )

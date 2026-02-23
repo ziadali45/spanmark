@@ -14,10 +14,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Plasticity index beyond which clay is classed highly
@@ -77,15 +76,12 @@ def expansive_clay_assessment(
     pressure = swell_pressure_kpa(
         plasticity_index=plasticity_index, dry_density_t_m3=dry_density_t_m3
     )
-    state = first_failure_state(
+    return verdict_result(
         (pressure > weight and heave > HEAVE_ALERT_MM, "slab_lifted_and_cracked"),
         (pressure > weight, "swell_lifts_slab"),
         (heave > HEAVE_ALERT_MM, "heave_excessive"),
         (plasticity_index > HIGH_PLASTICITY_INDEX, "highly_expansive"),
         ok_state="clay_tolerable",
-    )
-    return state_result(
-        state,
         heave_mm=heave,
         swell_pressure_kpa=pressure,
         pressure_margin_kpa=round(weight - pressure, 2),

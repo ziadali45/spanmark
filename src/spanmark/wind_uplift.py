@@ -12,10 +12,9 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 AIR_DENSITY_KG_M3 = 1.225
@@ -40,13 +39,10 @@ def wind_uplift_assessment(
     pressure_pa = 0.5 * AIR_DENSITY_KG_M3 * wind**2
     uplift_kn = round(pressure_pa * coefficient * area / 1_000.0, 3)
     safety = round((weight + restraint) / uplift_kn, 4) if uplift_kn else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (uplift_kn > weight + restraint, "deck_lifts"),
         (uplift_kn > weight, "hold_downs_loaded"),
         (safety < 1.5, "uplift_safety_thin"),
-    )
-    return state_result(
-        state,
         dynamic_pressure_pa=round(pressure_pa, 3),
         uplift_kn=uplift_kn,
         uplift_safety=safety,
@@ -75,13 +71,10 @@ def hold_down_spacing(
     factor = require_finite_range(safety_factor, "safety_factor", 1.0, 5.0)
     spacing = capacity / (uplift * factor)
     devices = math.ceil(length / spacing) + 1
-    state = first_failure_state(
+    return verdict_result(
         (spacing < 2.0, "hold_downs_too_dense_to_build"),
         (spacing < 4.0, "hold_down_spacing_close"),
         ok_state="hold_down_spacing_workable",
-    )
-    return state_result(
-        state,
         max_spacing_m=round(spacing, 4),
         hold_down_count=devices,
         total_capacity_kn=round(devices * capacity, 3),

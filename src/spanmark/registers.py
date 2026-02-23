@@ -12,7 +12,6 @@ validated fields.
 
 from __future__ import annotations
 
-import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -30,7 +29,7 @@ from spanmark.validation import (
     require_int_range,
     require_positive,
     require_text,
-    state_result,
+    verdict_result,
 )
 
 # A component leaves service exactly once: it is replaced by a new
@@ -232,18 +231,17 @@ DESIGN_LIFE_FIELD: FieldSpec = ("design_life_years", int_field(1, 60))
 RENEWAL_COST_FIELD: FieldSpec = ("renewal_cost_cents", cents_field())
 
 
-def _signed(
+def _with_fields(
     function: Callable[..., dict[str, Any]], names: tuple[str, ...]
 ) -> Callable[..., dict[str, Any]]:
-    """Give a factory-built function its register's signature.
+    """Record a factory-built function's field names explicitly.
 
-    The CLI forwards fields by inspecting signatures, so a
-    factory product must present the same parameter names a
-    hand-written register function would.
+    The CLI forwards fields by name; a factory product states
+    them as data instead of borrowing a hand-written signature
+    through __signature__, so forwarding does not depend on
+    inspect honouring a patched attribute.
     """
-    parameters = [inspect.Parameter("store", inspect.Parameter.POSITIONAL_OR_KEYWORD)]
-    parameters.extend(inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY) for name in names)
-    function.__signature__ = inspect.Signature(parameters)  # type: ignore[attr-defined]
+    function.__spanmark_fields__ = names  # type: ignore[attr-defined]
     return function
 
 
@@ -290,7 +288,7 @@ def component_register(
         dated_key,
         "condition",
     )
-    return _signed(register, names)
+    return _with_fields(register, names)
 
 
 def reading_recorder(
@@ -329,7 +327,7 @@ def reading_recorder(
         *(name for name, _validate in fields),
         "measured_by",
     )
-    return _signed(record, names)
+    return _with_fields(record, names)
 
 
 def transition_component(
@@ -423,6 +421,51 @@ def latest_reading_sql(
     names come from the register's own spec and code, never
     from caller input.
     """
+    return _latest_reading_sql(
+        spec,
+        foreign_key,
+        columns,
+        bridge_columns=bridge_columns,
+        reading_date_alias=reading_date_alias,
+        scope="(? IS NULL OR c.id = ?)",
+    )
+
+
+def bridge_latest_reading_sql(
+    spec: RegisterSpec,
+    foreign_key: str,
+    columns: tuple[str, ...],
+    *,
+    bridge_columns: tuple[str, ...] = (),
+    reading_date_alias: str = "reading_on",
+) -> str:
+    """Latest-reading query for every entry on one bridge.
+
+    Readiness views judge all of a bridge's pumps or gauges
+    together; fetching them in one query and assessing in
+    memory replaces a list query plus two queries per entry.
+    Retired entries are excluded by the in-service filter, so
+    a replaced pump cannot fail the whole station view.
+    """
+    return _latest_reading_sql(
+        spec,
+        foreign_key,
+        columns,
+        bridge_columns=bridge_columns,
+        reading_date_alias=reading_date_alias,
+        scope="c.bridge_id = ?",
+    )
+
+
+def _latest_reading_sql(
+    spec: RegisterSpec,
+    foreign_key: str,
+    columns: tuple[str, ...],
+    *,
+    bridge_columns: tuple[str, ...],
+    reading_date_alias: str,
+    scope: str,
+) -> str:
     selected = ", ".join(f"r.{column} AS {column}" for column in columns)
     bridge = "".join(f", b.{column} AS {column}" for column in bridge_columns)
     return f"""
@@ -435,9 +478,20 @@ LEFT JOIN {spec.readings_table} r ON r.id = (
     WHERE r2.{foreign_key} = c.id
     ORDER BY r2.measured_on DESC, r2.id DESC LIMIT 1
 )
-WHERE c.status = 'in_service' AND (? IS NULL OR c.id = ?)
+WHERE c.status = 'in_service' AND {scope}
 ORDER BY b.code, c.code
 """
+
+
+def assessed_on_bridge(
+    store: Store,
+    bridge_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    bridge_id: int,
+    as_of: str,
+) -> list[dict[str, Any]]:
+    """Every in-service entry on one bridge, assessed in one query."""
+    return [assess(row, as_of) for row in store.fetch_all(bridge_sql, (bridge_id,))]
 
 
 def in_service_row(
@@ -466,8 +520,9 @@ def attention_summary(
     knows what was swept; the urgent items arrive already ranked
     worst-first by the register that knows its own severity.
     """
-    return state_result(
-        "attention_needed" if urgent else "register_healthy",
+    return verdict_result(
+        (bool(urgent), "attention_needed"),
+        ok_state="register_healthy",
         **{checked_key: len(assessed)},
         needing_attention=len(urgent),
         items=urgent,
@@ -504,8 +559,9 @@ def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[s
     shape in each register, so they are built once here and each
     module adds only its own measured state.
     """
-    return state_result(
-        "component_poor_condition" if int(row["condition"]) <= 2 else "component_identified",
+    return verdict_result(
+        (int(row["condition"]) <= 2, "component_poor_condition"),
+        ok_state="component_identified",
         **{
             id_key: int(row["id"]),
             "bridge_id": int(row["bridge_id"]),
@@ -514,6 +570,39 @@ def assessed_identity(row: dict[str, Any], id_key: str, type_key: str) -> dict[s
             type_key: row[type_key],
             "condition": int(row["condition"]),
         },
+    )
+
+
+def attention_by_severity(
+    store: Store,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any]], dict[str, Any]],
+    *,
+    checked_key: str,
+    healthy_states: tuple[str, ...],
+    severity_key: str,
+    id_key: str,
+    absolute: bool = False,
+) -> dict[str, Any]:
+    """Attention sweep ranked by one severity measure, worst first.
+
+    Undated registers rank by a single measured figure — load
+    loss, utilisation, settlement — with the entry id breaking
+    ties. Settlement is signed, so its register ranks by
+    magnitude; the rest rank by the figure itself. A missing
+    reading ranks as zero severity rather than inventing one.
+    """
+
+    def severity(row: dict[str, Any]) -> float:
+        value = float(row[severity_key] or 0.0)
+        return abs(value) if absolute else value
+
+    return assessed_attention(
+        store.fetch_all(latest_sql, (None, None)),
+        assess=assess,
+        checked_key=checked_key,
+        healthy_states=healthy_states,
+        sort_key=lambda row: (-severity(row), int(row[id_key])),
     )
 
 
@@ -621,8 +710,8 @@ def assessed_fields(
     same thing in each register; the measured values between
     them are the register's own judgement and arrive as a dict.
     """
-    return state_result(
-        state,
+    return verdict_result(
+        ok_state=state,
         location=row["location"],
         **measured,
         **life_fields(age_years, design_life_years),
@@ -672,23 +761,47 @@ def age_years_on(row: dict[str, Any], as_of: str, start_field: str) -> float:
     return (day - start).days / DAYS_PER_YEAR
 
 
-def fleet_verdicts(
+def assessed_by_bridge(
     store: Store,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
     as_of: str,
-    check: Any,
+) -> dict[int, list[dict[str, Any]]]:
+    """Every in-service entry assessed, grouped by bridge, one query.
+
+    Fleet views that judge two registers together (machinery
+    and navigation marks for channel readiness) sweep each
+    register once and join the groups in memory.
+    """
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for row in store.fetch_all(latest_sql, (None, None)):
+        grouped.setdefault(int(row["bridge_id"]), []).append(assess(row, as_of))
+    return grouped
+
+
+def fleet_assessed_verdicts(
+    store: Store,
+    latest_sql: str,
+    assess: Callable[[dict[str, Any], str], dict[str, Any]],
+    as_of: str,
+    verdict_of: Callable[[int, list[dict[str, Any]], str], dict[str, Any]],
     *,
     skip_verdict: str,
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    """Per-bridge verdict rows, with skipped bridges named apart.
+    """Fleet verdicts from one latest-reading sweep, grouped by bridge.
 
-    Fleet views judge every bridge the same way and differ only
-    in the check and which verdict means "not applicable here";
-    the sweep and its ordering live here once.
+    A per-bridge check costs a query per bridge; registers
+    whose verdict is pure judgement over assessed entries
+    fetch every entry once, group by bridge, and judge in
+    memory. Two queries total, however large the fleet, and
+    bridges with no entries still named as skipped.
     """
+    grouped = assessed_by_bridge(store, latest_sql, assess, as_of)
     rows: list[dict[str, Any]] = []
     skipped: list[str] = []
     for bridge in store.fetch_all("SELECT id, code FROM bridges ORDER BY code"):
-        verdict = check(store, int(bridge["id"]), as_of=as_of)
+        bridge_id = int(bridge["id"])
+        verdict = verdict_of(bridge_id, grouped.get(bridge_id, []), as_of)
         if verdict["verdict"] == skip_verdict:
             skipped.append(str(bridge["code"]))
         else:
@@ -740,7 +853,7 @@ def fleet_verdict_summary(
     fields[without_key] = without
     fields["bridges"] = rows
     alarm = bool(fields.get(alarm_verdict))
-    return state_result(alarm_state if alarm else calm_state, **fields)
+    return verdict_result((alarm, alarm_state), ok_state=calm_state, **fields)
 
 
 def dated_views(

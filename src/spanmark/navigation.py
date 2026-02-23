@@ -14,11 +14,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_above,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Clearance margin below this over the design vessel leaves no
@@ -137,14 +136,11 @@ def navigation_assessment(
         eccentricity_factor=0.7,
     )
     force = impact_force_mn(energy, stopping_distance_m)
-    state = first_failure_state(
+    return verdict_result(
         (clearance < 0, "clearance_negative"),
         (force > capacity, "impact_exceeds_capacity"),
         (clearance < CLEARANCE_MARGIN_ALERT_M, "clearance_margin_low"),
         (ratio < CHANNEL_BEAM_RATIO_ALERT, "channel_narrow"),
-    )
-    return state_result(
-        state,
         air_draft_clearance_m=clearance,
         channel_beam_ratio=ratio,
         collision_energy_mj=energy,
@@ -194,12 +190,9 @@ def under_keel_assessment(
         draft_m=draft,
     )
     clearance = depth - draft - squat
-    state = first_failure_state(
+    return verdict_result(
         (clearance < 0, "grounding_risk"),
         (clearance < 0.5, "margin_insufficient"),
-    )
-    return state_result(
-        state,
         squat_m=squat,
         under_keel_clearance_m=round(clearance, 3),
     )

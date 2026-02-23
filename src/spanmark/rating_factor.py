@@ -12,10 +12,9 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Screening load factors: dead load is known, live load is
@@ -60,14 +59,11 @@ def posting_assessment(
     factor = rating_factor(
         capacity_knm=capacity_knm, dead_load_knm=dead_load_knm, live_load_knm=live_load_knm
     )
-    state = first_failure_state(
+    posted = None if factor >= 1.0 else round(weight * max(factor, 0.0), 2)
+    return verdict_result(
         (factor >= 1.0, "no_posting"),
         (factor > 0, "posting_required"),
         ok_state="closure_required",
-    )
-    posted = None if factor >= 1.0 else round(weight * max(factor, 0.0), 2)
-    return state_result(
-        state,
         rating_factor=factor,
         vehicle_weight_t=weight,
         posted_weight_t=posted,
@@ -125,15 +121,12 @@ def rating_sensitivity(
     current_factor = float(scenarios[0]["rating_factor"])
     break_even_loss = 1.0 - (DEAD_LOAD_FACTOR * dead + LIVE_LOAD_FACTOR * live) / capacity
     years_of_grace = break_even_loss / rate if rate > 0.0 and break_even_loss > 0.0 else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (current_factor < 1.0, "posting_required_now"),
         (rate > 0.0 and years_of_grace < 5.0, "posting_within_five_years_at_current_rate"),
         (break_even_loss < 0.1, "thin_capacity_margin_over_posting"),
         (rate > 0.0 and years_of_grace < 15.0, "rating_margin_being_spent"),
         ok_state="rating_margin_durable",
-    )
-    return state_result(
-        state,
         current_rating_factor=current_factor,
         break_even_capacity_loss_share=round(break_even_loss, 4),
         years_until_posting=round(years_of_grace, 2),

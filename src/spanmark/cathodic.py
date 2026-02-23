@@ -23,13 +23,12 @@ from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     HOURS_PER_YEAR,
-    first_failure_state,
     life_due_on,
     parse_date,
     require_choice,
-    require_finite_range,
+    require_percent,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 SYSTEM_TYPES = ("impressed_current", "galvanic", "hybrid")
@@ -100,21 +99,18 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     remaining = (parse_date(due, "anode_due_on") - parse_date(as_of, "as_of")).days
     potential = float(row["potential_mv"]) if row["potential_mv"] is not None else None
     current = float(row["current_a"]) if row["current_a"] is not None else None
-    state = first_failure_state(
-        (remaining < 0, "anode_overdue"),
-        (potential is None, "no_reading"),
-        (potential is not None and potential < OVERPROTECTION_POTENTIAL_MV, "overprotected"),
-        (potential is not None and potential > PROTECTION_POTENTIAL_MV, "underprotected"),
-        (remaining <= ANODE_DUE_SOON_DAYS, "anode_due_soon"),
-        ok_state="protected",
-    )
     area = float(row["protected_area_m2"])
     return registers.identity_result(
         row,
         "system_id",
         "system_type",
-        state_result(
-            state,
+        verdict_result(
+            (remaining < 0, "anode_overdue"),
+            (potential is None, "no_reading"),
+            (potential is not None and potential < OVERPROTECTION_POTENTIAL_MV, "overprotected"),
+            (potential is not None and potential > PROTECTION_POTENTIAL_MV, "underprotected"),
+            (remaining <= ANODE_DUE_SOON_DAYS, "anode_due_soon"),
+            ok_state="protected",
             zone=row["zone"],
             anode_due_on=due,
             anode_remaining_days=remaining,
@@ -185,7 +181,7 @@ def current_demand_a(
     """
     area = require_positive(protected_area_m2, "protected_area_m2", max_value=1_000_000.0)
     require_choice(environment, "environment", BARE_CURRENT_DENSITY_MA_M2)
-    breakdown = require_finite_range(coating_breakdown_pct, "coating_breakdown_pct", 0.0, 100.0)
+    breakdown = require_percent(coating_breakdown_pct, "coating_breakdown_pct")
     density = BARE_CURRENT_DENSITY_MA_M2[environment]
     return round(area * density * breakdown / 100.0 / 1000.0, 4)
 
@@ -230,8 +226,8 @@ def anode_count_assessment(
         count = max(1, math.ceil(life / single_life))
     else:
         count = 1
-    return state_result(
-        "acceptable" if demand > 0 else "no_demand",
+    return verdict_result(
+        (demand <= 0, "no_demand"),
         current_demand_a=demand,
         anode_count=count,
         area_per_anode_m2=round(area / count, 2),

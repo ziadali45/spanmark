@@ -13,11 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Edge distance below this multiple of plinth height
@@ -51,12 +50,12 @@ def plinth_assessment(
     error = require_finite_range(level_error_mm, "level_error_mm", 0.0, 100.0)
     tolerance = require_positive(level_tolerance_mm, "level_tolerance_mm", max_value=100.0)
     pressure = bearing_pressure_mpa(load_kn=load_kn, length_mm=length_mm, width_mm=width_mm)
-    state = first_failure_state(
+    return verdict_result(
         (pressure > strength, "grout_pressure_exceeded"),
         (edge < height * EDGE_DISTANCE_FACTOR, "edge_distance_insufficient"),
         (error > tolerance, "level_out_of_tolerance"),
+        bearing_pressure_mpa=pressure,
     )
-    return state_result(state, bearing_pressure_mpa=pressure)
 
 
 def anchor_bolt_assessment(
@@ -83,12 +82,12 @@ def anchor_bolt_assessment(
     diameter = require_positive(bolt_diameter_mm, "bolt_diameter_mm", max_value=500.0)
     prying = require_finite_range(prying_factor, "prying_factor", 1.0, 3.0)
     bolt_load = uplift / bolts * prying
-    state = first_failure_state(
+    return verdict_result(
         (bolt_load > capacity, "bolt_capacity_exceeded"),
         (embedment < 8.0 * diameter, "embedment_insufficient"),
         (bolt_load / capacity > 0.8, "bolt_load_share_high"),
+        bolt_load_kn=round(bolt_load, 4),
     )
-    return state_result(state, bolt_load_kn=round(bolt_load, 4))
 
 
 def grout_bed_contact(
@@ -114,15 +113,12 @@ def grout_bed_contact(
     length = require_positive(bearing_length_mm, "bearing_length_mm", max_value=10_000.0)
     peak = nominal / contact
     void_share = void / length
-    state = first_failure_state(
+    return verdict_result(
         (peak > strength, "grout_peak_pressure_beyond_strength"),
         (void_share > 0.25, "void_under_corner_rocking_risk"),
         (contact < 0.8, "bedding_contact_incomplete_rebed"),
         (peak > 0.7 * strength, "grout_pressure_margin_thin"),
         ok_state="grout_bed_contact_sound",
-    )
-    return state_result(
-        state,
         peak_pressure_mpa=round(peak, 4),
         contact_share=contact,
         largest_void_share=round(void_share, 4),

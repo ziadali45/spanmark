@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import StateError
-from spanmark.validation import first_failure_state, require_finite_range, state_result
+from spanmark.validation import require_finite_range, verdict_result
 
 
 def require_transition(
@@ -48,14 +48,11 @@ def transition_table_health(table: dict[str, tuple[str, ...]]) -> dict[str, Any]
     unreachable = sorted(states - targets - {next(iter(table))} if table else states)
     terminal = sorted(state for state, moves in table.items() if not moves)
     self_moves = sorted(state for state, moves in table.items() if state in moves)
-    verdict = first_failure_state(
+    return verdict_result(
         (bool(unknown_targets), "transition_targets_not_states"),
         (bool(unreachable), "unreachable_states_in_table"),
         (bool(self_moves), "self_transitions_present_confirm_intent"),
         ok_state="transition_table_sound",
-    )
-    return state_result(
-        verdict,
         states=len(states),
         unknown_targets=unknown_targets,
         unreachable_states=unreachable,
@@ -96,15 +93,12 @@ def transition_usage(
     median = require_finite_range(median_days_in_state, "median_days_in_state", 0.0, 100_000.0)
     never_share = never / defined
     rejected_share = rejected / taken if taken else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (rejected_share >= 0.1, "users_need_moves_table_forbids"),
         (never_share >= 0.5, "half_the_table_is_dead_paths"),
         (median >= 365.0, "middle_state_holds_work_a_year"),
         (never_share == 0.0, "every_transition_earns_its_place"),
         ok_state="transition_usage_ordinary",
-    )
-    return state_result(
-        verdict,
         never_taken_share=round(never_share, 4),
         rejected_attempt_share=round(rejected_share, 4),
         median_days_in_state=median,

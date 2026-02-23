@@ -14,11 +14,10 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     lookup_table_value,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Soil arching carries load around a cavity only while the
@@ -70,15 +69,12 @@ def sinkhole_assessment(
     )
     cover_ratio = cover_depth_m / cavity_span_m
     months_to_surface = round(dip / growth, 1) if growth else None
-    state = first_failure_state(
+    return verdict_result(
         (capacity < surcharge, "arch_overloaded"),
         (cover_ratio < MIN_COVER_RATIO and growth > DIP_GROWTH_ALERT_MM_MONTH, "collapse_imminent"),
         (cover_ratio < MIN_COVER_RATIO, "cover_thin"),
         (growth > DIP_GROWTH_ALERT_MM_MONTH, "dip_growing"),
         ok_state="arch_stable",
-    )
-    return state_result(
-        state,
         arch_capacity_kpa=capacity,
         cover_ratio=round(cover_ratio, 3),
         capacity_margin_kpa=round(capacity - surcharge, 2),
@@ -137,15 +133,12 @@ def grout_treatment_estimate(
     drilling_cost = drilling * drilling_rate
     delay_cost = closure * delay_rate
     total_cost = grout_cost + drilling_cost + delay_cost
-    grout_verdict = first_failure_state(
+    grout_result = verdict_result(
         (not fill_known, "cavity_fill_unknown_partial_assumed"),
         (take_factor >= 1.3, "water_filled_cavity_grout_washout_risk"),
         (delay_cost > grout_cost + drilling_cost, "closure_delay_dominates_cost"),
         (grout_volume_m3 > 500.0, "major_grout_programme_stage_the_works"),
         ok_state="grout_treatment_estimate_sound",
-    )
-    grout_result = state_result(
-        grout_verdict,
         cavity_fill=cavity_fill,
         take_factor=take_factor,
         grout_volume_m3=round(grout_volume_m3, 2),

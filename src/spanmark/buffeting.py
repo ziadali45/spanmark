@@ -12,12 +12,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_deck_width_m,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Peak acceleration beyond which pedestrians stop trusting
@@ -51,13 +50,10 @@ def buffeting_assessment(
     factor = gust_factor(turbulence_intensity=intensity)
     peak_wind = round(wind * factor, 3)
     response = round(0.02 * wind**2 * intensity / (math.sqrt(damping) * width) * natural**0.5, 4)
-    state = first_failure_state(
+    return verdict_result(
         (response > COMFORT_ALERT_M_S2, "comfort_exceeded"),
         (intensity > TURBULENCE_ALERT and damping < 0.02, "buffeting_fatigue_risk"),
         (intensity > TURBULENCE_ALERT, "turbulence_high"),
-    )
-    return state_result(
-        state,
         gust_factor=factor,
         peak_wind_m_s=peak_wind,
         peak_acceleration_m_s2=response,
@@ -91,14 +87,11 @@ def buffeting_fatigue_damage(
     cycles_per_year = natural * 3_600.0 * hours
     damage_per_year = cycles_per_year / allowable * (stress / reference) ** exponent
     life_years = 1.0 / damage_per_year if damage_per_year else 9999.0
-    state = first_failure_state(
+    return verdict_result(
         (life_years < 25.0, "buffeting_fatigue_life_short"),
         (stress > reference, "stress_range_above_reference_detail"),
         (life_years < 75.0, "buffeting_fatigue_life_watch"),
         ok_state="buffeting_fatigue_life_ample",
-    )
-    return state_result(
-        state,
         cycles_per_year=round(cycles_per_year),
         damage_per_year=round(damage_per_year, 6),
         fatigue_life_years=round(life_years, 2),

@@ -12,10 +12,10 @@ from typing import Any
 from spanmark import planning, quality
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_int_range,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 
@@ -83,19 +83,16 @@ def digest_burden(
     it in a meeting.
     """
     items = require_int_range(attention_items, "attention_items", 0, 10_000_000)
-    actioned = require_finite_range(items_actioned_share, "items_actioned_share", 0.0, 1.0)
-    repeat = require_finite_range(repeat_items_share, "repeat_items_share", 0.0, 1.0)
+    actioned = require_share(items_actioned_share, "items_actioned_share")
+    repeat = require_share(repeat_items_share, "repeat_items_share")
     interval = require_finite_range(digest_interval_days, "digest_interval_days", 0.0, 366.0)
     audience = require_int_range(recipients, "recipients", 0, 100_000)
-    verdict = first_failure_state(
+    return verdict_result(
         (repeat >= 0.7, "digest_repeating_unactioned_items"),
         (actioned < 0.3 and items > 0, "digest_not_changing_behaviour"),
         (interval > 31.0, "digest_too_infrequent_for_its_items"),
         (audience == 0, "digest_has_no_recipients"),
         ok_state="digest_earning_its_send",
-    )
-    return state_result(
-        verdict,
         attention_items=items,
         actioned_share=actioned,
         repeat_share=repeat,
@@ -135,15 +132,12 @@ def alert_escalation(
     )
     ack_share = acked / sent
     escalation_share = escalated / sent
-    verdict = first_failure_state(
+    return verdict_result(
         (critical > 0, "critical_alerts_unacknowledged"),
         (ack_share < 0.5, "majority_of_alerts_unanswered"),
         (median >= 24.0, "alerts_acknowledged_next_day_reports_not_alerts"),
         (escalation_share >= 0.3, "first_human_often_does_not_answer"),
         ok_state="alerts_reach_a_human",
-    )
-    return state_result(
-        verdict,
         acknowledgement_share=round(ack_share, 4),
         escalation_share=round(escalation_share, 4),
         median_ack_hours=median,
@@ -175,18 +169,15 @@ def alert_signal_quality(
     weekly = require_finite_range(
         median_alerts_per_person_week, "median_alerts_per_person_week", 0.0, 100_000.0
     )
-    muted = require_finite_range(alerts_muted_share, "alerts_muted_share", 0.0, 1.0)
+    muted = require_share(alerts_muted_share, "alerts_muted_share")
     actioned_share = actioned / sent
     false_share = false_positive / sent
-    verdict = first_failure_state(
+    return verdict_result(
         (muted >= 0.3, "recipients_muting_the_alerts"),
         (false_share >= 0.5, "half_the_alerts_false"),
         (weekly >= 50.0, "alert_volume_exceeds_attention"),
         (actioned_share >= 0.8, "alerts_mostly_actioned_signal"),
         ok_state="alert_signal_partial",
-    )
-    return state_result(
-        verdict,
         actioned_share=round(actioned_share, 4),
         false_positive_share=round(false_share, 4),
         alerts_muted_share=muted,

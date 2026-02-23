@@ -12,10 +12,9 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Walking frequency band, hertz, where pedestrians can
@@ -43,13 +42,10 @@ def modal_mass_assessment(
         effective * force_per_person_n / (2.0 * damping / (2.0 * math.pi) * mass), 4
     )
     in_band = WALKING_LOW_HZ <= frequency <= WALKING_HIGH_HZ
-    state = first_failure_state(
+    return verdict_result(
         (in_band and acceleration > COMFORT_LIMIT_M_S2, "comfort_exceeded"),
         (in_band and damping < 0.02, "synchronisation_risk"),
         (in_band, "frequency_in_walking_band"),
-    )
-    return state_result(
-        state,
         natural_hz=frequency,
         in_walking_band=in_band,
         peak_acceleration_m_s2=acceleration,
@@ -80,14 +76,11 @@ def tuned_mass_damper(
     damper_hz = frequency / (1.0 + ratio)
     damper_damping = math.sqrt(3.0 * ratio / (8.0 * (1.0 + ratio)))
     required_stroke = 250.0 * ratio**0.5
-    state = first_failure_state(
+    return verdict_result(
         (required_stroke > stroke, "damper_stroke_insufficient"),
         (ratio < 0.01, "mass_ratio_too_small_to_matter"),
         (required_stroke > 0.8 * stroke, "damper_stroke_margin_thin"),
         ok_state="tuned_mass_damper_workable",
-    )
-    return state_result(
-        state,
         damper_mass_kg=round(damper_mass, 3),
         damper_frequency_hz=round(damper_hz, 4),
         damper_damping_ratio=round(damper_damping, 4),

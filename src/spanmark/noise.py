@@ -14,10 +14,10 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 # Gap share above this, flanking through openings caps
@@ -83,7 +83,7 @@ def noise_assessment(
 ) -> dict[str, Any]:
     """Screen a barrier against loss, mass, and leakage."""
     mass = require_positive(panel_mass_kg_m2, "panel_mass_kg_m2", max_value=500.0)
-    gaps = require_finite_range(gap_share, "gap_share", 0.0, 1.0)
+    gaps = require_share(gap_share, "gap_share")
     required = require_positive(required_loss_db, "required_loss_db", max_value=40.0)
     difference = path_difference_m(
         source_height_m=source_height_m,
@@ -98,13 +98,10 @@ def noise_assessment(
     sight_height = source_height_m + (receiver_height_m - source_height_m) * (
         source_distance_m / (source_distance_m + receiver_distance_m)
     )
-    state = first_failure_state(
+    return verdict_result(
         (barrier_height_m <= sight_height, "barrier_below_sight_line"),
         (gaps > GAP_SHARE_LIMIT, "gap_leakage_high"),
         (achieved < required, "insertion_loss_low"),
-    )
-    return state_result(
-        state,
         path_difference_m=difference,
         diffraction_loss_db=diffraction,
         panel_transmission_loss_db=transmission,
@@ -134,9 +131,9 @@ def barrier_wind_assessment(
     panel = require_positive(panel_capacity_kpa, "panel_capacity_kpa", max_value=10.0)
     vehicle = require_finite_range(vehicle_pressure_kpa, "vehicle_pressure_kpa", 0.0, 10.0)
     moment = (wind + vehicle) * height * spacing * height / 2.0
-    state = first_failure_state(
+    return verdict_result(
         (moment > post, "post_moment_exceeded"),
         (wind + vehicle > panel, "panel_pressure_exceeded"),
         (moment / post > 0.85, "post_share_high"),
+        post_moment_knm=round(moment, 4),
     )
-    return state_result(state, post_moment_knm=round(moment, 4))

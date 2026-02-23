@@ -12,12 +12,12 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_cents,
     require_choice,
     require_finite_range,
     require_int_range,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 BUDGET_CATEGORIES = (
@@ -73,8 +73,9 @@ def budget_utilisation(store: Store, *, fiscal_year: int | None = None) -> list[
         remaining = _remaining(row)
         pct = round(100.0 * (allocated - remaining) / allocated, 2) if allocated else 0.0
         row.update(
-            state_result(
-                "budget_exhausted" if remaining <= 0 else "budget_has_room",
+            verdict_result(
+                (remaining <= 0, "budget_exhausted"),
+                ok_state="budget_has_room",
                 remaining_cents=remaining,
                 utilisation_pct=pct,
             )
@@ -118,13 +119,13 @@ def virement_assessment(
     committed = require_cents(donor_committed_cents, "donor_committed_cents")
     spent = require_cents(donor_spent_cents, "donor_spent_cents")
     transfer = require_cents(transfer_cents, "transfer_cents", allow_zero=False)
-    floor_share = require_finite_range(donor_floor_share, "donor_floor_share", 0.0, 1.0)
+    floor_share = require_share(donor_floor_share, "donor_floor_share")
     shortfall = require_cents(recipient_shortfall_cents, "recipient_shortfall_cents")
     donor_remaining = allocated - committed - spent
     floor_cents = round(allocated * floor_share)
     movable = max(0, donor_remaining - floor_cents)
     coverage = transfer / shortfall if shortfall else None
-    verdict = first_failure_state(
+    return verdict_result(
         (transfer > donor_remaining, "transfer_exceeds_donor_headroom"),
         (transfer > movable, "transfer_breaches_donor_floor"),
         (
@@ -133,9 +134,6 @@ def virement_assessment(
         ),
         (coverage is not None and coverage > 1.5, "transfer_exceeds_recipient_need"),
         ok_state="virement_sound",
-    )
-    return state_result(
-        verdict,
         donor_remaining_cents=donor_remaining,
         donor_floor_cents=floor_cents,
         movable_cents=movable,
@@ -169,11 +167,11 @@ def budget_burn_profile(
     allocated = require_cents(allocated_cents, "allocated_cents", allow_zero=False)
     committed = require_cents(committed_cents, "committed_cents")
     spent = require_cents(spent_cents, "spent_cents")
-    elapsed = require_finite_range(year_elapsed_share, "year_elapsed_share", 0.0, 1.0)
-    completed = require_finite_range(work_completed_share, "work_completed_share", 0.0, 1.0)
+    elapsed = require_share(year_elapsed_share, "year_elapsed_share")
+    completed = require_share(work_completed_share, "work_completed_share")
     committed_share = committed / allocated
     spent_share = spent / allocated
-    verdict = first_failure_state(
+    return verdict_result(
         (spent > committed, "spending_beyond_commitment"),
         (spent_share > completed + 0.15, "spending_ahead_of_work_done"),
         (committed_share < elapsed - 0.3, "commitment_lagging_the_year"),
@@ -182,9 +180,6 @@ def budget_burn_profile(
             "budget_committed_early_no_flexibility",
         ),
         ok_state="budget_burn_aligned",
-    )
-    return state_result(
-        verdict,
         committed_share=round(committed_share, 4),
         spent_share=round(spent_share, 4),
         pipeline_cents=committed - spent,
@@ -213,18 +208,15 @@ def budget_flexibility(
     committed = require_cents(committed_cents, "committed_cents")
     contingency = require_cents(contingency_cents, "contingency_cents")
     category_count = require_finite_range(float(categories), "categories", 0.0, 10_000.0)
-    largest = require_finite_range(largest_category_share, "largest_category_share", 0.0, 1.0)
+    largest = require_share(largest_category_share, "largest_category_share")
     uncommitted_share = (allocated - committed) / allocated
     contingency_share = contingency / allocated
-    verdict = first_failure_state(
+    return verdict_result(
         (committed > allocated, "budget_overcommitted"),
         (uncommitted_share < 0.05 and contingency == 0, "no_room_for_surprise"),
         (largest >= 0.7, "one_category_eats_the_budget"),
         (contingency_share >= 0.1, "contingency_honestly_provided"),
         ok_state="budget_flexibility_ordinary",
-    )
-    return state_result(
-        verdict,
         uncommitted_share=round(uncommitted_share, 4),
         contingency_share=round(contingency_share, 4),
         categories=int(category_count),

@@ -17,11 +17,10 @@ from typing import Any
 from spanmark.validation import (
     GRAVITY_M_S2,
     dynamic_pressure_kpa,
-    first_failure_state,
     percent_change,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Growth rate on unprotected steel in temperate seawater,
@@ -100,7 +99,7 @@ def biofouling_assessment(
         * GRAVITY_M_S2,
         2,
     )
-    state = first_failure_state(
+    return verdict_result(
         (fouled_drag > capacity, "drag_capacity_exceeded"),
         (
             thickness > INSPECTION_BLIND_MM and fouled_drag > 0.85 * capacity,
@@ -109,9 +108,6 @@ def biofouling_assessment(
         (thickness > INSPECTION_BLIND_MM, "inspection_blinded"),
         (thickness > INSPECTION_BLIND_MM / 2.0, "growth_established"),
         ok_state="growth_light",
-    )
-    return state_result(
-        state,
         growth_thickness_mm=thickness,
         fouled_diameter_m=round(fouled_diameter, 3),
         clean_drag_kn=clean_drag,

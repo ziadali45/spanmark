@@ -15,11 +15,10 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     natural_period_s,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Effective damping beyond this, isolator heating and
@@ -76,13 +75,10 @@ def isolation_assessment(
     displacement_mm = (
         acceleration * GRAVITY_M_S2 * (period / (2.0 * math.pi)) ** 2 * reduction * 1_000.0
     )
-    state = first_failure_state(
+    return verdict_result(
         (displacement_mm > capacity, "bearing_displacement_exceeded"),
         (displacement_mm > moat, "moat_clearance_insufficient"),
         (damping_ratio > DAMPING_LIMIT, "damping_claim_excessive"),
-    )
-    return state_result(
-        state,
         isolated_period_s=period,
         damping_reduction=reduction,
         displacement_demand_mm=round(displacement_mm, 3),
@@ -112,13 +108,10 @@ def recentering_assessment(
     restoring = stiffness * displacement / 1_000.0
     ratio = restoring / strength
     residual = displacement * (1.0 - ratio) if ratio < 1.0 else 0.0
-    state = first_failure_state(
+    return verdict_result(
         (strength / weight > 0.15, "characteristic_strength_high"),
         (ratio < 1.0, "recentering_insufficient"),
         (residual > limit, "residual_displacement_excessive"),
-    )
-    return state_result(
-        state,
         restoring_force_kn=round(restoring, 4),
         recentering_ratio=round(ratio, 4),
     )

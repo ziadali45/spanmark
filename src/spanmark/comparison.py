@@ -14,10 +14,9 @@ from spanmark import economics, reports, risk
 from spanmark.errors import NotFoundError, ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
-    state_result,
+    verdict_result,
 )
 
 
@@ -58,8 +57,8 @@ def compare_bridges(store: Store, bridge_ids: list[int], *, as_of: str) -> dict[
         }
         for bridge_id in bridge_ids
     ]
-    return state_result(
-        "bridges_compared",
+    return verdict_result(
+        ok_state="bridges_compared",
         as_of=as_of,
         bridges=rows,
         worst_health_code=min(rows, key=lambda row: float(row["health_index"]))["code"],
@@ -92,15 +91,12 @@ def peer_benchmark_gap(
     peers = require_count(peer_count, "peer_count", max_count=100_000, min_count=0)
     health_gap = health - peer_health
     risk_gap = risk - peer_risk
-    state = first_failure_state(
+    return verdict_result(
         (peers < 5, "peer_group_too_small_to_benchmark"),
         (health_gap <= -10.0 and risk_gap >= 10.0, "worse_than_peers_on_both_axes"),
         (health_gap <= -10.0, "health_below_peers_risk_ordinary"),
         (risk_gap >= 10.0, "risk_above_peers_health_ordinary"),
         ok_state="in_line_with_peers",
-    )
-    return state_result(
-        state,
         health_gap_points=round(health_gap, 2),
         risk_gap_points=round(risk_gap, 2),
         peer_count=peers,

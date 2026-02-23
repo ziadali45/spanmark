@@ -12,10 +12,9 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 SLIDING_ALERT = 1.5
@@ -41,12 +40,9 @@ def earth_pressure_assessment(
     active = round((1.0 - sine) / (1.0 + sine), 4)
     thrust = round(0.5 * active * unit_weight * height**2, 3)
     sliding = round(weight * friction / thrust, 4) if thrust else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (sliding < 1.0, "wall_slides"),
         (sliding < SLIDING_ALERT, "sliding_safety_thin"),
-    )
-    return state_result(
-        state,
         active_coefficient=active,
         thrust_kn_m=thrust,
         sliding_safety=sliding,
@@ -85,14 +81,11 @@ def surcharge_thrust(
     pressure = active * surcharge
     thrust = pressure * height
     sliding = weight * friction / thrust if thrust else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (thrust > allowable, "surcharge_thrust_beyond_allowable"),
         (sliding < 1.0, "surcharge_slides_wall"),
         (thrust > 0.85 * allowable, "surcharge_margin_thin"),
         ok_state="surcharge_thrust_workable",
-    )
-    return state_result(
-        state,
         active_coefficient=round(active, 4),
         surcharge_pressure_kpa=round(pressure, 3),
         thrust_kn_m=round(thrust, 3),

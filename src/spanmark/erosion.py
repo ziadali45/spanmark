@@ -12,10 +12,9 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 
@@ -51,13 +50,10 @@ def degradation_assessment(
     rate = require_finite_range(degradation_rate_m_year, "degradation_rate_m_year", 0.0, 5.0)
     lifetime = degraded + rate * life
     remaining = round(embedment - lifetime, 2)
-    state = first_failure_state(
+    return verdict_result(
         (remaining < 0, "embedment_exhausted"),
         (remaining < 2.0, "embedment_marginal"),
         (rate > 0.05, "degradation_active"),
-    )
-    return state_result(
-        state,
         lifetime_degradation_m=round(lifetime, 2),
         remaining_embedment_m=remaining,
     )
@@ -81,8 +77,8 @@ def riprap_stability(
     density = require_positive(stone_density_kg_m3, "stone_density_kg_m3", max_value=4_000.0)
     specific = density / 1000.0 - 1.0
     required = round(velocity**2 / (2.0 * GRAVITY_M_S2 * specific * 0.86**2), 3)
-    state = first_failure_state(
+    return verdict_result(
         (diameter < required, "stone_undersized"),
         (diameter < 1.25 * required, "stone_marginal"),
+        required_diameter_m=required,
     )
-    return state_result(state, required_diameter_m=required)

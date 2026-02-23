@@ -13,11 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Fender deflection beyond this share of rated travel
@@ -72,13 +71,10 @@ def berthing_assessment(
         eccentricity_factor=eccentricity_factor,
     )
     design = normal * abnormal
-    state = first_failure_state(
+    return verdict_result(
         (design > capacity, "fender_energy_exceeded"),
         (reaction > pier, "pier_reaction_exceeded"),
         (deflection / rated > DEFLECTION_SHARE_LIMIT, "deflection_reserve_low"),
-    )
-    return state_result(
-        state,
         normal_energy_kj=normal,
         design_energy_kj=round(design, 3),
         deflection_share=round(deflection / rated, 4),
@@ -109,10 +105,10 @@ def fender_panel_assessment(
     chain = require_positive(chain_capacity_kn, "chain_capacity_kn", max_value=1_000_000.0)
     pressure = reaction / area
     remaining = thickness - loss
-    state = first_failure_state(
+    return verdict_result(
         (remaining <= 0, "panel_corroded_through"),
         (pressure > limit, "hull_pressure_exceeded"),
         (reaction * 0.5 > chain, "chain_capacity_exceeded"),
         (remaining / thickness < 0.5, "panel_section_loss_high"),
+        hull_pressure_kpa=round(pressure, 4),
     )
-    return state_result(state, hull_pressure_kpa=round(pressure, 4))

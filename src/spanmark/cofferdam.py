@@ -14,11 +14,10 @@ from typing import Any
 
 from spanmark.validation import (
     GRAVITY_M_S2,
-    first_failure_state,
     require_above,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Factor against piping below this leaves no room for the
@@ -86,13 +85,10 @@ def cofferdam_assessment(
         flow_area_m2=flow_area_m2,
         path_length_m=2.0 * embedment,
     )
-    state = first_failure_state(
+    return verdict_result(
         (piping_factor < PIPING_FACTOR_LIMIT, "piping_risk"),
         (inflow > pumps, "pump_capacity_exceeded"),
         (embedment < depth / 2.0, "toe_embedment_low"),
-    )
-    return state_result(
-        state,
         critical_gradient=critical,
         exit_gradient=round(exit_gradient, 4),
         piping_factor=round(piping_factor, 3),
@@ -123,9 +119,9 @@ def dewatering_assessment(
     freeboard = require_positive(freeboard_m, "freeboard_m", max_value=30.0)
     response = require_positive(response_hours, "response_hours", max_value=168.0)
     hours_to_overtop = freeboard / rise if rise > 0 else 999.0
-    state = first_failure_state(
+    return verdict_result(
         (inflow > pumps, "pump_capacity_exceeded"),
         (standby < inflow, "standby_capacity_insufficient"),
         (hours_to_overtop < response, "flood_outruns_response"),
+        hours_to_overtop=round(hours_to_overtop, 4),
     )
-    return state_result(state, hours_to_overtop=round(hours_to_overtop, 4))

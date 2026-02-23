@@ -253,3 +253,366 @@ def test_portfolio_diversity_lockstep() -> None:
     )
     assert result["structure_types"] == 3
     assert result["state"] == "one_type_one_material_lockstep_stock"
+
+
+def test_budget_rephasing_reprices_the_deferred_balance() -> None:
+    # 1,000,000 under a 400,000 cap at 10% repricing:
+    # year 1 leaves 660,000, year 2 leaves 286,000, and
+    # year 3 clears it for 1,086,000 in total.
+    result = planning.budget_rephasing_plan(
+        total_work_cents=1_000_000,
+        annual_cap_cents=400_000,
+        inflation_pct=10.0,
+        deferral_penalty_pct=0.0,
+        horizon_years=5,
+        protected_share=0.2,
+    )
+    assert result["protected_cents"] == 200_000
+    assert result["completion_year"] == 3
+    assert result["total_spend_cents"] == 1_086_000
+    assert result["deferral_extra_cents"] == 86_000
+    assert [row["spend_cents"] for row in result["years"]] == [400_000, 400_000, 286_000]
+    assert result["state"] == "rephasing_completes_within_horizon"
+
+
+def test_budget_rephasing_protected_work_can_break_the_cap() -> None:
+    result = planning.budget_rephasing_plan(
+        total_work_cents=1_000_000,
+        annual_cap_cents=400_000,
+        inflation_pct=0.0,
+        deferral_penalty_pct=0.0,
+        horizon_years=5,
+        protected_share=0.5,
+    )
+    assert result["protected_cents"] == 500_000
+    assert result["state"] == "protected_work_exceeds_first_year_cap"
+
+
+def test_crew_waterfill_priority_first_then_overtime() -> None:
+    # Capacity 100 covers priority 60 and 40 of standard
+    # 80; overtime cap 20 leaves 20 hours uncovered.
+    result = planning.crew_allocation_waterfill(
+        priority_demand_hours=60.0,
+        standard_demand_hours=80.0,
+        capacity_hours=100.0,
+        overtime_cap_hours=20.0,
+    )
+    assert result["standard_met_hours"] == 40.0
+    assert result["overtime_used_hours"] == 20.0
+    assert result["uncovered_hours"] == 20.0
+    assert result["state"] == "demand_uncovered_after_overtime"
+
+
+def test_procurement_lead_time_late_probability() -> None:
+    # Need-by one standard deviation past the mean:
+    # late about 15.87% of the time.
+    result = planning.procurement_lead_time_risk(
+        mean_lead_weeks=10.0,
+        lead_std_weeks=2.0,
+        need_by_weeks=12.0,
+        expedite_premium_share=0.1,
+        order_value_cents=1_000_000,
+    )
+    assert result["late_probability_share"] == 0.1587
+    assert result["expedite_cost_cents"] == 100_000
+    assert result["state"] == "lead_time_buffer_adequate"
+
+
+def test_critical_path_float_remaining() -> None:
+    # Deadline 45, critical path 40: five weeks float,
+    # three spent on delay, two remain.
+    result = planning.critical_path_float(
+        critical_path_weeks=40.0,
+        parallel_path_weeks=35.0,
+        deadline_weeks=45.0,
+        delay_weeks=3.0,
+    )
+    assert result["total_float_weeks"] == 5.0
+    assert result["remaining_float_weeks"] == 2.0
+    assert result["forecast_finish_weeks"] == 43.0
+    assert result["state"] == "float_healthy"
+
+
+def test_resource_peak_above_capacity() -> None:
+    result = planning.resource_levelling_peak(
+        peak_demand=120.0,
+        average_demand=80.0,
+        capacity=100.0,
+        weeks_over_capacity=6,
+        total_weeks=52,
+    )
+    assert result["peak_to_average_ratio"] == 1.5
+    assert result["peak_over_capacity"] == 20.0
+    assert result["state"] == "peak_half_again_the_average"
+
+
+def test_schedule_risk_percentiles() -> None:
+    # Mean 40, std 5, deadline 45: one sigma of buffer,
+    # late 15.87%, P80 finish 44.21.
+    result = planning.schedule_risk_percentiles(
+        mean_duration_weeks=40.0,
+        std_weeks=5.0,
+        deadline_weeks=45.0,
+    )
+    assert result["p80_finish_weeks"] == 44.21
+    assert result["late_probability_share"] == 0.1587
+    assert result["state"] == "deadline_robust_at_p80"
+
+
+def test_earned_schedule_forecast() -> None:
+    # 40% of a 50-week plan earned in 25 weeks: pace
+    # 0.8, forecast 62.5 weeks.
+    result = planning.earned_schedule_forecast(
+        planned_duration_weeks=50.0,
+        percent_complete=40.0,
+        elapsed_weeks=25.0,
+    )
+    assert result["earned_schedule_weeks"] == 20.0
+    assert result["schedule_pace"] == 0.8
+    assert result["forecast_duration_weeks"] == 62.5
+    assert result["state"] == "forecast_quarter_beyond_plan"
+
+
+def test_review_queue_delay() -> None:
+    # Eight arrivals against ten reviews a day:
+    # utilisation 0.8, mean wait 0.4 days.
+    result = planning.review_queue_delay(
+        arrivals_per_day=8.0,
+        reviews_per_day=10.0,
+    )
+    assert result["utilisation_share"] == 0.8
+    assert result["mean_wait_days"] == 0.4
+    assert result["state"] == "queue_wait_material"
+
+
+def test_learning_curve_hours() -> None:
+    # First unit 100 hours at an 80% learning rate:
+    # sixteenth unit takes 40.96 hours.
+    result = planning.learning_curve_hours(
+        first_unit_hours=100.0,
+        units=16,
+        learning_rate_share=0.8,
+    )
+    assert result["unit_hours_at_count"] == 40.96
+    assert result["state"] == "unit_hours_halved_by_repetition"
+
+
+def test_critical_chain_buffer() -> None:
+    # Twenty-five tasks at std two weeks pool to ten;
+    # buffer 16.45 against a forty-week chain.
+    result = planning.critical_chain_buffer(
+        chain_mean_weeks=40.0,
+        task_std_weeks=2.0,
+        tasks=25,
+    )
+    assert result["pooled_std_weeks"] == 10.0
+    assert result["project_buffer_weeks"] == 16.45
+    assert result["state"] == "buffer_quarter_of_chain"
+
+
+def test_resource_constrained_duration() -> None:
+    # A thousand hours over five crew at 80%
+    # productivity and 90% availability: 277.78 hours.
+    result = planning.resource_constrained_duration(
+        work_hours=1000.0,
+        crew=5,
+        productivity_share=0.8,
+        availability_share=0.9,
+        parallel_limit=8,
+    )
+    assert result["effective_crew"] == 3.6
+    assert result["duration_hours"] == 277.78
+    assert result["state"] == "resource_plan_workable"
+
+
+def test_earned_value_indices() -> None:
+    # Planned 100, earned 80, spent 100: both indices
+    # 0.8, forecast 125 on a 100 budget.
+    result = planning.earned_value_indices(
+        planned_value_cents=100,
+        earned_value_cents=80,
+        actual_cost_cents=100,
+        budget_at_completion_cents=100,
+    )
+    assert result["cost_performance_index"] == 0.8
+    assert result["forecast_at_completion_cents"] == 125
+    assert result["state"] == "over_cost_and_behind_schedule"
+
+
+def test_contingency_drawdown() -> None:
+    # Sixty percent of contingency spent at forty
+    # percent complete: burn ratio 1.5.
+    result = planning.contingency_drawdown(
+        contingency_cents=1_000_000,
+        contingency_spent_cents=600_000,
+        percent_complete=40.0,
+    )
+    assert result["burn_ratio"] == 1.5
+    assert result["state"] == "contingency_burning_half_again_too_fast"
+
+
+def test_buffer_consumption() -> None:
+    # Fifteen of twenty buffer days at half the work:
+    # burn ratio one and a half.
+    result = planning.buffer_consumption(
+        buffer_days=20.0,
+        buffer_consumed_days=15.0,
+        work_complete_share=0.5,
+    )
+    assert result["burn_ratio"] == 1.5
+    assert result["state"] == "buffer_burning_half_again_work_rate"
+
+
+def test_lookahead_reliability() -> None:
+    result = planning.lookahead_reliability(
+        planned_tasks=40,
+        completed_tasks=30,
+        constraint_free_share=0.8,
+    )
+    assert result["percent_plan_complete"] == 0.75
+    assert result["state"] == "lookahead_reliable"
+
+
+def test_constraint_ageing() -> None:
+    # Median age sixty days against a six-week
+    # lookahead window of forty-two days.
+    result = planning.constraint_ageing(
+        constraints_open=12,
+        median_age_days=60.0,
+        lookahead_weeks=6,
+    )
+    assert result["window_days"] == 42
+    assert result["state"] == "constraints_older_than_lookahead"
+
+
+def test_mobilisation_lead() -> None:
+    result = planning.mobilisation_lead(
+        notice_days=14,
+        mobilisation_days=10,
+        window_days=30,
+    )
+    assert result["total_lead_days"] == 24
+    assert result["state"] == "mobilisation_fits_window"
+
+
+def test_work_front_readiness() -> None:
+    result = planning.work_front_readiness(
+        fronts_total=10,
+        fronts_ready=4,
+        crews_available=6,
+    )
+    assert result["idle_crews"] == 2
+    assert result["state"] == "crews_waiting_for_fronts"
+
+
+def test_permit_lead_time() -> None:
+    # Four permits at three weeks, half parallel:
+    # seven and a half weeks of approvals.
+    result = planning.permit_lead_time(
+        permits_needed=4,
+        approval_weeks_each=3.0,
+        parallel_share=0.5,
+        weeks_available=10.0,
+    )
+    assert result["approval_weeks"] == 7.5
+    assert result["state"] == "permits_fit_window"
+
+
+def test_float_erosion() -> None:
+    result = planning.float_erosion(
+        original_float_days=40.0,
+        remaining_float_days=10.0,
+        work_complete_share=0.4,
+    )
+    assert result["consumed_share"] == 0.75
+    assert result["state"] == "float_eroding_ahead_of_progress"
+
+
+def test_milestone_slippage() -> None:
+    result = planning.milestone_slippage(
+        milestones_total=20,
+        milestones_late=12,
+        average_slip_days=10.0,
+    )
+    assert result["late_share"] == 0.6
+    assert result["state"] == "most_milestones_late"
+
+
+def test_possession_utilisation() -> None:
+    result = planning.possession_utilisation(
+        possession_hours=10.0,
+        productive_hours=4.0,
+        setup_hours=3.0,
+    )
+    assert result["productive_share"] == 0.4
+    assert result["state"] == "half_possession_unproductive"
+
+
+def test_access_conflict_rate() -> None:
+    result = planning.access_conflict_rate(
+        access_requests=80,
+        conflicts=20,
+        resolved_share=0.9,
+    )
+    assert result["conflict_rate"] == 0.25
+    assert result["state"] == "quarter_of_access_requests_conflict"
+
+
+def test_resource_histogram_peak() -> None:
+    result = planning.resource_histogram_peak(
+        peak_demand=30.0,
+        average_demand=12.0,
+        capacity=25.0,
+    )
+    assert result["peak_to_average"] == 2.5
+    assert result["state"] == "peak_exceeds_capacity"
+
+
+def test_schedule_compression_cost() -> None:
+    result = planning.schedule_compression_cost(
+        days_saved=10.0,
+        compression_cost_cents=2_000_000,
+        daily_delay_cost_cents=500_000,
+    )
+    assert result["cost_per_day_cents"] == 200_000
+    assert result["state"] == "crashing_cheap_against_delay"
+
+
+def test_weather_window_reliability() -> None:
+    result = planning.weather_window_reliability(
+        workable_days=40,
+        total_days=90,
+        required_days=50,
+    )
+    assert result["spare_days"] == -10
+    assert result["state"] == "weather_window_short_of_requirement"
+
+
+def test_possession_productivity() -> None:
+    result = planning.possession_productivity(
+        productive_hours=4.0,
+        possession_hours=10.0,
+        setup_hours=3.0,
+    )
+    assert result["productive_share"] == 0.4
+    assert result["state"] == "half_possession_unproductive"
+
+
+def test_access_scaffold_cost() -> None:
+    result = planning.access_scaffold_cost(
+        scaffold_area_m2=500.0,
+        hire_cents_per_m2_week=200,
+        weeks_erected=30,
+    )
+    assert result["total_hire_cents"] == 3_000_000
+    assert result["state"] == "scaffold_standing_half_year"
+
+
+def test_crane_lift_window() -> None:
+    result = planning.crane_lift_window(
+        lifts_required=120,
+        lifts_per_day=8.0,
+        window_days=10,
+    )
+    assert result["capacity_lifts"] == 80.0
+    assert result["state"] == "lifts_exceed_window_capacity"

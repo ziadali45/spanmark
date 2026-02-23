@@ -14,11 +14,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_deck_area_m2,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Extinction per unit concentration for mineral dust:
@@ -84,14 +83,11 @@ def dust_assessment(
     )
     area = require_deck_area_m2(deck_area_m2)
     deposit_g_m2 = round(load * 1_000.0 / area, 2)
-    state = first_failure_state(
+    return verdict_result(
         (sight < STOP_VISIBILITY_M, "close_to_traffic"),
         (sight < RESTRICT_VISIBILITY_M, "restrict_speed"),
         (deposit_g_m2 >= SWEEP_DEPOSIT_G_M2, "sweeping_due"),
         ok_state="dust_light",
-    )
-    return state_result(
-        state,
         visibility_m=sight,
         deposited_kg=load,
         deposit_g_m2=deposit_g_m2,

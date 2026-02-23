@@ -42,10 +42,10 @@ from spanmark import (
 )
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_int_range,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 # States that need action before the next routine cycle, per register.
@@ -138,9 +138,9 @@ def component_attention(store: Store, *, as_of: str) -> dict[str, Any]:
             by_bridge[bridge_id]["total"] += 1
     bridges = sorted(by_bridge.values(), key=lambda e: (-int(e["total"]), int(e["bridge_id"])))
     counts = {count_key: len(rows) for _name, rows, count_key in grouped}
-    verdict = "components_need_attention" if bridges else "no_components_need_attention"
-    return state_result(
-        verdict,
+    return verdict_result(
+        (bool(bridges), "components_need_attention"),
+        ok_state="no_components_need_attention",
         as_of=as_of,
         **counts,
         bridges_affected=len(bridges),
@@ -219,8 +219,9 @@ def bridge_component_risk(store: Store, *, as_of: str) -> dict[str, Any]:
     )
     for entry in ranked:
         entry["registers_affected"] = sorted(entry["registers_affected"])
-    return state_result(
-        "bridges_carry_component_risk" if ranked else "no_component_risk",
+    return verdict_result(
+        (bool(ranked), "bridges_carry_component_risk"),
+        ok_state="no_component_risk",
         as_of=as_of,
         bridges_at_risk=len(ranked),
         total_risk_score=sum(int(entry["risk_score"]) for entry in ranked),
@@ -290,38 +291,55 @@ def channel_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     unproven rather than assumed.
     """
     opening = machinery.opening_readiness(store, bridge_id, as_of=as_of)
-    marks = [
-        navmarks.mark_assessment(store, int(mark["id"]), as_of=as_of)
-        for mark in navmarks.list_marks(store, bridge_id)
-    ]
+    marks = navmarks.assessed_marks_on_bridge(store, bridge_id, as_of=as_of)
+    return _channel_verdict(bridge_id, opening, marks, as_of)
+
+
+def _channel_verdict(
+    bridge_id: int,
+    opening: dict[str, Any],
+    marks: list[dict[str, Any]],
+    as_of: str,
+) -> dict[str, Any]:
+    """Channel verdict over judged machinery and marks, no queries."""
     dark = [row for row in marks if row["state"] in ("lamp_dark", "range_short")]
     unread = [row["code"] for row in marks if row["state"] == "no_reading"]
-    verdict = first_failure_state(
+    result = verdict_result(
         (opening["verdict"] == "no_units" and not marks, "not_applicable"),
         (opening["verdict"] == "blocked" or bool(dark), "blocked"),
         (opening["verdict"] == "unproven" or bool(unread), "unproven"),
         ok_state="ready",
-    )
-    return state_result(
-        verdict,
         bridge_id=bridge_id,
         as_of=as_of,
-        verdict=verdict,
         machinery_verdict=opening["verdict"],
         marks_checked=len(marks),
         dark_marks=registers.code_state_rows(dark),
         unread_marks=unread,
     )
+    result["verdict"] = result["state"]
+    return result
 
 
 def fleet_channel_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
-    """Channel readiness for every bridge with machinery or marks."""
-    rows, _skipped = registers.fleet_verdicts(
-        store, as_of, channel_readiness, skip_verdict="not_applicable"
-    )
+    """Channel readiness for every bridge with machinery or marks.
+
+    Machinery and marks are each swept once and grouped by
+    bridge, so the fleet view costs three queries however
+    many bridges carry a channel.
+    """
+    units = machinery.assessed_units_by_bridge(store, as_of=as_of)
+    marks = navmarks.assessed_marks_by_bridge(store, as_of=as_of)
+    rows: list[dict[str, Any]] = []
+    for bridge in store.fetch_all("SELECT id, code FROM bridges ORDER BY code"):
+        bridge_id = int(bridge["id"])
+        opening = machinery.opening_verdict(bridge_id, units.get(bridge_id, []), as_of)
+        verdict = _channel_verdict(bridge_id, opening, marks.get(bridge_id, []), as_of)
+        if verdict["verdict"] != "not_applicable":
+            rows.append({"bridge_code": bridge["code"], **verdict})
     blocked = registers.verdict_codes(rows, "blocked")
-    return state_result(
-        "channels_blocked" if blocked else "channels_ready_or_unproven",
+    return verdict_result(
+        (bool(blocked), "channels_blocked"),
+        ok_state="channels_ready_or_unproven",
         as_of=as_of,
         channels_checked=len(rows),
         ready=registers.verdict_codes(rows, "ready"),
@@ -350,10 +368,9 @@ def register_health_summary(store: Store, *, as_of: str) -> dict[str, Any]:
     total = sum(int(row["urgent"]) for row in counts)
     worst = counts[0] if counts and int(counts[0]["urgent"]) > 0 else None
     worst_share = round(int(worst["urgent"]) / total, 4) if worst and total else 0.0
-    return state_result(
-        "urgent_concentrated_in_one_register"
-        if worst_share >= 0.5 and total > 0
-        else "urgent_spread_or_none",
+    return verdict_result(
+        (worst_share >= 0.5 and total > 0, "urgent_concentrated_in_one_register"),
+        ok_state="urgent_spread_or_none",
         as_of=as_of,
         registers_checked=len(counts),
         urgent_total=total,
@@ -392,22 +409,19 @@ def register_breadth(
     total_registers = require_int_range(registers_total, "registers_total", 1, 10_000)
     populated = require_int_range(registers_populated, "registers_populated", 0, 10_000)
     components = require_int_range(components_total, "components_total", 0, 10_000_000)
-    bridge_share = require_finite_range(
-        bridges_with_any_component_share, "bridges_with_any_component_share", 0.0, 1.0
+    bridge_share = require_share(
+        bridges_with_any_component_share, "bridges_with_any_component_share"
     )
     median_depth = require_finite_range(
         median_components_per_bridge, "median_components_per_bridge", 0.0, 100_000.0
     )
     populated_share = populated / total_registers
-    verdict = first_failure_state(
+    return verdict_result(
         (bridge_share < 0.5, "half_the_network_unenrolled"),
         (populated_share < 0.7, "registers_defined_but_empty"),
         (median_depth < 3.0, "enrolment_shallow_per_bridge"),
         (populated_share >= 0.95 and bridge_share >= 0.9, "register_breadth_sound"),
         ok_state="register_breadth_partial",
-    )
-    return state_result(
-        verdict,
         populated_register_share=round(populated_share, 4),
         components_total=components,
         bridges_with_components_share=bridge_share,

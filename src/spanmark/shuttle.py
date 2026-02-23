@@ -13,11 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     kmh_to_m_s,
     require_count,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Degree of saturation beyond this, queues stop clearing
@@ -71,13 +70,10 @@ def shuttle_assessment(
     )
     saturation = demand / capacity
     queue_veh = demand * cycle / 3_600.0
-    state = first_failure_state(
+    return verdict_result(
         (saturation > 1.0, "demand_exceeds_capacity"),
         (queue_veh > storage, "queue_storage_exceeded"),
         (saturation > SATURATION_LIMIT, "saturation_high"),
-    )
-    return state_result(
-        state,
         clearance_time_s=clearance,
         cycle_time_s=round(cycle, 3),
         capacity_veh_h=capacity,
@@ -112,14 +108,11 @@ def convoy_assessment(
     escorts = require_count(escort_count, "escort_count", max_count=100, min_count=0)
     platoon_m = vehicles * headway * speed / 3.6
     capacity = vehicles * 3_600.0 / cycle
-    state = first_failure_state(
+    return verdict_result(
         (escorts < 1, "no_escort_vehicle"),
         (platoon_m > length, "platoon_longer_than_shuttle"),
         (demand > capacity, "demand_exceeds_capacity"),
         (demand / capacity > 0.85, "convoy_saturation_high"),
-    )
-    return state_result(
-        state,
         platoon_length_m=round(platoon_m, 4),
         capacity_veh_h=round(capacity, 4),
     )

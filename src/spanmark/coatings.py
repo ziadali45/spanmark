@@ -15,12 +15,10 @@ from spanmark import planning, registers
 from spanmark.readings import reading_summary, validated_readings
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     life_due_on,
     parse_date,
     require_positive,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 COATING_SYSTEMS = (
@@ -78,15 +76,12 @@ def recoat_due_on(applied_on: str, expected_life_years: int) -> str:
 def _assess(coating: dict[str, Any], latest_pct: float | None, as_of: str) -> dict[str, Any]:
     due = recoat_due_on(str(coating["applied_on"]), int(coating["expected_life_years"]))
     remaining = (parse_date(due, "due_on") - parse_date(as_of, "as_of")).days
-    state = first_failure_state(
+    rate = RECOAT_CENTS_PER_M2[str(coating["system"])]
+    return verdict_result(
         (latest_pct is not None and latest_pct >= BREAKDOWN_ALERT_PCT, "breakdown_alert"),
         (remaining < 0, "overdue"),
         (remaining <= RECOAT_SOON_DAYS, "recoat_soon"),
         ok_state="in_life",
-    )
-    rate = RECOAT_CENTS_PER_M2[str(coating["system"])]
-    return state_result(
-        state,
         coating_id=coating["id"],
         bridge_id=coating["bridge_id"],
         code=coating["code"],
@@ -156,13 +151,10 @@ def dry_film_statistics(readings_um: list[float], specified_um: float) -> dict[s
     summary = reading_summary(readings)
     below = sum(1 for reading in readings if reading < specified)
     below_floor = sum(1 for reading in readings if reading < DFT_MINIMUM_SHARE * specified)
-    state = first_failure_state(
+    return verdict_result(
         (summary["mean"] < specified or bool(below_floor), "reject"),
         (below / len(readings) > DFT_BELOW_SPEC_SHARE, "marginal"),
         ok_state="accept",
-    )
-    return state_result(
-        state,
         readings=summary["readings"],
         specified_um=specified,
         mean_um=summary["mean"],
@@ -188,14 +180,10 @@ def adhesion_assessment(readings_mpa: list[float]) -> dict[str, Any]:
     """
     readings = validated_readings(readings_mpa, "readings_mpa", low=0.0, high=50.0)
     summary = reading_summary(readings)
-    state = utilisation_state(
-        ADHESION_MINIMUM_MPA / float(summary["minimum"]) if summary["minimum"] else float("inf"),
-        over_state="adhesion_failed",
-        low_margin_state="adhesion_marginal",
-        alert=ADHESION_MINIMUM_MPA / (ADHESION_MINIMUM_MPA * 1.25),
-    )
-    return state_result(
-        state,
+    minimum = float(summary["minimum"])
+    return verdict_result(
+        (minimum < ADHESION_MINIMUM_MPA, "adhesion_failed"),
+        (minimum < ADHESION_MINIMUM_MPA * 1.25, "adhesion_marginal"),
         readings=summary["readings"],
         mean_mpa=summary["mean"],
         minimum_mpa=summary["minimum"],

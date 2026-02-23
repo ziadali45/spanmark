@@ -156,3 +156,92 @@ def test_pot_bearing_rotation() -> None:
     )
     assert result["contact_pressure_mpa"] == pytest.approx(9.95, abs=0.05)
     assert result["state"] == "acceptable"
+
+
+def test_bearing_friction_restraint() -> None:
+    # PTFE on stainless: 3% of 5,000 kN is 150 kN restraint.
+    free = bearings.bearing_friction_assessment(
+        surface_pair="ptfe_stainless",
+        vertical_load_kn=5000.0,
+        pier_horizontal_capacity_kn=1000.0,
+        movement_demand_mm=40.0,
+        movement_capacity_mm=60.0,
+    )
+    assert free["restraint_kn"] == 150.0
+    assert free["pier_utilisation"] == 0.15
+    assert free["state"] == "bearing_slides_freely"
+    seized = bearings.bearing_friction_assessment(
+        surface_pair="steel_steel",
+        vertical_load_kn=5000.0,
+        pier_horizontal_capacity_kn=1000.0,
+        movement_demand_mm=40.0,
+        movement_capacity_mm=60.0,
+    )
+    assert seized["restraint_kn"] == 1500.0
+    assert seized["state"] == "pier_horizontal_overload"
+    bronze = bearings.bearing_friction_assessment(
+        surface_pair="bronze_steel",
+        vertical_load_kn=5000.0,
+        pier_horizontal_capacity_kn=2000.0,
+        movement_demand_mm=40.0,
+        movement_capacity_mm=60.0,
+    )
+    assert bronze["state"] == "friction_restraint_high"
+
+
+def test_bearing_uplift_restraint() -> None:
+    # Dead load 5,000 kN against 3,000 + 1,000 kN uplift
+    # leaves 1,000 kN of seating margin and no net uplift.
+    seated = bearings.bearing_uplift_assessment(
+        restraint_detail="cast_in_anchor",
+        dead_load_kn=5000.0,
+        wind_uplift_kn=3000.0,
+        traffic_uplift_kn=1000.0,
+        hold_down_capacity_kn=2000.0,
+        gap_mm=0.0,
+    )
+    assert seated["net_uplift_kn"] == 0.0
+    assert seated["seating_margin_kn"] == 1000.0
+    assert seated["retained_capacity_kn"] == 1800.0
+    assert seated["state"] == "bearing_seated"
+    # Uplift 6,000 kN against 5,000 dead leaves 1,000 net;
+    # a bolted keeper retains 75% of 2,000 = 1,500 kN.
+    lifted = bearings.bearing_uplift_assessment(
+        restraint_detail="bolted_keeper",
+        dead_load_kn=5000.0,
+        wind_uplift_kn=4000.0,
+        traffic_uplift_kn=2000.0,
+        hold_down_capacity_kn=2000.0,
+        gap_mm=0.0,
+    )
+    assert lifted["net_uplift_kn"] == 1000.0
+    assert lifted["utilisation"] == pytest.approx(0.6667, abs=0.001)
+    assert lifted["state"] == "bearing_seated"
+    gap = bearings.bearing_uplift_assessment(
+        restraint_detail="bolted_keeper",
+        dead_load_kn=5000.0,
+        wind_uplift_kn=4000.0,
+        traffic_uplift_kn=2000.0,
+        hold_down_capacity_kn=2000.0,
+        gap_mm=3.0,
+    )
+    assert gap["state"] == "bearing_lifting_gap_open"
+    loose = bearings.bearing_uplift_assessment(
+        restraint_detail="loose_keeper",
+        dead_load_kn=5000.0,
+        wind_uplift_kn=4000.0,
+        traffic_uplift_kn=2000.0,
+        hold_down_capacity_kn=5000.0,
+        gap_mm=0.0,
+    )
+    assert loose["retained_capacity_kn"] == 2000.0
+    assert loose["state"] == "loose_keeper_on_uplift_duty"
+    unknown = bearings.bearing_uplift_assessment(
+        restraint_detail="glued",
+        dead_load_kn=5000.0,
+        wind_uplift_kn=1000.0,
+        traffic_uplift_kn=0.0,
+        hold_down_capacity_kn=2000.0,
+        gap_mm=0.0,
+    )
+    assert unknown["state"] == "restraint_detail_unknown_loose_assumed"

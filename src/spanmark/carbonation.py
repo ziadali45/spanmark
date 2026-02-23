@@ -14,11 +14,10 @@ from typing import Any
 
 from spanmark.durability import projected_front_mm, years_for_front_to_reach
 from spanmark.validation import (
-    first_failure_state,
     require_cover_mm,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Front within this share of the cover is treated as at the
@@ -80,14 +79,11 @@ def carbonation_assessment(
         cover_mm=cover_mm,
         age_years=age_years,
     )
-    state = first_failure_state(
+    return verdict_result(
         (measured >= cover, "front_at_bars"),
         (measured >= NEAR_COVER_SHARE * cover, "front_near_bars"),
         (remaining < HORIZON_YEARS, "depassivation_within_horizon"),
         ok_state="cover_adequate",
-    )
-    return state_result(
-        state,
         measured_depth_mm=measured,
         predicted_depth_mm=predicted,
         cover_mm=cover,

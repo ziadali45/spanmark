@@ -11,11 +11,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_share,
-    state_result,
+    verdict_result,
 )
 
 # Service shear strain beyond half the rubber thickness is
@@ -88,13 +87,10 @@ def elastomeric_assessment(
         rubber_mm=rubber,
     )
     friction_capacity = friction * load
-    state = first_failure_state(
+    return verdict_result(
         (strain > SHEAR_STRAIN_LIMIT, "shear_strain_excessive"),
         (stress > COMPRESSIVE_STRESS_LIMIT_MPA, "compressive_stress_high"),
         (force > friction_capacity, "slip_risk"),
-    )
-    return state_result(
-        state,
         shape_factor=shape_factor(length_mm=plan_length, width_mm=plan_width, layer_mm=layer_mm),
         shear_strain=round(strain, 4),
         compressive_stress_mpa=round(stress, 3),

@@ -12,12 +12,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_concrete_strength_mpa,
     require_finite_range,
     require_modulus_gpa,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 
@@ -69,13 +68,10 @@ def column_assessment(
     )
     reduction = 1.0 if slenderness <= 30.0 else max(0.3, 1.0 - (slenderness - 30.0) / 150.0)
     capacity = round(squash * reduction, 2)
-    state = first_failure_state(
+    return verdict_result(
         (applied > capacity, "axial_capacity_exceeded"),
         (slenderness > 80.0, "very_slender_second_order"),
         (applied > 0.85 * capacity, "axial_margin_low"),
-    )
-    return state_result(
-        state,
         squash_load_kn=squash,
         slenderness_ratio=slenderness,
         reduced_capacity_kn=capacity,
@@ -120,8 +116,8 @@ def interaction_assessment(
     moment = require_finite_range(moment_knm, "moment_knm", 0.0, 10_000_000.0)
     moment_capacity = require_positive(moment_capacity_knm, "moment_capacity_knm", max_value=1e9)
     utilisation = axial / axial_capacity + moment / moment_capacity
-    state = first_failure_state(
+    return verdict_result(
         (utilisation > 1.0, "interaction_exceeded"),
         (utilisation > 0.85, "interaction_margin_low"),
+        interaction_utilisation=round(utilisation, 4),
     )
-    return state_result(state, interaction_utilisation=round(utilisation, 4))

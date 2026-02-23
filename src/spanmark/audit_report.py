@@ -6,13 +6,13 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
     require_int_range,
+    require_share,
     require_window,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 
@@ -88,17 +88,14 @@ def audit_coverage(
     with_actor = require_int_range(mutations_with_actor, "mutations_with_actor", 0, 10_000_000)
     with_detail = require_int_range(mutations_with_detail, "mutations_with_detail", 0, 10_000_000)
     actors = require_int_range(distinct_actors, "distinct_actors", 0, 100_000)
-    largest = require_finite_range(largest_actor_share, "largest_actor_share", 0.0, 1.0)
+    largest = require_share(largest_actor_share, "largest_actor_share")
     actor_share = with_actor / total
     detail_share = with_detail / total
-    verdict = first_failure_state(
+    return verdict_result(
         (actor_share < 0.95, "mutations_without_actor_present"),
         (largest >= 0.9 and actors <= 2, "audit_actor_is_a_shared_login"),
         (detail_share < 0.8, "audit_detail_too_thin_to_reconstruct"),
         ok_state="audit_trail_can_answer",
-    )
-    return state_result(
-        verdict,
         actor_coverage_share=round(actor_share, 4),
         detail_coverage_share=round(detail_share, 4),
         distinct_actors=actors,
@@ -137,14 +134,11 @@ def audit_retention(
     )
     storage = require_finite_range(storage_mb, "storage_mb", 0.0, 1_000_000.0)
     years_kept = rows / mutations if mutations else oldest
-    verdict = first_failure_state(
+    return verdict_result(
         (oldest < required, "audit_retention_shorter_than_required"),
         (mutations > 0 and years_kept < required, "audit_growth_will_breach_retention"),
         (storage >= 10_000.0, "audit_storage_material_archive_cold_years"),
         ok_state="audit_retention_sound",
-    )
-    return state_result(
-        verdict,
         oldest_audit_years=oldest,
         retention_years_required=required,
         implied_years_kept=round(years_kept, 2),
@@ -172,20 +166,17 @@ def audit_actor_concentration(
     mutations = require_finite_range(
         float(mutations_last_year), "mutations_last_year", 0.0, 100_000_000.0
     )
-    largest = require_finite_range(largest_actor_share, "largest_actor_share", 0.0, 1.0)
-    shared = require_finite_range(shared_account_share, "shared_account_share", 0.0, 1.0)
+    largest = require_share(largest_actor_share, "largest_actor_share")
+    shared = require_share(shared_account_share, "shared_account_share")
     dormant = require_finite_range(
         float(dormant_actors_with_access), "dormant_actors_with_access", 0.0, 1_000_000.0
     )
-    verdict = first_failure_state(
+    return verdict_result(
         (shared >= 0.3, "shared_accounts_dissolve_attribution"),
         (largest >= 0.7, "one_actor_makes_most_changes"),
         (dormant >= actors * 0.5, "half_the_access_dormant"),
         (mutations == 0, "no_mutations_to_attribute"),
         ok_state="attribution_healthy",
-    )
-    return state_result(
-        verdict,
         largest_actor_share=largest,
         shared_account_share=shared,
         dormant_actors=int(dormant),

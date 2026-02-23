@@ -13,13 +13,14 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_choice,
-    require_finite_range,
     require_int_range,
+    require_nonnegative,
     require_positive,
+    require_share,
+    require_whole,
     rows_with_state,
-    state_result,
+    verdict_result,
 )
 
 STRUCTURE_TYPES = ("beam", "truss", "arch", "cable_stayed", "suspension", "slab", "culvert")
@@ -90,8 +91,7 @@ def _check_condition_quantities(
     quantity: float, cs1: float, cs2: float, cs3: float, cs4: float
 ) -> None:
     for label, value in (("cs1", cs1), ("cs2", cs2), ("cs3", cs3), ("cs4", cs4)):
-        if value < 0:
-            raise ValidationError(f"{label} must not be negative")
+        require_nonnegative(value, label, max_value=1e12)
     if abs((cs1 + cs2 + cs3 + cs4) - quantity) > 1e-6:
         raise ValidationError("condition states cs1..cs4 must sum to the element quantity")
 
@@ -184,23 +184,20 @@ def condition_state_balance(
     is a mechanism still running, the second is damage
     already done and priced.
     """
-    good = require_finite_range(cs1_share, "cs1_share", 0.0, 1.0)
-    fair = require_finite_range(cs2_share, "cs2_share", 0.0, 1.0)
-    poor = require_finite_range(cs3_share, "cs3_share", 0.0, 1.0)
-    severe = require_finite_range(cs4_share, "cs4_share", 0.0, 1.0)
-    previous = require_finite_range(previous_cs4_share, "previous_cs4_share", 0.0, 1.0)
+    good = require_share(cs1_share, "cs1_share")
+    fair = require_share(cs2_share, "cs2_share")
+    poor = require_share(cs3_share, "cs3_share")
+    severe = require_share(cs4_share, "cs4_share")
+    previous = require_share(previous_cs4_share, "previous_cs4_share")
     total = good + fair + poor + severe
     tail_growth = severe - previous
     weighted_index = 100.0 * (good + 0.75 * fair + 0.4 * poor)
-    verdict = first_failure_state(
+    return verdict_result(
         (abs(total - 1.0) > 0.02, "condition_shares_do_not_sum"),
         (tail_growth >= 0.05, "severe_tail_growing_fast"),
         (severe >= 0.15, "severe_tail_large_but_stable"),
         (poor + severe >= 0.3, "element_mostly_poor_or_worse"),
         ok_state="condition_balance_sound",
-    )
-    return state_result(
-        verdict,
         shares_total=round(total, 4),
         weighted_condition_index=round(weighted_index, 2),
         severe_tail_share=severe,
@@ -233,29 +230,24 @@ def element_coverage(
     it as the network's condition is the quietest form
     of misreporting available.
     """
-    bridges = require_finite_range(float(bridges_total), "bridges_total", 1.0, 1_000_000.0)
-    with_elements = require_finite_range(
-        float(bridges_with_elements), "bridges_with_elements", 0.0, 1_000_000.0
+    bridges = require_whole(bridges_total, "bridges_total", max_value=1_000_000.0, min_value=1.0)
+    with_elements = require_whole(
+        bridges_with_elements, "bridges_with_elements", max_value=1_000_000.0
     )
-    elements = require_finite_range(float(elements_total), "elements_total", 0.0, 10_000_000.0)
-    never = require_finite_range(
-        elements_never_inspected_share, "elements_never_inspected_share", 0.0, 1.0
+    elements = require_whole(elements_total, "elements_total", max_value=10_000_000.0)
+    never = require_share(elements_never_inspected_share, "elements_never_inspected_share")
+    bare_spans = require_whole(
+        spans_without_elements, "spans_without_elements", max_value=1_000_000.0
     )
-    bare_spans = require_finite_range(
-        float(spans_without_elements), "spans_without_elements", 0.0, 1_000_000.0
-    )
-    spans = require_finite_range(float(spans_total), "spans_total", 1.0, 1_000_000.0)
+    spans = require_whole(spans_total, "spans_total", max_value=1_000_000.0, min_value=1.0)
     bridge_coverage = with_elements / bridges
     bare_share = bare_spans / spans
-    verdict = first_failure_state(
+    return verdict_result(
         (bridge_coverage < 0.7, "third_of_bridges_have_no_elements"),
         (never >= 0.3, "elements_recorded_but_never_inspected"),
         (bare_share >= 0.2, "spans_without_elements_blind_spots"),
         (bridge_coverage >= 0.95 and never < 0.1, "element_coverage_sound"),
         ok_state="element_coverage_partial",
-    )
-    return state_result(
-        verdict,
         bridge_coverage_share=round(bridge_coverage, 4),
         elements_per_bridge=round(elements / bridges, 2),
         bare_span_share=round(bare_share, 4),
@@ -279,26 +271,19 @@ def element_granularity(
     shares state whether the grain carries the
     measurements decisions need.
     """
-    total = require_finite_range(float(elements_total), "elements_total", 1.0, 10_000_000.0)
-    quantity = require_finite_range(
-        elements_with_quantity_share, "elements_with_quantity_share", 0.0, 1.0
+    total = require_whole(elements_total, "elements_total", max_value=10_000_000.0, min_value=1.0)
+    quantity = require_share(elements_with_quantity_share, "elements_with_quantity_share")
+    median = require_nonnegative(
+        median_elements_per_span, "median_elements_per_span", max_value=100_000.0
     )
-    median = require_finite_range(
-        median_elements_per_span, "median_elements_per_span", 0.0, 100_000.0
-    )
-    merged = require_finite_range(elements_merged_share, "elements_merged_share", 0.0, 1.0)
-    states = require_finite_range(
-        condition_states_recorded_share, "condition_states_recorded_share", 0.0, 1.0
-    )
-    verdict = first_failure_state(
+    merged = require_share(elements_merged_share, "elements_merged_share")
+    states = require_share(condition_states_recorded_share, "condition_states_recorded_share")
+    return verdict_result(
         (median <= 1.0, "one_element_per_span_failures_hidden"),
         (quantity < 0.5, "half_the_elements_unquantified"),
         (states < 0.5, "condition_states_missing_forecast_blind"),
         (median >= 50.0, "grain_so_fine_bookkeeping_dominates"),
         ok_state="element_granularity_actionable",
-    )
-    return state_result(
-        verdict,
         elements_total=int(total),
         median_elements_per_span=median,
         merged_share=merged,

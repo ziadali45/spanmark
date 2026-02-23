@@ -14,7 +14,7 @@ from typing import Any
 from spanmark import registers
 from spanmark.pump_station import STARTS_LIMIT_PER_HOUR
 from spanmark.store import Store
-from spanmark.validation import first_failure_state, state_result
+from spanmark.validation import verdict_result
 
 PUMP_TYPES = ("submersible", "centrifugal", "axial", "screw")
 _SPEC = registers.RegisterSpec("drainage_pumps", "pump_readings", "drainage pump")
@@ -58,11 +58,9 @@ FLOW_SHARE_MIN = 0.8
 # millimetres per second RMS screening level.
 VIBRATION_LIMIT_MM_S = 7.1
 
-_LATEST_SQL = registers.latest_reading_sql(
-    _SPEC,
-    "pump_id",
-    ("flow_l_s", "head_m", "current_a", "vibration_mm_s", "starts_per_hour"),
-)
+_READING_COLUMNS = ("flow_l_s", "head_m", "current_a", "vibration_mm_s", "starts_per_hour")
+_LATEST_SQL = registers.latest_reading_sql(_SPEC, "pump_id", _READING_COLUMNS)
+_BRIDGE_SQL = registers.bridge_latest_reading_sql(_SPEC, "pump_id", _READING_COLUMNS)
 
 
 def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
@@ -74,21 +72,20 @@ def _assess(row: dict[str, Any], as_of: str) -> dict[str, Any]:
     share = delivered / rated_flow if delivered is not None else None
     vibration = float(row["vibration_mm_s"]) if flow is not None else None
     starts = float(row["starts_per_hour"]) if flow is not None else None
-    state = first_failure_state(
-        (flow is None, "no_run_recorded"),
-        (share is not None and share < FLOW_SHARE_MIN, "flow_below_rating"),
-        (vibration is not None and vibration > VIBRATION_LIMIT_MM_S, "vibration_high"),
-        (starts is not None and starts > STARTS_LIMIT_PER_HOUR, "starts_per_hour_high"),
-        (age_years > design_life, "end_of_life"),
-        ok_state="sound",
-    )
     return registers.assessed_result(
         row,
         "pump_id",
         "pump_type",
         age_years,
         design_life,
-        state,
+        verdict_result(
+            (flow is None, "no_run_recorded"),
+            (share is not None and share < FLOW_SHARE_MIN, "flow_below_rating"),
+            (vibration is not None and vibration > VIBRATION_LIMIT_MM_S, "vibration_high"),
+            (starts is not None and starts > STARTS_LIMIT_PER_HOUR, "starts_per_hour_high"),
+            (age_years > design_life, "end_of_life"),
+            ok_state="sound",
+        )["state"],
         {
             "rated_flow_l_s": rated_flow,
             "flow_l_s": delivered,
@@ -123,34 +120,36 @@ def station_readiness(store: Store, bridge_id: int, *, as_of: str) -> dict[str, 
     recorded is unproven, not standby, because a seized
     impeller also reports nothing.
     """
-    pumps = list_pumps(store, bridge_id)
-    assessed = [pump_assessment(store, int(pump["id"]), as_of=as_of) for pump in pumps]
+    assessed = registers.assessed_on_bridge(store, _BRIDGE_SQL, _assess, bridge_id, as_of)
+    return _station_verdict(bridge_id, assessed, as_of)
+
+
+def _station_verdict(bridge_id: int, assessed: list[dict[str, Any]], as_of: str) -> dict[str, Any]:
+    """Station verdict over already-assessed pumps, no queries."""
     sound = [row for row in assessed if row["state"] == "sound"]
     failed = [row for row in assessed if row["state"] in ("flow_below_rating", "vibration_high")]
     unproven = [row for row in assessed if row["state"] == "no_run_recorded"]
-    verdict = first_failure_state(
+    result = verdict_result(
         (not assessed, "no_pumps"),
         (bool(sound) and not failed, "ready"),
         (bool(sound), "degraded"),
         (bool(unproven) and not failed, "unproven"),
         ok_state="not_ready",
-    )
-    return state_result(
-        verdict,
         bridge_id=bridge_id,
         as_of=as_of,
-        verdict=verdict,
         pumps_checked=len(assessed),
         sound=[row["code"] for row in sound],
         failed=[row["code"] for row in failed],
         unproven=[row["code"] for row in unproven],
     )
+    result["verdict"] = result["state"]
+    return result
 
 
 def fleet_station_readiness(store: Store, *, as_of: str) -> dict[str, Any]:
     """Station readiness for every bridge that has pumps."""
-    rows, without_pumps = registers.fleet_verdicts(
-        store, as_of, station_readiness, skip_verdict="no_pumps"
+    rows, without_pumps = registers.fleet_assessed_verdicts(
+        store, _LATEST_SQL, _assess, as_of, _station_verdict, skip_verdict="no_pumps"
     )
     return registers.fleet_verdict_summary(
         as_of,

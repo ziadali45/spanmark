@@ -13,11 +13,10 @@ from typing import Any
 
 from spanmark.errors import ValidationError
 from spanmark.validation import (
-    first_failure_state,
     require_positive,
     require_share,
     require_slab_thickness_mm,
-    state_result,
+    verdict_result,
 )
 
 # Step height at which ride quality and impact loading force
@@ -81,14 +80,11 @@ def faulting_assessment(
         unloaded_deflection_mm=unloaded_deflection_mm,
     )
     grind = grind_depth_mm(fault_mm=fault)
-    verdict = first_failure_state(
+    return verdict_result(
         (efficiency < LTE_MIN_SHARE or support < 0.5, "restore_load_transfer_before_grinding"),
         (grind > GRIND_THICKNESS_SHARE * thickness, "grinding_would_thin_slab_too_far"),
         (fault >= FAULT_INTERVENTION_MM, "diamond_grind_the_step"),
         ok_state="monitor_fault_growth",
-    )
-    return state_result(
-        verdict,
         load_transfer_efficiency=efficiency,
         grind_depth_mm=grind,
         remaining_thickness_mm=round(thickness - grind, 2),

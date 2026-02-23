@@ -17,11 +17,10 @@ from spanmark import registers
 from spanmark.store import Store
 from spanmark.validation import (
     DAYS_PER_YEAR,
-    first_failure_state,
     parse_date,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 SUPPORT_TYPES = ("pier", "abutment", "pile_cap", "spread_footing", "retaining_wall")
@@ -95,7 +94,6 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
     span_m = float(row["span_to_adjacent_m"])
     elevation = row["elevation_m"]
     if elevation is None:
-        state = "no_reading"
         settlement_mm = None
         rate_mm_year = None
         distortion = None
@@ -115,23 +113,21 @@ def _assess(row: dict[str, Any]) -> dict[str, Any]:
             rate_mm_year = moved_mm / years
         else:
             rate_mm_year = None
-        state = first_failure_state(
-            (settlement_mm > allowable, "allowable_exceeded"),
-            (distortion > DISTORTION_LIMIT, "distortion_alert"),
-            (
-                rate_mm_year is not None and rate_mm_year > RAPID_RATE_MM_YEAR,
-                "rapid_settlement",
-            ),
-            (abs(tilt) > TILT_ALERT_MM_PER_M, "tilting"),
-            (settlement_mm < -10.0, "heaving"),
-            ok_state="stable",
-        )
     return registers.identity_result(
         row,
         "point_id",
         "support_type",
-        state_result(
-            state,
+        verdict_result(
+            (elevation is None, "no_reading"),
+            (settlement_mm is not None and settlement_mm > allowable, "allowable_exceeded"),
+            (distortion is not None and distortion > DISTORTION_LIMIT, "distortion_alert"),
+            (
+                rate_mm_year is not None and rate_mm_year > RAPID_RATE_MM_YEAR,
+                "rapid_settlement",
+            ),
+            (tilt is not None and abs(tilt) > TILT_ALERT_MM_PER_M, "tilting"),
+            (settlement_mm is not None and settlement_mm < -10.0, "heaving"),
+            ok_state="stable",
             support=row["support"],
             baseline_elevation_m=baseline,
             allowable_settlement_mm=allowable,
@@ -153,12 +149,15 @@ def point_assessment(store: Store, point_id: int) -> dict[str, Any]:
 
 def settlement_attention(store: Store) -> dict[str, Any]:
     """Points moving beyond their limits, largest settlement first."""
-    return registers.assessed_attention(
-        store.fetch_all(_LATEST_LEVELLING_SQL, (None, None)),
-        assess=_assess,
+    return registers.attention_by_severity(
+        store,
+        _LATEST_LEVELLING_SQL,
+        _assess,
         checked_key="points_checked",
         healthy_states=("stable", "no_reading"),
-        sort_key=lambda row: (-abs(float(row["settlement_mm"] or 0.0)), int(row["point_id"])),
+        severity_key="settlement_mm",
+        id_key="point_id",
+        absolute=True,
     )
 
 
@@ -179,14 +178,11 @@ def angular_distortion(
     )
     span = require_positive(span_to_adjacent_m, "span_to_adjacent_m", max_value=2_000.0)
     if differential == 0:
-        return state_result("level", differential_mm=0.0, one_in_n=None)
+        return verdict_result(ok_state="level", differential_mm=0.0, one_in_n=None)
     one_in_n = span * 1000.0 / abs(differential)
-    state = first_failure_state(
+    return verdict_result(
         (one_in_n < DISTORTION_STRUCTURAL, "structural_distress"),
         (one_in_n < DISTORTION_SERVICEABILITY, "serviceability_damage"),
-    )
-    return state_result(
-        state,
         differential_mm=differential,
         span_to_adjacent_m=span,
         one_in_n=round(one_in_n, 1),

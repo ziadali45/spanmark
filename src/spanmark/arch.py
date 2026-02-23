@@ -11,12 +11,10 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_finite_range,
     require_positive,
     require_span_m,
-    state_result,
-    utilisation_state,
+    verdict_result,
 )
 
 # Rise-to-span below which thrust grows punishingly and
@@ -58,14 +56,10 @@ def arch_assessment(
     thrust = arch_thrust_kn(span_m=span, rise_m=rise, uniform_load_kn_per_m=uniform_load_kn_per_m)
     ratio = rise / span
     utilisation = thrust / resistance
-    banded = utilisation_state(utilisation, over_state="abutment_overloaded", alert=0.8)
-    state = first_failure_state(
-        (banded == "abutment_overloaded", banded),
+    return verdict_result(
+        (utilisation > 1.0, "abutment_overloaded"),
         (ratio < FLAT_ARCH_RATIO, "flat_arch_sensitive"),
-        ok_state=banded,
-    )
-    return state_result(
-        state,
+        (utilisation > 0.8, "margin_low"),
         thrust_kn=thrust,
         rise_span_ratio=round(ratio, 4),
         utilisation=round(utilisation, 4),
@@ -102,15 +96,12 @@ def abutment_spread_sensitivity(
     reduced_rise = max(rise - crown_drop_mm / 1_000.0, 0.01)
     thrust_after = arch_thrust_kn(span_m=span, rise_m=reduced_rise, uniform_load_kn_per_m=load)
     thrust_growth_share = thrust_after / thrust_before - 1.0
-    state = first_failure_state(
+    return verdict_result(
         (crown_drop_mm > allowable, "crown_drop_beyond_allowable"),
         (rise / span < FLAT_ARCH_RATIO and spread > 0.0, "flat_arch_spread_sensitive"),
         (thrust_growth_share > 0.1, "thrust_growth_material"),
         (crown_drop_mm > 0.8 * allowable, "crown_drop_margin_thin"),
         ok_state="abutment_spread_tolerable",
-    )
-    return state_result(
-        state,
         sensitivity_factor=round(sensitivity, 4),
         crown_drop_mm=round(crown_drop_mm, 3),
         thrust_growth_share=round(thrust_growth_share, 4),

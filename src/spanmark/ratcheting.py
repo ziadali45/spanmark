@@ -13,11 +13,12 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
+    require_nonnegative,
     require_positive,
-    state_result,
+    require_share,
+    verdict_result,
 )
 
 # Ratcheted pressure beyond this multiple of at-rest
@@ -34,7 +35,7 @@ def ratcheted_pressure_kpa(*, at_rest_kpa: float, cycles: int, growth_per_cycle:
     """
     pressure = require_positive(at_rest_kpa, "at_rest_kpa", max_value=10_000.0)
     count = require_count(cycles, "cycles", max_count=1_000_000, min_count=0)
-    growth = require_finite_range(growth_per_cycle, "growth_per_cycle", 0.0, 0.1)
+    growth = require_nonnegative(growth_per_cycle, "growth_per_cycle", max_value=0.1)
     return round(pressure * (1.0 + growth) ** count, 4)
 
 
@@ -49,19 +50,16 @@ def ratcheting_assessment(
 ) -> dict[str, Any]:
     """Screen ratcheted pressure against passive capacity."""
     capacity = require_positive(passive_capacity_kpa, "passive_capacity_kpa", max_value=100_000.0)
-    displacement = require_finite_range(displacement_mm, "displacement_mm", 0.0, 5_000.0)
-    relief = require_finite_range(relief_share, "relief_share", 0.0, 1.0)
+    displacement = require_nonnegative(displacement_mm, "displacement_mm", max_value=5_000.0)
+    relief = require_share(relief_share, "relief_share")
     pressure = ratcheted_pressure_kpa(
         at_rest_kpa=at_rest_kpa, cycles=cycles, growth_per_cycle=growth_per_cycle
     )
     effective = pressure * (1.0 - relief)
-    state = first_failure_state(
+    return verdict_result(
         (effective > capacity, "passive_capacity_exceeded"),
         (effective / at_rest_kpa > PRESSURE_FACTOR_LIMIT, "pressure_ratcheted_high"),
         (displacement > 50.0 and relief < 0.3, "relief_provision_low"),
-    )
-    return state_result(
-        state,
         ratcheted_pressure_kpa=pressure,
         effective_pressure_kpa=round(effective, 4),
     )
@@ -93,14 +91,11 @@ def relief_layer_sizing(
     years = require_count(design_years, "design_years", max_count=500)
     required_mm = displacement / strain
     utilisation = required_mm / provided
-    state = first_failure_state(
+    return verdict_result(
         (utilisation > 1.0, "relief_layer_too_thin_bottoms_out"),
         (utilisation > 0.85, "relief_layer_margin_thin"),
         (displacement > 50.0 and provided < 100.0, "large_displacement_thin_relief"),
         ok_state="relief_layer_sized",
-    )
-    return state_result(
-        state,
         required_thickness_mm=round(required_mm, 3),
         thickness_utilisation=round(utilisation, 4),
         design_cycles=cycles * years,

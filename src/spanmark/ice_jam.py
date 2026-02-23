@@ -16,10 +16,9 @@ from typing import Any
 
 from spanmark.validation import (
     dynamic_pressure_kpa,
-    first_failure_state,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Jam roughness multiplier on open-water depth: a thick
@@ -80,14 +79,11 @@ def ice_jam_assessment(
     load = floe_load_kn(
         floe_thickness_m=jam_thickness_m, pier_width_m=pier_width_m, current_m_s=current_m_s
     )
-    state = first_failure_state(
+    return verdict_result(
         (freeboard < 0.0, "jam_reaches_deck"),
         (freeboard < SOFFIT_CLEARANCE_M, "floes_strike_girders"),
         (jammed - open_water_depth_m > 2.0, "backwater_flooding"),
         ok_state="jam_below_deck",
-    )
-    return state_result(
-        state,
         jammed_depth_m=jammed,
         freeboard_m=freeboard,
         floe_load_kn=load,

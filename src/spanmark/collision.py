@@ -15,11 +15,10 @@ from typing import Any
 from spanmark.barriers import CONTAINMENT
 from spanmark.validation import (
     kmh_to_m_s,
-    paired_state,
     require_choice,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Screening impact energy per containment class, kilojoules,
@@ -104,15 +103,13 @@ def collision_assessment(
         vehicle_mass_kg=vehicle_mass_kg, speed_kmh=speed_kmh, crush_distance_m=crush_distance_m
     )
     capacity = require_positive(pier_capacity_kn, "pier_capacity_kn", max_value=1_000_000.0)
-    state = paired_state(
-        energy <= installed_capacity,
-        force <= capacity,
-        both_deficient_state="barrier_and_pier_deficient",
-        first_deficient_state="containment_deficient",
-        second_deficient_state="pier_deficient",
-    )
-    return state_result(
-        state,
+    return verdict_result(
+        (
+            energy > installed_capacity and force > capacity,
+            "barrier_and_pier_deficient",
+        ),
+        (energy > installed_capacity, "containment_deficient"),
+        (force > capacity, "pier_deficient"),
         impact_energy_kj=energy,
         required_containment=required,
         installed_containment=installed_containment,

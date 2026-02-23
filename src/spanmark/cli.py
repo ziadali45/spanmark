@@ -75,16 +75,16 @@ def forward(
 def _signature_fields(function: Callable[..., Any], supplied: set[str]) -> tuple[str, ...]:
     """Domain parameters forwarded by name, minus store and supplied ones.
 
-    A register function's signature already states every field its
-    command collects; restating that list at each forward site only
-    lets the two drift. Parameters whose flag is named differently
-    arrive through renames or cents and are supplied there instead.
+    A register function states every field its command collects —
+    factory-built ones as explicit field data, hand-written ones
+    in their signature; restating that list at each forward site
+    only lets the two drift. Parameters whose flag is named
+    differently arrive through renames or cents and are supplied
+    there instead.
     """
-    return tuple(
-        parameter
-        for parameter in inspect.signature(function).parameters
-        if parameter != "store" and parameter not in supplied
-    )
+    declared = getattr(function, "__spanmark_fields__", None)
+    names = declared if declared is not None else inspect.signature(function).parameters
+    return tuple(name for name in names if name != "store" and name not in supplied)
 
 
 def forward_register_add(

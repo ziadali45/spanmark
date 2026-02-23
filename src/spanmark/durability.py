@@ -15,12 +15,11 @@ import math
 from typing import Any
 
 from spanmark.validation import (
-    first_failure_state,
     require_above,
     require_cover_mm,
     require_finite_range,
     require_positive,
-    state_result,
+    verdict_result,
 )
 
 # Chloride content at the steel, by mass of cement, at which the
@@ -143,14 +142,11 @@ def remaining_initiation_life(
         candidates["chloride"] = chloride_age
     governing = min(candidates, key=lambda route: candidates[route])
     remaining = max(0.0, candidates[governing] - age)
-    state = first_failure_state(
+    return verdict_result(
         (remaining == 0.0, "depassivated"),
         (remaining <= 5.0, "initiation_imminent"),
         (remaining <= 15.0, "initiation_within_planning_horizon"),
         ok_state="passive",
-    )
-    return state_result(
-        state,
         cover_mm=cover,
         age_years=age,
         carbonation_coefficient=round(coefficient, 3),

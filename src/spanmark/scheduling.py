@@ -9,13 +9,14 @@ from typing import Any
 from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     require_count,
     require_finite_range,
+    require_nonempty,
     require_positive,
+    require_share,
     require_text,
     require_window,
-    state_result,
+    verdict_result,
 )
 
 
@@ -130,8 +131,7 @@ def crew_day_route(
     crew returns to the depot, so the closing leg is priced
     too — a route that ends far from home is not short.
     """
-    if not visits:
-        raise ValidationError("visits must not be empty")
+    require_nonempty(visits, "visits")
     home = (
         require_finite_range(depot[0], "depot_east_km", -10_000.0, 10_000.0),
         require_finite_range(depot[1], "depot_north_km", -10_000.0, 10_000.0),
@@ -165,8 +165,8 @@ def crew_day_route(
                 if tour_km(candidate) < tour_km(route) - 1e-9:
                     route = candidate
                     improved = True
-    return state_result(
-        "route_optimised",
+    return verdict_result(
+        ok_state="route_optimised",
         visits=len(route),
         order=[stop[0] for stop in route],
         route_km=round(tour_km(route), 3),
@@ -202,14 +202,11 @@ def crew_day_capacity(
     total_minutes = work_minutes + travel_minutes + breaks
     slack = shift - total_minutes
     utilisation = total_minutes / shift if shift else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (slack < 0, "day_overruns_the_shift"),
         (utilisation >= 0.9, "day_fits_with_no_contingency"),
         (utilisation >= 0.6, "day_well_loaded"),
         ok_state="day_underloaded_add_visits",
-    )
-    return state_result(
-        verdict,
         visits=stops,
         work_minutes=round(work_minutes, 1),
         travel_minutes=round(travel_minutes, 1),
@@ -235,8 +232,7 @@ def critical_path(
     where contingency actually lives, instead of spreading
     it evenly over work that cannot delay anything.
     """
-    if not tasks:
-        raise ValidationError("tasks must not be empty")
+    require_nonempty(tasks, "tasks")
     durations: dict[str, float] = {}
     predecessors: dict[str, tuple[str, ...]] = {}
     for name, duration, before in tasks:
@@ -295,8 +291,8 @@ def critical_path(
             }
         )
     critical = [row["task"] for row in rows if row["critical"]]
-    return state_result(
-        "critical_path_identified",
+    return verdict_result(
+        ok_state="critical_path_identified",
         project_days=round(project_days, 2),
         tasks=len(rows),
         critical_tasks=critical,
@@ -332,22 +328,19 @@ def schedule_slack(
     """
     project = require_finite_range(project_days, "project_days", 0.0, 10_000.0)
     window = require_finite_range(window_days, "window_days", 0.0, 10_000.0)
-    critical = require_finite_range(critical_share, "critical_share", 0.0, 1.0)
+    critical = require_share(critical_share, "critical_share")
     weather = require_finite_range(
         weather_lost_days_expected, "weather_lost_days_expected", 0.0, 1_000.0
     )
     float_total = require_finite_range(float_days_total, "float_days_total", 0.0, 100_000.0)
     count = require_finite_range(float(tasks), "tasks", 1.0, 1_000_000.0)
     margin = window - project
-    verdict = first_failure_state(
+    return verdict_result(
         (margin < 0, "programme_exceeds_window"),
         (margin < weather, "weather_alone_overruns_window"),
         (critical >= 0.7, "most_tasks_critical_no_absorption"),
         (margin >= weather * 2.0, "schedule_slack_healthy"),
         ok_state="schedule_slack_thin",
-    )
-    return state_result(
-        verdict,
         margin_days=round(margin, 2),
         weather_lost_days_expected=weather,
         float_per_task_days=round(float_total / count, 2),
@@ -380,10 +373,10 @@ def schedule_adherence(
         float(tasks_finished_on_time), "tasks_finished_on_time", 0.0, 10_000_000.0
     )
     slip = require_finite_range(median_slip_days, "median_slip_days", 0.0, 100_000.0)
-    rescheduled = require_finite_range(rescheduled_share, "rescheduled_share", 0.0, 1.0)
+    rescheduled = require_share(rescheduled_share, "rescheduled_share")
     start_share = started / planned
     finish_share = finished / planned
-    verdict = first_failure_state(
+    return verdict_result(
         (rescheduled >= 0.5, "plan_rewritten_more_than_met"),
         (start_share < 0.5, "readiness_fails_starts_late"),
         (
@@ -392,9 +385,6 @@ def schedule_adherence(
         ),
         (finish_share >= 0.9, "schedule_predicts_well"),
         ok_state="schedule_adherence_partial",
-    )
-    return state_result(
-        verdict,
         started_on_time_share=round(start_share, 4),
         finished_on_time_share=round(finish_share, 4),
         median_slip_days=slip,

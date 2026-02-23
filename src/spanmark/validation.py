@@ -110,6 +110,47 @@ def require_share(value: float, field: str) -> float:
     return require_finite_range(value, field, 0.0, 1.0)
 
 
+def require_percent(value: float, field: str) -> float:
+    """A percentage, between none and all of it, stated once.
+
+    Blockage, breakdown, and deterioration percentages share
+    one bound; a screen that validates its own invites a
+    reading of 140 percent to slip into whichever module
+    forgot, and invites share-versus-percent confusion.
+    """
+    return require_finite_range(value, field, 0.0, 100.0)
+
+
+def require_whole(value: int, field: str, *, max_value: float, min_value: float = 0.0) -> float:
+    """A whole-number tally carried as a float for ratio maths.
+
+    Fleet screens count bridges, measures, and migrations,
+    then divide by those counts; validating the tally as a
+    bounded float in one place keeps the float() cast and
+    the lower bound from being restated at every call site,
+    where one screen's forgotten minimum becomes a division
+    by a count that was never there.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValidationError(f"{field} must be a whole-number tally")
+    tally = float(value)
+    if tally < min_value or tally > max_value:
+        raise ValidationError(f"{field} must be between {min_value:g} and {max_value:g}")
+    return tally
+
+
+def require_nonnegative(value: float, field: str, *, max_value: float) -> float:
+    """A measured magnitude that cannot fall below zero.
+
+    Settlement, void depth, moment, and roughness are sizes,
+    not signed quantities; a negative reading is a sensor or
+    transcription error, and validating the zero floor in
+    one place keeps screens from each restating it with a
+    different ceiling convention.
+    """
+    return require_finite_range(value, field, 0.0, max_value)
+
+
 def require_span_m(span_m: float) -> float:
     """A bridge span in metres, bounded once for every screen."""
     return require_positive(span_m, "span_m", max_value=2_000.0)
@@ -270,71 +311,6 @@ def require_finite_range(value: float, field: str, low: float, high: float) -> f
     return number
 
 
-def utilisation_state(
-    utilisation: float,
-    *,
-    over_state: str,
-    low_margin_state: str = "margin_low",
-    ok_state: str = "acceptable",
-    alert: float = 0.85,
-    limit: float = 1.0,
-) -> str:
-    """Three-band screening state from a utilisation ratio.
-
-    Over the limit is the named failure, over the alert share
-    is low margin, otherwise acceptable. One definition so
-    every screening module bands demand the same way.
-    """
-    if utilisation > limit:
-        return over_state
-    if utilisation > alert:
-        return low_margin_state
-    return ok_state
-
-
-def paired_state(
-    first_ok: bool,
-    second_ok: bool,
-    *,
-    both_deficient_state: str,
-    first_deficient_state: str,
-    second_deficient_state: str,
-) -> str:
-    """State naming which of two checks binds, or both, or neither.
-
-    Paired screenings (barrier and pier, sight and curve)
-    have different remedies per failure, so the state names
-    the binding check instead of merging into one verdict.
-    """
-    if first_ok and second_ok:
-        return "acceptable"
-    if not first_ok and not second_ok:
-        return both_deficient_state
-    if not first_ok:
-        return first_deficient_state
-    return second_deficient_state
-
-
-def deviation_state(
-    deviation_pct: float,
-    *,
-    tolerance_pct: float,
-    low_state: str,
-    high_state: str,
-    ok_state: str = "acceptable",
-) -> str:
-    """Band a signed deviation against a symmetric tolerance.
-
-    Short and long, under and over: the sign names the
-    failure mode, the tolerance names how much is noise.
-    """
-    if deviation_pct < -tolerance_pct:
-        return low_state
-    if deviation_pct > tolerance_pct:
-        return high_state
-    return ok_state
-
-
 def median(values: Collection[float]) -> float:
     """Median of a non-empty collection, halves averaged.
 
@@ -479,6 +455,64 @@ def require_below(
     return value
 
 
+CONFIDENCE_Z = {80: 0.842, 90: 1.282, 95: 1.645}
+
+
+def require_confidence_z(confidence_pct: int) -> float:
+    """One-sided normal quantile for a stated confidence level.
+
+    Contingency and reserve pricing both scale a spread
+    by confidence; the table and its refusal live here
+    so the two never drift to different quantiles.
+    """
+    confidence = require_count(confidence_pct, "confidence_pct", max_count=100)
+    if confidence not in CONFIDENCE_Z:
+        raise ValidationError("confidence_pct must be one of: 80, 90, 95")
+    return CONFIDENCE_Z[confidence]
+
+
+def require_life_years(life_years: int) -> int:
+    """Design or service life bound shared by lifecycle arithmetic."""
+    return require_count(life_years, "life_years", max_count=500)
+
+
+def require_sample_count(count: int, field: str) -> int:
+    """Sample-size bound shared by statistical screens."""
+    return require_count(count, field, max_count=10_000_000)
+
+
+def require_months(months: int, field: str) -> int:
+    """Month-count bound shared by contract arithmetic."""
+    return require_count(months, field, max_count=1200)
+
+
+def require_weeks(weeks: int, field: str) -> int:
+    """Week-count bound shared by programme arithmetic."""
+    return require_count(weeks, field, max_count=5200)
+
+
+def require_days(days: int, field: str) -> int:
+    """Day-count bound shared by schedule arithmetic."""
+    return require_count(days, field, max_count=36_500)
+
+
+def require_population(count: int, field: str) -> int:
+    """Population-count bound shared by register arithmetic."""
+    return require_count(count, field, max_count=1_000_000)
+
+
+def require_fleet(count: int, field: str) -> int:
+    """Fleet-scale count bound shared by portfolio arithmetic."""
+    return require_count(count, field, max_count=100_000)
+
+
+def require_nonempty(items: Any, field: str) -> Any:
+    """A collection that must carry at least one entry."""
+    if not items:
+        raise ValidationError(f"{field} must not be empty")
+    return items
+
+
 def require_active(row: dict[str, Any], kind: str) -> None:
     """Refuse work for an inactive contractor or crew.
 
@@ -506,17 +540,20 @@ def rows_with_state(rows: list[dict[str, Any]], state_for: Any) -> list[dict[str
     return rows
 
 
-def first_failure_state(*checks: tuple[bool, str], ok_state: str = "acceptable") -> str:
-    """First failing check's state, else the ok state.
+def verdict_result(
+    *checks: tuple[bool, str], ok_state: str = "acceptable", **fields: Any
+) -> dict[str, Any]:
+    """A screening verdict and its measured fields in one answer.
 
-    Screening assessments judge several failure modes in a
-    stated priority order; the order is the caller's, the
-    selection arithmetic lives here once.
+    Most screens end the same way: judge the failure modes
+    in priority order, then return the measurements beside
+    the state. Stating that pairing once keeps the verdict
+    from drifting away from the numbers that produced it.
     """
     for failed, state in checks:
         if failed:
-            return state
-    return ok_state
+            return state_result(state, **fields)
+    return state_result(ok_state, **fields)
 
 
 def lookup_table_value(table: dict[str, float], key: str, default_key: str) -> tuple[float, bool]:
@@ -609,7 +646,7 @@ def validation_profile(
     )
     rejected = by_range + by_format + by_missing
     rejection_share = rejected / total
-    verdict = first_failure_state(
+    return verdict_result(
         (rejection_share >= 0.25, "quarter_of_submissions_rejected"),
         (
             by_range > by_format + by_missing and rejected > 0,
@@ -618,9 +655,6 @@ def validation_profile(
         (fields >= 40.0 and by_missing >= by_format, "long_form_missing_fields_by_design"),
         (by_format > by_range and rejected > 0, "format_friction_dominates"),
         ok_state="validation_profile_ordinary",
-    )
-    return state_result(
-        verdict,
         rejection_share=round(rejection_share, 4),
         rejected_total=int(rejected),
         median_fields_per_submission=fields,

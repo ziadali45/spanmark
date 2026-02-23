@@ -11,11 +11,12 @@ from typing import Any
 
 from spanmark.store import Store
 from spanmark.validation import (
-    first_failure_state,
     percent_change,
     require_count,
     require_finite_range,
-    state_result,
+    require_share,
+    require_whole,
+    verdict_result,
 )
 
 
@@ -31,10 +32,9 @@ def _performance_fields(row: dict[str, Any]) -> dict[str, Any]:
     actual = int(row["actual_cents"])
     dated = int(row["dated_completions"] or 0)
     variance_pct = round(percent_change(actual, estimated), 2) if estimated else None
-    return state_result(
-        "contractor_overrunning_estimates"
-        if variance_pct is not None and variance_pct > 10.0
-        else "contractor_within_estimates",
+    return verdict_result(
+        (variance_pct is not None and variance_pct > 10.0, "contractor_overrunning_estimates"),
+        ok_state="contractor_within_estimates",
         variance_cents=actual - estimated,
         variance_pct=variance_pct,
         on_time_pct=round(100.0 * int(row["on_time"] or 0) / dated, 2) if dated else None,
@@ -85,8 +85,9 @@ def inspector_workload(store: Store) -> list[dict[str, Any]]:
     )
     for row in rows:
         row.update(
-            state_result(
-                "inspector_overloaded" if int(row["open_count"] or 0) >= 20 else "inspector_loaded"
+            verdict_result(
+                (int(row["open_count"] or 0) >= 20, "inspector_overloaded"),
+                ok_state="inspector_loaded",
             )
         )
     return rows
@@ -122,8 +123,9 @@ def bridge_cost_history(store: Store, bridge_id: int) -> dict[str, Any]:
         (bridge_id,),
     )
     totals = totals or {}
-    return state_result(
-        "cost_history_recorded" if by_year else "no_completed_work_recorded",
+    return verdict_result(
+        (bool(by_year), "cost_history_recorded"),
+        ok_state="no_completed_work_recorded",
         bridge_id=bridge_id,
         bridge_code=bridge["code"],
         **{key: value or 0 for key, value in totals.items()},
@@ -152,20 +154,17 @@ def contractor_scorecard(
     )
     variance = require_finite_range(variance_pct, "variance_pct", -90.0, 500.0)
     on_time = require_finite_range(on_time_pct, "on_time_pct", 0.0, 100.0)
-    cancelled = require_finite_range(cancelled_share, "cancelled_share", 0.0, 1.0)
+    cancelled = require_share(cancelled_share, "cancelled_share")
     variance_score = max(0.0, 100.0 - max(variance, 0.0) * 2.0)
     completion_score = 100.0 * (1.0 - cancelled)
     raw = 0.5 * on_time + 0.35 * variance_score + 0.15 * completion_score
     shrink = completed / (completed + 5.0) if completed else 0.0
     score = 50.0 + shrink * (raw - 50.0)
-    verdict = first_failure_state(
+    return verdict_result(
         (completed < 5, "insufficient_history_to_rank"),
         (score >= 75.0, "strong_contractor"),
         (score >= 60.0, "adequate_contractor"),
         ok_state="contractor_needs_watching",
-    )
-    return state_result(
-        verdict,
         completed_orders=completed,
         raw_score=round(raw, 2),
         score=round(score, 2),
@@ -201,9 +200,7 @@ def capacity_headroom(
         crew_days_committed, "crew_days_committed", 0.0, 10_000_000.0
     )
     period_days = require_finite_range(crew_days_in_period, "crew_days_in_period", 1.0, 366.0)
-    reserve_share = require_finite_range(
-        emergency_reserve_share, "emergency_reserve_share", 0.0, 1.0
-    )
+    reserve_share = require_share(emergency_reserve_share, "emergency_reserve_share")
     programme_days = require_finite_range(
         programme_crew_days, "programme_crew_days", 0.0, 10_000_000.0
     )
@@ -213,14 +210,11 @@ def capacity_headroom(
     headroom_days = usable_capacity - committed_days
     shortfall_days = programme_days - headroom_days
     utilisation = committed_days / usable_capacity if usable_capacity else 0.0
-    verdict = first_failure_state(
+    return verdict_result(
         (shortfall_days > 0.0, "programme_exceeds_crew_capacity"),
         (utilisation >= 0.9, "capacity_committed_to_the_reserve"),
         (headroom_days >= programme_days * 2.0, "ample_capacity_headroom"),
         ok_state="programme_fits_with_headroom",
-    )
-    return state_result(
-        verdict,
         gross_capacity_crew_days=round(gross_capacity, 1),
         reserve_crew_days=round(reserve_days, 1),
         headroom_crew_days=round(headroom_days, 1),
@@ -259,10 +253,10 @@ def variance_credibility(
     )
     mean = require_finite_range(mean_variance_pct, "mean_variance_pct", -100.0, 1_000.0)
     spread = require_finite_range(variance_spread_pct, "variance_spread_pct", 0.0, 1_000.0)
-    largest = require_finite_range(largest_order_share, "largest_order_share", 0.0, 1.0)
-    dated = require_finite_range(dated_share, "dated_share", 0.0, 1.0)
+    largest = require_share(largest_order_share, "largest_order_share")
+    dated = require_share(dated_share, "dated_share")
     standard_error = spread / completed**0.5 if completed else None
-    verdict = first_failure_state(
+    return verdict_result(
         (completed < 5, "too_few_orders_to_judge_variance"),
         (largest >= 0.5, "variance_is_one_large_order"),
         (dated < 0.5, "on_time_figure_covers_minority"),
@@ -271,9 +265,6 @@ def variance_credibility(
             "variance_bias_is_real_adjust_estimates",
         ),
         ok_state="variance_within_noise",
-    )
-    return state_result(
-        verdict,
         completed_orders=completed,
         mean_variance_pct=mean,
         standard_error_pct=round(standard_error, 3) if standard_error is not None else None,
@@ -300,27 +291,24 @@ def league_table_honesty(
     is the empirical verdict — a table whose order
     mostly changes each year was measuring luck.
     """
-    ranked = require_finite_range(float(contractors_ranked), "contractors_ranked", 1.0, 100_000.0)
+    ranked = require_whole(
+        contractors_ranked, "contractors_ranked", max_value=100_000.0, min_value=1.0
+    )
     few = require_finite_range(
         float(contractors_with_few_orders), "contractors_with_few_orders", 0.0, 100_000.0
     )
     spread = require_finite_range(score_spread_points, "score_spread_points", 0.0, 1_000.0)
-    churn = require_finite_range(
-        rank_changes_last_year_share, "rank_changes_last_year_share", 0.0, 1.0
-    )
+    churn = require_share(rank_changes_last_year_share, "rank_changes_last_year_share")
     median = require_finite_range(
         orders_per_contractor_median, "orders_per_contractor_median", 0.0, 1_000_000.0
     )
     few_share = few / ranked
-    verdict = first_failure_state(
+    return verdict_result(
         (churn >= 0.7, "league_table_measures_luck"),
         (few_share >= 0.5, "half_the_table_rests_on_few_orders"),
         (spread < 5.0, "scores_do_not_separate_contractors"),
         (median >= 20.0, "league_table_ranks_signal"),
         ok_state="league_table_thin_but_usable",
-    )
-    return state_result(
-        verdict,
         few_order_share=round(few_share, 4),
         score_spread_points=spread,
         rank_churn_share=churn,
@@ -343,10 +331,10 @@ def target_gaming_risk(
     definition changes state whether the ruler
     itself moves when results disappoint.
     """
-    total = require_finite_range(float(measures_total), "measures_total", 1.0, 100_000.0)
-    tied = require_finite_range(measures_tied_to_pay_share, "measures_tied_to_pay_share", 0.0, 1.0)
-    improving = require_finite_range(measures_improving_share, "measures_improving_share", 0.0, 1.0)
-    outcomes = require_finite_range(outcomes_improving_share, "outcomes_improving_share", 0.0, 1.0)
+    total = require_whole(measures_total, "measures_total", max_value=100_000.0, min_value=1.0)
+    tied = require_share(measures_tied_to_pay_share, "measures_tied_to_pay_share")
+    improving = require_share(measures_improving_share, "measures_improving_share")
+    outcomes = require_share(outcomes_improving_share, "outcomes_improving_share")
     changed = require_finite_range(
         float(measure_definitions_changed_last_year),
         "measure_definitions_changed_last_year",
@@ -354,15 +342,12 @@ def target_gaming_risk(
         100_000.0,
     )
     gap = improving - outcomes
-    verdict = first_failure_state(
+    return verdict_result(
         (gap >= 0.4 and tied >= 0.5, "measures_improve_outcomes_do_not_gaming"),
         (changed >= total / 2.0, "ruler_moves_when_results_disappoint"),
         (tied >= 0.8, "every_measure_tied_to_pay"),
         (abs(gap) <= 0.1, "measures_track_outcomes"),
         ok_state="gaming_risk_ordinary",
-    )
-    return state_result(
-        verdict,
         measure_outcome_gap_share=round(gap, 4),
         measures_tied_to_pay_share=tied,
         definitions_changed=int(changed),
