@@ -175,3 +175,29 @@ def test_optimism_bias_check_unpriced() -> None:
     )
     assert result["uplift_still_needed_share"] == 0.3
     assert result["state"] == "contingency_below_reference_class_history"
+
+
+def test_maintenance_deferral_cost() -> None:
+    from spanmark.whole_life import maintenance_deferral_cost
+
+    result = maintenance_deferral_cost(
+        repair_now_cents=10_000_000,
+        deterioration_share_per_year=0.1,
+        defer_years=5,
+        discount_rate_pct=0.0,
+    )
+    assert result["future_cost_cents"] == 16_105_100
+    assert result["state"] == "deferral_costly"
+
+
+def test_renewal_timing_value() -> None:
+    from spanmark.whole_life import renewal_timing_value
+
+    result = renewal_timing_value(
+        renewal_cents=50_000_000,
+        annual_maintenance_cents=10_000_000,
+        remaining_life_years=10,
+        discount_rate_pct=0.0,
+    )
+    assert result["maintain_present_cents"] == 100_000_000
+    assert result["state"] == "renewal_cheaper_than_maintaining"
