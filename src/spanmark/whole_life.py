@@ -436,3 +436,62 @@ def optimism_bias_check(
         uplift_still_needed_share=round(uplift_needed, 4),
         adjusted_benefit_share=round(adjusted_benefit, 4),
     )
+
+
+def maintenance_deferral_cost(
+    *,
+    repair_now_cents: int,
+    deterioration_share_per_year: float,
+    defer_years: int,
+    discount_rate_pct: float,
+) -> dict[str, Any]:
+    """Cost of deferring a repair while damage grows.
+
+    Deferred repairs grow with deterioration
+    faster than discounting shrinks them.
+    Present cost states the penalty for waiting.
+    """
+    repair = require_cents(repair_now_cents, "repair_now_cents", allow_zero=False)
+    growth = require_share(deterioration_share_per_year, "deterioration_share_per_year")
+    years = require_count(defer_years, "defer_years", max_count=500)
+    rate = _discount_rate(discount_rate_pct)
+    future = repair * (1.0 + growth) ** years
+    present = future / (1.0 + rate) ** years
+    return verdict_result(
+        (present > repair * 1.5, "deferral_costly"),
+        (present > repair, "deferral_costs_more_than_repair"),
+        ok_state="deferral_cheap",
+        future_cost_cents=round(future),
+        present_cost_cents=round(present),
+        deferral_penalty_cents=round(present - repair),
+    )
+
+
+def renewal_timing_value(
+    *,
+    renewal_cents: int,
+    annual_maintenance_cents: int,
+    remaining_life_years: int,
+    discount_rate_pct: float,
+) -> dict[str, Any]:
+    """Renew now against maintaining to end of life.
+
+    Renewal resets maintenance; maintaining a
+    dying asset burns money yearly. Present
+    costs state which path is cheaper.
+    """
+    renewal = require_cents(renewal_cents, "renewal_cents", allow_zero=False)
+    maintenance = require_cents(annual_maintenance_cents, "annual_maintenance_cents")
+    years = require_count(remaining_life_years, "remaining_life_years", max_count=500)
+    rate = _discount_rate(discount_rate_pct)
+    if rate > 0:
+        maintain_present = maintenance * (1.0 - (1.0 + rate) ** -years) / rate
+    else:
+        maintain_present = float(maintenance * years)
+    return verdict_result(
+        (maintain_present > renewal, "renewal_cheaper_than_maintaining"),
+        (maintain_present > renewal * 0.8, "renewal_nearly_justified"),
+        ok_state="maintaining_cheaper",
+        maintain_present_cents=round(maintain_present),
+        renewal_cents=renewal,
+    )
