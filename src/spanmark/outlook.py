@@ -10,6 +10,7 @@ from spanmark.validation import (
     require_cents,
     require_finite_range,
     require_int_range,
+    require_share,
     verdict_result,
 )
 
@@ -374,4 +375,55 @@ def outlook_scenario_spread(
         spread_budget_years=round(spread_years, 2),
         central_backlog_years=round(central / budget, 2),
         scenarios_with_probabilities=int(probabilities),
+    )
+
+
+def funding_cliff(
+    *,
+    funding_before_cents: int,
+    funding_after_cents: int,
+    commitments_cents: int,
+) -> dict[str, Any]:
+    """Funding drop against standing commitments.
+
+    A cliff year strands commitments priced
+    for the old budget. Drop share and cover
+    state the shortfall.
+    """
+    before = require_cents(funding_before_cents, "funding_before_cents", allow_zero=False)
+    after = require_cents(funding_after_cents, "funding_after_cents")
+    commitments = require_cents(commitments_cents, "commitments_cents")
+    drop = (before - after) / before
+    return verdict_result(
+        (after < commitments, "funding_below_commitments"),
+        (drop >= 0.3, "funding_cliff_steep"),
+        ok_state="funding_transition_manageable",
+        drop_share=round(drop, 4),
+        shortfall_cents=max(commitments - after, 0),
+    )
+
+
+def backlog_burn_rate(
+    *,
+    backlog_cents: int,
+    annual_spend_cents: int,
+    annual_growth_share: float,
+) -> dict[str, Any]:
+    """Backlog clearance against deterioration growth.
+
+    Spending below the growth rate never
+    clears the backlog. Net burn states
+    whether the queue shrinks.
+    """
+    backlog = require_cents(backlog_cents, "backlog_cents", allow_zero=False)
+    spend = require_cents(annual_spend_cents, "annual_spend_cents")
+    growth = require_share(annual_growth_share, "annual_growth_share")
+    growth_cents = backlog * growth
+    net = spend - growth_cents
+    return verdict_result(
+        (net <= 0, "backlog_growing_despite_spend"),
+        (backlog / net > 20.0 if net > 0 else False, "backlog_clearance_over_twenty_years"),
+        ok_state="backlog_clearing",
+        net_burn_cents=round(net),
+        clearance_years=round(backlog / net, 4) if net > 0 else None,
     )

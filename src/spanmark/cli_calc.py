@@ -519,6 +519,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("tail-risk", risk.tail_risk_share),
     ("score-composition", prioritisation.score_composition),
     ("commitment-profile", outlook.commitment_profile),
+    ("funding-cliff", outlook.funding_cliff),
+    ("backlog-burn", outlook.backlog_burn_rate),
     ("capacity-headroom", performance.capacity_headroom),
     ("programme-smoothness", planning.programme_smoothness),
     ("inspector-capacity", programme.inspector_capacity),
