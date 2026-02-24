@@ -21,6 +21,7 @@ from spanmark.validation import (
     percent_change,
     require_count,
     require_finite_range,
+    require_fleet,
     require_positive,
     verdict_result,
 )
@@ -342,7 +343,7 @@ def socket_corrosion_assessment(
     years = require_finite_range(years_since_sealed, "years_since_sealed", 0.0, 200.0)
     wire = require_positive(wire_diameter_mm, "wire_diameter_mm", max_value=50.0)
     broken = require_count(broken_wires, "broken_wires", max_count=100_000, min_count=0)
-    total = require_count(total_wires, "total_wires", max_count=100_000)
+    total = require_fleet(total_wires, "total_wires")
     utilisation = require_finite_range(tension_utilisation, "tension_utilisation", 0.0, 2.0)
     corrosion_depth_mm = rate * years / 1000.0
     remaining_diameter = max(wire - 2.0 * corrosion_depth_mm, 0.0)

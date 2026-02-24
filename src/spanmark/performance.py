@@ -14,6 +14,7 @@ from spanmark.validation import (
     percent_change,
     require_count,
     require_finite_range,
+    require_fleet,
     require_share,
     require_whole,
     verdict_result,
@@ -195,7 +196,7 @@ def capacity_headroom(
     than days states the recruitment or procurement problem
     in the unit that solves it.
     """
-    crews = require_count(crews_available, "crews_available", max_count=100_000)
+    crews = require_fleet(crews_available, "crews_available")
     committed_days = require_finite_range(
         crew_days_committed, "crew_days_committed", 0.0, 10_000_000.0
     )
