@@ -8,6 +8,8 @@ from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
+    require_cents,
+    require_count,
     require_finite_range,
     require_share,
     rows_with_state,
@@ -331,4 +333,55 @@ def portfolio_diversity(
         materials=int(material_count),
         largest_material_share=material_share,
         median_age_years=median_age,
+    )
+
+
+def age_cohort_cliff(
+    *,
+    bridges_in_cohort: int,
+    bridges_total: int,
+    cohort_age_years: int,
+    design_life_years: int,
+) -> dict[str, Any]:
+    """One age cohort reaching end of life together.
+
+    Bridges built in one era renew in one era.
+    Cohort share near design life states the
+    coming replacement wave.
+    """
+    cohort = require_count(bridges_in_cohort, "bridges_in_cohort", max_count=1_000_000)
+    total = require_count(bridges_total, "bridges_total", max_count=1_000_000)
+    age = require_count(cohort_age_years, "cohort_age_years", max_count=500)
+    life = require_count(design_life_years, "design_life_years", max_count=500)
+    share = cohort / total
+    return verdict_result(
+        (share >= 0.4 and age >= life * 0.8, "cohort_replacement_wave_coming"),
+        (share >= 0.4, "portfolio_age_concentrated"),
+        ok_state="age_profile_spread",
+        cohort_share=round(share, 4),
+        years_to_design_life=life - age,
+    )
+
+
+def value_at_risk_portfolio(
+    *,
+    replacement_value_cents: int,
+    poor_condition_share: float,
+    annual_failure_share: float,
+) -> dict[str, Any]:
+    """Replacement value exposed by poor condition.
+
+    Value in poor bridges times failure share
+    states expected annual loss exposure.
+    """
+    value = require_cents(replacement_value_cents, "replacement_value_cents", allow_zero=False)
+    poor = require_share(poor_condition_share, "poor_condition_share")
+    failure = require_share(annual_failure_share, "annual_failure_share")
+    exposed = value * poor
+    return verdict_result(
+        (poor >= 0.25, "quarter_of_value_in_poor_condition"),
+        (poor >= 0.1, "tenth_of_value_in_poor_condition"),
+        ok_state="value_mostly_sound",
+        exposed_value_cents=round(exposed),
+        expected_annual_loss_cents=round(exposed * failure),
     )
