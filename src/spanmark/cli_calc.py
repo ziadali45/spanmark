@@ -612,6 +612,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("migration-posture", health.migration_posture),
     ("alert-escalation", notifications.alert_escalation),
     ("duplicate-record-risk", quality.duplicate_record_risk),
+    ("field-completeness", quality.field_completeness),
+    ("outlier-records", quality.outlier_record_share),
     ("summary-honesty", reports.summary_honesty),
     ("risk-register-age", risk.risk_register_age),
     ("programme-credibility", planning.programme_credibility),
