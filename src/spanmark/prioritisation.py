@@ -369,3 +369,59 @@ def cutoff_sensitivity(
         band_to_funded_ratio=round(band_ratio, 4),
         band_cost_share_of_budget=round(band_cost / budget, 4),
     )
+
+
+def ranking_stability(
+    *,
+    items_ranked: int,
+    items_moved_top_decile: int,
+    weight_change_share: float,
+) -> dict[str, Any]:
+    """Rank movement under a weight change.
+
+    Rankings that flip with small weight
+    changes are opinion, not analysis.
+    Movement share states stability.
+    """
+    ranked = require_count(items_ranked, "items_ranked", max_count=1_000_000)
+    moved = require_count(
+        items_moved_top_decile, "items_moved_top_decile", max_count=1_000_000, min_count=0
+    )
+    change = require_share(weight_change_share, "weight_change_share")
+    top_decile = max(ranked // 10, 1)
+    movement = moved / top_decile
+    return verdict_result(
+        (movement >= 0.5, "ranking_unstable_under_weights"),
+        (movement >= 0.25, "ranking_sensitive_to_weights"),
+        ok_state="ranking_stable",
+        top_decile_size=top_decile,
+        movement_share=round(movement, 4),
+        weight_change_share=change,
+    )
+
+
+def priority_inflation(
+    *,
+    urgent_items: int,
+    total_items: int,
+    urgent_capacity_per_year: int,
+) -> dict[str, Any]:
+    """Urgent labels against urgent capacity.
+
+    When everything is urgent, nothing is.
+    Urgent share against yearly capacity
+    states the inflation.
+    """
+    urgent = require_count(urgent_items, "urgent_items", max_count=1_000_000)
+    total = require_count(total_items, "total_items", max_count=1_000_000)
+    capacity = require_count(
+        urgent_capacity_per_year, "urgent_capacity_per_year", max_count=1_000_000
+    )
+    share = urgent / total
+    return verdict_result(
+        (urgent > capacity * 3, "urgent_queue_years_long"),
+        (share >= 0.3, "urgent_labels_inflated"),
+        ok_state="urgent_labels_credible",
+        urgent_share=round(share, 4),
+        urgent_years=round(urgent / capacity, 4),
+    )
