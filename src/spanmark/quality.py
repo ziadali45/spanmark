@@ -360,3 +360,57 @@ def data_freshness_profile(
         median_record_age_years=median_age,
         fields_with_source_share=sourced,
     )
+
+
+def field_completeness(
+    *,
+    fields_populated: int,
+    fields_total: int,
+    critical_fields_missing: int,
+) -> dict[str, Any]:
+    """Populated fields against the schema.
+
+    Completeness with critical fields missing
+    is false comfort. Share and critical gaps
+    state real completeness.
+    """
+    populated = require_count(fields_populated, "fields_populated", max_count=1_000_000)
+    total = require_count(fields_total, "fields_total", max_count=1_000_000)
+    missing = require_count(
+        critical_fields_missing, "critical_fields_missing", max_count=1_000_000, min_count=0
+    )
+    share = populated / total
+    return verdict_result(
+        (missing > 0, "critical_fields_missing"),
+        (share < 0.9, "fields_incomplete"),
+        ok_state="fields_complete",
+        completeness_share=round(share, 4),
+        missing_fields=total - populated,
+    )
+
+
+def outlier_record_share(
+    *,
+    outlier_records: int,
+    total_records: int,
+    confirmed_errors: int,
+) -> dict[str, Any]:
+    """Outlier records and confirmed error rate.
+
+    Outliers confirmed as errors indict the
+    write path. Shares state whether cleaning
+    or prevention is needed.
+    """
+    outliers = require_count(outlier_records, "outlier_records", max_count=10_000_000, min_count=0)
+    total = require_count(total_records, "total_records", max_count=10_000_000)
+    confirmed = require_count(
+        confirmed_errors, "confirmed_errors", max_count=10_000_000, min_count=0
+    )
+    share = outliers / total
+    return verdict_result(
+        (share >= 0.05, "outliers_five_percent_of_records"),
+        (outliers > 0 and confirmed / outliers >= 0.5, "half_outliers_are_errors"),
+        ok_state="outliers_contained",
+        outlier_share=round(share, 4),
+        confirmed_share=round(confirmed / outliers, 4) if outliers else None,
+    )
