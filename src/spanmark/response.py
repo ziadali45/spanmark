@@ -341,3 +341,55 @@ def exercise_realism(
         findings_closed_share=closed,
         mutual_aid_agreements=int(aid),
     )
+
+
+def seat_width_adequacy(
+    *,
+    seat_width_mm: float,
+    displacement_demand_mm: float,
+    skew_degrees: float,
+) -> dict[str, Any]:
+    """Bearing seat width against seismic displacement.
+
+    Unseating drops spans; seat width must
+    swallow displacement plus skew effects.
+    Margin states adequacy.
+    """
+    seat = require_positive(seat_width_mm, "seat_width_mm", max_value=100_000.0)
+    demand = require_nonnegative(
+        displacement_demand_mm, "displacement_demand_mm", max_value=100_000.0
+    )
+    skew = require_finite_range(skew_degrees, "skew_degrees", 0.0, 90.0)
+    effective_demand = demand * (1.0 + skew / 90.0)
+    return verdict_result(
+        (seat < effective_demand, "seat_width_insufficient_unseating_risk"),
+        (seat < effective_demand * 1.5, "seat_width_margin_thin"),
+        ok_state="seat_width_adequate",
+        effective_demand_mm=round(effective_demand, 4),
+        margin_mm=round(seat - effective_demand, 4),
+    )
+
+
+def restrainer_force(
+    *,
+    deck_mass_t: float,
+    spectral_acceleration_g: float,
+    restrainers: int,
+) -> dict[str, Any]:
+    """Restrainer force demand per cable.
+
+    Longitudinal restrainers share the deck
+    inertia force. Force per restrainer states
+    the cable size needed.
+    """
+    mass = require_positive(deck_mass_t, "deck_mass_t", max_value=1e9)
+    acceleration = _spectral_input(spectral_acceleration_g)
+    count = require_positive(float(restrainers), "restrainers", max_value=100_000.0)
+    total_force_kn = mass * acceleration * GRAVITY_M_S2
+    return verdict_result(
+        (acceleration >= 0.5, "high_seismic_demand_on_restrainers"),
+        (count < 2, "single_restrainer_no_redundancy"),
+        ok_state="restrainer_demand_ordinary",
+        total_force_kn=round(total_force_kn, 4),
+        force_per_restrainer_kn=round(total_force_kn / count, 4),
+    )
