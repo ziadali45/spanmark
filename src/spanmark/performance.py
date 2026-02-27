@@ -353,3 +353,52 @@ def target_gaming_risk(
         measures_tied_to_pay_share=tied,
         definitions_changed=int(changed),
     )
+
+
+def estimate_accuracy_band(
+    *,
+    estimates_within_band: int,
+    estimates_total: int,
+    band_share: float,
+) -> dict[str, Any]:
+    """Estimates landing inside the accuracy band.
+
+    Estimators judged on band hit-rate improve
+    calibration. Hit share states accuracy.
+    """
+    within = require_count(estimates_within_band, "estimates_within_band", max_count=1_000_000)
+    total = require_count(estimates_total, "estimates_total", max_count=1_000_000)
+    band = require_share(band_share, "band_share")
+    hit = within / total
+    return verdict_result(
+        (hit < 0.5, "estimates_usually_outside_band"),
+        (hit < 0.8, "estimate_accuracy_weak"),
+        ok_state="estimates_calibrated",
+        hit_share=round(hit, 4),
+        band_share=band,
+    )
+
+
+def repeat_defect_rate(
+    *,
+    repeat_defects: int,
+    total_defects: int,
+    repairs_completed: int,
+) -> dict[str, Any]:
+    """Defects recurring after repair.
+
+    Repeat defects indict repair quality.
+    Recurrence share states whether fixes
+    hold.
+    """
+    repeats = require_count(repeat_defects, "repeat_defects", max_count=1_000_000, min_count=0)
+    total = require_count(total_defects, "total_defects", max_count=1_000_000)
+    repairs = require_count(repairs_completed, "repairs_completed", max_count=1_000_000)
+    share = repeats / total
+    return verdict_result(
+        (share >= 0.2, "fifth_of_defects_recur"),
+        (share >= 0.1, "defect_recurrence_material"),
+        ok_state="repairs_hold",
+        repeat_share=round(share, 4),
+        repeats_per_repair=round(repeats / repairs, 4),
+    )
