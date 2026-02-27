@@ -620,6 +620,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("funding-stability", outlook.funding_stability),
     ("inspector-succession", programme.inspector_succession),
     ("renewal-bunching", renewal.renewal_bunching),
+    ("renewal-rate", renewal.renewal_rate_adequacy),
+    ("component-extension", renewal.component_life_extension),
     ("post-event-readiness", response.post_event_readiness),
     ("single-point-failure", resilience.single_point_failure),
     ("design-storm-currency", climate.design_storm_currency),
