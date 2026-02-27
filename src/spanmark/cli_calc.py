@@ -842,6 +842,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("intermittency", trends.intermittency_check),
     ("data-freshness-profile", quality.data_freshness_profile),
     ("schedule-adherence", scheduling.schedule_adherence),
+    ("route-efficiency", scheduling.inspection_route_efficiency),
+    ("permit-coverage", scheduling.permit_lead_coverage),
     ("allocation-fairness", allocation.allocation_fairness),
     ("renewal-timing-value", renewal.renewal_timing_value),
     ("exercise-realism", response.exercise_realism),

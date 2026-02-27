@@ -282,3 +282,24 @@ def test_component_life_extension() -> None:
     )
     assert result["extension_per_year_cents"] == 800_000
     assert result["state"] == "extension_good_value"
+
+
+def test_inspection_route_efficiency() -> None:
+    result = scheduling.inspection_route_efficiency(
+        travel_hours=6.0,
+        inspection_hours=4.0,
+        bridges_visited=5,
+    )
+    assert result["travel_share"] == 0.6
+    assert result["state"] == "route_mostly_travel"
+
+
+def test_permit_lead_coverage() -> None:
+    result = scheduling.permit_lead_coverage(
+        permits_ready=8,
+        permits_needed=10,
+        lead_days_available=30,
+        lead_days_required=45,
+    )
+    assert result["lead_margin_days"] == -15
+    assert result["state"] == "permit_lead_time_insufficient"
