@@ -260,3 +260,25 @@ def test_renewal_timing_deferral_risk() -> None:
     )
     assert result["saving_cents"] == -15_000_000
     assert result["state"] == "deferral_carries_risk_not_saving"
+
+
+def test_renewal_rate_adequacy() -> None:
+    result = renewal.renewal_rate_adequacy(
+        renewals_per_year=5,
+        stock_total=1000,
+        design_life_years=100,
+    )
+    assert result["steady_state_per_year"] == 10.0
+    assert result["implied_life_years"] == 200.0
+    assert result["state"] == "renewal_rate_far_below_steady_state"
+
+
+def test_component_life_extension() -> None:
+    result = renewal.component_life_extension(
+        extension_cost_cents=20_000_000,
+        replacement_cents=100_000_000,
+        years_gained=25,
+        design_life_years=100,
+    )
+    assert result["extension_per_year_cents"] == 800_000
+    assert result["state"] == "extension_good_value"

@@ -295,3 +295,55 @@ def renewal_timing_value(
         deferred_total_cents=round(deferred_total),
         saving_cents=round(saving),
     )
+
+
+def renewal_rate_adequacy(
+    *,
+    renewals_per_year: int,
+    stock_total: int,
+    design_life_years: int,
+) -> dict[str, Any]:
+    """Renewal rate against steady-state need.
+
+    Steady state renews stock over design
+    life each year. Rate against need states
+    whether the stock ages or holds.
+    """
+    renewals = require_count(renewals_per_year, "renewals_per_year", max_count=1_000_000)
+    stock = require_count(stock_total, "stock_total", max_count=1_000_000)
+    life = require_count(design_life_years, "design_life_years", max_count=500)
+    steady = stock / life
+    return verdict_result(
+        (renewals < steady * 0.7, "renewal_rate_far_below_steady_state"),
+        (renewals < steady, "renewal_rate_below_steady_state"),
+        ok_state="renewal_rate_sustains_stock",
+        steady_state_per_year=round(steady, 4),
+        implied_life_years=round(stock / renewals, 4),
+    )
+
+
+def component_life_extension(
+    *,
+    extension_cost_cents: int,
+    replacement_cents: int,
+    years_gained: int,
+    design_life_years: int,
+) -> dict[str, Any]:
+    """Life extension cost against replacement.
+
+    Extension cheaper per year than replacement
+    earns its place. Cost per year states it.
+    """
+    extension = require_cents(extension_cost_cents, "extension_cost_cents", allow_zero=False)
+    replacement = require_cents(replacement_cents, "replacement_cents", allow_zero=False)
+    gained = require_count(years_gained, "years_gained", max_count=500)
+    life = require_count(design_life_years, "design_life_years", max_count=500)
+    extension_per_year = extension / gained
+    replacement_per_year = replacement / life
+    return verdict_result(
+        (extension_per_year > replacement_per_year, "extension_dearer_per_year"),
+        (extension_per_year > replacement_per_year * 0.8, "extension_marginal"),
+        ok_state="extension_good_value",
+        extension_per_year_cents=round(extension_per_year),
+        replacement_per_year_cents=round(replacement_per_year),
+    )
