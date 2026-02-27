@@ -265,3 +265,58 @@ def common_cause_exposure(
         system_failure_probability=round(system_failure, 6),
         redundant_elements=int(elements),
     )
+
+
+def proof_load_value(
+    *,
+    prior_failure_share: float,
+    proof_load_factor: float,
+    test_cost_cents: int,
+    failure_cost_cents: int,
+) -> dict[str, Any]:
+    """Proof loading against failure risk retired.
+
+    Surviving a proof load truncates the weak
+    tail. Risk reduction against test cost
+    states whether proving pays.
+    """
+    prior = require_share(prior_failure_share, "prior_failure_share")
+    factor = require_positive(proof_load_factor, "proof_load_factor", max_value=10.0)
+    test_cost = require_cents(test_cost_cents, "test_cost_cents")
+    failure_cost = require_cents(failure_cost_cents, "failure_cost_cents", allow_zero=False)
+    posterior = prior / (factor * factor) if factor > 1.0 else prior
+    saving = (prior - posterior) * failure_cost
+    return verdict_result(
+        (factor <= 1.0, "proof_load_not_above_service"),
+        (saving > test_cost, "proof_load_pays"),
+        ok_state="proof_load_marginal",
+        posterior_failure_share=round(posterior, 6),
+        expected_saving_cents=round(saving),
+    )
+
+
+def fatigue_life_fraction(
+    *,
+    cycles_applied: int,
+    cycles_to_failure: int,
+    stress_range_mpa: float,
+    fatigue_limit_mpa: float,
+) -> dict[str, Any]:
+    """Miner damage fraction from applied cycles.
+
+    Damage accumulates linearly in cycles and
+    cubically in stress range. Fraction states
+    life consumed.
+    """
+    applied = require_count(cycles_applied, "cycles_applied", max_count=10**12, min_count=0)
+    capacity = require_count(cycles_to_failure, "cycles_to_failure", max_count=10**12)
+    stress = require_positive(stress_range_mpa, "stress_range_mpa", max_value=10_000.0)
+    limit = require_positive(fatigue_limit_mpa, "fatigue_limit_mpa", max_value=10_000.0)
+    fraction = applied / capacity
+    return verdict_result(
+        (fraction >= 1.0, "fatigue_life_exhausted"),
+        (stress > limit and fraction >= 0.5, "half_fatigue_life_consumed"),
+        ok_state="fatigue_life_remaining",
+        damage_fraction=round(fraction, 6),
+        stress_ratio=round(stress / limit, 4),
+    )

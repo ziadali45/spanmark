@@ -463,6 +463,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("reliability", reliability.weibull_failure_probability),
     ("redundancy", reliability.redundancy_benefit),
     ("girder-lines", reliability.girder_line_survival),
+    ("proof-load", reliability.proof_load_value),
+    ("fatigue-fraction", reliability.fatigue_life_fraction),
     ("climate-flood", climate.flood_frequency_shift),
     ("climate-heat", climate.heat_expansion_margin),
     ("climate-freeze", climate.freeze_thaw_exposure),
