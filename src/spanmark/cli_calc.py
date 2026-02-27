@@ -558,6 +558,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("allocation-regret", allocation.allocation_regret),
     ("register-breadth", components.register_breadth),
     ("variance-credibility", performance.variance_credibility),
+    ("accuracy-band", performance.estimate_accuracy_band),
+    ("repeat-defect", performance.repeat_defect_rate),
     ("rate-card-age", inspection_cost.rate_card_age),
     ("database-growth", health.database_growth),
     ("digest-burden", notifications.digest_burden),
