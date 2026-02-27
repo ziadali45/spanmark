@@ -134,3 +134,27 @@ def test_graceful_degradation_brittle() -> None:
     )
     assert result["traffic_served_share"] == 0.4
     assert result["state"] == "small_loss_collapses_service_brittle"
+
+
+def test_redundancy_value() -> None:
+    from spanmark.resilience import redundancy_value
+
+    result = redundancy_value(
+        parallel_crossings=0,
+        closure_probability_share=0.2,
+        severance_cost_cents=100_000_000,
+    )
+    assert result["severance_probability"] == 0.2
+    assert result["state"] == "lifeline_without_redundancy"
+
+
+def test_recovery_time_objective() -> None:
+    from spanmark.resilience import recovery_time_objective
+
+    result = recovery_time_objective(
+        recovery_hours=72.0,
+        tolerable_hours=24.0,
+        hourly_cost_cents=500_000,
+    )
+    assert result["margin_hours"] == -48.0
+    assert result["state"] == "recovery_far_beyond_tolerance"

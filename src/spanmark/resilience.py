@@ -13,6 +13,7 @@ from typing import Any
 
 from spanmark.validation import (
     require_below,
+    require_cents,
     require_count,
     require_finite_range,
     require_nonempty,
@@ -340,4 +341,55 @@ def graceful_degradation(
         capacity_loss_share=loss,
         traffic_served_share=served,
         essential_trips_served_share=essential,
+    )
+
+
+def redundancy_value(
+    *,
+    parallel_crossings: int,
+    closure_probability_share: float,
+    severance_cost_cents: int,
+) -> dict[str, Any]:
+    """Parallel crossings against severance cost.
+
+    Each parallel crossing cuts severance
+    probability. Expected cost states the
+    value of redundancy.
+    """
+    crossings = require_count(
+        parallel_crossings, "parallel_crossings", max_count=10_000, min_count=0
+    )
+    probability = require_share(closure_probability_share, "closure_probability_share")
+    severance = require_cents(severance_cost_cents, "severance_cost_cents")
+    severance_probability = probability ** (crossings + 1)
+    return verdict_result(
+        (crossings == 0 and probability >= 0.1, "lifeline_without_redundancy"),
+        (severance_probability >= 0.01, "severance_probability_material"),
+        ok_state="redundancy_adequate",
+        severance_probability=round(severance_probability, 6),
+        expected_severance_cents=round(severance_probability * severance),
+    )
+
+
+def recovery_time_objective(
+    *,
+    recovery_hours: float,
+    tolerable_hours: float,
+    hourly_cost_cents: int,
+) -> dict[str, Any]:
+    """Recovery time against tolerable outage.
+
+    Recovery slower than tolerance converts
+    incident into crisis. Margin and cost
+    state the gap.
+    """
+    recovery = require_positive(recovery_hours, "recovery_hours", max_value=8760.0)
+    tolerable = require_positive(tolerable_hours, "tolerable_hours", max_value=8760.0)
+    hourly = require_cents(hourly_cost_cents, "hourly_cost_cents")
+    return verdict_result(
+        (recovery > tolerable * 2.0, "recovery_far_beyond_tolerance"),
+        (recovery > tolerable, "recovery_beyond_tolerance"),
+        ok_state="recovery_within_tolerance",
+        margin_hours=round(tolerable - recovery, 4),
+        outage_cost_cents=round(recovery * hourly),
     )

@@ -494,6 +494,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("break-even-discount", whole_life.break_even_discount),
     ("inspection-interval", reliability.inspection_interval),
     ("deferred-closure", resilience.deferred_closure_cost),
+    ("redundancy-value", resilience.redundancy_value),
+    ("recovery-objective", resilience.recovery_time_objective),
     ("adaptation-benefit", climate.adaptation_benefit),
     ("level-shift", trends.level_shift),
     ("allocation-efficiency", allocation.allocation_efficiency),
