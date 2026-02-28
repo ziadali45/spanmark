@@ -180,3 +180,23 @@ def test_report_audience_fit_unread() -> None:
     )
     assert result["minutes_per_page"] == 0.12
     assert result["state"] == "report_longer_than_attention"
+
+
+def test_condition_distribution_skew() -> None:
+    result = reports.condition_distribution_skew(
+        good_share=0.5,
+        fair_share=0.2,
+        poor_share=0.3,
+    )
+    assert result["weighted_condition"] == 6.1
+    assert result["state"] == "quarter_of_network_poor"
+
+
+def test_inspection_currency() -> None:
+    result = reports.inspection_currency(
+        bridges_current=700,
+        bridges_total=1000,
+        overdue_bridges=150,
+    )
+    assert result["currency_share"] == 0.7
+    assert result["state"] == "inspection_currency_low"
