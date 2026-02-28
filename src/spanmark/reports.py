@@ -383,3 +383,54 @@ def report_audience_fit(
         decisions_per_report=round(decisions_per_report, 4),
         automated_share=automated,
     )
+
+
+def condition_distribution_skew(
+    *,
+    good_share: float,
+    fair_share: float,
+    poor_share: float,
+) -> dict[str, Any]:
+    """Condition distribution shape across the network.
+
+    A bimodal network hides in averages.
+    Shares state whether the middle is
+    hollowing out.
+    """
+    good = require_share(good_share, "good_share")
+    fair = require_share(fair_share, "fair_share")
+    poor = require_share(poor_share, "poor_share")
+    total = good + fair + poor
+    return verdict_result(
+        (abs(total - 1.0) > 0.01, "condition_shares_do_not_sum"),
+        (poor >= 0.25, "quarter_of_network_poor"),
+        (fair < 0.2 and good > 0.4 and poor > 0.2, "condition_distribution_bimodal"),
+        ok_state="condition_distribution_balanced",
+        total_share=round(total, 4),
+        weighted_condition=round(good * 9.0 + fair * 5.0 + poor * 2.0, 4),
+    )
+
+
+def inspection_currency(
+    *,
+    bridges_current: int,
+    bridges_total: int,
+    overdue_bridges: int,
+) -> dict[str, Any]:
+    """Inspection currency across the network.
+
+    Overdue inspections mean condition data
+    is stale where it matters. Currency share
+    states trust in the register.
+    """
+    current = require_count(bridges_current, "bridges_current", max_count=1_000_000)
+    total = require_count(bridges_total, "bridges_total", max_count=1_000_000)
+    overdue = require_count(overdue_bridges, "overdue_bridges", max_count=1_000_000, min_count=0)
+    share = current / total
+    return verdict_result(
+        (share < 0.8, "inspection_currency_low"),
+        (overdue / total >= 0.1, "tenth_of_network_overdue"),
+        ok_state="inspections_current",
+        currency_share=round(share, 4),
+        overdue_share=round(overdue / total, 4),
+    )
