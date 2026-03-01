@@ -776,6 +776,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("portfolio-diversity", portfolio.portfolio_diversity),
     ("cohort-cliff", portfolio.age_cohort_cliff),
     ("value-at-risk", portfolio.value_at_risk_portfolio),
+    ("route-criticality", portfolio.route_criticality),
+    ("material-mix", portfolio.material_mix_risk),
     ("budget-flexibility", budgets.budget_flexibility),
     ("closure-notice-adequacy", closures.closure_notice_adequacy),
     ("contractor-dependence", contractors.contractor_dependence),
