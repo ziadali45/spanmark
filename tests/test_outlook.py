@@ -175,3 +175,23 @@ def test_backlog_burn_rate() -> None:
     )
     assert result["net_burn_cents"] == -10_000_000
     assert result["state"] == "backlog_growing_despite_spend"
+
+
+def test_funding_volatility() -> None:
+    result = outlook.funding_volatility(
+        mean_annual_cents=100_000_000,
+        standard_deviation_cents=40_000_000,
+        years_observed=10,
+    )
+    assert result["coefficient_of_variation"] == 0.4
+    assert result["state"] == "funding_highly_volatile"
+
+
+def test_commitment_coverage() -> None:
+    result = outlook.commitment_coverage(
+        committed_cents=115_000_000,
+        budget_cents=100_000_000,
+        contingency_share=0.1,
+    )
+    assert result["coverage_share"] == 1.15
+    assert result["state"] == "commitments_exceed_budget_and_contingency"

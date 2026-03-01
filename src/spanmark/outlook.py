@@ -427,3 +427,51 @@ def backlog_burn_rate(
         net_burn_cents=round(net),
         clearance_years=round(backlog / net, 4) if net > 0 else None,
     )
+
+
+def funding_volatility(
+    *,
+    mean_annual_cents: int,
+    standard_deviation_cents: int,
+    years_observed: int,
+) -> dict[str, Any]:
+    """Funding variability against its mean.
+
+    Volatile funding breaks multi-year plans.
+    Coefficient of variation states planning
+    risk.
+    """
+    mean = require_cents(mean_annual_cents, "mean_annual_cents", allow_zero=False)
+    deviation = require_cents(standard_deviation_cents, "standard_deviation_cents")
+    years = require_int_range(years_observed, "years_observed", 1, 500)
+    variation = deviation / mean
+    return verdict_result(
+        (years < 5, "too_few_years_to_judge_volatility"),
+        (variation >= 0.3, "funding_highly_volatile"),
+        ok_state="funding_stable",
+        coefficient_of_variation=round(variation, 4),
+    )
+
+
+def commitment_coverage(
+    *,
+    committed_cents: int,
+    budget_cents: int,
+    contingency_share: float,
+) -> dict[str, Any]:
+    """Commitments against budget plus contingency.
+
+    Commitments beyond budget plus contingency
+    are unfunded promises. Coverage states it.
+    """
+    committed = require_cents(committed_cents, "committed_cents")
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    contingency = require_share(contingency_share, "contingency_share")
+    available = budget * (1.0 + contingency)
+    return verdict_result(
+        (committed > available, "commitments_exceed_budget_and_contingency"),
+        (committed > budget, "commitments_eat_contingency"),
+        ok_state="commitments_covered",
+        coverage_share=round(committed / budget, 4),
+        headroom_cents=round(available - committed),
+    )
