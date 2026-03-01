@@ -19,6 +19,7 @@ from spanmark.validation import (
     parse_date,
     require_count,
     require_finite_range,
+    require_population,
     require_share,
     rows_with_state,
     verdict_result,
@@ -423,8 +424,8 @@ def inspection_currency(
     is stale where it matters. Currency share
     states trust in the register.
     """
-    current = require_count(bridges_current, "bridges_current", max_count=1_000_000)
-    total = require_count(bridges_total, "bridges_total", max_count=1_000_000)
+    current = require_population(bridges_current, "bridges_current")
+    total = require_population(bridges_total, "bridges_total")
     overdue = require_count(overdue_bridges, "overdue_bridges", max_count=1_000_000, min_count=0)
     share = current / total
     return verdict_result(

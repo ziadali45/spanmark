@@ -495,3 +495,50 @@ def renewal_timing_value(
         maintain_present_cents=round(maintain_present),
         renewal_cents=renewal,
     )
+
+
+def annualised_present_cost(
+    *,
+    present_cost_cents: int,
+    life_years: int,
+    discount_rate_pct: float,
+) -> dict[str, Any]:
+    """Present cost as an equivalent annual charge.
+
+    Options with different lives compare fairly
+    as annual charges. Annuity states it.
+    """
+    present = require_cents(present_cost_cents, "present_cost_cents", allow_zero=False)
+    years = require_count(life_years, "life_years", max_count=500)
+    rate = _discount_rate(discount_rate_pct)
+    annual = present * rate / (1.0 - (1.0 + rate) ** -years) if rate > 0 else present / years
+    return verdict_result(
+        (years < 10, "short_life_high_annual_charge"),
+        ok_state="annual_charge_computed",
+        equivalent_annual_cents=round(annual),
+        life_years=years,
+    )
+
+
+def sunk_cost_check(
+    *,
+    sunk_cents: int,
+    remaining_cost_cents: int,
+    benefit_cents: int,
+) -> dict[str, Any]:
+    """Remaining cost against benefit, sunk ignored.
+
+    Sunk spend should not justify finishing.
+    Remaining against benefit states the
+    honest decision.
+    """
+    sunk = require_cents(sunk_cents, "sunk_cents")
+    remaining = require_cents(remaining_cost_cents, "remaining_cost_cents", allow_zero=False)
+    benefit = require_cents(benefit_cents, "benefit_cents")
+    return verdict_result(
+        (remaining > benefit, "remaining_cost_exceeds_benefit"),
+        (sunk > remaining * 3, "sunk_cost_dominates_decision"),
+        ok_state="finishing_justified",
+        benefit_cost_ratio=round(benefit / remaining, 4),
+        sunk_share=round(sunk / (sunk + remaining), 4),
+    )

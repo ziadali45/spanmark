@@ -16,6 +16,7 @@ from spanmark.validation import (
     parse_date,
     require_count,
     require_finite_range,
+    require_population,
     require_share,
     rows_with_state,
     verdict_result,
@@ -374,8 +375,8 @@ def field_completeness(
     is false comfort. Share and critical gaps
     state real completeness.
     """
-    populated = require_count(fields_populated, "fields_populated", max_count=1_000_000)
-    total = require_count(fields_total, "fields_total", max_count=1_000_000)
+    populated = require_population(fields_populated, "fields_populated")
+    total = require_population(fields_total, "fields_total")
     missing = require_count(
         critical_fields_missing, "critical_fields_missing", max_count=1_000_000, min_count=0
     )
