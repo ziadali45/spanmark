@@ -15,6 +15,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_fleet,
+    require_population,
     require_share,
     require_whole,
     verdict_result,
@@ -366,8 +367,8 @@ def estimate_accuracy_band(
     Estimators judged on band hit-rate improve
     calibration. Hit share states accuracy.
     """
-    within = require_count(estimates_within_band, "estimates_within_band", max_count=1_000_000)
-    total = require_count(estimates_total, "estimates_total", max_count=1_000_000)
+    within = require_population(estimates_within_band, "estimates_within_band")
+    total = require_population(estimates_total, "estimates_total")
     band = require_share(band_share, "band_share")
     hit = within / total
     return verdict_result(
@@ -392,8 +393,8 @@ def repeat_defect_rate(
     hold.
     """
     repeats = require_count(repeat_defects, "repeat_defects", max_count=1_000_000, min_count=0)
-    total = require_count(total_defects, "total_defects", max_count=1_000_000)
-    repairs = require_count(repairs_completed, "repairs_completed", max_count=1_000_000)
+    total = require_population(total_defects, "total_defects")
+    repairs = require_population(repairs_completed, "repairs_completed")
     share = repeats / total
     return verdict_result(
         (share >= 0.2, "fifth_of_defects_recur"),

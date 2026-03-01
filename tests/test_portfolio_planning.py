@@ -637,3 +637,23 @@ def test_value_at_risk_portfolio() -> None:
     )
     assert result["exposed_value_cents"] == 300_000_000
     assert result["state"] == "quarter_of_value_in_poor_condition"
+
+
+def test_route_criticality() -> None:
+    result = portfolio.route_criticality(
+        vehicles_per_day=20_000,
+        detour_available_share=0.0,
+        freight_share=0.3,
+    )
+    assert result["criticality_score"] == 26_000.0
+    assert result["state"] == "critical_lifeline_route"
+
+
+def test_material_mix_risk() -> None:
+    result = portfolio.material_mix_risk(
+        steel_share=0.85,
+        concrete_share=0.1,
+        timber_share=0.05,
+    )
+    assert result["concentration_index"] == 0.735
+    assert result["state"] == "single_material_dominates_stock"

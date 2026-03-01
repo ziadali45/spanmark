@@ -386,3 +386,51 @@ def value_at_risk_portfolio(
         exposed_value_cents=round(exposed),
         expected_annual_loss_cents=round(exposed * failure),
     )
+
+
+def route_criticality(
+    *,
+    vehicles_per_day: int,
+    detour_available_share: float,
+    freight_share: float,
+) -> dict[str, Any]:
+    """Route importance from traffic and alternatives.
+
+    Busy freight routes without detours are
+    critical lifelines. Score states priority
+    for resilience spend.
+    """
+    vehicles = require_count(vehicles_per_day, "vehicles_per_day", max_count=10_000_000)
+    detour = require_share(detour_available_share, "detour_available_share")
+    freight = require_share(freight_share, "freight_share")
+    score = vehicles * (1.0 - detour) * (1.0 + freight)
+    return verdict_result(
+        (detour == 0 and vehicles >= 10_000, "critical_lifeline_route"),
+        (score >= 20_000, "high_route_criticality"),
+        ok_state="route_criticality_ordinary",
+        criticality_score=round(score, 4),
+    )
+
+
+def material_mix_risk(
+    *,
+    steel_share: float,
+    concrete_share: float,
+    timber_share: float,
+) -> dict[str, Any]:
+    """Material concentration across the stock.
+
+    One material dominating couples the stock
+    to one deterioration mode. Concentration
+    states the coupling.
+    """
+    steel = require_share(steel_share, "steel_share")
+    concrete = require_share(concrete_share, "concrete_share")
+    timber = require_share(timber_share, "timber_share")
+    concentration = steel**2 + concrete**2 + timber**2
+    return verdict_result(
+        (max(steel, concrete, timber) >= 0.8, "single_material_dominates_stock"),
+        (concentration >= 0.5, "material_mix_concentrated"),
+        ok_state="material_mix_diverse",
+        concentration_index=round(concentration, 4),
+    )
