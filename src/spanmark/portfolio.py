@@ -11,6 +11,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_population,
     require_share,
     rows_with_state,
     verdict_result,
@@ -349,8 +350,8 @@ def age_cohort_cliff(
     Cohort share near design life states the
     coming replacement wave.
     """
-    cohort = require_count(bridges_in_cohort, "bridges_in_cohort", max_count=1_000_000)
-    total = require_count(bridges_total, "bridges_total", max_count=1_000_000)
+    cohort = require_population(bridges_in_cohort, "bridges_in_cohort")
+    total = require_population(bridges_total, "bridges_total")
     age = require_count(cohort_age_years, "cohort_age_years", max_count=500)
     life = require_count(design_life_years, "design_life_years", max_count=500)
     share = cohort / total

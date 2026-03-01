@@ -16,6 +16,7 @@ from spanmark.validation import (
     parse_date,
     require_cents,
     require_count,
+    require_population,
     require_share,
     verdict_result,
 )
@@ -383,7 +384,7 @@ def ranking_stability(
     changes are opinion, not analysis.
     Movement share states stability.
     """
-    ranked = require_count(items_ranked, "items_ranked", max_count=1_000_000)
+    ranked = require_population(items_ranked, "items_ranked")
     moved = require_count(
         items_moved_top_decile, "items_moved_top_decile", max_count=1_000_000, min_count=0
     )
@@ -412,8 +413,8 @@ def priority_inflation(
     Urgent share against yearly capacity
     states the inflation.
     """
-    urgent = require_count(urgent_items, "urgent_items", max_count=1_000_000)
-    total = require_count(total_items, "total_items", max_count=1_000_000)
+    urgent = require_population(urgent_items, "urgent_items")
+    total = require_population(total_items, "total_items")
     capacity = require_count(
         urgent_capacity_per_year, "urgent_capacity_per_year", max_count=1_000_000
     )
