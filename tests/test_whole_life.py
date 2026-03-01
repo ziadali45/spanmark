@@ -201,3 +201,27 @@ def test_renewal_timing_value() -> None:
     )
     assert result["maintain_present_cents"] == 100_000_000
     assert result["state"] == "renewal_cheaper_than_maintaining"
+
+
+def test_annualised_present_cost() -> None:
+    from spanmark.whole_life import annualised_present_cost
+
+    result = annualised_present_cost(
+        present_cost_cents=100_000_000,
+        life_years=50,
+        discount_rate_pct=0.0,
+    )
+    assert result["equivalent_annual_cents"] == 2_000_000
+    assert result["state"] == "annual_charge_computed"
+
+
+def test_sunk_cost_check() -> None:
+    from spanmark.whole_life import sunk_cost_check
+
+    result = sunk_cost_check(
+        sunk_cents=90_000_000,
+        remaining_cost_cents=20_000_000,
+        benefit_cents=15_000_000,
+    )
+    assert result["benefit_cost_ratio"] == 0.75
+    assert result["state"] == "remaining_cost_exceeds_benefit"

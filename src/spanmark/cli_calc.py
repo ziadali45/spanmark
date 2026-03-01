@@ -460,6 +460,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("option-comparison", whole_life.option_comparison),
     ("repair-deferral", whole_life.maintenance_deferral_cost),
     ("renew-vs-maintain", whole_life.renewal_timing_value),
+    ("annualised-cost", whole_life.annualised_present_cost),
+    ("sunk-cost", whole_life.sunk_cost_check),
     ("reliability", reliability.weibull_failure_probability),
     ("redundancy", reliability.redundancy_benefit),
     ("girder-lines", reliability.girder_line_survival),
