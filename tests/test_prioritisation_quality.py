@@ -349,3 +349,23 @@ def test_queue_ageing_profile() -> None:
     )
     assert result["stale_share"] == 0.45
     assert result["state"] == "backlog_mostly_stale"
+
+
+def test_audit_coverage_quality() -> None:
+    result = quality.audit_coverage(
+        records_audited=200,
+        records_total=10_000,
+        errors_found=30,
+    )
+    assert result["coverage_share"] == 0.02
+    assert result["state"] == "audit_sample_too_small"
+
+
+def test_stale_record_share() -> None:
+    result = quality.stale_record_share(
+        records_stale=400,
+        records_total=1000,
+        stale_threshold_days=730,
+    )
+    assert result["stale_share"] == 0.4
+    assert result["state"] == "third_of_records_stale"

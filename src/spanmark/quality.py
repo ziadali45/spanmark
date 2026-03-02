@@ -415,3 +415,53 @@ def outlier_record_share(
         outlier_share=round(share, 4),
         confirmed_share=round(confirmed / outliers, 4) if outliers else None,
     )
+
+
+def audit_coverage(
+    *,
+    records_audited: int,
+    records_total: int,
+    errors_found: int,
+) -> dict[str, Any]:
+    """Audit sample coverage and error rate.
+
+    Small samples miss systematic errors.
+    Coverage and error share state audit
+    strength.
+    """
+    audited = require_population(records_audited, "records_audited")
+    total = require_population(records_total, "records_total")
+    errors = require_count(errors_found, "errors_found", max_count=1_000_000, min_count=0)
+    coverage = audited / total
+    return verdict_result(
+        (coverage < 0.05, "audit_sample_too_small"),
+        (errors / audited >= 0.1, "audit_error_rate_high"),
+        ok_state="audit_coverage_adequate",
+        coverage_share=round(coverage, 4),
+        error_share=round(errors / audited, 4),
+        projected_errors=round(errors / coverage),
+    )
+
+
+def stale_record_share(
+    *,
+    records_stale: int,
+    records_total: int,
+    stale_threshold_days: int,
+) -> dict[str, Any]:
+    """Records past their freshness threshold.
+
+    Stale records mislead decisions quietly.
+    Share states register decay.
+    """
+    stale = require_count(records_stale, "records_stale", max_count=10_000_000, min_count=0)
+    total = require_count(records_total, "records_total", max_count=10_000_000)
+    threshold = require_count(stale_threshold_days, "stale_threshold_days", max_count=36_500)
+    share = stale / total
+    return verdict_result(
+        (share >= 0.3, "third_of_records_stale"),
+        (share >= 0.15, "stale_records_material"),
+        ok_state="records_fresh",
+        stale_share=round(share, 4),
+        stale_threshold_days=threshold,
+    )
