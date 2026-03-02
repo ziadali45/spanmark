@@ -393,3 +393,50 @@ def recovery_time_objective(
         margin_hours=round(tolerable - recovery, 4),
         outage_cost_cents=round(recovery * hourly),
     )
+
+
+def flood_closure_exposure(
+    *,
+    flood_days_per_year: float,
+    vehicles_per_day: int,
+    detour_km: float,
+) -> dict[str, Any]:
+    """Annual flood closure detour burden.
+
+    Recurring flood closures tax the network
+    yearly. Vehicle-kilometres state the tax.
+    """
+    days = require_positive(flood_days_per_year, "flood_days_per_year", max_value=366.0)
+    vehicles = require_count(vehicles_per_day, "vehicles_per_day", max_count=10_000_000)
+    detour = require_positive(detour_km, "detour_km", max_value=100_000.0)
+    burden = days * vehicles * detour
+    return verdict_result(
+        (burden >= 5_000_000, "flood_detour_burden_severe"),
+        (days >= 10.0, "frequent_flood_closures"),
+        ok_state="flood_exposure_modest",
+        annual_vehicle_km=round(burden, 4),
+        closure_share=round(days / 365.0, 4),
+    )
+
+
+def emergency_access_margin(
+    *,
+    response_minutes: float,
+    target_minutes: float,
+    alternative_route_share: float,
+) -> dict[str, Any]:
+    """Emergency response time against target.
+
+    Slow emergency access costs lives.
+    Margin and alternatives state cover.
+    """
+    response = require_positive(response_minutes, "response_minutes", max_value=10_000.0)
+    target = require_positive(target_minutes, "target_minutes", max_value=10_000.0)
+    alternative = require_share(alternative_route_share, "alternative_route_share")
+    return verdict_result(
+        (response > target * 1.5, "emergency_access_far_beyond_target"),
+        (response > target, "emergency_access_beyond_target"),
+        ok_state="emergency_access_within_target",
+        margin_minutes=round(target - response, 4),
+        alternative_route_share=alternative,
+    )
