@@ -12,6 +12,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_nonempty,
+    require_population,
     require_positive,
     require_share,
     require_text,
@@ -429,7 +430,7 @@ def permit_lead_coverage(
     and lead margin state readiness.
     """
     ready = require_count(permits_ready, "permits_ready", max_count=1_000_000, min_count=0)
-    needed = require_count(permits_needed, "permits_needed", max_count=1_000_000)
+    needed = require_population(permits_needed, "permits_needed")
     available = require_count(lead_days_available, "lead_days_available", max_count=36_500)
     required = require_count(lead_days_required, "lead_days_required", max_count=36_500)
     share = ready / needed

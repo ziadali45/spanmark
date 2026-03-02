@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_finite_range,
     require_horizon_years,
     require_nonnegative,
+    require_population,
     require_positive,
     require_share,
     require_whole,
@@ -309,8 +310,8 @@ def renewal_rate_adequacy(
     life each year. Rate against need states
     whether the stock ages or holds.
     """
-    renewals = require_count(renewals_per_year, "renewals_per_year", max_count=1_000_000)
-    stock = require_count(stock_total, "stock_total", max_count=1_000_000)
+    renewals = require_population(renewals_per_year, "renewals_per_year")
+    stock = require_population(stock_total, "stock_total")
     life = require_count(design_life_years, "design_life_years", max_count=500)
     steady = stock / life
     return verdict_result(
