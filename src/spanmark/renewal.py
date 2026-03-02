@@ -348,3 +348,56 @@ def component_life_extension(
         extension_per_year_cents=round(extension_per_year),
         replacement_per_year_cents=round(replacement_per_year),
     )
+
+
+def renewal_funding_gap(
+    *,
+    renewals_due_cents: int,
+    funding_cents: int,
+    deferral_penalty_share: float,
+) -> dict[str, Any]:
+    """Renewals due against funding available.
+
+    Unfunded renewals defer at a penalty.
+    Gap and penalty state the cost of the
+    shortfall.
+    """
+    due = require_cents(renewals_due_cents, "renewals_due_cents", allow_zero=False)
+    funding = require_cents(funding_cents, "funding_cents")
+    penalty = require_share(deferral_penalty_share, "deferral_penalty_share")
+    gap = max(due - funding, 0)
+    return verdict_result(
+        (funding < due * 0.5, "renewals_half_funded"),
+        (gap > 0, "renewal_funding_gap"),
+        ok_state="renewals_funded",
+        gap_cents=gap,
+        funded_share=round(funding / due, 4),
+        penalty_cents=round(gap * penalty),
+    )
+
+
+def interim_repair_value(
+    *,
+    interim_cost_cents: int,
+    renewal_cents: int,
+    years_bought: int,
+    renewal_life_years: int,
+) -> dict[str, Any]:
+    """Interim repair against full renewal.
+
+    Buying years cheaply defers capital.
+    Cost per year states the bargain.
+    """
+    interim = require_cents(interim_cost_cents, "interim_cost_cents", allow_zero=False)
+    renewal = require_cents(renewal_cents, "renewal_cents", allow_zero=False)
+    bought = require_count(years_bought, "years_bought", max_count=500)
+    life = require_count(renewal_life_years, "renewal_life_years", max_count=500)
+    interim_per_year = interim / bought
+    renewal_per_year = renewal / life
+    return verdict_result(
+        (interim_per_year > renewal_per_year, "interim_dearer_per_year_than_renewal"),
+        (bought < 3, "interim_buys_little_time"),
+        ok_state="interim_repair_good_value",
+        interim_per_year_cents=round(interim_per_year),
+        renewal_per_year_cents=round(renewal_per_year),
+    )
