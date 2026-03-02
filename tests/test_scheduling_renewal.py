@@ -303,3 +303,25 @@ def test_permit_lead_coverage() -> None:
     )
     assert result["lead_margin_days"] == -15
     assert result["state"] == "permit_lead_time_insufficient"
+
+
+def test_renewal_funding_gap() -> None:
+    result = renewal.renewal_funding_gap(
+        renewals_due_cents=100_000_000,
+        funding_cents=40_000_000,
+        deferral_penalty_share=0.1,
+    )
+    assert result["gap_cents"] == 60_000_000
+    assert result["penalty_cents"] == 6_000_000
+    assert result["state"] == "renewals_half_funded"
+
+
+def test_interim_repair_value() -> None:
+    result = renewal.interim_repair_value(
+        interim_cost_cents=10_000_000,
+        renewal_cents=100_000_000,
+        years_bought=10,
+        renewal_life_years=50,
+    )
+    assert result["interim_per_year_cents"] == 1_000_000
+    assert result["state"] == "interim_repair_good_value"

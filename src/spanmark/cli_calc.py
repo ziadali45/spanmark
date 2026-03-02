@@ -638,6 +638,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("renewal-bunching", renewal.renewal_bunching),
     ("renewal-rate", renewal.renewal_rate_adequacy),
     ("component-extension", renewal.component_life_extension),
+    ("renewal-gap", renewal.renewal_funding_gap),
+    ("interim-repair", renewal.interim_repair_value),
     ("post-event-readiness", response.post_event_readiness),
     ("seat-width", response.seat_width_adequacy),
     ("restrainer-force", response.restrainer_force),
