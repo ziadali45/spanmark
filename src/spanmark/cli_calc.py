@@ -528,6 +528,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("score-composition", prioritisation.score_composition),
     ("ranking-stability", prioritisation.ranking_stability),
     ("priority-inflation", prioritisation.priority_inflation),
+    ("benefit-cost-ranking", prioritisation.benefit_cost_ranking),
+    ("queue-ageing", prioritisation.queue_ageing_profile),
     ("commitment-profile", outlook.commitment_profile),
     ("funding-cliff", outlook.funding_cliff),
     ("backlog-burn", outlook.backlog_burn_rate),
