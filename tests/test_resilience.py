@@ -158,3 +158,27 @@ def test_recovery_time_objective() -> None:
     )
     assert result["margin_hours"] == -48.0
     assert result["state"] == "recovery_far_beyond_tolerance"
+
+
+def test_flood_closure_exposure() -> None:
+    from spanmark.resilience import flood_closure_exposure
+
+    result = flood_closure_exposure(
+        flood_days_per_year=12.0,
+        vehicles_per_day=5000,
+        detour_km=20.0,
+    )
+    assert result["annual_vehicle_km"] == 1_200_000.0
+    assert result["state"] == "frequent_flood_closures"
+
+
+def test_emergency_access_margin() -> None:
+    from spanmark.resilience import emergency_access_margin
+
+    result = emergency_access_margin(
+        response_minutes=25.0,
+        target_minutes=15.0,
+        alternative_route_share=0.5,
+    )
+    assert result["margin_minutes"] == -10.0
+    assert result["state"] == "emergency_access_far_beyond_target"
