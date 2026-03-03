@@ -320,3 +320,47 @@ def fatigue_life_fraction(
         damage_fraction=round(fraction, 6),
         stress_ratio=round(stress / limit, 4),
     )
+
+
+def series_system_reliability(
+    *,
+    component_reliability_share: float,
+    components: int,
+) -> dict[str, Any]:
+    """Series system reliability over components.
+
+    Every link must hold in series. Product
+    reliability states how fast chains decay.
+    """
+    reliability = require_share(component_reliability_share, "component_reliability_share")
+    count = require_count(components, "components", max_count=100_000)
+    system = reliability**count
+    return verdict_result(
+        (system < 0.8, "series_system_unreliable"),
+        (system < 0.95, "series_system_fragile"),
+        ok_state="series_system_reliable",
+        system_reliability=round(system, 6),
+        failure_share=round(1.0 - system, 6),
+    )
+
+
+def parallel_system_reliability(
+    *,
+    component_reliability_share: float,
+    components: int,
+) -> dict[str, Any]:
+    """Parallel system reliability over components.
+
+    One surviving path carries the load.
+    Complement product states redundancy value.
+    """
+    reliability = require_share(component_reliability_share, "component_reliability_share")
+    count = require_count(components, "components", max_count=100_000)
+    system = 1.0 - (1.0 - reliability) ** count
+    return verdict_result(
+        (count == 1, "no_parallel_redundancy"),
+        (system < 0.99, "parallel_system_still_fragile"),
+        ok_state="parallel_system_reliable",
+        system_reliability=round(system, 6),
+        failure_share=round(1.0 - system, 6),
+    )

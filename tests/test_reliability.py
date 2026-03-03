@@ -172,3 +172,25 @@ def test_fatigue_life_fraction() -> None:
     )
     assert result["damage_fraction"] == 0.6
     assert result["state"] == "half_fatigue_life_consumed"
+
+
+def test_series_system_reliability() -> None:
+    from spanmark.reliability import series_system_reliability
+
+    result = series_system_reliability(
+        component_reliability_share=0.99,
+        components=20,
+    )
+    assert result["system_reliability"] == 0.817907
+    assert result["state"] == "series_system_fragile"
+
+
+def test_parallel_system_reliability() -> None:
+    from spanmark.reliability import parallel_system_reliability
+
+    result = parallel_system_reliability(
+        component_reliability_share=0.9,
+        components=3,
+    )
+    assert result["system_reliability"] == 0.999
+    assert result["state"] == "parallel_system_reliable"
