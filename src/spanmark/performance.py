@@ -16,6 +16,7 @@ from spanmark.validation import (
     require_finite_range,
     require_fleet,
     require_population,
+    require_positive,
     require_share,
     require_whole,
     verdict_result,
@@ -402,4 +403,55 @@ def repeat_defect_rate(
         ok_state="repairs_hold",
         repeat_share=round(share, 4),
         repeats_per_repair=round(repeats / repairs, 4),
+    )
+
+
+def inspector_throughput(
+    *,
+    inspections_completed: int,
+    inspector_days: float,
+    bridges_per_inspection: float,
+) -> dict[str, Any]:
+    """Inspections per inspector-day.
+
+    Throughput far above peers suggests
+    shallow inspections. Rate states it.
+    """
+    completed = require_population(inspections_completed, "inspections_completed")
+    days = require_positive(inspector_days, "inspector_days", max_value=1e9)
+    per_inspection = require_positive(
+        bridges_per_inspection, "bridges_per_inspection", max_value=1000.0
+    )
+    rate = completed / days
+    return verdict_result(
+        (rate >= 4.0, "inspection_throughput_suspiciously_high"),
+        (rate < 0.5, "inspection_throughput_low"),
+        ok_state="inspection_throughput_ordinary",
+        inspections_per_day=round(rate, 4),
+        bridges_per_day=round(rate * per_inspection, 4),
+    )
+
+
+def defect_closure_rate(
+    *,
+    defects_closed: int,
+    defects_opened: int,
+    period_days: int,
+) -> dict[str, Any]:
+    """Defect closures against new defects.
+
+    Closing slower than discovery grows the
+    backlog. Ratio states direction.
+    """
+    closed = require_count(defects_closed, "defects_closed", max_count=1_000_000, min_count=0)
+    opened = require_population(defects_opened, "defects_opened")
+    days = require_count(period_days, "period_days", max_count=36_500)
+    ratio = closed / opened
+    return verdict_result(
+        (ratio < 0.8, "defect_backlog_growing"),
+        (ratio < 1.0, "defect_closures_lagging"),
+        ok_state="defect_backlog_shrinking",
+        closure_ratio=round(ratio, 4),
+        net_change=opened - closed,
+        period_days=days,
     )
