@@ -200,3 +200,23 @@ def test_inspection_currency() -> None:
     )
     assert result["currency_share"] == 0.7
     assert result["state"] == "inspection_currency_low"
+
+
+def test_backlog_trend_report() -> None:
+    result = reports.backlog_trend_report(
+        backlog_start_cents=500_000_000,
+        backlog_end_cents=520_000_000,
+        spend_cents=40_000_000,
+    )
+    assert result["implied_deterioration_cents"] == 60_000_000
+    assert result["state"] == "backlog_grew_despite_spend"
+
+
+def test_health_index_trend() -> None:
+    result = reports.health_index_trend(
+        health_start=80.0,
+        health_end=70.0,
+        years=4.0,
+    )
+    assert result["annual_change"] == -2.5
+    assert result["state"] == "health_declining_fast"

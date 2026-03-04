@@ -637,6 +637,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("summary-honesty", reports.summary_honesty),
     ("condition-skew", reports.condition_distribution_skew),
     ("inspection-currency", reports.inspection_currency),
+    ("backlog-trend", reports.backlog_trend_report),
+    ("health-trend", reports.health_index_trend),
     ("risk-register-age", risk.risk_register_age),
     ("programme-credibility", planning.programme_credibility),
     ("funding-stability", outlook.funding_stability),
