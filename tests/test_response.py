@@ -130,3 +130,23 @@ def test_restrainer_force() -> None:
     )
     assert result["force_per_restrainer_kn"] == 981.0
     assert result["state"] == "restrainer_demand_ordinary"
+
+
+def test_ductility_capacity_check() -> None:
+    result = response.ductility_capacity_check(
+        displacement_demand_mm=240.0,
+        yield_displacement_mm=40.0,
+        ductility_capacity=5.0,
+    )
+    assert result["ductility_demand"] == 6.0
+    assert result["state"] == "ductility_demand_exceeds_capacity"
+
+
+def test_liquefaction_susceptibility() -> None:
+    result = response.liquefaction_susceptibility(
+        peak_ground_acceleration_g=0.4,
+        groundwater_depth_m=1.0,
+        fines_share=0.1,
+    )
+    assert result["susceptibility_index"] == 0.36
+    assert result["state"] == "liquefaction_likely"

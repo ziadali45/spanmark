@@ -647,6 +647,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("post-event-readiness", response.post_event_readiness),
     ("seat-width", response.seat_width_adequacy),
     ("restrainer-force", response.restrainer_force),
+    ("ductility-demand", response.ductility_capacity_check),
+    ("liquefaction-screen", response.liquefaction_susceptibility),
     ("single-point-failure", resilience.single_point_failure),
     ("design-storm-currency", climate.design_storm_currency),
     ("option-value-waiting", whole_life.option_value_waiting),
