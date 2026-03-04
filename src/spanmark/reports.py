@@ -435,3 +435,52 @@ def inspection_currency(
         currency_share=round(share, 4),
         overdue_share=round(overdue / total, 4),
     )
+
+
+def backlog_trend_report(
+    *,
+    backlog_start_cents: int,
+    backlog_end_cents: int,
+    spend_cents: int,
+) -> dict[str, Any]:
+    """Backlog movement against spend in period.
+
+    Spending while backlog grows signals
+    deterioration outpacing repair. Change
+    states direction honestly.
+    """
+    start = require_count(backlog_start_cents, "backlog_start_cents", max_count=10**12, min_count=0)
+    end = require_count(backlog_end_cents, "backlog_end_cents", max_count=10**12, min_count=0)
+    spend = require_count(spend_cents, "spend_cents", max_count=10**12, min_count=0)
+    change = end - start
+    return verdict_result(
+        (change > 0 and spend > 0, "backlog_grew_despite_spend"),
+        (change > 0, "backlog_growing"),
+        ok_state="backlog_shrinking",
+        change_cents=change,
+        implied_deterioration_cents=change + spend,
+    )
+
+
+def health_index_trend(
+    *,
+    health_start: float,
+    health_end: float,
+    years: float,
+) -> dict[str, Any]:
+    """Health index movement per year.
+
+    Slow decline compounds into crisis.
+    Annual change states trajectory.
+    """
+    start = require_finite_range(health_start, "health_start", 0.0, 100.0)
+    end = require_finite_range(health_end, "health_end", 0.0, 100.0)
+    span = require_finite_range(years, "years", 0.01, 500.0)
+    annual = (end - start) / span
+    return verdict_result(
+        (annual <= -2.0, "health_declining_fast"),
+        (annual < 0, "health_declining"),
+        ok_state="health_stable_or_improving",
+        annual_change=round(annual, 4),
+        total_change=round(end - start, 4),
+    )
