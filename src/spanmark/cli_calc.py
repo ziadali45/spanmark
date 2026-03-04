@@ -866,6 +866,8 @@ _SPECS: tuple[tuple[str, Callable[..., Any]], ...] = (
     ("schedule-adherence", scheduling.schedule_adherence),
     ("route-efficiency", scheduling.inspection_route_efficiency),
     ("permit-coverage", scheduling.permit_lead_coverage),
+    ("crew-utilisation", scheduling.crew_utilisation),
+    ("weather-allowance", scheduling.weather_delay_allowance),
     ("allocation-fairness", allocation.allocation_fairness),
     ("renewal-timing-value", renewal.renewal_timing_value),
     ("exercise-realism", response.exercise_realism),

@@ -325,3 +325,23 @@ def test_interim_repair_value() -> None:
     )
     assert result["interim_per_year_cents"] == 1_000_000
     assert result["state"] == "interim_repair_good_value"
+
+
+def test_crew_utilisation() -> None:
+    result = scheduling.crew_utilisation(
+        crew_days_booked=110.0,
+        crew_days_available=100.0,
+        overtime_share=0.15,
+    )
+    assert result["utilisation_share"] == 1.1
+    assert result["state"] == "crews_overbooked"
+
+
+def test_weather_delay_allowance() -> None:
+    result = scheduling.weather_delay_allowance(
+        planned_days=200,
+        weather_loss_share=0.1,
+        float_days=15,
+    )
+    assert result["expected_loss_days"] == 20.0
+    assert result["state"] == "weather_loss_exceeds_float"
