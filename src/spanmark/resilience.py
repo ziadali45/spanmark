@@ -18,6 +18,7 @@ from spanmark.validation import (
     require_finite_range,
     require_nonempty,
     require_positive,
+    require_sample_count,
     require_share,
     require_text,
     verdict_result,
@@ -407,7 +408,7 @@ def flood_closure_exposure(
     yearly. Vehicle-kilometres state the tax.
     """
     days = require_positive(flood_days_per_year, "flood_days_per_year", max_value=366.0)
-    vehicles = require_count(vehicles_per_day, "vehicles_per_day", max_count=10_000_000)
+    vehicles = require_sample_count(vehicles_per_day, "vehicles_per_day")
     detour = require_positive(detour_km, "detour_km", max_value=100_000.0)
     burden = days * vehicles * detour
     return verdict_result(

@@ -506,6 +506,11 @@ def require_fleet(count: int, field: str) -> int:
     return require_count(count, field, max_count=100_000)
 
 
+def require_years(years: int, field: str) -> int:
+    """Year-count bound shared by lifecycle arithmetic."""
+    return require_count(years, field, max_count=500)
+
+
 def require_nonempty(items: Any, field: str) -> Any:
     """A collection that must carry at least one entry."""
     if not items:

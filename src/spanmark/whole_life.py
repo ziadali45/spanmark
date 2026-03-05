@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_nonnegative,
     require_positive,
     require_share,
+    require_years,
     verdict_result,
 )
 
@@ -453,7 +454,7 @@ def maintenance_deferral_cost(
     """
     repair = require_cents(repair_now_cents, "repair_now_cents", allow_zero=False)
     growth = require_share(deterioration_share_per_year, "deterioration_share_per_year")
-    years = require_count(defer_years, "defer_years", max_count=500)
+    years = require_years(defer_years, "defer_years")
     rate = _discount_rate(discount_rate_pct)
     future = repair * (1.0 + growth) ** years
     present = future / (1.0 + rate) ** years
@@ -482,7 +483,7 @@ def renewal_timing_value(
     """
     renewal = require_cents(renewal_cents, "renewal_cents", allow_zero=False)
     maintenance = require_cents(annual_maintenance_cents, "annual_maintenance_cents")
-    years = require_count(remaining_life_years, "remaining_life_years", max_count=500)
+    years = require_years(remaining_life_years, "remaining_life_years")
     rate = _discount_rate(discount_rate_pct)
     if rate > 0:
         maintain_present = maintenance * (1.0 - (1.0 + rate) ** -years) / rate
@@ -509,7 +510,7 @@ def annualised_present_cost(
     as annual charges. Annuity states it.
     """
     present = require_cents(present_cost_cents, "present_cost_cents", allow_zero=False)
-    years = require_count(life_years, "life_years", max_count=500)
+    years = require_years(life_years, "life_years")
     rate = _discount_rate(discount_rate_pct)
     annual = present * rate / (1.0 - (1.0 + rate) ** -years) if rate > 0 else present / years
     return verdict_result(

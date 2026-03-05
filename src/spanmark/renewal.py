@@ -21,6 +21,7 @@ from spanmark.validation import (
     require_positive,
     require_share,
     require_whole,
+    require_years,
     verdict_result,
 )
 
@@ -312,7 +313,7 @@ def renewal_rate_adequacy(
     """
     renewals = require_population(renewals_per_year, "renewals_per_year")
     stock = require_population(stock_total, "stock_total")
-    life = require_count(design_life_years, "design_life_years", max_count=500)
+    life = require_years(design_life_years, "design_life_years")
     steady = stock / life
     return verdict_result(
         (renewals < steady * 0.7, "renewal_rate_far_below_steady_state"),
@@ -338,7 +339,7 @@ def component_life_extension(
     extension = require_cents(extension_cost_cents, "extension_cost_cents", allow_zero=False)
     replacement = require_cents(replacement_cents, "replacement_cents", allow_zero=False)
     gained = require_count(years_gained, "years_gained", max_count=500)
-    life = require_count(design_life_years, "design_life_years", max_count=500)
+    life = require_years(design_life_years, "design_life_years")
     extension_per_year = extension / gained
     replacement_per_year = replacement / life
     return verdict_result(
@@ -391,7 +392,7 @@ def interim_repair_value(
     interim = require_cents(interim_cost_cents, "interim_cost_cents", allow_zero=False)
     renewal = require_cents(renewal_cents, "renewal_cents", allow_zero=False)
     bought = require_count(years_bought, "years_bought", max_count=500)
-    life = require_count(renewal_life_years, "renewal_life_years", max_count=500)
+    life = require_years(renewal_life_years, "renewal_life_years")
     interim_per_year = interim / bought
     renewal_per_year = renewal / life
     return verdict_result(

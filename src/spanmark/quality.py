@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_population,
+    require_sample_count,
     require_share,
     rows_with_state,
     verdict_result,
@@ -209,7 +210,7 @@ def completeness_score(
     cost double, because planning blind there is where the
     register's silence does damage.
     """
-    total = require_count(records_total, "records_total", max_count=10_000_000)
+    total = require_sample_count(records_total, "records_total")
     complete = require_count(
         records_complete, "records_complete", max_count=10_000_000, min_count=0
     )
@@ -403,7 +404,7 @@ def outlier_record_share(
     or prevention is needed.
     """
     outliers = require_count(outlier_records, "outlier_records", max_count=10_000_000, min_count=0)
-    total = require_count(total_records, "total_records", max_count=10_000_000)
+    total = require_sample_count(total_records, "total_records")
     confirmed = require_count(
         confirmed_errors, "confirmed_errors", max_count=10_000_000, min_count=0
     )
@@ -455,7 +456,7 @@ def stale_record_share(
     Share states register decay.
     """
     stale = require_count(records_stale, "records_stale", max_count=10_000_000, min_count=0)
-    total = require_count(records_total, "records_total", max_count=10_000_000)
+    total = require_sample_count(records_total, "records_total")
     threshold = require_count(stale_threshold_days, "stale_threshold_days", max_count=36_500)
     share = stale / total
     return verdict_result(
