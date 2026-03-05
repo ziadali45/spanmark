@@ -9,10 +9,11 @@ from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
     require_cents,
-    require_count,
     require_finite_range,
     require_population,
+    require_sample_count,
     require_share,
+    require_years,
     rows_with_state,
     verdict_result,
 )
@@ -352,8 +353,8 @@ def age_cohort_cliff(
     """
     cohort = require_population(bridges_in_cohort, "bridges_in_cohort")
     total = require_population(bridges_total, "bridges_total")
-    age = require_count(cohort_age_years, "cohort_age_years", max_count=500)
-    life = require_count(design_life_years, "design_life_years", max_count=500)
+    age = require_years(cohort_age_years, "cohort_age_years")
+    life = require_years(design_life_years, "design_life_years")
     share = cohort / total
     return verdict_result(
         (share >= 0.4 and age >= life * 0.8, "cohort_replacement_wave_coming"),
@@ -400,7 +401,7 @@ def route_criticality(
     critical lifelines. Score states priority
     for resilience spend.
     """
-    vehicles = require_count(vehicles_per_day, "vehicles_per_day", max_count=10_000_000)
+    vehicles = require_sample_count(vehicles_per_day, "vehicles_per_day")
     detour = require_share(detour_available_share, "detour_available_share")
     freight = require_share(freight_share, "freight_share")
     score = vehicles * (1.0 - detour) * (1.0 + freight)
