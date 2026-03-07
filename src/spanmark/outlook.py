@@ -475,3 +475,59 @@ def commitment_coverage(
         coverage_share=round(committed / budget, 4),
         headroom_cents=round(available - committed),
     )
+
+
+def scenario_funding_range(
+    *,
+    pessimistic_cents: int,
+    central_cents: int,
+    optimistic_cents: int,
+    need_cents: int,
+) -> dict[str, Any]:
+    """Funding scenarios against assessed need.
+
+    Even optimistic funding below need means
+    the plan is unfunded in every future.
+    Range states the gap honestly.
+    """
+    pessimistic = require_cents(pessimistic_cents, "pessimistic_cents")
+    central = require_cents(central_cents, "central_cents")
+    optimistic = require_cents(optimistic_cents, "optimistic_cents")
+    need = require_cents(need_cents, "need_cents", allow_zero=False)
+    spread = optimistic - pessimistic
+    return verdict_result(
+        (optimistic < need, "unfunded_in_all_scenarios"),
+        (central < need, "central_scenario_underfunded"),
+        ok_state="funding_scenarios_cover_need",
+        spread_cents=spread,
+        central_gap_cents=need - central,
+        optimistic_cover_share=round(optimistic / need, 4),
+    )
+
+
+def inflation_erosion(
+    *,
+    budget_cents: int,
+    inflation_share_per_year: float,
+    years: int,
+    uplift_share_per_year: float,
+) -> dict[str, Any]:
+    """Real-terms budget erosion over years.
+
+    Flat cash budgets shrink in real terms.
+    Real value states purchasing power left.
+    """
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    inflation = require_share(inflation_share_per_year, "inflation_share_per_year")
+    span = require_int_range(years, "years", 1, 100)
+    uplift = require_share(uplift_share_per_year, "uplift_share_per_year")
+    nominal = budget * (1.0 + uplift) ** span
+    real = nominal / (1.0 + inflation) ** span
+    return verdict_result(
+        (real < budget * 0.8, "real_budget_eroded_fifth"),
+        (real < budget, "real_budget_shrinking"),
+        ok_state="real_budget_held",
+        nominal_cents=round(nominal),
+        real_cents=round(real),
+        real_change_share=round(real / budget - 1.0, 4),
+    )
