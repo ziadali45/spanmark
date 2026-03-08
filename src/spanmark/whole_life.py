@@ -543,3 +543,54 @@ def sunk_cost_check(
         benefit_cost_ratio=round(benefit / remaining, 4),
         sunk_share=round(sunk / (sunk + remaining), 4),
     )
+
+
+def carbon_payback_period(
+    *,
+    embodied_carbon_t: float,
+    annual_saving_t: float,
+    life_years: int,
+) -> dict[str, Any]:
+    """Embodied carbon against annual savings.
+
+    Interventions with carbon payback beyond
+    their life never repay. Period states it.
+    """
+    embodied = require_positive(embodied_carbon_t, "embodied_carbon_t", max_value=1e9)
+    saving = require_positive(annual_saving_t, "annual_saving_t", max_value=1e9)
+    life = require_years(life_years, "life_years")
+    payback = embodied / saving
+    return verdict_result(
+        (payback > life, "carbon_payback_beyond_life"),
+        (payback > life * 0.5, "carbon_payback_slow"),
+        ok_state="carbon_payback_prompt",
+        payback_years=round(payback, 4),
+        lifetime_saving_t=round(saving * life - embodied, 4),
+    )
+
+
+def disruption_cost_comparison(
+    *,
+    closure_days: int,
+    daily_user_cost_cents: int,
+    night_work_premium_cents: int,
+    night_closure_days: int,
+) -> dict[str, Any]:
+    """Day closure cost against night working.
+
+    Night premiums buy back user delay.
+    Totals state the cheaper disruption.
+    """
+    days = require_count(closure_days, "closure_days", max_count=36_500)
+    daily = require_cents(daily_user_cost_cents, "daily_user_cost_cents")
+    premium = require_cents(night_work_premium_cents, "night_work_premium_cents")
+    night_days = require_count(night_closure_days, "night_closure_days", max_count=36_500)
+    day_total = days * daily
+    night_total = premium + night_days * daily // 4
+    return verdict_result(
+        (night_total < day_total, "night_working_cheaper_overall"),
+        (day_total > premium * 3, "user_delay_dominates_cost"),
+        ok_state="day_closure_cheaper_overall",
+        day_closure_cost_cents=day_total,
+        night_working_cost_cents=night_total,
+    )
