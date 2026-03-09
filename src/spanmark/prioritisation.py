@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_cents,
     require_count,
     require_finite_range,
+    require_fleet,
     require_population,
     require_share,
     verdict_result,
@@ -474,3 +475,84 @@ def queue_ageing_profile(
         ok_state="queue_turning_over",
         stale_share=round(share, 4),
     )
+
+
+def severity_age_matrix(store: Store, *, as_of: str) -> list[dict[str, Any]]:
+    """Open defects cross-tabulated by severity and age band.
+
+    Severity alone hides neglect: a severity-two defect
+    open for three years is a different decision from one
+    found last month. The matrix keeps both axes visible
+    so ageing severe work cannot hide inside totals.
+    """
+    day = parse_date(as_of, "as_of").isoformat()
+    rows = store.fetch_all(
+        """
+        SELECT d.severity AS severity,
+               CASE
+                   WHEN julianday(?) - julianday(d.discovered_on) >= 730
+                       THEN 'over_two_years'
+                   WHEN julianday(?) - julianday(d.discovered_on) >= 365
+                       THEN 'one_to_two_years'
+                   WHEN julianday(?) - julianday(d.discovered_on) >= 90
+                       THEN 'three_to_twelve_months'
+                   ELSE 'under_three_months'
+               END AS age_band,
+               COUNT(*) AS defects,
+               COALESCE(SUM(d.estimated_cost_cents), 0) AS estimated_cents,
+               MIN(d.discovered_on) AS oldest_discovered_on
+        FROM defects d
+        WHERE d.status IN ('open', 'monitor', 'repair_planned')
+        GROUP BY d.severity, age_band
+        ORDER BY d.severity ASC,
+                 CASE age_band
+                     WHEN 'over_two_years' THEN 0
+                     WHEN 'one_to_two_years' THEN 1
+                     WHEN 'three_to_twelve_months' THEN 2
+                     ELSE 3
+                 END
+        """,
+        (day, day, day),
+    )
+    for row in rows:
+        stale_severe = row["severity"] <= 2 and row["age_band"] == "over_two_years"
+        row["state"] = "severe_defects_stale" if stale_severe else "matrix_cell_current"
+    return rows
+
+
+def bridge_defect_burden(store: Store, *, limit: int = 20) -> list[dict[str, Any]]:
+    """Bridges carrying the heaviest open-defect burden.
+
+    Burden weights severity and estimated cost together,
+    because ten cosmetic defects and one structural
+    defect are not the same programme problem. Ranking
+    by weighted burden surfaces bridges where a single
+    intervention package clears the most risk.
+    """
+    bounded = require_fleet(limit, "limit")
+    rows = store.fetch_all(
+        """
+        SELECT b.id AS bridge_id,
+               b.code AS bridge_code,
+               b.name AS bridge_name,
+               b.status AS bridge_status,
+               COUNT(d.id) AS open_defects,
+               SUM(d.severity = 1) AS severity_one,
+               SUM(d.severity = 2) AS severity_two,
+               COALESCE(SUM(d.estimated_cost_cents), 0) AS estimated_cents,
+               COALESCE(SUM((5 - d.severity) * 25), 0) AS burden_points
+        FROM bridges b
+        JOIN spans s ON s.bridge_id = b.id
+        JOIN elements e ON e.span_id = s.id
+        JOIN defects d ON d.element_id = e.id
+        WHERE d.status IN ('open', 'monitor', 'repair_planned')
+          AND b.status != 'retired'
+        GROUP BY b.id, b.code, b.name, b.status
+        ORDER BY burden_points DESC, estimated_cents DESC, b.code ASC
+        LIMIT ?
+        """,
+        (bounded,),
+    )
+    for row in rows:
+        row["state"] = "bridge_burden_severe" if row["severity_one"] else "bridge_burden_managed"
+    return rows
