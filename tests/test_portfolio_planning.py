@@ -5,7 +5,7 @@ import pytest
 from spanmark import bridges, budgets, closures, planning, portfolio
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from tests.conftest import ACTOR, make_bridge, make_span
+from tests.conftest import ACTOR, make_bridge, make_element, make_span
 
 
 def _second_bridge(store: Store) -> dict:
@@ -657,3 +657,16 @@ def test_material_mix_risk() -> None:
     )
     assert result["concentration_index"] == 0.735
     assert result["state"] == "single_material_dominates_stock"
+
+
+def test_condition_by_material(store: Store) -> None:
+    bridge = make_bridge(store)
+    make_element(store, make_span(store, bridge["id"])["id"])
+    rows = portfolio.condition_by_material(store)
+    assert rows[0]["bridges"] == 1
+    assert rows[0]["mean_severe_share"] == 0.02
+    assert rows[0]["state"] == "material_cohort_sound"
+
+
+def test_oldest_open_defects_empty(store: Store) -> None:
+    assert portfolio.oldest_open_defects(store) == []
