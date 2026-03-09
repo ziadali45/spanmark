@@ -377,3 +377,18 @@ def test_severity_age_matrix_empty(store: Store) -> None:
 
 def test_bridge_defect_burden_empty(store: Store) -> None:
     assert prioritisation.bridge_defect_burden(store) == []
+
+
+def test_bridges_missing_ratings(store: Store) -> None:
+    make_bridge(store)
+    rows = quality.bridges_missing_ratings(store, as_of="2026-01-01")
+    assert rows[0]["state"] == "bridge_never_rated"
+    assert rows[0]["ratings_held"] == 0
+
+
+def test_elements_without_defect_history(store: Store) -> None:
+    bridge = make_bridge(store)
+    make_element(store, make_span(store, bridge["id"])["id"])
+    rows = quality.elements_without_defect_history(store)
+    assert rows[0]["element_kind"] == "deck"
+    assert rows[0]["state"] == "kind_severe_without_defects"
