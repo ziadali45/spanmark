@@ -369,3 +369,11 @@ def test_stale_record_share() -> None:
     )
     assert result["stale_share"] == 0.4
     assert result["state"] == "third_of_records_stale"
+
+
+def test_severity_age_matrix_empty(store: Store) -> None:
+    assert prioritisation.severity_age_matrix(store, as_of="2026-01-01") == []
+
+
+def test_bridge_defect_burden_empty(store: Store) -> None:
+    assert prioritisation.bridge_defect_burden(store) == []
