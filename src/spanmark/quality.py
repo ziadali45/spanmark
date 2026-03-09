@@ -466,3 +466,75 @@ def stale_record_share(
         stale_share=round(share, 4),
         stale_threshold_days=threshold,
     )
+
+
+def bridges_missing_ratings(store: Store, *, as_of: str) -> list[dict[str, Any]]:
+    """Bridges whose load rating has lapsed or never existed.
+
+    A bridge without a current rating cannot legally carry
+    permitted loads, and its posted limit rests on memory
+    rather than analysis. This check names every open or
+    restricted bridge whose latest rating predates the
+    review date by more than the rating validity window,
+    together with bridges that have never been rated at
+    all, because both groups need engineering attention
+    before the next permit decision relies on them.
+    """
+    day = parse_date(as_of, "as_of").isoformat()
+    rows = store.fetch_all(
+        """
+        SELECT b.id AS bridge_id,
+               b.code AS bridge_code,
+               b.name AS bridge_name,
+               b.status AS bridge_status,
+               MAX(r.expires_on) AS latest_expiry_on,
+               COUNT(r.id) AS ratings_held
+        FROM bridges b
+        LEFT JOIN load_ratings r ON r.bridge_id = b.id
+        WHERE b.status IN ('open', 'restricted')
+        GROUP BY b.id, b.code, b.name, b.status
+        HAVING latest_expiry_on IS NULL
+            OR latest_expiry_on < ?
+        ORDER BY latest_expiry_on ASC, b.code ASC
+        """,
+        (day,),
+    )
+    for row in rows:
+        row["state"] = "bridge_never_rated" if row["latest_expiry_on"] is None else "rating_lapsed"
+    return rows
+
+
+def elements_without_defect_history(store: Store) -> list[dict[str, Any]]:
+    """Element kinds never recording a defect network-wide.
+
+    A kind with no defect history across the whole stock
+    is either genuinely durable or systematically under-
+    inspected, and the register alone cannot tell which.
+    Listing those kinds beside their element counts gives
+    inspection planners the exact places where absence of
+    evidence might be masquerading as evidence of health,
+    so sampling effort can be pointed there deliberately.
+    """
+    rows = store.fetch_all(
+        """
+        SELECT e.kind AS element_kind,
+               COUNT(*) AS elements,
+               COUNT(DISTINCT s.bridge_id) AS bridges,
+               ROUND(SUM(e.quantity), 2) AS total_quantity,
+               ROUND(SUM(e.cs4), 2) AS severe_quantity
+        FROM elements e
+        JOIN spans s ON s.id = e.span_id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM defects d WHERE d.element_id = e.id
+        )
+        GROUP BY e.kind
+        ORDER BY elements DESC, e.kind ASC
+        """
+    )
+    for row in rows:
+        row["state"] = (
+            "kind_severe_without_defects"
+            if row["severe_quantity"]
+            else "kind_without_defect_history"
+        )
+    return rows
