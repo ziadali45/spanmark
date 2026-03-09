@@ -10,6 +10,7 @@ from spanmark.validation import (
     parse_date,
     require_cents,
     require_finite_range,
+    require_fleet,
     require_population,
     require_sample_count,
     require_share,
@@ -434,4 +435,69 @@ def material_mix_risk(
         (concentration >= 0.5, "material_mix_concentrated"),
         ok_state="material_mix_diverse",
         concentration_index=round(concentration, 4),
+    )
+
+
+def condition_by_material(store: Store) -> list[dict[str, Any]]:
+    """Element condition profile grouped by bridge material.
+
+    Material cohorts deteriorate on different clocks;
+    grouping condition by material shows which cohort
+    drives the network average and which is quietly
+    accumulating severe elements behind a healthy mean.
+    """
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT s.material AS material,
+                   COUNT(DISTINCT b.id) AS bridges,
+                   COUNT(e.id) AS elements,
+                   ROUND(SUM(e.cs4) / SUM(e.quantity), 4) AS mean_severe_share,
+                   ROUND(MAX(e.cs4 / e.quantity), 4) AS worst_severe_share,
+                   ROUND(SUM(e.cs4), 2) AS severe_quantity
+            FROM bridges b
+            JOIN spans s ON s.bridge_id = b.id
+            JOIN elements e ON e.span_id = s.id
+            WHERE b.status != 'retired'
+            GROUP BY s.material
+            ORDER BY mean_severe_share DESC, s.material
+            """
+        ),
+        lambda row: (
+            "material_cohort_severe"
+            if row["mean_severe_share"] and row["mean_severe_share"] >= 0.2
+            else "material_cohort_sound"
+        ),
+    )
+
+
+def oldest_open_defects(store: Store, *, limit: int = 20) -> list[dict[str, Any]]:
+    """Longest-open defects with their bridge and element.
+
+    Age is the honest priority signal a severity score
+    can bury; listing the oldest open defects beside
+    their bridges keeps deferred decisions visible.
+    """
+    bounded = require_fleet(limit, "limit")
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT d.id AS defect_id,
+                   b.code AS bridge_code,
+                   e.kind AS element_kind,
+                   d.category AS category,
+                   d.severity AS severity,
+                   d.discovered_on AS discovered_on,
+                   d.estimated_cost_cents AS estimated_cost_cents
+            FROM defects d
+            JOIN elements e ON e.id = d.element_id
+            JOIN spans s ON s.id = e.span_id
+            JOIN bridges b ON b.id = s.bridge_id
+            WHERE d.status = 'open'
+            ORDER BY d.discovered_on ASC, d.severity ASC, d.id ASC
+            LIMIT ?
+            """,
+            (bounded,),
+        ),
+        lambda row: f"severity_{row['severity']}_open",
     )
