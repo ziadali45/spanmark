@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
 from spanmark.errors import ValidationError
@@ -257,4 +258,51 @@ def campaign_span_days(
         "working_days": working_days,
         "calendar_weeks": round(calendar_weeks, 4),
         "crews_available": crews,
+    }
+
+
+def route_order_saving(
+    bridges: list[DueBridge],
+    *,
+    average_speed_kmh: float = 50.0,
+) -> dict[str, Any]:
+    """Nearest-neighbour route against priority order travel.
+
+    Visiting in priority order zigzags across the network;
+    nearest-neighbour ordering from the most urgent bridge
+    usually halves the driving. Comparing both orders on
+    the same due list states what routing discipline is
+    worth before a campaign is committed.
+    """
+    speed = require_positive(average_speed_kmh, "average_speed_kmh", max_value=200.0)
+    if len(bridges) < 2:
+        return {
+            "state": "route_too_short_to_compare",
+            "priority_order_km": 0.0,
+            "nearest_neighbour_km": 0.0,
+            "saving_share": 0.0,
+        }
+    by_priority = sorted(bridges, key=lambda bridge: (-bridge.priority, bridge.code))
+    priority_km = sum(_distance_km(first, second) for first, second in pairwise(by_priority))
+    remaining = list(by_priority[1:])
+    route = [by_priority[0]]
+    while remaining:
+        nearest = min(remaining, key=lambda bridge: _distance_km(route[-1], bridge))
+        route.append(nearest)
+        remaining.remove(nearest)
+    routed_km = sum(_distance_km(first, second) for first, second in pairwise(route))
+    saving = (priority_km - routed_km) / priority_km if priority_km else 0.0
+    if saving >= 0.3:
+        state = "routing_saves_a_third_of_travel"
+    elif saving > 0.0:
+        state = "routing_saves_travel"
+    else:
+        state = "priority_order_already_efficient"
+    return {
+        "state": state,
+        "priority_order_km": round(priority_km, 4),
+        "nearest_neighbour_km": round(routed_km, 4),
+        "saving_share": round(saving, 4),
+        "saving_hours": round((priority_km - routed_km) / speed, 4),
+        "route_codes": [bridge.code for bridge in route],
     }

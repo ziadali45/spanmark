@@ -75,3 +75,17 @@ def test_campaign_span_days() -> None:
     assert result["working_days"] == 50
     assert result["calendar_weeks"] == 10.0
     assert result["state"] == "campaign_within_quarter"
+
+
+def test_route_order_saving() -> None:
+    from spanmark.inspection_planning import route_order_saving
+
+    bridges = [
+        _bridge("A", 51.0, 10.0),
+        _bridge("B", 53.0, 9.0),
+        _bridge("C", 51.1, 1.0),
+    ]
+    result = route_order_saving(bridges)
+    assert result["route_codes"] == ["A", "C", "B"]
+    assert result["saving_share"] > 0.3
+    assert result["state"] == "routing_saves_a_third_of_travel"
