@@ -190,3 +190,71 @@ def priority_weighted_coverage(
         "placed_priority": round(placed_priority, 4),
         "total_priority": round(total_priority, 4),
     }
+
+
+def required_crew_days(
+    bridges: list[DueBridge],
+    *,
+    day_hours: float = 8.0,
+    travel_allowance_share: float = 0.25,
+) -> dict[str, Any]:
+    """Crew days needed for the due list at a travel allowance.
+
+    Capacity requests need a defensible arithmetic: total
+    inspection hours grossed up by the travel share crews
+    historically burn, divided by the working day. The
+    estimate states its allowance so planners can argue
+    with the assumption instead of the answer.
+    """
+    budget = require_positive(day_hours, "day_hours", max_value=24.0)
+    if not 0.0 <= travel_allowance_share < 1.0:
+        raise ValidationError("travel_allowance_share must be in [0, 1)")
+    inspection = sum(bridge.inspection_hours for bridge in bridges)
+    grossed = inspection / (1.0 - travel_allowance_share)
+    days_exact = grossed / budget
+    days_needed = math.ceil(days_exact)
+    if not bridges:
+        state = "no_inspections_due"
+    elif travel_allowance_share >= 0.4:
+        state = "travel_allowance_dominates_estimate"
+    else:
+        state = "crew_day_estimate_stated"
+    return {
+        "state": state,
+        "bridges_due": len(bridges),
+        "inspection_hours": round(inspection, 4),
+        "grossed_hours": round(grossed, 4),
+        "crew_days_needed": days_needed,
+        "travel_allowance_share": travel_allowance_share,
+    }
+
+
+def campaign_span_days(
+    *,
+    crew_days_needed: int,
+    crews_available: int,
+    working_days_per_week: int = 5,
+) -> dict[str, Any]:
+    """Calendar span of a campaign with parallel crews.
+
+    Crew days divided by crews gives working days; the
+    working week converts those to calendar weeks, which
+    is the number stakeholders actually plan around.
+    """
+    needed = require_count(crew_days_needed, "crew_days_needed", max_count=100_000)
+    crews = require_count(crews_available, "crews_available", max_count=10_000)
+    per_week = require_count(working_days_per_week, "working_days_per_week", max_count=7)
+    working_days = math.ceil(needed / crews)
+    calendar_weeks = working_days / per_week
+    if calendar_weeks > 26.0:
+        state = "campaign_spans_half_year"
+    elif calendar_weeks > 13.0:
+        state = "campaign_spans_quarter"
+    else:
+        state = "campaign_within_quarter"
+    return {
+        "state": state,
+        "working_days": working_days,
+        "calendar_weeks": round(calendar_weeks, 4),
+        "crews_available": crews,
+    }
