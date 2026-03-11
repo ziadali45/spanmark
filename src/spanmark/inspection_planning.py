@@ -134,21 +134,29 @@ def plan_campaign(
     }
 
 
-def campaign_efficiency(plan: dict[str, Any]) -> dict[str, Any]:
-    """Travel efficiency of a finished campaign plan.
+def campaign_summary(bridges: list[DueBridge], plan: dict[str, Any]) -> dict[str, Any]:
+    """Travel efficiency and priority coverage of a plan.
 
     A plan whose crews spend a third of their hours
     driving is a routing failure, however complete its
-    placement. Aggregating the day routes states whether
-    regrouping or more crew days would help more.
+    placement, and placing routine bridges while urgent
+    ones wait is failure disguised as throughput. The
+    summary states both: travel share across the day
+    routes, and the priority-weighted share of due work
+    actually placed.
     """
     days = plan["days"]
     travel = sum(day["travel_hours"] for day in days)
     inspection = sum(day["inspection_hours"] for day in days)
-    total = travel + inspection
-    share = travel / total if total else 0.0
+    share = travel / (travel + inspection) if travel + inspection else 0.0
+    placed_codes = {code for day in days for code in day["bridges"]}
+    total_priority = sum(bridge.priority for bridge in bridges)
+    placed_priority = sum(bridge.priority for bridge in bridges if bridge.code in placed_codes)
+    coverage = placed_priority / total_priority if total_priority else 1.0
     if plan["bridges_unplaced"]:
         state = "campaign_incomplete"
+    elif coverage < 0.7:
+        state = "urgent_work_unplaced"
     elif share >= 0.35:
         state = "campaign_travel_heavy"
     elif share >= 0.2:
@@ -161,32 +169,6 @@ def campaign_efficiency(plan: dict[str, Any]) -> dict[str, Any]:
         "inspection_hours": round(inspection, 4),
         "travel_share": round(share, 4),
         "bridges_per_day": round(plan["bridges_placed"] / len(days), 4) if days else 0.0,
-    }
-
-
-def priority_weighted_coverage(
-    bridges: list[DueBridge],
-    plan: dict[str, Any],
-) -> dict[str, Any]:
-    """Priority-weighted share of due work placed.
-
-    Placing many routine bridges while urgent ones wait
-    is failure disguised as throughput. Weighting placed
-    bridges by priority states whether the campaign
-    actually covers the risk it was assembled for.
-    """
-    placed_codes = {code for day in plan["days"] for code in day["bridges"]}
-    total_priority = sum(bridge.priority for bridge in bridges)
-    placed_priority = sum(bridge.priority for bridge in bridges if bridge.code in placed_codes)
-    coverage = placed_priority / total_priority if total_priority else 1.0
-    if coverage < 0.7:
-        state = "urgent_work_unplaced"
-    elif coverage < 0.9:
-        state = "priority_coverage_partial"
-    else:
-        state = "priority_coverage_strong"
-    return {
-        "state": state,
         "priority_coverage_share": round(coverage, 4),
         "placed_priority": round(placed_priority, 4),
         "total_priority": round(total_priority, 4),
