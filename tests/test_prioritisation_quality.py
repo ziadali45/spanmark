@@ -351,24 +351,17 @@ def test_queue_ageing_profile() -> None:
     assert result["state"] == "backlog_mostly_stale"
 
 
-def test_audit_coverage_quality() -> None:
-    result = quality.audit_coverage(
+def test_register_health_summary() -> None:
+    result = quality.register_health_summary(
         records_audited=200,
         records_total=10_000,
         errors_found=30,
-    )
-    assert result["coverage_share"] == 0.02
-    assert result["state"] == "audit_sample_too_small"
-
-
-def test_stale_record_share() -> None:
-    result = quality.stale_record_share(
-        records_stale=400,
-        records_total=1000,
+        records_stale=4000,
         stale_threshold_days=730,
     )
+    assert result["coverage_share"] == 0.02
     assert result["stale_share"] == 0.4
-    assert result["state"] == "third_of_records_stale"
+    assert result["state"] == "audit_sample_too_small"
 
 
 def test_severity_age_matrix_empty(store: Store) -> None:
