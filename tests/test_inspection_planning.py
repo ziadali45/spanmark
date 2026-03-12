@@ -49,22 +49,14 @@ def test_campaign_summary() -> None:
     assert result["state"] == "campaign_efficient"
 
 
-def test_required_crew_days() -> None:
-    from spanmark.inspection_planning import required_crew_days
+def test_campaign_capacity() -> None:
+    from spanmark.inspection_planning import campaign_capacity
 
     bridges = [_bridge(chr(65 + index), 51.0, 1.0) for index in range(10)]
-    result = required_crew_days(bridges)
+    result = campaign_capacity(bridges, crews_available=2)
     assert result["inspection_hours"] == 20.0
     assert result["crew_days_needed"] == 4
-    assert result["state"] == "crew_day_estimate_stated"
-
-
-def test_campaign_span_days() -> None:
-    from spanmark.inspection_planning import campaign_span_days
-
-    result = campaign_span_days(crew_days_needed=100, crews_available=2)
-    assert result["working_days"] == 50
-    assert result["calendar_weeks"] == 10.0
+    assert result["working_days"] == 2
     assert result["state"] == "campaign_within_quarter"
 
 
