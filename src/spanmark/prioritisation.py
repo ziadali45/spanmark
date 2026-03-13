@@ -430,50 +430,40 @@ def priority_inflation(
     )
 
 
-def benefit_cost_ranking(
+def priority_decision_summary(
     *,
     benefit_cents: int,
     cost_cents: int,
     risk_reduction_share: float,
-) -> dict[str, Any]:
-    """Benefit-cost ratio with risk reduction.
-
-    Ranking by ratio alone favours tiny cheap
-    wins. Ratio and risk share state both.
-    """
-    benefit = require_cents(benefit_cents, "benefit_cents")
-    cost = require_cents(cost_cents, "cost_cents", allow_zero=False)
-    risk = require_share(risk_reduction_share, "risk_reduction_share")
-    ratio = benefit / cost
-    return verdict_result(
-        (ratio < 1.0, "benefit_below_cost"),
-        (ratio >= 3.0 and risk < 0.05, "ratio_high_risk_reduction_low"),
-        ok_state="benefit_justifies_cost",
-        benefit_cost_ratio=round(ratio, 4),
-        net_benefit_cents=benefit - cost,
-    )
-
-
-def queue_ageing_profile(
-    *,
     items_over_year: int,
     items_total: int,
     median_age_days: float,
 ) -> dict[str, Any]:
-    """Backlog items ageing past a year.
+    """Benefit-cost ranking against backlog ageing.
 
-    Old queue items are decisions deferred.
-    Share and median age state neglect.
+    Ranking by ratio alone favours tiny cheap wins, and
+    old queue items are decisions deferred; the summary
+    states ratio, risk share, and backlog staleness
+    together so a strong ratio cannot excuse a queue
+    that has stopped turning over.
     """
+    benefit = require_cents(benefit_cents, "benefit_cents")
+    cost = require_cents(cost_cents, "cost_cents", allow_zero=False)
+    risk = require_share(risk_reduction_share, "risk_reduction_share")
     old = require_population(items_over_year, "items_over_year")
     total = require_population(items_total, "items_total")
     median_age = require_finite_range(median_age_days, "median_age_days", 0.0, 36_500.0)
-    share = old / total
+    ratio = benefit / cost
+    stale_share = old / total
     return verdict_result(
-        (share >= 0.4, "backlog_mostly_stale"),
+        (ratio < 1.0, "benefit_below_cost"),
+        (stale_share >= 0.4, "backlog_mostly_stale"),
+        (ratio >= 3.0 and risk < 0.05, "ratio_high_risk_reduction_low"),
         (median_age >= 365.0, "median_backlog_item_a_year_old"),
-        ok_state="queue_turning_over",
-        stale_share=round(share, 4),
+        ok_state="priority_decision_sound",
+        benefit_cost_ratio=round(ratio, 4),
+        net_benefit_cents=benefit - cost,
+        stale_share=round(stale_share, 4),
     )
 
 

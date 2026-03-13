@@ -331,24 +331,18 @@ def test_outlier_record_share() -> None:
     assert result["state"] == "outliers_five_percent_of_records"
 
 
-def test_benefit_cost_ranking() -> None:
-    result = prioritisation.benefit_cost_ranking(
+def test_priority_decision_summary() -> None:
+    result = prioritisation.priority_decision_summary(
         benefit_cents=80_000_000,
         cost_cents=100_000_000,
         risk_reduction_share=0.2,
-    )
-    assert result["benefit_cost_ratio"] == 0.8
-    assert result["state"] == "benefit_below_cost"
-
-
-def test_queue_ageing_profile() -> None:
-    result = prioritisation.queue_ageing_profile(
         items_over_year=90,
         items_total=200,
         median_age_days=300.0,
     )
+    assert result["benefit_cost_ratio"] == 0.8
     assert result["stale_share"] == 0.45
-    assert result["state"] == "backlog_mostly_stale"
+    assert result["state"] == "benefit_below_cost"
 
 
 def test_register_health_summary() -> None:
