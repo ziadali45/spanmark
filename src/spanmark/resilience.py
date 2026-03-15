@@ -396,48 +396,39 @@ def recovery_time_objective(
     )
 
 
-def flood_closure_exposure(
+def closure_resilience_summary(
     *,
     flood_days_per_year: float,
     vehicles_per_day: int,
     detour_km: float,
-) -> dict[str, Any]:
-    """Annual flood closure detour burden.
-
-    Recurring flood closures tax the network
-    yearly. Vehicle-kilometres state the tax.
-    """
-    days = require_positive(flood_days_per_year, "flood_days_per_year", max_value=366.0)
-    vehicles = require_sample_count(vehicles_per_day, "vehicles_per_day")
-    detour = require_positive(detour_km, "detour_km", max_value=100_000.0)
-    burden = days * vehicles * detour
-    return verdict_result(
-        (burden >= 5_000_000, "flood_detour_burden_severe"),
-        (days >= 10.0, "frequent_flood_closures"),
-        ok_state="flood_exposure_modest",
-        annual_vehicle_km=round(burden, 4),
-        closure_share=round(days / 365.0, 4),
-    )
-
-
-def emergency_access_margin(
-    *,
     response_minutes: float,
     target_minutes: float,
     alternative_route_share: float,
 ) -> dict[str, Any]:
-    """Emergency response time against target.
+    """Flood closure burden and emergency access together.
 
-    Slow emergency access costs lives.
-    Margin and alternatives state cover.
+    Recurring flood closures tax the network yearly in
+    vehicle-kilometres, and slow emergency access costs
+    lives; the summary states the detour burden beside
+    the response margin so a tolerable average closure
+    cannot hide an emergency route that fails when the
+    water is actually up.
     """
+    days = require_positive(flood_days_per_year, "flood_days_per_year", max_value=366.0)
+    vehicles = require_sample_count(vehicles_per_day, "vehicles_per_day")
+    detour = require_positive(detour_km, "detour_km", max_value=100_000.0)
     response = require_positive(response_minutes, "response_minutes", max_value=10_000.0)
     target = require_positive(target_minutes, "target_minutes", max_value=10_000.0)
     alternative = require_share(alternative_route_share, "alternative_route_share")
+    burden = days * vehicles * detour
     return verdict_result(
         (response > target * 1.5, "emergency_access_far_beyond_target"),
+        (burden >= 5_000_000, "flood_detour_burden_severe"),
+        (days >= 10.0, "frequent_flood_closures"),
         (response > target, "emergency_access_beyond_target"),
-        ok_state="emergency_access_within_target",
+        ok_state="closure_resilience_sound",
+        annual_vehicle_km=round(burden, 4),
+        closure_share=round(days / 365.0, 4),
         margin_minutes=round(target - response, 4),
         alternative_route_share=alternative,
     )
