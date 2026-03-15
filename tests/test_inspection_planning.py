@@ -88,3 +88,17 @@ def test_overdue_priority_profile() -> None:
     assert result["urgent_share"] == 0.5
     assert result["most_urgent_codes"][:2] == ["A", "B"]
     assert result["state"] == "due_list_mostly_urgent"
+
+
+def test_crew_day_balance() -> None:
+    from spanmark.inspection_planning import crew_day_balance
+
+    plan = {
+        "days": [
+            {"travel_hours": 2.0, "inspection_hours": 6.0},
+            {"travel_hours": 0.5, "inspection_hours": 2.0},
+        ]
+    }
+    result = crew_day_balance(plan)
+    assert result["spread_hours"] == 5.5
+    assert result["state"] == "crew_days_badly_unbalanced"

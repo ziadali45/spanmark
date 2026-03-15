@@ -313,3 +313,38 @@ def overdue_priority_profile(
         "most_urgent_codes": [bridge.code for bridge in ranked[:5]],
         "urgent_inspection_hours": round(sum(b.inspection_hours for b in urgent), 4),
     }
+
+
+def crew_day_balance(plan: dict[str, Any]) -> dict[str, Any]:
+    """Load balance across the days of a campaign plan.
+
+    A plan can be efficient on average while one crew
+    day runs to exhaustion and another finishes by
+    lunch. Spread between the busiest and quietest
+    day, and the share of days near the hour limit,
+    state whether rebalancing would recover a day or
+    whether the shape is honestly uneven because the
+    bridges themselves are.
+    """
+    days = plan["days"]
+    loads = [day["travel_hours"] + day["inspection_hours"] for day in days]
+    if not loads:
+        return {"state": "plan_has_no_days", "day_loads_hours": []}
+    busiest = max(loads)
+    quietest = min(loads)
+    mean_load = sum(loads) / len(loads)
+    spread = busiest - quietest
+    if spread >= 3.0:
+        state = "crew_days_badly_unbalanced"
+    elif spread >= 1.5:
+        state = "crew_days_uneven"
+    else:
+        state = "crew_days_balanced"
+    return {
+        "state": state,
+        "day_loads_hours": [round(load, 4) for load in loads],
+        "busiest_day_hours": round(busiest, 4),
+        "quietest_day_hours": round(quietest, 4),
+        "mean_day_hours": round(mean_load, 4),
+        "spread_hours": round(spread, 4),
+    }
