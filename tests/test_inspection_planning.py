@@ -72,3 +72,19 @@ def test_route_order_saving() -> None:
     assert result["route_codes"] == ["A", "C", "B"]
     assert result["saving_share"] > 0.3
     assert result["state"] == "routing_saves_a_third_of_travel"
+
+
+def test_overdue_priority_profile() -> None:
+    from spanmark.inspection_planning import overdue_priority_profile
+
+    bridges = [
+        _bridge("A", 51.0, 10.0),
+        _bridge("B", 51.1, 9.0),
+        _bridge("C", 51.2, 2.0),
+        _bridge("D", 51.3, 1.0),
+    ]
+    result = overdue_priority_profile(bridges)
+    assert result["urgent_count"] == 2
+    assert result["urgent_share"] == 0.5
+    assert result["most_urgent_codes"][:2] == ["A", "B"]
+    assert result["state"] == "due_list_mostly_urgent"
