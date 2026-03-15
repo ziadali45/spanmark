@@ -269,3 +269,47 @@ def route_order_saving(
         "saving_hours": round((priority_km - routed_km) / speed, 4),
         "route_codes": [bridge.code for bridge in route],
     }
+
+
+def overdue_priority_profile(
+    bridges: list[DueBridge],
+    *,
+    overdue_threshold: float = 8.0,
+) -> dict[str, Any]:
+    """Priority distribution of the due list by band.
+
+    Campaigns fail quietly when the due list is mostly
+    urgent work wearing routine labels, or when a long
+    tail of low-priority bridges consumes the crew days
+    that urgent crossings needed. Banding priorities
+    into urgent, elevated, and routine shares states
+    the shape of the backlog before routing begins,
+    and naming the most urgent bridges keeps the
+    conversation on named crossings rather than an
+    abstract count that nobody owns.
+    """
+    threshold = require_positive(overdue_threshold, "overdue_threshold", max_value=100.0)
+    urgent = [bridge for bridge in bridges if bridge.priority >= threshold]
+    elevated = [bridge for bridge in bridges if threshold / 2 <= bridge.priority < threshold]
+    routine = [bridge for bridge in bridges if bridge.priority < threshold / 2]
+    total = len(bridges)
+    urgent_share = len(urgent) / total if total else 0.0
+    if not bridges:
+        state = "due_list_empty"
+    elif urgent_share >= 0.5:
+        state = "due_list_mostly_urgent"
+    elif urgent_share >= 0.25:
+        state = "due_list_urgent_material"
+    else:
+        state = "due_list_routine_led"
+    ranked = sorted(bridges, key=lambda bridge: (-bridge.priority, bridge.code))
+    return {
+        "state": state,
+        "bridges_due": total,
+        "urgent_count": len(urgent),
+        "elevated_count": len(elevated),
+        "routine_count": len(routine),
+        "urgent_share": round(urgent_share, 4),
+        "most_urgent_codes": [bridge.code for bridge in ranked[:5]],
+        "urgent_inspection_hours": round(sum(b.inspection_hours for b in urgent), 4),
+    }
