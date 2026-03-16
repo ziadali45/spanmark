@@ -348,3 +348,44 @@ def crew_day_balance(plan: dict[str, Any]) -> dict[str, Any]:
         "mean_day_hours": round(mean_load, 4),
         "spread_hours": round(spread, 4),
     }
+
+
+def geographic_spread_profile(bridges: list[DueBridge]) -> dict[str, Any]:
+    """Geographic spread of the due list around its centre.
+
+    A due list clustered in one valley routes itself;
+    the same count scattered across a region needs
+    staging, overnight stops, and honest travel
+    allowances. Mean and furthest distance from the
+    priority-weighted centre state which campaign this
+    actually is before crew days are promised.
+    """
+    if not bridges:
+        return {"state": "due_list_empty", "bridges_due": 0}
+    weight = sum(bridge.priority for bridge in bridges) or float(len(bridges))
+    centre_lat = sum(bridge.latitude * bridge.priority for bridge in bridges) / weight
+    centre_lon = sum(bridge.longitude * bridge.priority for bridge in bridges) / weight
+    centre = DueBridge(
+        code="CENTRE",
+        latitude=centre_lat,
+        longitude=centre_lon,
+        priority=1.0,
+        inspection_hours=1.0,
+    )
+    distances = [_distance_km(centre, bridge) for bridge in bridges]
+    mean_distance = sum(distances) / len(distances)
+    furthest = max(distances)
+    if furthest >= 150.0:
+        state = "due_list_regionally_scattered"
+    elif mean_distance >= 40.0:
+        state = "due_list_widely_spread"
+    else:
+        state = "due_list_clustered"
+    return {
+        "state": state,
+        "bridges_due": len(bridges),
+        "centre_latitude": round(centre_lat, 4),
+        "centre_longitude": round(centre_lon, 4),
+        "mean_distance_km": round(mean_distance, 4),
+        "furthest_distance_km": round(furthest, 4),
+    }

@@ -102,3 +102,12 @@ def test_crew_day_balance() -> None:
     result = crew_day_balance(plan)
     assert result["spread_hours"] == 5.5
     assert result["state"] == "crew_days_badly_unbalanced"
+
+
+def test_geographic_spread_profile() -> None:
+    from spanmark.inspection_planning import geographic_spread_profile
+
+    bridges = [_bridge("A", 51.0, 5.0), _bridge("B", 51.1, 5.0)]
+    result = geographic_spread_profile(bridges)
+    assert result["centre_latitude"] == 51.05
+    assert result["state"] == "due_list_clustered"
