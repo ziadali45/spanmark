@@ -322,45 +322,30 @@ def fatigue_life_fraction(
     )
 
 
-def series_system_reliability(
+def system_reliability_summary(
     *,
     component_reliability_share: float,
     components: int,
 ) -> dict[str, Any]:
-    """Series system reliability over components.
+    """Series and parallel reliability of the same components.
 
-    Every link must hold in series. Product
-    reliability states how fast chains decay.
+    Every link must hold in series, so product
+    reliability decays fast down a chain; one surviving
+    path carries the load in parallel, so the complement
+    product states what redundancy buys. The summary
+    puts both arrangements on the same components so the
+    value of a second load path is a number, not a hope.
     """
     reliability = require_share(component_reliability_share, "component_reliability_share")
     count = require_count(components, "components", max_count=100_000)
-    system = reliability**count
+    series = reliability**count
+    parallel = 1.0 - (1.0 - reliability) ** count
     return verdict_result(
-        (system < 0.8, "series_system_unreliable"),
-        (system < 0.95, "series_system_fragile"),
-        ok_state="series_system_reliable",
-        system_reliability=round(system, 6),
-        failure_share=round(1.0 - system, 6),
-    )
-
-
-def parallel_system_reliability(
-    *,
-    component_reliability_share: float,
-    components: int,
-) -> dict[str, Any]:
-    """Parallel system reliability over components.
-
-    One surviving path carries the load.
-    Complement product states redundancy value.
-    """
-    reliability = require_share(component_reliability_share, "component_reliability_share")
-    count = require_count(components, "components", max_count=100_000)
-    system = 1.0 - (1.0 - reliability) ** count
-    return verdict_result(
+        (series < 0.8, "series_system_unreliable"),
         (count == 1, "no_parallel_redundancy"),
-        (system < 0.99, "parallel_system_still_fragile"),
-        ok_state="parallel_system_reliable",
-        system_reliability=round(system, 6),
-        failure_share=round(1.0 - system, 6),
+        (series < 0.95, "series_system_fragile"),
+        ok_state="system_reliability_sound",
+        series_reliability=round(series, 6),
+        parallel_reliability=round(parallel, 6),
+        redundancy_gain=round(parallel - series, 6),
     )
