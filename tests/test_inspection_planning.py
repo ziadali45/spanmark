@@ -111,3 +111,15 @@ def test_geographic_spread_profile() -> None:
     result = geographic_spread_profile(bridges)
     assert result["centre_latitude"] == 51.05
     assert result["state"] == "due_list_clustered"
+
+
+def test_seasonal_window_fit() -> None:
+    from spanmark.inspection_planning import seasonal_window_fit
+
+    result = seasonal_window_fit(
+        campaign_weeks=10.0,
+        window_weeks=12.0,
+        weather_loss_share=0.25,
+    )
+    assert result["grossed_weeks"] == 13.3333
+    assert result["state"] == "campaign_spills_past_seasonal_window"

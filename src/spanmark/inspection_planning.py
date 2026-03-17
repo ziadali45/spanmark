@@ -389,3 +389,38 @@ def geographic_spread_profile(bridges: list[DueBridge]) -> dict[str, Any]:
         "mean_distance_km": round(mean_distance, 4),
         "furthest_distance_km": round(furthest, 4),
     }
+
+
+def seasonal_window_fit(
+    *,
+    campaign_weeks: float,
+    window_weeks: float,
+    weather_loss_share: float,
+) -> dict[str, Any]:
+    """Campaign length against the seasonal work window.
+
+    River and upland crossings have seasons when access
+    is safe and seasons when it is not. A campaign that
+    only fits its window by assuming no weather loss
+    will spill into the closed season with crews stood
+    down; grossing the campaign by the historical loss
+    share states the honest fit.
+    """
+    campaign = require_positive(campaign_weeks, "campaign_weeks", max_value=520.0)
+    window = require_positive(window_weeks, "window_weeks", max_value=52.0)
+    if not 0.0 <= weather_loss_share < 1.0:
+        raise ValidationError("weather_loss_share must be in [0, 1)")
+    grossed = campaign / (1.0 - weather_loss_share)
+    if grossed > window:
+        state = "campaign_spills_past_seasonal_window"
+    elif grossed > window * 0.85:
+        state = "campaign_window_tight"
+    else:
+        state = "campaign_fits_seasonal_window"
+    return {
+        "state": state,
+        "campaign_weeks": campaign,
+        "grossed_weeks": round(grossed, 4),
+        "window_weeks": window,
+        "slack_weeks": round(window - grossed, 4),
+    }
