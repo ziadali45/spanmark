@@ -406,52 +406,43 @@ def repeat_defect_rate(
     )
 
 
-def inspector_throughput(
+def inspection_performance_summary(
     *,
     inspections_completed: int,
     inspector_days: float,
     bridges_per_inspection: float,
+    defects_closed: int,
+    defects_opened: int,
+    period_days: int,
 ) -> dict[str, Any]:
-    """Inspections per inspector-day.
+    """Inspector throughput and defect closure together.
 
-    Throughput far above peers suggests
-    shallow inspections. Rate states it.
+    Throughput far above peers suggests shallow
+    inspections, and closing defects slower than
+    discovery grows the backlog; the summary states
+    rate beside closure ratio so fast inspection
+    cannot look productive while the defect queue
+    it feeds keeps lengthening behind it.
     """
     completed = require_population(inspections_completed, "inspections_completed")
     days = require_positive(inspector_days, "inspector_days", max_value=1e9)
     per_inspection = require_positive(
         bridges_per_inspection, "bridges_per_inspection", max_value=1000.0
     )
-    rate = completed / days
-    return verdict_result(
-        (rate >= 4.0, "inspection_throughput_suspiciously_high"),
-        (rate < 0.5, "inspection_throughput_low"),
-        ok_state="inspection_throughput_ordinary",
-        inspections_per_day=round(rate, 4),
-        bridges_per_day=round(rate * per_inspection, 4),
-    )
-
-
-def defect_closure_rate(
-    *,
-    defects_closed: int,
-    defects_opened: int,
-    period_days: int,
-) -> dict[str, Any]:
-    """Defect closures against new defects.
-
-    Closing slower than discovery grows the
-    backlog. Ratio states direction.
-    """
     closed = require_count(defects_closed, "defects_closed", max_count=1_000_000, min_count=0)
     opened = require_population(defects_opened, "defects_opened")
-    days = require_count(period_days, "period_days", max_count=36_500)
+    period = require_count(period_days, "period_days", max_count=36_500)
+    rate = completed / days
     ratio = closed / opened
     return verdict_result(
+        (rate >= 4.0, "inspection_throughput_suspiciously_high"),
         (ratio < 0.8, "defect_backlog_growing"),
         (ratio < 1.0, "defect_closures_lagging"),
-        ok_state="defect_backlog_shrinking",
+        (rate < 0.5, "inspection_throughput_low"),
+        ok_state="inspection_performance_sound",
+        inspections_per_day=round(rate, 4),
+        bridges_per_day=round(rate * per_inspection, 4),
         closure_ratio=round(ratio, 4),
         net_change=opened - closed,
-        period_days=days,
+        period_days=period,
     )

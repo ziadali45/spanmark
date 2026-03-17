@@ -232,21 +232,15 @@ def test_repeat_defect_rate() -> None:
     assert result["state"] == "defect_recurrence_material"
 
 
-def test_inspector_throughput() -> None:
-    result = performance.inspector_throughput(
+def test_inspection_performance_summary() -> None:
+    result = performance.inspection_performance_summary(
         inspections_completed=100,
         inspector_days=20.0,
         bridges_per_inspection=1.0,
-    )
-    assert result["inspections_per_day"] == 5.0
-    assert result["state"] == "inspection_throughput_suspiciously_high"
-
-
-def test_defect_closure_rate() -> None:
-    result = performance.defect_closure_rate(
         defects_closed=60,
         defects_opened=100,
         period_days=90,
     )
+    assert result["inspections_per_day"] == 5.0
     assert result["closure_ratio"] == 0.6
-    assert result["state"] == "defect_backlog_growing"
+    assert result["state"] == "inspection_throughput_suspiciously_high"
