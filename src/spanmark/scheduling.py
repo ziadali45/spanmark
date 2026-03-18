@@ -443,49 +443,39 @@ def permit_lead_coverage(
     )
 
 
-def crew_utilisation(
+def schedule_resilience_summary(
     *,
     crew_days_booked: float,
     crew_days_available: float,
     overtime_share: float,
-) -> dict[str, Any]:
-    """Crew booking against availability.
-
-    Overbooked crews burn overtime. Utilisation
-    states sustainable load.
-    """
-    booked = require_positive(crew_days_booked, "crew_days_booked", max_value=1e9)
-    available = require_positive(crew_days_available, "crew_days_available", max_value=1e9)
-    overtime = require_share(overtime_share, "overtime_share")
-    utilisation = booked / available
-    return verdict_result(
-        (utilisation > 1.0, "crews_overbooked"),
-        (utilisation >= 0.95, "crews_fully_booked_no_slack"),
-        ok_state="crew_load_sustainable",
-        utilisation_share=round(utilisation, 4),
-        overtime_share=overtime,
-    )
-
-
-def weather_delay_allowance(
-    *,
     planned_days: int,
     weather_loss_share: float,
     float_days: int,
 ) -> dict[str, Any]:
-    """Weather allowance against schedule float.
+    """Crew load and weather allowance together.
 
-    Expected weather loss beyond float delays
-    completion. Margin states cover.
+    Overbooked crews burn overtime, and expected
+    weather loss beyond float delays completion; the
+    summary states utilisation beside weather margin
+    because a fully booked crew has no capacity to
+    recover the days the weather takes.
     """
+    booked = require_positive(crew_days_booked, "crew_days_booked", max_value=1e9)
+    available = require_positive(crew_days_available, "crew_days_available", max_value=1e9)
+    overtime = require_share(overtime_share, "overtime_share")
     planned = require_count(planned_days, "planned_days", max_count=36_500)
     loss = require_share(weather_loss_share, "weather_loss_share")
     float_ = require_count(float_days, "float_days", max_count=36_500, min_count=0)
+    utilisation = booked / available
     expected_loss = planned * loss
     return verdict_result(
+        (utilisation > 1.0, "crews_overbooked"),
         (expected_loss > float_, "weather_loss_exceeds_float"),
+        (utilisation >= 0.95, "crews_fully_booked_no_slack"),
         (expected_loss > float_ * 0.8, "weather_allowance_tight"),
-        ok_state="weather_allowance_adequate",
+        ok_state="schedule_resilience_sound",
+        utilisation_share=round(utilisation, 4),
+        overtime_share=overtime,
         expected_loss_days=round(expected_loss, 4),
         margin_days=round(float_ - expected_loss, 4),
     )
