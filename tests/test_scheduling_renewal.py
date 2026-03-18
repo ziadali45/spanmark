@@ -321,21 +321,15 @@ def test_renewal_decision_summary() -> None:
     assert result["state"] == "renewals_half_funded"
 
 
-def test_crew_utilisation() -> None:
-    result = scheduling.crew_utilisation(
+def test_schedule_resilience_summary() -> None:
+    result = scheduling.schedule_resilience_summary(
         crew_days_booked=110.0,
         crew_days_available=100.0,
         overtime_share=0.15,
-    )
-    assert result["utilisation_share"] == 1.1
-    assert result["state"] == "crews_overbooked"
-
-
-def test_weather_delay_allowance() -> None:
-    result = scheduling.weather_delay_allowance(
         planned_days=200,
         weather_loss_share=0.1,
         float_days=15,
     )
+    assert result["utilisation_share"] == 1.1
     assert result["expected_loss_days"] == 20.0
-    assert result["state"] == "weather_loss_exceeds_float"
+    assert result["state"] == "crews_overbooked"
