@@ -138,3 +138,46 @@ def budget_constrained_selection(
         if ordered
         else 1.0,
     }
+
+
+def escalation_forecast(
+    defects: list[OpenDefect],
+    *,
+    horizon_years: float = 3.0,
+) -> dict[str, Any]:
+    """Defects crossing into immediate band within a horizon.
+
+    Growth and age pressure move defects up the triage
+    order whether anyone acts or not. Projecting scores
+    forward states which monitor-band defects become
+    immediate inside the planning horizon, so next
+    year's emergency list is visible while it is still
+    cheap to prevent.
+    """
+    if horizon_years <= 0.0 or horizon_years > 50.0:
+        raise ValidationError("horizon_years must be in (0, 50]")
+    crossing: list[str] = []
+    for defect in defects:
+        grows_a_band = defect.growth_mm_per_year * horizon_years >= 5.0
+        future = OpenDefect(
+            code=defect.code,
+            severity=min(defect.severity + int(grows_a_band), 5),
+            exposure_vehicles_per_day=defect.exposure_vehicles_per_day,
+            growth_mm_per_year=defect.growth_mm_per_year,
+            age_days=defect.age_days + int(horizon_years * 365),
+            estimated_repair_cents=defect.estimated_repair_cents,
+        )
+        if defect.severity < 5 and triage_score(future) >= 120.0:
+            crossing.append(defect.code)
+    if crossing:
+        state = "defects_escalating_into_immediate_band"
+    elif defects:
+        state = "no_escalation_within_horizon"
+    else:
+        state = "no_open_defects"
+    return {
+        "state": state,
+        "horizon_years": horizon_years,
+        "escalating_codes": crossing,
+        "escalating_count": len(crossing),
+    }
