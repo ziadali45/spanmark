@@ -90,3 +90,51 @@ def triage_order(defects: list[OpenDefect]) -> dict[str, Any]:
         "monitor": bands["monitor"],
         "total_repair_cents": sum(defect.estimated_repair_cents for defect in scored),
     }
+
+
+def budget_constrained_selection(
+    defects: list[OpenDefect],
+    *,
+    budget_cents: int,
+) -> dict[str, Any]:
+    """Highest-risk repairs that fit a fixed budget.
+
+    Programmes are funded, not wished. Selecting in
+    triage order until the budget binds states exactly
+    which named defects the money reaches and which
+    risk is consciously carried into next year, rather
+    than spreading the same money thinly over every
+    defect and finishing none of them.
+    """
+    if budget_cents < 0:
+        raise ValidationError("budget must not be negative")
+    ordered = sorted(defects, key=lambda defect: (-triage_score(defect), defect.code))
+    selected: list[OpenDefect] = []
+    spent = 0
+    for defect in ordered:
+        if spent + defect.estimated_repair_cents <= budget_cents:
+            selected.append(defect)
+            spent += defect.estimated_repair_cents
+    deferred = [defect for defect in ordered if defect not in selected]
+    immediate_deferred = [defect.code for defect in deferred if defect.severity >= 5]
+    if immediate_deferred:
+        state = "budget_leaves_immediate_repairs_unfunded"
+    elif deferred:
+        state = "budget_defers_lower_risk_repairs"
+    else:
+        state = "budget_covers_all_open_defects"
+    return {
+        "state": state,
+        "selected_codes": [defect.code for defect in selected],
+        "deferred_codes": [defect.code for defect in deferred],
+        "immediate_deferred_codes": immediate_deferred,
+        "spent_cents": spent,
+        "remaining_cents": budget_cents - spent,
+        "risk_covered_share": round(
+            sum(triage_score(defect) for defect in selected)
+            / sum(triage_score(defect) for defect in ordered),
+            4,
+        )
+        if ordered
+        else 1.0,
+    }
