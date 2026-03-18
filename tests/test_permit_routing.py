@@ -25,3 +25,18 @@ def test_assess_route_clear() -> None:
     result = assess_route(bridges, vehicle_weight_t=60.0, vehicle_height_m=4.0)
     assert result["traversable"] is True
     assert result["capacity_margin_ratio"] == 1.5
+
+
+def test_permit_conditions() -> None:
+    from spanmark.permit_routing import permit_conditions
+
+    bridges = [_bridge("B1", 70.0, 5.0)]
+    result = permit_conditions(
+        bridges,
+        vehicle_weight_t=60.0,
+        vehicle_height_m=4.0,
+        axle_count=4,
+    )
+    assert "escort_vehicle_required" in result["conditions"]
+    assert result["axle_load_t"] == 15.0
+    assert result["state"] == "permit_with_conditions"

@@ -84,3 +84,52 @@ def assess_route(
         "weight_failure_codes": weight_failures,
         "height_failure_codes": height_failures,
     }
+
+
+def permit_conditions(
+    bridges: list[RouteBridge],
+    *,
+    vehicle_weight_t: float,
+    vehicle_height_m: float,
+    axle_count: int,
+) -> dict[str, Any]:
+    """Conditions a permit should carry for a traversable route.
+
+    Escort, speed restriction, and pre-crossing
+    inspection are not bureaucracy; they are how a
+    marginal crossing is made safe. Conditions scale
+    with how close the vehicle runs to the weakest
+    bridge's effective capacity.
+    """
+    if axle_count < 1:
+        raise ValidationError("axle count must be at least one")
+    assessment = assess_route(
+        bridges,
+        vehicle_weight_t=vehicle_weight_t,
+        vehicle_height_m=vehicle_height_m,
+    )
+    if not assessment["traversable"]:
+        return {
+            "state": "permit_refused_route_not_traversable",
+            "conditions": [],
+            "assessment": assessment,
+        }
+    margin = assessment["capacity_margin_ratio"]
+    conditions: list[str] = []
+    if margin < 1.25:
+        conditions.append("escort_vehicle_required")
+    if margin < 1.1:
+        conditions.append("crawl_speed_over_weakest_bridge")
+        conditions.append("pre_crossing_inspection_of_weakest_bridge")
+    if vehicle_height_m > assessment["tightest_clearance_m"] - 0.3:
+        conditions.append("height_pole_survey_of_tightest_bridge")
+    axle_load = vehicle_weight_t / axle_count
+    if axle_load > 15.0:
+        conditions.append("axle_load_spreading_required")
+    state = "permit_with_conditions" if conditions else "permit_unconditional"
+    return {
+        "state": state,
+        "conditions": conditions,
+        "axle_load_t": round(axle_load, 4),
+        "assessment": assessment,
+    }
