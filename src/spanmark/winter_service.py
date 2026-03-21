@@ -86,3 +86,45 @@ def nightly_plan(decks: list[DeckForecast]) -> dict[str, Any]:
         "total_salt_kg": round(total_salt, 4),
         "decisions": decisions,
     }
+
+
+def salt_stock_outlook(
+    *,
+    stock_kg: float,
+    nightly_use_kg: float,
+    frost_nights_remaining: int,
+    delivery_lead_days: int,
+) -> dict[str, Any]:
+    """Salt stock against the rest of the frost season.
+
+    Running out of salt in February is a planning
+    failure, not weather. Stock divided by nightly
+    use states how many frost nights are covered, and
+    the delivery lead time states when the reorder
+    must leave the depot to arrive before the stock
+    does not.
+    """
+    if stock_kg < 0.0:
+        raise ValidationError("salt stock must not be negative")
+    if nightly_use_kg <= 0.0:
+        raise ValidationError("nightly salt use must be positive")
+    if frost_nights_remaining < 0:
+        raise ValidationError("frost nights remaining must not be negative")
+    if delivery_lead_days < 0:
+        raise ValidationError("delivery lead time must not be negative")
+    nights_covered = stock_kg / nightly_use_kg
+    shortfall_nights = max(frost_nights_remaining - nights_covered, 0.0)
+    reorder_within_days = max(nights_covered - delivery_lead_days, 0.0)
+    if shortfall_nights > 0.0 and nights_covered <= delivery_lead_days:
+        state = "salt_stock_critical_reorder_overdue"
+    elif shortfall_nights > 0.0:
+        state = "salt_reorder_required_this_season"
+    else:
+        state = "salt_stock_covers_season"
+    return {
+        "state": state,
+        "nights_covered": round(nights_covered, 4),
+        "shortfall_nights": round(shortfall_nights, 4),
+        "shortfall_kg": round(shortfall_nights * nightly_use_kg, 4),
+        "reorder_within_days": round(reorder_within_days, 4),
+    }
