@@ -191,23 +191,17 @@ def test_funding_position_summary() -> None:
     assert result["state"] == "commitments_exceed_budget_and_contingency"
 
 
-def test_scenario_funding_range() -> None:
-    result = outlook.scenario_funding_range(
+def test_funding_outlook_summary() -> None:
+    result = outlook.funding_outlook_summary(
         pessimistic_cents=60_000_000,
         central_cents=80_000_000,
         optimistic_cents=95_000_000,
         need_cents=100_000_000,
-    )
-    assert result["spread_cents"] == 35_000_000
-    assert result["state"] == "unfunded_in_all_scenarios"
-
-
-def test_inflation_erosion() -> None:
-    result = outlook.inflation_erosion(
         budget_cents=100_000_000,
         inflation_share_per_year=0.05,
         years=5,
         uplift_share_per_year=0.0,
     )
+    assert result["spread_cents"] == 35_000_000
     assert result["real_cents"] == 78_352_617
-    assert result["state"] == "real_budget_eroded_fifth"
+    assert result["state"] == "unfunded_in_all_scenarios"
