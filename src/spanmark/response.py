@@ -395,52 +395,43 @@ def restrainer_force(
     )
 
 
-def ductility_capacity_check(
+def seismic_response_summary(
     *,
     displacement_demand_mm: float,
     yield_displacement_mm: float,
     ductility_capacity: float,
+    peak_ground_acceleration_g: float,
+    groundwater_depth_m: float,
+    fines_share: float,
 ) -> dict[str, Any]:
-    """Ductility demand against column capacity.
+    """Ductility demand and liquefaction susceptibility together.
 
-    Columns must bend through demand without
-    losing strength. Demand ratio states it.
+    Columns must bend through seismic demand without
+    losing strength, and shallow groundwater in clean
+    sand liquefies under the same shaking; the summary
+    states structural ductility beside ground failure
+    susceptibility so a ductile bridge on liquefiable
+    soil is not mistaken for a safe one.
     """
     demand = require_positive(displacement_demand_mm, "displacement_demand_mm", max_value=100_000.0)
     yield_disp = require_positive(
         yield_displacement_mm, "yield_displacement_mm", max_value=100_000.0
     )
     capacity = require_positive(ductility_capacity, "ductility_capacity", max_value=100.0)
-    ratio = demand / yield_disp
-    return verdict_result(
-        (ratio > capacity, "ductility_demand_exceeds_capacity"),
-        (ratio > capacity * 0.8, "ductility_margin_thin"),
-        ok_state="ductility_adequate",
-        ductility_demand=round(ratio, 4),
-        margin=round(capacity - ratio, 4),
-    )
-
-
-def liquefaction_susceptibility(
-    *,
-    peak_ground_acceleration_g: float,
-    groundwater_depth_m: float,
-    fines_share: float,
-) -> dict[str, Any]:
-    """Liquefaction screening from shaking and soil.
-
-    Shallow groundwater and clean sand liquefy.
-    Combined index states susceptibility.
-    """
     acceleration = require_nonnegative(
         peak_ground_acceleration_g, "peak_ground_acceleration_g", max_value=5.0
     )
     depth = require_positive(groundwater_depth_m, "groundwater_depth_m", max_value=1000.0)
     fines = require_share(fines_share, "fines_share")
+    ratio = demand / yield_disp
     index = acceleration * (1.0 - fines) / max(depth, 0.5)
     return verdict_result(
+        (ratio > capacity, "ductility_demand_exceeds_capacity"),
         (index >= 0.2, "liquefaction_likely"),
+        (ratio > capacity * 0.8, "ductility_margin_thin"),
         (index >= 0.1, "liquefaction_possible"),
-        ok_state="liquefaction_unlikely",
+        ok_state="seismic_response_sound",
+        ductility_demand=round(ratio, 4),
+        margin=round(capacity - ratio, 4),
         susceptibility_index=round(index, 6),
     )
