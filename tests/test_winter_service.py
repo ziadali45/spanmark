@@ -24,3 +24,17 @@ def test_nightly_plan() -> None:
     result = nightly_plan([_deck("B1", -6.0, 0.0), _deck("B2", 3.0, 0.0)])
     assert result["decks_to_treat"] == 1
     assert result["state"] == "heavy_frost_night_plan"
+
+
+def test_salt_stock_outlook() -> None:
+    from spanmark.winter_service import salt_stock_outlook
+
+    result = salt_stock_outlook(
+        stock_kg=50_000.0,
+        nightly_use_kg=5_000.0,
+        frost_nights_remaining=25,
+        delivery_lead_days=7,
+    )
+    assert result["nights_covered"] == 10.0
+    assert result["shortfall_kg"] == 75_000.0
+    assert result["state"] == "salt_reorder_required_this_season"
