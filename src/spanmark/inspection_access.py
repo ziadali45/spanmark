@@ -85,3 +85,51 @@ def feasible_methods(site: AccessSite) -> dict[str, Any]:
         "cheapest_method": cheapest,
         "cheapest_daily_cost_cents": _METHODS[cheapest]["daily_cost_cents"] if cheapest else None,
     }
+
+
+def access_campaign_cost(
+    site: AccessSite,
+    *,
+    elements_to_inspect: int,
+    elements_per_day: float,
+    mobilisation_cents: int,
+) -> dict[str, Any]:
+    """Cost of inspecting a bridge with the cheapest access.
+
+    Access dominates inspection budgets on tall or wet
+    crossings; stating mobilisation beside day rate and
+    duration keeps a cheap day rate with ruinous setup
+    from winning on paper and losing on site.
+    """
+    if elements_to_inspect < 1:
+        raise ValidationError("elements to inspect must be at least one")
+    if elements_per_day <= 0.0:
+        raise ValidationError("elements per day must be positive")
+    if mobilisation_cents < 0:
+        raise ValidationError("mobilisation must not be negative")
+    feasibility = feasible_methods(site)
+    if feasibility["cheapest_method"] is None:
+        return {
+            "state": "access_campaign_impossible",
+            "feasibility": feasibility,
+        }
+    days = elements_to_inspect / elements_per_day
+    day_cost = feasibility["cheapest_daily_cost_cents"]
+    total = mobilisation_cents + round(days * day_cost)
+    access_share = total / max(total, 1)
+    if days > 20.0:
+        state = "access_campaign_long_duration"
+    elif mobilisation_cents > days * day_cost:
+        state = "mobilisation_dominates_access_cost"
+    else:
+        state = "access_campaign_costed"
+    return {
+        "state": state,
+        "method": feasibility["cheapest_method"],
+        "days_required": round(days, 4),
+        "mobilisation_cents": mobilisation_cents,
+        "day_rate_cents": day_cost,
+        "total_cents": total,
+        "cost_per_element_cents": round(total / elements_to_inspect),
+        "access_share_of_total": round(access_share, 4),
+    }
