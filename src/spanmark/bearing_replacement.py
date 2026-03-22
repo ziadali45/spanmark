@@ -79,3 +79,49 @@ def jacking_plan(
         "jacks_required": int(required_capacity // jack_capacity_kn)
         + (1 if required_capacity % jack_capacity_kn else 0),
     }
+
+
+def possession_window(
+    *,
+    bearings_to_replace: int,
+    hours_per_bearing: float,
+    setup_hours: float,
+    window_hours: float,
+    contingency_share: float = 0.25,
+) -> dict[str, Any]:
+    """Whether bearing replacement fits the traffic window.
+
+    Jacking under live traffic is the exception, not
+    the plan. The possession must contain setup, the
+    swaps themselves, and contingency for the bearing
+    that will not slide; a window that only fits the
+    optimistic arithmetic closes the road twice.
+    """
+    if bearings_to_replace < 1:
+        raise ValidationError("bearings to replace must be at least one")
+    if hours_per_bearing <= 0.0:
+        raise ValidationError("hours per bearing must be positive")
+    if setup_hours < 0.0:
+        raise ValidationError("setup hours must not be negative")
+    if window_hours <= 0.0:
+        raise ValidationError("window hours must be positive")
+    if not 0.0 <= contingency_share < 1.0:
+        raise ValidationError("contingency share must be in [0, 1)")
+    work_hours = setup_hours + bearings_to_replace * hours_per_bearing
+    grossed = work_hours * (1.0 + contingency_share)
+    if grossed > window_hours:
+        state = "possession_window_too_short"
+    elif grossed > window_hours * 0.85:
+        state = "possession_window_tight"
+    else:
+        state = "possession_window_adequate"
+    return {
+        "state": state,
+        "work_hours": round(work_hours, 4),
+        "grossed_hours": round(grossed, 4),
+        "window_hours": window_hours,
+        "slack_hours": round(window_hours - grossed, 4),
+        "bearings_per_window": int(
+            (window_hours / (1.0 + contingency_share) - setup_hours) // hours_per_bearing
+        ),
+    }

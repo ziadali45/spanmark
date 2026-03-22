@@ -24,3 +24,17 @@ def test_jacking_plan_feasible() -> None:
 def test_jacking_plan_insufficient() -> None:
     result = jacking_plan(_line(), jack_capacity_kn=1000.0, jacks_available=4)
     assert result["state"] == "jack_capacity_insufficient"
+
+
+def test_possession_window() -> None:
+    from spanmark.bearing_replacement import possession_window
+
+    result = possession_window(
+        bearings_to_replace=4,
+        hours_per_bearing=2.0,
+        setup_hours=2.0,
+        window_hours=12.0,
+    )
+    assert result["work_hours"] == 10.0
+    assert result["grossed_hours"] == 12.5
+    assert result["state"] == "possession_window_too_short"
