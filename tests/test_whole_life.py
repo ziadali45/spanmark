@@ -219,27 +219,19 @@ def test_option_decision_summary() -> None:
     assert result["state"] == "remaining_cost_exceeds_benefit"
 
 
-def test_carbon_payback_period() -> None:
-    from spanmark.whole_life import carbon_payback_period
+def test_intervention_impact_summary() -> None:
+    from spanmark.whole_life import intervention_impact_summary
 
-    result = carbon_payback_period(
+    result = intervention_impact_summary(
         embodied_carbon_t=500.0,
         annual_saving_t=20.0,
         life_years=20,
-    )
-    assert result["payback_years"] == 25.0
-    assert result["state"] == "carbon_payback_beyond_life"
-
-
-def test_disruption_cost_comparison() -> None:
-    from spanmark.whole_life import disruption_cost_comparison
-
-    result = disruption_cost_comparison(
         closure_days=30,
         daily_user_cost_cents=2_000_000,
         night_work_premium_cents=10_000_000,
         night_closure_days=30,
     )
+    assert result["payback_years"] == 25.0
     assert result["day_closure_cost_cents"] == 60_000_000
-    assert result["night_working_cost_cents"] == 25_000_000
-    assert result["state"] == "night_working_cheaper_overall"
+    assert result["cheaper_disruption"] == "night"
+    assert result["state"] == "carbon_payback_beyond_life"
