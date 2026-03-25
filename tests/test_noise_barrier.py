@@ -24,3 +24,17 @@ def test_insertion_loss_no_line_of_sight_break() -> None:
     )
     assert result["insertion_loss_db"] == 5.479
     assert result["state"] == "barrier_reduction_noticeable"
+
+
+def test_barrier_wind_load() -> None:
+    from spanmark.noise_barrier import barrier_wind_load
+
+    result = barrier_wind_load(
+        barrier_height_m=4.0,
+        post_spacing_m=2.0,
+        design_wind_speed_ms=40.0,
+        post_capacity_knm=20.0,
+    )
+    assert result["wind_pressure_kpa"] == 0.9808
+    assert result["base_moment_knm"] == 15.6928
+    assert result["state"] == "barrier_post_wind_adequate"
