@@ -311,24 +311,18 @@ def test_priority_inflation() -> None:
     assert result["state"] == "urgent_queue_years_long"
 
 
-def test_field_completeness() -> None:
-    result = quality.field_completeness(
+def test_data_quality_summary() -> None:
+    result = quality.data_quality_summary(
         fields_populated=950,
         fields_total=1000,
         critical_fields_missing=3,
-    )
-    assert result["completeness_share"] == 0.95
-    assert result["state"] == "critical_fields_missing"
-
-
-def test_outlier_record_share() -> None:
-    result = quality.outlier_record_share(
         outlier_records=600,
         total_records=10_000,
         confirmed_errors=200,
     )
+    assert result["completeness_share"] == 0.95
     assert result["outlier_share"] == 0.06
-    assert result["state"] == "outliers_five_percent_of_records"
+    assert result["state"] == "critical_fields_missing"
 
 
 def test_priority_decision_summary() -> None:
