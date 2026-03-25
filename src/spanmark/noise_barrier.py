@@ -66,3 +66,49 @@ def insertion_loss(
         "insertion_loss_db": round(loss_db, 4),
         "perceived_reduction_share": round(1.0 - 2.0 ** (-loss_db / 10.0), 4),
     }
+
+
+def barrier_wind_load(
+    *,
+    barrier_height_m: float,
+    post_spacing_m: float,
+    design_wind_speed_ms: float,
+    post_capacity_knm: float,
+) -> dict[str, Any]:
+    """Wind overturning on barrier posts.
+
+    A tall barrier is a sail on a bridge parapet.
+    Wind pressure on the panel area tributary to one
+    post, acting at mid-height, states the base moment
+    the post and its fixings must carry in the design
+    storm without leaning into the carriageway.
+    """
+    for name, value in (
+        ("barrier_height_m", barrier_height_m),
+        ("post_spacing_m", post_spacing_m),
+        ("design_wind_speed_ms", design_wind_speed_ms),
+        ("post_capacity_knm", post_capacity_knm),
+    ):
+        if value <= 0.0:
+            raise ValidationError(f"{name} must be positive")
+    pressure_kpa = 0.000613 * design_wind_speed_ms**2
+    tributary_area = barrier_height_m * post_spacing_m
+    force_kn = pressure_kpa * tributary_area
+    base_moment = force_kn * barrier_height_m / 2.0
+    utilisation = base_moment / post_capacity_knm
+    if utilisation > 1.0:
+        state = "barrier_post_overstressed_in_wind"
+    elif utilisation > 0.85:
+        state = "barrier_post_wind_margin_thin"
+    else:
+        state = "barrier_post_wind_adequate"
+    return {
+        "state": state,
+        "wind_pressure_kpa": round(pressure_kpa, 4),
+        "force_per_post_kn": round(force_kn, 4),
+        "base_moment_knm": round(base_moment, 4),
+        "utilisation": round(utilisation, 4),
+        "max_post_spacing_m": round(post_spacing_m / utilisation, 4)
+        if utilisation > 0.0
+        else post_spacing_m,
+    }
