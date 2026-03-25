@@ -364,56 +364,44 @@ def data_freshness_profile(
     )
 
 
-def field_completeness(
+def data_quality_summary(
     *,
     fields_populated: int,
     fields_total: int,
     critical_fields_missing: int,
-) -> dict[str, Any]:
-    """Populated fields against the schema.
-
-    Completeness with critical fields missing
-    is false comfort. Share and critical gaps
-    state real completeness.
-    """
-    populated = require_population(fields_populated, "fields_populated")
-    total = require_population(fields_total, "fields_total")
-    missing = require_count(
-        critical_fields_missing, "critical_fields_missing", max_count=1_000_000, min_count=0
-    )
-    share = populated / total
-    return verdict_result(
-        (missing > 0, "critical_fields_missing"),
-        (share < 0.9, "fields_incomplete"),
-        ok_state="fields_complete",
-        completeness_share=round(share, 4),
-        missing_fields=total - populated,
-    )
-
-
-def outlier_record_share(
-    *,
     outlier_records: int,
     total_records: int,
     confirmed_errors: int,
 ) -> dict[str, Any]:
-    """Outlier records and confirmed error rate.
+    """Field completeness and outlier errors together.
 
-    Outliers confirmed as errors indict the
-    write path. Shares state whether cleaning
-    or prevention is needed.
+    Completeness with critical fields missing is false
+    comfort, and outliers confirmed as errors indict
+    the write path; the summary states both so a full
+    register of wrong values is not mistaken for a
+    trustworthy one.
     """
+    populated = require_population(fields_populated, "fields_populated")
+    fields = require_population(fields_total, "fields_total")
+    missing = require_count(
+        critical_fields_missing, "critical_fields_missing", max_count=1_000_000, min_count=0
+    )
     outliers = require_count(outlier_records, "outlier_records", max_count=10_000_000, min_count=0)
-    total = require_sample_count(total_records, "total_records")
+    records = require_sample_count(total_records, "total_records")
     confirmed = require_count(
         confirmed_errors, "confirmed_errors", max_count=10_000_000, min_count=0
     )
-    share = outliers / total
+    completeness = populated / fields
+    outlier_share = outliers / records
     return verdict_result(
-        (share >= 0.05, "outliers_five_percent_of_records"),
+        (missing > 0, "critical_fields_missing"),
+        (outlier_share >= 0.05, "outliers_five_percent_of_records"),
+        (completeness < 0.9, "fields_incomplete"),
         (outliers > 0 and confirmed / outliers >= 0.5, "half_outliers_are_errors"),
-        ok_state="outliers_contained",
-        outlier_share=round(share, 4),
+        ok_state="data_quality_sound",
+        completeness_share=round(completeness, 4),
+        missing_fields=fields - populated,
+        outlier_share=round(outlier_share, 4),
         confirmed_share=round(confirmed / outliers, 4) if outliers else None,
     )
 
