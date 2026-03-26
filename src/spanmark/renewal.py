@@ -299,53 +299,40 @@ def renewal_timing_value(
     )
 
 
-def renewal_rate_adequacy(
+def renewal_strategy_summary(
     *,
     renewals_per_year: int,
     stock_total: int,
     design_life_years: int,
+    extension_cost_cents: int,
+    replacement_cents: int,
+    years_gained: int,
 ) -> dict[str, Any]:
-    """Renewal rate against steady-state need.
+    """Renewal rate and life extension value together.
 
-    Steady state renews stock over design
-    life each year. Rate against need states
-    whether the stock ages or holds.
+    Steady state renews the stock over its design life
+    each year, and extension cheaper per year than
+    replacement earns its place; the summary states
+    whether the stock ages or holds beside whether
+    extending life is the cheaper way to hold it.
     """
     renewals = require_population(renewals_per_year, "renewals_per_year")
     stock = require_population(stock_total, "stock_total")
     life = require_years(design_life_years, "design_life_years")
-    steady = stock / life
-    return verdict_result(
-        (renewals < steady * 0.7, "renewal_rate_far_below_steady_state"),
-        (renewals < steady, "renewal_rate_below_steady_state"),
-        ok_state="renewal_rate_sustains_stock",
-        steady_state_per_year=round(steady, 4),
-        implied_life_years=round(stock / renewals, 4),
-    )
-
-
-def component_life_extension(
-    *,
-    extension_cost_cents: int,
-    replacement_cents: int,
-    years_gained: int,
-    design_life_years: int,
-) -> dict[str, Any]:
-    """Life extension cost against replacement.
-
-    Extension cheaper per year than replacement
-    earns its place. Cost per year states it.
-    """
     extension = require_cents(extension_cost_cents, "extension_cost_cents", allow_zero=False)
     replacement = require_cents(replacement_cents, "replacement_cents", allow_zero=False)
     gained = require_count(years_gained, "years_gained", max_count=500)
-    life = require_years(design_life_years, "design_life_years")
+    steady = stock / life
     extension_per_year = extension / gained
     replacement_per_year = replacement / life
     return verdict_result(
+        (renewals < steady * 0.7, "renewal_rate_far_below_steady_state"),
         (extension_per_year > replacement_per_year, "extension_dearer_per_year"),
+        (renewals < steady, "renewal_rate_below_steady_state"),
         (extension_per_year > replacement_per_year * 0.8, "extension_marginal"),
-        ok_state="extension_good_value",
+        ok_state="renewal_strategy_sound",
+        steady_state_per_year=round(steady, 4),
+        implied_life_years=round(stock / renewals, 4),
         extension_per_year_cents=round(extension_per_year),
         replacement_per_year_cents=round(replacement_per_year),
     )
