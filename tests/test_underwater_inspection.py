@@ -25,3 +25,17 @@ def test_dive_plan_poor_visibility() -> None:
     )
     assert result["sonar_recommended"] is True
     assert result["state"] == "visibility_too_poor_for_visual_inspection"
+
+
+def test_inspection_interval() -> None:
+    from spanmark.underwater_inspection import inspection_interval
+
+    result = inspection_interval(
+        scour_history_events=2,
+        foundation_type="spread_footing",
+        channel_migration_m_per_year=0.2,
+        years_since_last_inspection=4.0,
+    )
+    assert result["recommended_interval_years"] == 1.5
+    assert result["overdue_by_years"] == 2.5
+    assert result["state"] == "underwater_inspection_overdue_with_scour_history"
