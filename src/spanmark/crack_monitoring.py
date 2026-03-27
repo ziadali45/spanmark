@@ -1,0 +1,77 @@
+"""Crack monitoring: watching fractures grow or sleep.
+
+A crack that is not growing is a record; a crack
+that grows each season is a countdown. Monitoring
+compares repeated width measurements against thermal
+movement so genuine propagation is separated from
+the bridge simply breathing with temperature.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from spanmark.errors import ValidationError
+
+
+@dataclass(frozen=True)
+class CrackReading:
+    """One crack width measurement with its temperature."""
+
+    day_offset: int
+    width_mm: float
+    temperature_c: float
+
+    def __post_init__(self) -> None:
+        if self.day_offset < 0:
+            raise ValidationError("day offset must not be negative")
+        if self.width_mm < 0.0:
+            raise ValidationError("crack width must not be negative")
+        if not -60.0 <= self.temperature_c <= 60.0:
+            raise ValidationError("temperature outside [-60, 60]")
+
+
+def growth_assessment(
+    readings: list[CrackReading],
+    *,
+    thermal_coefficient_mm_per_c: float = 0.01,
+) -> dict[str, Any]:
+    """Temperature-corrected crack growth over the record.
+
+    Widths are corrected to a common temperature
+    before the trend is fitted, because a crack
+    measured cold in January and warm in July appears
+    to heal and reopen with the seasons.
+    """
+    if len(readings) < 2:
+        raise ValidationError("at least two readings are required")
+    if thermal_coefficient_mm_per_c < 0.0:
+        raise ValidationError("thermal coefficient must not be negative")
+    ordered = sorted(readings, key=lambda reading: reading.day_offset)
+    reference_temp = ordered[0].temperature_c
+    corrected = [
+        reading.width_mm + thermal_coefficient_mm_per_c * (reading.temperature_c - reference_temp)
+        for reading in ordered
+    ]
+    span_days = ordered[-1].day_offset - ordered[0].day_offset
+    if span_days == 0:
+        raise ValidationError("readings must span at least one day")
+    growth_mm = corrected[-1] - corrected[0]
+    rate_per_year = growth_mm / span_days * 365.0
+    if rate_per_year >= 0.5:
+        state = "crack_growing_fast"
+    elif rate_per_year >= 0.1:
+        state = "crack_growing_slowly"
+    elif rate_per_year <= -0.1:
+        state = "crack_closing"
+    else:
+        state = "crack_stable"
+    return {
+        "state": state,
+        "readings": len(ordered),
+        "span_days": span_days,
+        "corrected_growth_mm": round(growth_mm, 4),
+        "growth_rate_mm_per_year": round(rate_per_year, 4),
+        "latest_width_mm": ordered[-1].width_mm,
+    }
