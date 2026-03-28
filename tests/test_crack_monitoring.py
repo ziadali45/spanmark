@@ -21,3 +21,16 @@ def test_growth_assessment_thermal_only() -> None:
     result = growth_assessment(readings)
     assert result["corrected_growth_mm"] == 0.0
     assert result["state"] == "crack_stable"
+
+
+def test_intervention_trigger() -> None:
+    from spanmark.crack_monitoring import intervention_trigger
+
+    result = intervention_trigger(
+        current_width_mm=0.6,
+        growth_rate_mm_per_year=0.2,
+        limit_width_mm=1.0,
+    )
+    assert result["years_to_limit"] == 2.0
+    assert result["projected_width_at_horizon_mm"] == 1.6
+    assert result["state"] == "intervention_needed_within_horizon"

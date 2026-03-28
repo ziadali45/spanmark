@@ -75,3 +75,54 @@ def growth_assessment(
         "growth_rate_mm_per_year": round(rate_per_year, 4),
         "latest_width_mm": ordered[-1].width_mm,
     }
+
+
+def intervention_trigger(
+    *,
+    current_width_mm: float,
+    growth_rate_mm_per_year: float,
+    limit_width_mm: float,
+    planning_horizon_years: float = 5.0,
+) -> dict[str, Any]:
+    """When a growing crack reaches its intervention limit.
+
+    Width limits exist because beyond them water,
+    chlorides, and freeze-thaw accelerate. Projecting
+    the measured growth rate to the limit states the
+    year intervention stops being optional, so budgets
+    can be argued before the crack argues louder.
+    """
+    if current_width_mm < 0.0:
+        raise ValidationError("current width must not be negative")
+    if limit_width_mm <= 0.0:
+        raise ValidationError("limit width must be positive")
+    if planning_horizon_years <= 0.0:
+        raise ValidationError("planning horizon must be positive")
+    if current_width_mm >= limit_width_mm:
+        return {
+            "state": "crack_beyond_intervention_limit",
+            "years_to_limit": 0.0,
+            "projected_width_at_horizon_mm": round(
+                current_width_mm + growth_rate_mm_per_year * planning_horizon_years, 4
+            ),
+        }
+    if growth_rate_mm_per_year <= 0.0:
+        return {
+            "state": "crack_not_growing_toward_limit",
+            "years_to_limit": None,
+            "projected_width_at_horizon_mm": round(current_width_mm, 4),
+        }
+    years_to_limit = (limit_width_mm - current_width_mm) / growth_rate_mm_per_year
+    if years_to_limit <= planning_horizon_years:
+        state = "intervention_needed_within_horizon"
+    elif years_to_limit <= planning_horizon_years * 2.0:
+        state = "intervention_needed_next_programme"
+    else:
+        state = "intervention_distant_monitor"
+    return {
+        "state": state,
+        "years_to_limit": round(years_to_limit, 4),
+        "projected_width_at_horizon_mm": round(
+            current_width_mm + growth_rate_mm_per_year * planning_horizon_years, 4
+        ),
+    }
