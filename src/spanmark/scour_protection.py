@@ -51,3 +51,46 @@ def riprap_stone_size(
         "layer_thickness_m": round(layer_thickness, 4),
         "stone_mass_kg": round(4.0 / 3.0 * math.pi * (d50 / 2.0) ** 3 * stone_density_kg_m3, 4),
     }
+
+
+def apron_extent(
+    *,
+    pier_width_m: float,
+    design_scour_depth_m: float,
+    apron_width_m: float,
+    apron_thickness_m: float,
+) -> dict[str, Any]:
+    """Riprap apron extent against the scour hole it must launch into.
+
+    A falling apron works by sliding into the scour
+    hole as it forms, armouring its slope. Apron
+    volume must cover the hole slope area; too little
+    stone leaves the toe exposed exactly when the
+    flood arrives.
+    """
+    for name, value in (
+        ("pier_width_m", pier_width_m),
+        ("design_scour_depth_m", design_scour_depth_m),
+        ("apron_width_m", apron_width_m),
+        ("apron_thickness_m", apron_thickness_m),
+    ):
+        if value <= 0.0:
+            raise ValidationError(f"{name} must be positive")
+    slope_length = design_scour_depth_m * 2.24
+    required_width = slope_length * apron_thickness_m / apron_thickness_m
+    volume_per_metre = apron_width_m * apron_thickness_m
+    required_volume = slope_length * apron_thickness_m
+    coverage = volume_per_metre / required_volume
+    if coverage < 1.0:
+        state = "apron_volume_insufficient_to_launch"
+    elif apron_width_m < pier_width_m:
+        state = "apron_narrower_than_pier"
+    else:
+        state = "apron_extent_adequate"
+    return {
+        "state": state,
+        "slope_length_m": round(slope_length, 4),
+        "required_apron_width_m": round(required_width, 4),
+        "volume_per_metre_m3": round(volume_per_metre, 4),
+        "coverage_ratio": round(coverage, 4),
+    }
