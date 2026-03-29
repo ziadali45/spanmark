@@ -618,25 +618,19 @@ def test_crane_lift_window() -> None:
     assert result["state"] == "lifts_exceed_window_capacity"
 
 
-def test_age_cohort_cliff() -> None:
-    result = portfolio.age_cohort_cliff(
+def test_portfolio_exposure_summary() -> None:
+    result = portfolio.portfolio_exposure_summary(
         bridges_in_cohort=90,
         bridges_total=200,
         cohort_age_years=85,
         design_life_years=100,
-    )
-    assert result["cohort_share"] == 0.45
-    assert result["state"] == "cohort_replacement_wave_coming"
-
-
-def test_value_at_risk_portfolio() -> None:
-    result = portfolio.value_at_risk_portfolio(
         replacement_value_cents=1_000_000_000,
         poor_condition_share=0.3,
         annual_failure_share=0.01,
     )
+    assert result["cohort_share"] == 0.45
     assert result["exposed_value_cents"] == 300_000_000
-    assert result["state"] == "quarter_of_value_in_poor_condition"
+    assert result["state"] == "cohort_replacement_wave_coming"
 
 
 def test_portfolio_risk_summary() -> None:

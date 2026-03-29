@@ -339,52 +339,41 @@ def portfolio_diversity(
     )
 
 
-def age_cohort_cliff(
+def portfolio_exposure_summary(
     *,
     bridges_in_cohort: int,
     bridges_total: int,
     cohort_age_years: int,
     design_life_years: int,
+    replacement_value_cents: int,
+    poor_condition_share: float,
+    annual_failure_share: float,
 ) -> dict[str, Any]:
-    """One age cohort reaching end of life together.
+    """Age cohort wave and value at risk together.
 
-    Bridges built in one era renew in one era.
-    Cohort share near design life states the
-    coming replacement wave.
+    Bridges built in one era renew in one era, and
+    replacement value sitting in poor-condition
+    bridges states expected loss exposure; the summary
+    puts the coming replacement wave beside the value
+    already at risk so neither is planned in isolation.
     """
     cohort = require_population(bridges_in_cohort, "bridges_in_cohort")
     total = require_population(bridges_total, "bridges_total")
     age = require_years(cohort_age_years, "cohort_age_years")
     life = require_years(design_life_years, "design_life_years")
-    share = cohort / total
-    return verdict_result(
-        (share >= 0.4 and age >= life * 0.8, "cohort_replacement_wave_coming"),
-        (share >= 0.4, "portfolio_age_concentrated"),
-        ok_state="age_profile_spread",
-        cohort_share=round(share, 4),
-        years_to_design_life=life - age,
-    )
-
-
-def value_at_risk_portfolio(
-    *,
-    replacement_value_cents: int,
-    poor_condition_share: float,
-    annual_failure_share: float,
-) -> dict[str, Any]:
-    """Replacement value exposed by poor condition.
-
-    Value in poor bridges times failure share
-    states expected annual loss exposure.
-    """
     value = require_cents(replacement_value_cents, "replacement_value_cents", allow_zero=False)
     poor = require_share(poor_condition_share, "poor_condition_share")
     failure = require_share(annual_failure_share, "annual_failure_share")
+    share = cohort / total
     exposed = value * poor
     return verdict_result(
+        (share >= 0.4 and age >= life * 0.8, "cohort_replacement_wave_coming"),
         (poor >= 0.25, "quarter_of_value_in_poor_condition"),
+        (share >= 0.4, "portfolio_age_concentrated"),
         (poor >= 0.1, "tenth_of_value_in_poor_condition"),
-        ok_state="value_mostly_sound",
+        ok_state="portfolio_exposure_sound",
+        cohort_share=round(share, 4),
+        years_to_design_life=life - age,
         exposed_value_cents=round(exposed),
         expected_annual_loss_cents=round(exposed * failure),
     )
