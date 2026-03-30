@@ -291,22 +291,16 @@ def test_data_freshness_stale() -> None:
     assert result["state"] == "median_record_half_decade_old"
 
 
-def test_ranking_stability() -> None:
-    result = prioritisation.ranking_stability(
+def test_prioritisation_integrity_summary() -> None:
+    result = prioritisation.prioritisation_integrity_summary(
         items_ranked=200,
         items_moved_top_decile=12,
         weight_change_share=0.1,
-    )
-    assert result["movement_share"] == 0.6
-    assert result["state"] == "ranking_unstable_under_weights"
-
-
-def test_priority_inflation() -> None:
-    result = prioritisation.priority_inflation(
         urgent_items=90,
         total_items=200,
         urgent_capacity_per_year=20,
     )
+    assert result["movement_share"] == 0.6
     assert result["urgent_years"] == 4.5
     assert result["state"] == "urgent_queue_years_long"
 
