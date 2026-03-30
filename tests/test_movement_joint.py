@@ -18,3 +18,16 @@ def test_movement_range_long_deck() -> None:
     )
     assert result["total_movement_mm"] == 328.0
     assert result["state"] == "modular_joint_required"
+
+
+def test_joint_gap_at_temperature() -> None:
+    from spanmark.movement_joint import joint_gap_at_temperature
+
+    result = joint_gap_at_temperature(
+        installed_gap_mm=80.0,
+        installation_temp_c=10.0,
+        current_temp_c=35.0,
+        deck_length_m=100.0,
+    )
+    assert result["expected_gap_mm"] == 50.0
+    assert result["state"] == "joint_gap_healthy"

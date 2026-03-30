@@ -53,3 +53,39 @@ def movement_range(
         "total_movement_mm": round(total_mm, 4),
         "required_capacity_mm": round(total_mm * 1.25, 4),
     }
+
+
+def joint_gap_at_temperature(
+    *,
+    installed_gap_mm: float,
+    installation_temp_c: float,
+    current_temp_c: float,
+    deck_length_m: float,
+    thermal_coefficient_per_c: float = 12e-6,
+) -> dict[str, Any]:
+    """Expected joint gap today against the measured gap.
+
+    A joint narrower than temperature predicts is
+    locked by debris or bearing seizure; wider than
+    predicted suggests the deck has crept or a bearing
+    has walked. The deviation states which.
+    """
+    if installed_gap_mm < 0.0:
+        raise ValidationError("installed gap must not be negative")
+    if deck_length_m <= 0.0:
+        raise ValidationError("deck length must be positive")
+    movement_mm = (
+        deck_length_m * 1000.0 * thermal_coefficient_per_c * (current_temp_c - installation_temp_c)
+    )
+    expected_gap = installed_gap_mm - movement_mm
+    if expected_gap <= 0.0:
+        state = "joint_closed_at_current_temperature"
+    elif expected_gap < 10.0:
+        state = "joint_nearly_closed"
+    else:
+        state = "joint_gap_healthy"
+    return {
+        "state": state,
+        "expected_gap_mm": round(expected_gap, 4),
+        "thermal_movement_since_install_mm": round(movement_mm, 4),
+    }
