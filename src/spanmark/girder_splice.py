@@ -51,3 +51,37 @@ def bolt_group_capacity(
         "slip_resistance_per_bolt_kn": round(slip_per_bolt, 4),
         "group_slip_capacity_kn": round(group_capacity, 4),
     }
+
+
+def flange_splice_demand(
+    *,
+    bending_moment_knm: float,
+    girder_depth_m: float,
+    flange_capacity_kn: float,
+) -> dict[str, Any]:
+    """Flange force a splice must transfer at its location.
+
+    Moment becomes a flange force couple across the
+    girder depth; splices near supports carry little
+    flange force but full shear, splices at midspan
+    the reverse. Demand against capacity states
+    whether the chosen location is honest.
+    """
+    if girder_depth_m <= 0.0:
+        raise ValidationError("girder depth must be positive")
+    if flange_capacity_kn <= 0.0:
+        raise ValidationError("flange capacity must be positive")
+    flange_force = abs(bending_moment_knm) / girder_depth_m
+    utilisation = flange_force / flange_capacity_kn
+    if utilisation > 1.0:
+        state = "flange_splice_overstressed"
+    elif utilisation > 0.85:
+        state = "flange_splice_margin_thin"
+    else:
+        state = "flange_splice_adequate"
+    return {
+        "state": state,
+        "flange_force_kn": round(flange_force, 4),
+        "utilisation": round(utilisation, 4),
+        "max_moment_at_splice_knm": round(flange_capacity_kn * girder_depth_m, 4),
+    }

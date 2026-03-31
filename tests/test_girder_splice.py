@@ -21,3 +21,16 @@ def test_bolt_group_capacity_scales() -> None:
         bolt_count=24, bolt_diameter_mm=24.0, bolt_tensile_strength_mpa=800.0
     )
     assert large["group_slip_capacity_kn"] == 2 * small["group_slip_capacity_kn"]
+
+
+def test_flange_splice_demand() -> None:
+    from spanmark.girder_splice import flange_splice_demand
+
+    result = flange_splice_demand(
+        bending_moment_knm=4000.0,
+        girder_depth_m=2.0,
+        flange_capacity_kn=2500.0,
+    )
+    assert result["flange_force_kn"] == 2000.0
+    assert result["utilisation"] == 0.8
+    assert result["state"] == "flange_splice_adequate"
