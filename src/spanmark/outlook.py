@@ -378,52 +378,39 @@ def outlook_scenario_spread(
     )
 
 
-def funding_cliff(
+def funding_transition_summary(
     *,
     funding_before_cents: int,
     funding_after_cents: int,
     commitments_cents: int,
-) -> dict[str, Any]:
-    """Funding drop against standing commitments.
-
-    A cliff year strands commitments priced
-    for the old budget. Drop share and cover
-    state the shortfall.
-    """
-    before = require_cents(funding_before_cents, "funding_before_cents", allow_zero=False)
-    after = require_cents(funding_after_cents, "funding_after_cents")
-    commitments = require_cents(commitments_cents, "commitments_cents")
-    drop = (before - after) / before
-    return verdict_result(
-        (after < commitments, "funding_below_commitments"),
-        (drop >= 0.3, "funding_cliff_steep"),
-        ok_state="funding_transition_manageable",
-        drop_share=round(drop, 4),
-        shortfall_cents=max(commitments - after, 0),
-    )
-
-
-def backlog_burn_rate(
-    *,
     backlog_cents: int,
     annual_spend_cents: int,
     annual_growth_share: float,
 ) -> dict[str, Any]:
-    """Backlog clearance against deterioration growth.
+    """Funding cliff and backlog burn together.
 
-    Spending below the growth rate never
-    clears the backlog. Net burn states
-    whether the queue shrinks.
+    A cliff year strands commitments priced for the
+    old budget, and spending below deterioration
+    growth never clears the backlog; the summary
+    states the shortfall beside net burn so the
+    transition plan faces both arithmetic facts.
     """
+    before = require_cents(funding_before_cents, "funding_before_cents", allow_zero=False)
+    after = require_cents(funding_after_cents, "funding_after_cents")
+    commitments = require_cents(commitments_cents, "commitments_cents")
     backlog = require_cents(backlog_cents, "backlog_cents", allow_zero=False)
     spend = require_cents(annual_spend_cents, "annual_spend_cents")
     growth = require_share(annual_growth_share, "annual_growth_share")
-    growth_cents = backlog * growth
-    net = spend - growth_cents
+    drop = (before - after) / before
+    net = spend - backlog * growth
     return verdict_result(
+        (after < commitments, "funding_below_commitments"),
         (net <= 0, "backlog_growing_despite_spend"),
+        (drop >= 0.3, "funding_cliff_steep"),
         (backlog / net > 20.0 if net > 0 else False, "backlog_clearance_over_twenty_years"),
-        ok_state="backlog_clearing",
+        ok_state="funding_transition_manageable",
+        drop_share=round(drop, 4),
+        shortfall_cents=max(commitments - after, 0),
         net_burn_cents=round(net),
         clearance_years=round(backlog / net, 4) if net > 0 else None,
     )
