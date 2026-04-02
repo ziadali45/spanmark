@@ -58,3 +58,40 @@ def overlay_assessment(
         "added_mass_t": round(net_mm / 1000.0 * deck_area_m2 * material_density_kg_m3 / 1000.0, 4),
         "remaining_kerb_reveal_mm": round(remaining_reveal, 4),
     }
+
+
+def overlay_life_value(
+    *,
+    overlay_cost_cents: int,
+    deck_area_m2: float,
+    expected_life_years: float,
+    alternative_cost_cents: int,
+    alternative_life_years: float,
+) -> dict[str, Any]:
+    """Overlay cost per year against the alternative treatment.
+
+    Thin overlays that delaminate in five years are
+    dearer than the reconstruction they deferred.
+    Cost per square metre per year states the bargain
+    without hiding behind total price.
+    """
+    if overlay_cost_cents <= 0 or alternative_cost_cents <= 0:
+        raise ValidationError("treatment costs must be positive")
+    if deck_area_m2 <= 0.0:
+        raise ValidationError("deck area must be positive")
+    if expected_life_years <= 0.0 or alternative_life_years <= 0.0:
+        raise ValidationError("treatment lives must be positive")
+    overlay_rate = overlay_cost_cents / deck_area_m2 / expected_life_years
+    alternative_rate = alternative_cost_cents / deck_area_m2 / alternative_life_years
+    if overlay_rate > alternative_rate:
+        state = "overlay_dearer_per_year_than_alternative"
+    elif expected_life_years < 8.0:
+        state = "overlay_life_short"
+    else:
+        state = "overlay_good_value"
+    return {
+        "state": state,
+        "overlay_cents_per_m2_year": round(overlay_rate, 4),
+        "alternative_cents_per_m2_year": round(alternative_rate, 4),
+        "saving_share": round(1.0 - overlay_rate / alternative_rate, 4),
+    }
