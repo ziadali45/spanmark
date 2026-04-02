@@ -156,25 +156,18 @@ def test_outlook_scenario_spread_narrow() -> None:
     assert result["state"] == "scenarios_one_future_three_hats"
 
 
-def test_funding_cliff() -> None:
-    result = outlook.funding_cliff(
+def test_funding_transition_summary() -> None:
+    result = outlook.funding_transition_summary(
         funding_before_cents=100_000_000,
         funding_after_cents=60_000_000,
         commitments_cents=75_000_000,
-    )
-    assert result["drop_share"] == 0.4
-    assert result["shortfall_cents"] == 15_000_000
-    assert result["state"] == "funding_below_commitments"
-
-
-def test_backlog_burn_rate() -> None:
-    result = outlook.backlog_burn_rate(
         backlog_cents=500_000_000,
         annual_spend_cents=40_000_000,
         annual_growth_share=0.1,
     )
+    assert result["drop_share"] == 0.4
     assert result["net_burn_cents"] == -10_000_000
-    assert result["state"] == "backlog_growing_despite_spend"
+    assert result["state"] == "funding_below_commitments"
 
 
 def test_funding_position_summary() -> None:
