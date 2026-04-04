@@ -17,3 +17,15 @@ def test_vessel_collision_glancing() -> None:
     )
     assert result["collision_energy_mj"] == 6.1875
     assert result["state"] == "fender_system"
+
+
+def test_fender_deflection() -> None:
+    from spanmark.pier_protection import fender_deflection
+
+    result = fender_deflection(
+        collision_energy_mj=24.75,
+        fender_stiffness_mn_per_m=50.0,
+        available_deflection_m=1.2,
+    )
+    assert result["required_deflection_m"] == 0.995
+    assert result["state"] == "fender_deflection_margin_thin"

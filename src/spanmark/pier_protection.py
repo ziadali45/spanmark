@@ -52,3 +52,39 @@ def vessel_collision_energy(
         "collision_energy_mj": round(energy_mj, 4),
         "normal_speed_ms": round(normal_speed, 4),
     }
+
+
+def fender_deflection(
+    *,
+    collision_energy_mj: float,
+    fender_stiffness_mn_per_m: float,
+    available_deflection_m: float,
+) -> dict[str, Any]:
+    """Fender deflection absorbing the collision energy.
+
+    A fender absorbs energy as it crushes; required
+    deflection grows with the square root of energy
+    over stiffness. Deflection beyond the space
+    available means the vessel reaches the pier with
+    energy still in hand.
+    """
+    if collision_energy_mj <= 0.0:
+        raise ValidationError("collision energy must be positive")
+    if fender_stiffness_mn_per_m <= 0.0:
+        raise ValidationError("fender stiffness must be positive")
+    if available_deflection_m <= 0.0:
+        raise ValidationError("available deflection must be positive")
+    required = math.sqrt(2.0 * collision_energy_mj / fender_stiffness_mn_per_m)
+    peak_force = fender_stiffness_mn_per_m * required
+    if required > available_deflection_m:
+        state = "fender_bottoms_out_before_absorbing_energy"
+    elif required > available_deflection_m * 0.8:
+        state = "fender_deflection_margin_thin"
+    else:
+        state = "fender_absorbs_collision"
+    return {
+        "state": state,
+        "required_deflection_m": round(required, 4),
+        "peak_force_mn": round(peak_force, 4),
+        "deflection_margin_m": round(available_deflection_m - required, 4),
+    }
