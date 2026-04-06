@@ -392,53 +392,42 @@ def schedule_adherence(
     )
 
 
-def inspection_route_efficiency(
+def programme_readiness_summary(
     *,
     travel_hours: float,
     inspection_hours: float,
     bridges_visited: int,
-) -> dict[str, Any]:
-    """Travel share of an inspection route.
-
-    Routes spending more time travelling than
-    inspecting waste inspector days. Share
-    states routing quality.
-    """
-    travel = require_positive(travel_hours, "travel_hours", max_value=8760.0)
-    inspection = require_positive(inspection_hours, "inspection_hours", max_value=8760.0)
-    bridges = require_count(bridges_visited, "bridges_visited", max_count=100_000)
-    share = travel / (travel + inspection)
-    return verdict_result(
-        (share >= 0.5, "route_mostly_travel"),
-        (share >= 0.35, "travel_share_high"),
-        ok_state="route_efficient",
-        travel_share=round(share, 4),
-        hours_per_bridge=round((travel + inspection) / bridges, 4),
-    )
-
-
-def permit_lead_coverage(
-    *,
     permits_ready: int,
     permits_needed: int,
     lead_days_available: int,
     lead_days_required: int,
 ) -> dict[str, Any]:
-    """Permits ready against programme need.
+    """Route efficiency and permit readiness together.
 
-    Work without permits stops. Ready share
-    and lead margin state readiness.
+    Routes spending more time travelling than
+    inspecting waste inspector days, and work without
+    permits stops; the summary states routing quality
+    beside permit cover so an efficient route to a
+    bridge nobody may legally touch shows up early.
     """
+    travel = require_positive(travel_hours, "travel_hours", max_value=8760.0)
+    inspection = require_positive(inspection_hours, "inspection_hours", max_value=8760.0)
+    bridges = require_count(bridges_visited, "bridges_visited", max_count=100_000)
     ready = require_count(permits_ready, "permits_ready", max_count=1_000_000, min_count=0)
     needed = require_population(permits_needed, "permits_needed")
     available = require_count(lead_days_available, "lead_days_available", max_count=36_500)
     required = require_count(lead_days_required, "lead_days_required", max_count=36_500)
-    share = ready / needed
+    travel_share = travel / (travel + inspection)
+    ready_share = ready / needed
     return verdict_result(
         (available < required, "permit_lead_time_insufficient"),
-        (share < 0.8, "permits_not_ready"),
-        ok_state="permits_ready",
-        ready_share=round(share, 4),
+        (travel_share >= 0.5, "route_mostly_travel"),
+        (ready_share < 0.8, "permits_not_ready"),
+        (travel_share >= 0.35, "travel_share_high"),
+        ok_state="programme_ready",
+        travel_share=round(travel_share, 4),
+        hours_per_bridge=round((travel + inspection) / bridges, 4),
+        ready_share=round(ready_share, 4),
         lead_margin_days=available - required,
     )
 
