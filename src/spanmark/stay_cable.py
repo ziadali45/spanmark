@@ -57,3 +57,43 @@ def stay_tension(
         "utilisation": round(utilisation, 4),
         "horizontal_component_kn": round(tension * math.cos(math.radians(stay_angle_deg)), 4),
     }
+
+
+def vibration_screening(
+    *,
+    stay_length_m: float,
+    tension_kn: float,
+    mass_per_metre_kg: float,
+    damping_ratio: float,
+) -> dict[str, Any]:
+    """Rain-wind vibration screening from Scruton number.
+
+    Long stays with low damping oscillate in rain and
+    wind until dampers or surface treatment intervene.
+    The Scruton number combines mass and damping
+    against wind excitation; below the threshold,
+    mitigation is not optional.
+    """
+    if stay_length_m <= 0.0:
+        raise ValidationError("stay length must be positive")
+    if tension_kn <= 0.0:
+        raise ValidationError("tension must be positive")
+    if mass_per_metre_kg <= 0.0:
+        raise ValidationError("mass per metre must be positive")
+    if damping_ratio <= 0.0:
+        raise ValidationError("damping ratio must be positive")
+    diameter_m = math.sqrt(4.0 * mass_per_metre_kg / (math.pi * 7850.0))
+    scruton = 2.0 * math.pi * damping_ratio * mass_per_metre_kg / (1.225 * diameter_m**2)
+    frequency = 1.0 / (2.0 * stay_length_m) * math.sqrt(tension_kn * 1000.0 / mass_per_metre_kg)
+    if scruton < 10.0:
+        state = "stay_vibration_mitigation_required"
+    elif scruton < 20.0:
+        state = "stay_vibration_watch"
+    else:
+        state = "stay_vibration_unlikely"
+    return {
+        "state": state,
+        "scruton_number": round(scruton, 4),
+        "fundamental_frequency_hz": round(frequency, 4),
+        "estimated_diameter_m": round(diameter_m, 4),
+    }
