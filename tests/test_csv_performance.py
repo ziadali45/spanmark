@@ -212,24 +212,18 @@ def test_export_fidelity_round_trip() -> None:
     assert result["state"] == "round_trip_loses_a_fifth_summary_not_transfer"
 
 
-def test_estimate_accuracy_band() -> None:
-    result = performance.estimate_accuracy_band(
+def test_delivery_quality_summary() -> None:
+    result = performance.delivery_quality_summary(
         estimates_within_band=45,
         estimates_total=100,
         band_share=0.1,
-    )
-    assert result["hit_share"] == 0.45
-    assert result["state"] == "estimates_usually_outside_band"
-
-
-def test_repeat_defect_rate() -> None:
-    result = performance.repeat_defect_rate(
         repeat_defects=30,
         total_defects=200,
         repairs_completed=150,
     )
+    assert result["hit_share"] == 0.45
     assert result["repeat_share"] == 0.15
-    assert result["state"] == "defect_recurrence_material"
+    assert result["state"] == "estimates_usually_outside_band"
 
 
 def test_inspection_performance_summary() -> None:

@@ -357,51 +357,40 @@ def target_gaming_risk(
     )
 
 
-def estimate_accuracy_band(
+def delivery_quality_summary(
     *,
     estimates_within_band: int,
     estimates_total: int,
     band_share: float,
-) -> dict[str, Any]:
-    """Estimates landing inside the accuracy band.
-
-    Estimators judged on band hit-rate improve
-    calibration. Hit share states accuracy.
-    """
-    within = require_population(estimates_within_band, "estimates_within_band")
-    total = require_population(estimates_total, "estimates_total")
-    band = require_share(band_share, "band_share")
-    hit = within / total
-    return verdict_result(
-        (hit < 0.5, "estimates_usually_outside_band"),
-        (hit < 0.8, "estimate_accuracy_weak"),
-        ok_state="estimates_calibrated",
-        hit_share=round(hit, 4),
-        band_share=band,
-    )
-
-
-def repeat_defect_rate(
-    *,
     repeat_defects: int,
     total_defects: int,
     repairs_completed: int,
 ) -> dict[str, Any]:
-    """Defects recurring after repair.
+    """Estimate accuracy and repair recurrence together.
 
-    Repeat defects indict repair quality.
-    Recurrence share states whether fixes
-    hold.
+    Estimators judged on band hit-rate improve
+    calibration, and repeat defects indict repair
+    quality; the summary states both so accurate
+    estimates for repairs that do not hold are not
+    mistaken for delivery quality.
     """
+    within = require_population(estimates_within_band, "estimates_within_band")
+    estimates = require_population(estimates_total, "estimates_total")
+    band = require_share(band_share, "band_share")
     repeats = require_count(repeat_defects, "repeat_defects", max_count=1_000_000, min_count=0)
-    total = require_population(total_defects, "total_defects")
+    defects = require_population(total_defects, "total_defects")
     repairs = require_population(repairs_completed, "repairs_completed")
-    share = repeats / total
+    hit = within / estimates
+    repeat_share = repeats / defects
     return verdict_result(
-        (share >= 0.2, "fifth_of_defects_recur"),
-        (share >= 0.1, "defect_recurrence_material"),
-        ok_state="repairs_hold",
-        repeat_share=round(share, 4),
+        (repeat_share >= 0.2, "fifth_of_defects_recur"),
+        (hit < 0.5, "estimates_usually_outside_band"),
+        (repeat_share >= 0.1, "defect_recurrence_material"),
+        (hit < 0.8, "estimate_accuracy_weak"),
+        ok_state="delivery_quality_sound",
+        hit_share=round(hit, 4),
+        band_share=band,
+        repeat_share=round(repeat_share, 4),
         repeats_per_repair=round(repeats / repairs, 4),
     )
 
