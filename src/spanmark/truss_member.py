@@ -55,3 +55,36 @@ def buckling_capacity(
         "critical_stress_mpa": round(critical_stress, 4),
         "buckling_capacity_kn": round(capacity_kn, 4),
     }
+
+
+def diagonal_force(
+    *,
+    panel_shear_kn: float,
+    diagonal_angle_deg: float,
+    diagonal_capacity_kn: float,
+) -> dict[str, Any]:
+    """Diagonal axial force from panel shear.
+
+    Panel shear resolves into diagonal tension or
+    compression by the sine of its angle; shallow
+    diagonals carry multiples of the shear they
+    transfer.
+    """
+    if not 0.0 < diagonal_angle_deg < 90.0:
+        raise ValidationError("diagonal angle must be in (0, 90)")
+    if diagonal_capacity_kn <= 0.0:
+        raise ValidationError("diagonal capacity must be positive")
+    force = panel_shear_kn / math.sin(math.radians(diagonal_angle_deg))
+    utilisation = abs(force) / diagonal_capacity_kn
+    if utilisation > 1.0:
+        state = "diagonal_overstressed"
+    elif diagonal_angle_deg < 30.0:
+        state = "diagonal_angle_shallow_inefficient"
+    else:
+        state = "diagonal_adequate"
+    return {
+        "state": state,
+        "diagonal_force_kn": round(force, 4),
+        "utilisation": round(utilisation, 4),
+        "force_multiplier": round(1.0 / math.sin(math.radians(diagonal_angle_deg)), 4),
+    }
