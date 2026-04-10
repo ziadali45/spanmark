@@ -112,24 +112,18 @@ def test_exercise_realism_unclosed() -> None:
     assert result["state"] == "exercise_findings_unclosed_theatre"
 
 
-def test_seat_width_adequacy() -> None:
-    result = response.seat_width_adequacy(
+def test_unseating_prevention_summary() -> None:
+    result = response.unseating_prevention_summary(
         seat_width_mm=300.0,
         displacement_demand_mm=250.0,
         skew_degrees=45.0,
-    )
-    assert result["effective_demand_mm"] == 375.0
-    assert result["state"] == "seat_width_insufficient_unseating_risk"
-
-
-def test_restrainer_force() -> None:
-    result = response.restrainer_force(
         deck_mass_t=1000.0,
         spectral_acceleration_g=0.4,
         restrainers=4,
     )
+    assert result["effective_demand_mm"] == 375.0
     assert result["force_per_restrainer_kn"] == 981.0
-    assert result["state"] == "restrainer_demand_ordinary"
+    assert result["state"] == "seat_width_insufficient_unseating_risk"
 
 
 def test_seismic_response_summary() -> None:
