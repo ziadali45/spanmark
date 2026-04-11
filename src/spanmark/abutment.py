@@ -54,3 +54,50 @@ def earth_pressure(
         "line_of_action_m": round(line_of_action, 4),
         "overturning_moment_knm_per_m": round(total * line_of_action, 4),
     }
+
+
+def bearing_pressure(
+    *,
+    vertical_load_kn_per_m: float,
+    foundation_width_m: float,
+    eccentricity_m: float,
+    allowable_pressure_kpa: float,
+) -> dict[str, Any]:
+    """Foundation bearing pressure with eccentric load.
+
+    Earth thrust shifts the resultant toward the toe;
+    pressure concentrates there and can lift the heel.
+    Maximum pressure and contact length state whether
+    the foundation sits or rocks.
+    """
+    if vertical_load_kn_per_m <= 0.0:
+        raise ValidationError("vertical load must be positive")
+    if foundation_width_m <= 0.0:
+        raise ValidationError("foundation width must be positive")
+    if allowable_pressure_kpa <= 0.0:
+        raise ValidationError("allowable pressure must be positive")
+    average = vertical_load_kn_per_m / foundation_width_m
+    if abs(eccentricity_m) <= foundation_width_m / 6.0:
+        max_pressure = average * (1.0 + 6.0 * abs(eccentricity_m) / foundation_width_m)
+        contact_length = foundation_width_m
+        state = "full_contact_bearing"
+    else:
+        contact_length = 3.0 * (foundation_width_m / 2.0 - abs(eccentricity_m))
+        if contact_length <= 0.0:
+            return {
+                "state": "resultant_outside_foundation",
+                "average_pressure_kpa": round(average, 4),
+                "max_pressure_kpa": None,
+                "contact_length_m": 0.0,
+            }
+        max_pressure = 2.0 * vertical_load_kn_per_m / contact_length
+        state = "partial_contact_heel_lift"
+    if max_pressure > allowable_pressure_kpa:
+        state = "bearing_pressure_excessive"
+    return {
+        "state": state,
+        "average_pressure_kpa": round(average, 4),
+        "max_pressure_kpa": round(max_pressure, 4),
+        "contact_length_m": round(contact_length, 4),
+        "utilisation": round(max_pressure / allowable_pressure_kpa, 4),
+    }
