@@ -55,3 +55,47 @@ def pile_capacity(
         "friction_share": round(friction_share, 4),
         "allowable_capacity_kn": round(total / 2.5, 4),
     }
+
+
+def pile_group(
+    *,
+    pier_load_kn: float,
+    single_pile_allowable_kn: float,
+    pile_spacing_m: float,
+    pile_diameter_m: float,
+) -> dict[str, Any]:
+    """Pile count and group efficiency for a pier.
+
+    Closely spaced piles interfere: group capacity is
+    less than the sum of singles. Spacing states the
+    efficiency penalty the design must pay.
+    """
+    if pier_load_kn <= 0.0:
+        raise ValidationError("pier load must be positive")
+    if single_pile_allowable_kn <= 0.0:
+        raise ValidationError("single pile capacity must be positive")
+    if pile_spacing_m <= 0.0 or pile_diameter_m <= 0.0:
+        raise ValidationError("spacing and diameter must be positive")
+    spacing_ratio = pile_spacing_m / pile_diameter_m
+    if spacing_ratio >= 6.0:
+        efficiency = 1.0
+    elif spacing_ratio >= 3.0:
+        efficiency = 0.85
+    else:
+        efficiency = 0.7
+    effective_capacity = single_pile_allowable_kn * efficiency
+    piles_needed = math.ceil(pier_load_kn / effective_capacity)
+    if spacing_ratio < 3.0:
+        state = "piles_too_close_group_penalty_high"
+    elif piles_needed > 50:
+        state = "pile_group_very_large"
+    else:
+        state = "pile_group_sized"
+    return {
+        "state": state,
+        "spacing_ratio": round(spacing_ratio, 4),
+        "group_efficiency": efficiency,
+        "effective_pile_capacity_kn": round(effective_capacity, 4),
+        "piles_needed": piles_needed,
+        "group_capacity_kn": round(piles_needed * effective_capacity, 4),
+    }
