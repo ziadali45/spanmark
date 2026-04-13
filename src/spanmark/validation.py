@@ -99,6 +99,12 @@ def require_positive(value: float, field: str, *, max_value: float = 1_000_000.0
     return number
 
 
+def require_positive_fields(**fields: float) -> None:
+    """Every named field must be a positive finite number."""
+    for field, value in fields.items():
+        require_positive(value, field, max_value=1e12)
+
+
 def require_share(value: float, field: str) -> float:
     """A share of a whole, between none and all of it.
 
