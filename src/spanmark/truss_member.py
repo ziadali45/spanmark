@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def buckling_capacity(
@@ -29,15 +30,13 @@ def buckling_capacity(
     long before yield; the reduction curve blends
     squash load and Euler load by slenderness ratio.
     """
-    for name, value in (
-        ("member_length_m", member_length_m),
-        ("radius_of_gyration_mm", radius_of_gyration_mm),
-        ("cross_section_mm2", cross_section_mm2),
-        ("yield_strength_mpa", yield_strength_mpa),
-        ("effective_length_factor", effective_length_factor),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        member_length_m=member_length_m,
+        radius_of_gyration_mm=radius_of_gyration_mm,
+        cross_section_mm2=cross_section_mm2,
+        yield_strength_mpa=yield_strength_mpa,
+        effective_length_factor=effective_length_factor,
+    )
     slenderness = effective_length_factor * member_length_m * 1000.0 / radius_of_gyration_mm
     euler_stress = math.pi**2 * 210_000.0 / slenderness**2
     critical_stress = min(yield_strength_mpa, euler_stress)

@@ -12,6 +12,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def pile_capacity(
@@ -27,14 +28,12 @@ def pile_capacity(
     bearing with toe area; long slender piles live
     by friction, short fat piles by their toes.
     """
-    for name, value in (
-        ("pile_diameter_m", pile_diameter_m),
-        ("pile_length_m", pile_length_m),
-        ("shaft_friction_kpa", shaft_friction_kpa),
-        ("end_bearing_kpa", end_bearing_kpa),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        pile_diameter_m=pile_diameter_m,
+        pile_length_m=pile_length_m,
+        shaft_friction_kpa=shaft_friction_kpa,
+        end_bearing_kpa=end_bearing_kpa,
+    )
     shaft_area = math.pi * pile_diameter_m * pile_length_m
     toe_area = math.pi / 4.0 * pile_diameter_m**2
     shaft_capacity = shaft_area * shaft_friction_kpa
