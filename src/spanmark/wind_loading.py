@@ -51,3 +51,43 @@ def wind_pressure(
         "force_kn": round(force_kn, 4),
         "force_per_metre_kn": round(force_kn / span_m, 4),
     }
+
+
+def flutter_screening(
+    *,
+    deck_width_m: float,
+    torsional_frequency_hz: float,
+    vertical_frequency_hz: float,
+    design_wind_speed_ms: float,
+) -> dict[str, Any]:
+    """Flutter screening from frequency ratio and deck width.
+
+    Flutter couples vertical and torsional motion;
+    critical speed rises with deck width and torsional
+    frequency. Screening states whether wind tunnel
+    testing is unavoidable or the section is calm by
+    proportion.
+    """
+    for name, value in (
+        ("deck_width_m", deck_width_m),
+        ("torsional_frequency_hz", torsional_frequency_hz),
+        ("vertical_frequency_hz", vertical_frequency_hz),
+        ("design_wind_speed_ms", design_wind_speed_ms),
+    ):
+        if value <= 0.0:
+            raise ValidationError(f"{name} must be positive")
+    frequency_ratio = torsional_frequency_hz / vertical_frequency_hz
+    critical_speed = 2.5 * deck_width_m * torsional_frequency_hz * frequency_ratio
+    margin = critical_speed / design_wind_speed_ms
+    if margin < 1.2:
+        state = "flutter_margin_inadequate_wind_tunnel_required"
+    elif margin < 1.5:
+        state = "flutter_margin_thin"
+    else:
+        state = "flutter_screening_passed"
+    return {
+        "state": state,
+        "frequency_ratio": round(frequency_ratio, 4),
+        "critical_flutter_speed_ms": round(critical_speed, 4),
+        "margin_ratio": round(margin, 4),
+    }
