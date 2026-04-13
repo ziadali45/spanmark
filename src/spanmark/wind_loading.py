@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def wind_pressure(
@@ -28,15 +28,13 @@ def wind_pressure(
     Bearings and towers must carry it sideways
     without the deck walking off its supports.
     """
-    for name, value in (
-        ("wind_speed_ms", wind_speed_ms),
-        ("deck_depth_m", deck_depth_m),
-        ("span_m", span_m),
-        ("drag_coefficient", drag_coefficient),
-        ("air_density_kg_m3", air_density_kg_m3),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        wind_speed_ms=wind_speed_ms,
+        deck_depth_m=deck_depth_m,
+        span_m=span_m,
+        drag_coefficient=drag_coefficient,
+        air_density_kg_m3=air_density_kg_m3,
+    )
     pressure_pa = 0.5 * air_density_kg_m3 * wind_speed_ms**2
     force_kn = pressure_pa * drag_coefficient * deck_depth_m * span_m / 1000.0
     if wind_speed_ms >= 35.0:
@@ -68,14 +66,12 @@ def flutter_screening(
     testing is unavoidable or the section is calm by
     proportion.
     """
-    for name, value in (
-        ("deck_width_m", deck_width_m),
-        ("torsional_frequency_hz", torsional_frequency_hz),
-        ("vertical_frequency_hz", vertical_frequency_hz),
-        ("design_wind_speed_ms", design_wind_speed_ms),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        deck_width_m=deck_width_m,
+        torsional_frequency_hz=torsional_frequency_hz,
+        vertical_frequency_hz=vertical_frequency_hz,
+        design_wind_speed_ms=design_wind_speed_ms,
+    )
     frequency_ratio = torsional_frequency_hz / vertical_frequency_hz
     critical_speed = 2.5 * deck_width_m * torsional_frequency_hz * frequency_ratio
     margin = critical_speed / design_wind_speed_ms
