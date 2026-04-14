@@ -56,3 +56,43 @@ def fatigue_life(
         "cycles_to_failure": round(cycles_to_failure),
         "years_to_failure": round(years, 4),
     }
+
+
+def spectrum_damage(
+    *,
+    detail_type: str,
+    stress_blocks: list[tuple[float, int]],
+) -> dict[str, Any]:
+    """Miner damage from a stress-range spectrum.
+
+    Real traffic is a spectrum, not one stress range;
+    damage sums each block's cycles over its S-N life.
+    The heaviest vehicles usually dominate damage out
+    of proportion to their count.
+    """
+    category = _DETAIL_CATEGORY_MPA.get(detail_type)
+    if category is None:
+        raise ValidationError(f"unknown detail type {detail_type}")
+    if not stress_blocks:
+        raise ValidationError("stress spectrum must not be empty")
+    damage = 0.0
+    dominant_share = 0.0
+    for stress_range, cycles in stress_blocks:
+        if stress_range <= 0.0 or cycles < 0:
+            raise ValidationError("spectrum blocks need positive stress and cycles")
+        block_life = 2_000_000.0 * (category / stress_range) ** 3
+        block_damage = cycles / block_life
+        damage += block_damage
+        dominant_share = max(dominant_share, block_damage)
+    if damage >= 1.0:
+        state = "spectrum_damage_exhausts_detail"
+    elif damage >= 0.5:
+        state = "spectrum_damage_half_consumed"
+    else:
+        state = "spectrum_damage_tolerable"
+    return {
+        "state": state,
+        "miner_damage": round(damage, 6),
+        "dominant_block_share": round(dominant_share / damage, 4) if damage else 0.0,
+        "remaining_life_share": round(max(1.0 - damage, 0.0), 4),
+    }

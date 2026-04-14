@@ -22,3 +22,15 @@ def test_fatigue_life_short() -> None:
     )
     assert result["years_to_failure"] == 10.0
     assert result["state"] == "fatigue_life_short_detail_improvement_needed"
+
+
+def test_spectrum_damage() -> None:
+    from spanmark.fatigue_detail import spectrum_damage
+
+    result = spectrum_damage(
+        detail_type="transverse_weld",
+        stress_blocks=[(80.0, 500_000), (40.0, 4_000_000)],
+    )
+    assert result["miner_damage"] == 0.5
+    assert result["dominant_block_share"] == 0.5
+    assert result["state"] == "spectrum_damage_half_consumed"
