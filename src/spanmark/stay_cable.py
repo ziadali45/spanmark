@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def stay_tension(
@@ -30,16 +31,14 @@ def stay_tension(
     carry far more tension than steep back stays for
     the same deck load.
     """
-    if deck_load_kn_per_m <= 0.0:
-        raise ValidationError("deck load must be positive")
-    if stay_spacing_m <= 0.0:
-        raise ValidationError("stay spacing must be positive")
+    require_positive_fields(
+        deck_load_kn_per_m=deck_load_kn_per_m,
+        stay_spacing_m=stay_spacing_m,
+        cable_area_mm2=cable_area_mm2,
+        cable_strength_mpa=cable_strength_mpa,
+    )
     if not 0.0 < stay_angle_deg < 90.0:
         raise ValidationError("stay angle must be in (0, 90)")
-    if cable_area_mm2 <= 0.0:
-        raise ValidationError("cable area must be positive")
-    if cable_strength_mpa <= 0.0:
-        raise ValidationError("cable strength must be positive")
     vertical = deck_load_kn_per_m * stay_spacing_m
     tension = vertical / math.sin(math.radians(stay_angle_deg))
     capacity = cable_area_mm2 * cable_strength_mpa / 1000.0
@@ -74,14 +73,12 @@ def vibration_screening(
     against wind excitation; below the threshold,
     mitigation is not optional.
     """
-    if stay_length_m <= 0.0:
-        raise ValidationError("stay length must be positive")
-    if tension_kn <= 0.0:
-        raise ValidationError("tension must be positive")
-    if mass_per_metre_kg <= 0.0:
-        raise ValidationError("mass per metre must be positive")
-    if damping_ratio <= 0.0:
-        raise ValidationError("damping ratio must be positive")
+    require_positive_fields(
+        stay_length_m=stay_length_m,
+        tension_kn=tension_kn,
+        mass_per_metre_kg=mass_per_metre_kg,
+        damping_ratio=damping_ratio,
+    )
     diameter_m = math.sqrt(4.0 * mass_per_metre_kg / (math.pi * 7850.0))
     scruton = 2.0 * math.pi * damping_ratio * mass_per_metre_kg / (1.225 * diameter_m**2)
     frequency = 1.0 / (2.0 * stay_length_m) * math.sqrt(tension_kn * 1000.0 / mass_per_metre_kg)
