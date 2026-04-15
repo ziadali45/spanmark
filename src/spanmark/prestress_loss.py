@@ -58,3 +58,45 @@ def total_loss(
         "loss_share": round(loss_share, 4),
         "largest_component": max(components, key=lambda name: components[name]),
     }
+
+
+def friction_loss(
+    *,
+    jacking_force_kn: float,
+    tendon_length_m: float,
+    total_angle_change_rad: float,
+    wobble_coefficient_per_m: float = 0.002,
+    friction_coefficient: float = 0.2,
+) -> dict[str, Any]:
+    """Friction loss along a draped tendon profile.
+
+    Curvature and wobble eat tendon force with
+    distance from the jack; far-end force states
+    whether stressing from both ends is required.
+    """
+    if jacking_force_kn <= 0.0:
+        raise ValidationError("jacking force must be positive")
+    if tendon_length_m <= 0.0:
+        raise ValidationError("tendon length must be positive")
+    if total_angle_change_rad < 0.0:
+        raise ValidationError("angle change must not be negative")
+    if wobble_coefficient_per_m < 0.0 or friction_coefficient < 0.0:
+        raise ValidationError("friction coefficients must not be negative")
+    import math
+
+    curvature_term = friction_coefficient * total_angle_change_rad
+    exponent = curvature_term + wobble_coefficient_per_m * tendon_length_m
+    far_force = jacking_force_kn * math.exp(-exponent)
+    loss_share = 1.0 - far_force / jacking_force_kn
+    if loss_share > 0.3:
+        state = "friction_loss_severe_stress_both_ends"
+    elif loss_share > 0.15:
+        state = "friction_loss_material"
+    else:
+        state = "friction_loss_modest"
+    return {
+        "state": state,
+        "far_end_force_kn": round(far_force, 4),
+        "loss_share": round(loss_share, 4),
+        "midpoint_force_kn": round(jacking_force_kn * math.exp(-exponent / 2.0), 4),
+    }
