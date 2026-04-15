@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def earth_pressure(
@@ -29,10 +30,10 @@ def earth_pressure(
     thrust and its line of action size the wall and
     its foundation against sliding and overturning.
     """
-    if retained_height_m <= 0.0:
-        raise ValidationError("retained height must be positive")
-    if soil_density_kn_m3 <= 0.0:
-        raise ValidationError("soil density must be positive")
+    require_positive_fields(
+        retained_height_m=retained_height_m,
+        soil_density_kn_m3=soil_density_kn_m3,
+    )
     if not 0.0 < friction_angle_deg < 60.0:
         raise ValidationError("friction angle must be in (0, 60)")
     if surcharge_kpa < 0.0:
@@ -70,12 +71,11 @@ def bearing_pressure(
     Maximum pressure and contact length state whether
     the foundation sits or rocks.
     """
-    if vertical_load_kn_per_m <= 0.0:
-        raise ValidationError("vertical load must be positive")
-    if foundation_width_m <= 0.0:
-        raise ValidationError("foundation width must be positive")
-    if allowable_pressure_kpa <= 0.0:
-        raise ValidationError("allowable pressure must be positive")
+    require_positive_fields(
+        vertical_load_kn_per_m=vertical_load_kn_per_m,
+        foundation_width_m=foundation_width_m,
+        allowable_pressure_kpa=allowable_pressure_kpa,
+    )
     average = vertical_load_kn_per_m / foundation_width_m
     if abs(eccentricity_m) <= foundation_width_m / 6.0:
         max_pressure = average * (1.0 + 6.0 * abs(eccentricity_m) / foundation_width_m)
