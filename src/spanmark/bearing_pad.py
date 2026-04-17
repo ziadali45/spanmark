@@ -57,3 +57,46 @@ def pad_assessment(
         "shear_strain": round(shear_strain, 4),
         "shear_force_kn": round(shear_force, 4),
     }
+
+
+def pad_rotation_capacity(
+    *,
+    pad_length_mm: float,
+    rubber_thickness_mm: float,
+    compressive_stress_mpa: float,
+    shape_factor: float,
+    shear_modulus_mpa: float = 0.9,
+) -> dict[str, Any]:
+    """Rotation a pad can absorb without lifting off.
+
+    Deck end rotation compresses one edge and relieves
+    the other; capacity grows with thickness and
+    compressive stress. Lift-off concentrates load on
+    an edge and starts splitting.
+    """
+    for name, value in (
+        ("pad_length_mm", pad_length_mm),
+        ("rubber_thickness_mm", rubber_thickness_mm),
+        ("compressive_stress_mpa", compressive_stress_mpa),
+        ("shape_factor", shape_factor),
+        ("shear_modulus_mpa", shear_modulus_mpa),
+    ):
+        if value <= 0.0:
+            raise ValidationError(f"{name} must be positive")
+    capacity_rad = (
+        2.0
+        * compressive_stress_mpa
+        * rubber_thickness_mm
+        / (3.0 * shear_modulus_mpa * shape_factor * pad_length_mm)
+    )
+    if capacity_rad < 0.005:
+        state = "pad_rotation_capacity_low"
+    elif capacity_rad < 0.01:
+        state = "pad_rotation_capacity_modest"
+    else:
+        state = "pad_rotation_capacity_ample"
+    return {
+        "state": state,
+        "rotation_capacity_rad": round(capacity_rad, 6),
+        "rotation_capacity_degrees": round(capacity_rad * 57.2958, 4),
+    }
