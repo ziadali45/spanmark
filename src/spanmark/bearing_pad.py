@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def pad_assessment(
@@ -28,15 +29,13 @@ def pad_assessment(
     strain from movement must stay below the rubber's
     limit or layers delaminate from their steel shims.
     """
-    for name, value in (
-        ("pad_length_mm", pad_length_mm),
-        ("pad_width_mm", pad_width_mm),
-        ("rubber_thickness_mm", rubber_thickness_mm),
-        ("vertical_load_kn", vertical_load_kn),
-        ("shear_modulus_mpa", shear_modulus_mpa),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        pad_length_mm=pad_length_mm,
+        pad_width_mm=pad_width_mm,
+        rubber_thickness_mm=rubber_thickness_mm,
+        vertical_load_kn=vertical_load_kn,
+        shear_modulus_mpa=shear_modulus_mpa,
+    )
     if horizontal_movement_mm < 0.0:
         raise ValidationError("horizontal movement must not be negative")
     area = pad_length_mm * pad_width_mm
@@ -74,15 +73,13 @@ def pad_rotation_capacity(
     compressive stress. Lift-off concentrates load on
     an edge and starts splitting.
     """
-    for name, value in (
-        ("pad_length_mm", pad_length_mm),
-        ("rubber_thickness_mm", rubber_thickness_mm),
-        ("compressive_stress_mpa", compressive_stress_mpa),
-        ("shape_factor", shape_factor),
-        ("shear_modulus_mpa", shear_modulus_mpa),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        pad_length_mm=pad_length_mm,
+        rubber_thickness_mm=rubber_thickness_mm,
+        compressive_stress_mpa=compressive_stress_mpa,
+        shape_factor=shape_factor,
+        shear_modulus_mpa=shear_modulus_mpa,
+    )
     capacity_rad = (
         2.0
         * compressive_stress_mpa
