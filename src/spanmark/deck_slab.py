@@ -56,3 +56,46 @@ def punching_shear(
         "capacity_stress_mpa": round(capacity_stress, 4),
         "utilisation": round(utilisation, 4),
     }
+
+
+def chloride_arrival(
+    *,
+    cover_mm: float,
+    diffusion_coefficient_m2_per_year: float,
+    surface_chloride_share: float,
+    threshold_share: float = 0.4,
+) -> dict[str, Any]:
+    """Years for chlorides to reach reinforcement through cover.
+
+    Diffusion time grows with cover squared; doubling
+    cover quadruples the quiet years before corrosion
+    starts. The estimate states whether cover alone
+    protects the design life.
+    """
+    require_positive_fields(
+        cover_mm=cover_mm,
+        diffusion_coefficient_m2_per_year=diffusion_coefficient_m2_per_year,
+        surface_chloride_share=surface_chloride_share,
+        threshold_share=threshold_share,
+    )
+    if threshold_share >= surface_chloride_share:
+        return {
+            "state": "chloride_threshold_above_surface_level",
+            "years_to_threshold": None,
+        }
+    import math
+
+    ratio = threshold_share / surface_chloride_share
+    inverse_error = math.sqrt(-math.log(1.0 - ratio)) if ratio < 1.0 else 2.0
+    years = (cover_mm / 1000.0) ** 2 / (4.0 * diffusion_coefficient_m2_per_year * inverse_error**2)
+    if years < 25.0:
+        state = "chlorides_reach_steel_early"
+    elif years < 75.0:
+        state = "chlorides_reach_steel_within_design_life"
+    else:
+        state = "cover_protects_design_life"
+    return {
+        "state": state,
+        "years_to_threshold": round(years, 4),
+        "cover_mm": cover_mm,
+    }
