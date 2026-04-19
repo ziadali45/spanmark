@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from spanmark.errors import ValidationError
 from spanmark.validation import require_positive_fields
 
 
@@ -53,4 +54,37 @@ def moment_magnification(
         "load_ratio": round(load_ratio, 4),
         "magnification_factor": round(magnification, 4),
         "design_moment_knm": round(first_order_moment_knm * magnification, 4),
+    }
+
+
+def braking_force_distribution(
+    *,
+    braking_force_kn: float,
+    pier_stiffness_kn_per_m: float,
+    abutment_stiffness_kn_per_m: float,
+    piers_count: int,
+) -> dict[str, Any]:
+    """Braking force shared by stiffness between supports.
+
+    Longitudinal braking distributes to supports in
+    proportion to their stiffness; a stiff short pier
+    attracts force its taller neighbours escape.
+    """
+    require_positive_fields(
+        braking_force_kn=braking_force_kn,
+        pier_stiffness_kn_per_m=pier_stiffness_kn_per_m,
+        abutment_stiffness_kn_per_m=abutment_stiffness_kn_per_m,
+    )
+    if piers_count < 1:
+        raise ValidationError("at least one pier is required")
+    total_stiffness = piers_count * pier_stiffness_kn_per_m + 2.0 * abutment_stiffness_kn_per_m
+    pier_share = braking_force_kn * pier_stiffness_kn_per_m / total_stiffness
+    abutment_share = braking_force_kn * abutment_stiffness_kn_per_m / total_stiffness
+    pier_fraction = pier_stiffness_kn_per_m / total_stiffness
+    state = "single_pier_attracts_braking_force" if pier_fraction > 0.4 else "braking_force_shared"
+    return {
+        "state": state,
+        "force_per_pier_kn": round(pier_share, 4),
+        "force_per_abutment_kn": round(abutment_share, 4),
+        "pier_stiffness_fraction": round(pier_fraction, 4),
     }
