@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def overlay_assessment(
@@ -30,14 +31,12 @@ def overlay_assessment(
     and reveal the barrier no longer has. Milling
     first is how overlays stay honest.
     """
-    for name, value in (
-        ("overlay_thickness_mm", overlay_thickness_mm),
-        ("deck_area_m2", deck_area_m2),
-        ("material_density_kg_m3", material_density_kg_m3),
-        ("allowable_added_load_kpa", allowable_added_load_kpa),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        overlay_thickness_mm=overlay_thickness_mm,
+        deck_area_m2=deck_area_m2,
+        material_density_kg_m3=material_density_kg_m3,
+        allowable_added_load_kpa=allowable_added_load_kpa,
+    )
     if milling_depth_mm < 0.0:
         raise ValidationError("milling depth must not be negative")
     if kerb_reveal_mm < 0.0:

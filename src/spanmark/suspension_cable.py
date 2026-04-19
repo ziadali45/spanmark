@@ -12,6 +12,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def main_cable_tension(
@@ -28,15 +29,13 @@ def main_cable_tension(
     equation; tension at the tower adds the vertical
     component of half the span load.
     """
-    for name, value in (
-        ("span_m", span_m),
-        ("sag_m", sag_m),
-        ("deck_load_kn_per_m", deck_load_kn_per_m),
-        ("cable_area_mm2", cable_area_mm2),
-        ("cable_strength_mpa", cable_strength_mpa),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        span_m=span_m,
+        sag_m=sag_m,
+        deck_load_kn_per_m=deck_load_kn_per_m,
+        cable_area_mm2=cable_area_mm2,
+        cable_strength_mpa=cable_strength_mpa,
+    )
     horizontal = deck_load_kn_per_m * span_m**2 / (8.0 * sag_m)
     vertical = deck_load_kn_per_m * span_m / 2.0
     tension = math.hypot(horizontal, vertical)
