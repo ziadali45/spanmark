@@ -51,3 +51,42 @@ def wall_stability(
         "overturning_factor": round(overturning_factor, 4),
         "governing_factor": round(governing, 4),
     }
+
+
+def wingwall_length(
+    *,
+    embankment_height_m: float,
+    side_slope_horizontal_per_vertical: float,
+    culvert_width_m: float,
+    skew_angle_deg: float = 0.0,
+) -> dict[str, Any]:
+    """Wingwall length to retain the embankment slope.
+
+    Wingwalls flare from the headwall to meet the
+    side slope; skew lengthens one side and shortens
+    the other. Length states concrete quantity and
+    whether standard details fit.
+    """
+    require_positive_fields(
+        embankment_height_m=embankment_height_m,
+        side_slope_horizontal_per_vertical=side_slope_horizontal_per_vertical,
+        culvert_width_m=culvert_width_m,
+    )
+    import math
+
+    base_length = embankment_height_m * side_slope_horizontal_per_vertical
+    skew_factor = 1.0 / math.cos(math.radians(skew_angle_deg)) if skew_angle_deg else 1.0
+    long_side = base_length * skew_factor + culvert_width_m / 4.0
+    short_side = base_length / skew_factor + culvert_width_m / 4.0
+    if long_side > 12.0:
+        state = "wingwalls_long_custom_design"
+    elif long_side > 8.0:
+        state = "wingwalls_substantial"
+    else:
+        state = "wingwalls_standard"
+    return {
+        "state": state,
+        "long_wingwall_m": round(long_side, 4),
+        "short_wingwall_m": round(short_side, 4),
+        "total_wingwall_m": round(long_side + short_side, 4),
+    }
