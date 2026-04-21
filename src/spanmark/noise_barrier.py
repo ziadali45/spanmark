@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def insertion_loss(
@@ -30,14 +31,12 @@ def insertion_loss(
     sight to the receiver does almost nothing however
     expensive its panels.
     """
-    for name, value in (
-        ("barrier_height_m", barrier_height_m),
-        ("source_height_m", source_height_m),
-        ("receiver_distance_m", receiver_distance_m),
-        ("barrier_distance_from_source_m", barrier_distance_from_source_m),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        barrier_height_m=barrier_height_m,
+        source_height_m=source_height_m,
+        receiver_distance_m=receiver_distance_m,
+        barrier_distance_from_source_m=barrier_distance_from_source_m,
+    )
     if barrier_distance_from_source_m >= receiver_distance_m:
         raise ValidationError("barrier must sit between source and receiver")
     receiver_height = 1.5
@@ -83,14 +82,12 @@ def barrier_wind_load(
     the post and its fixings must carry in the design
     storm without leaning into the carriageway.
     """
-    for name, value in (
-        ("barrier_height_m", barrier_height_m),
-        ("post_spacing_m", post_spacing_m),
-        ("design_wind_speed_ms", design_wind_speed_ms),
-        ("post_capacity_knm", post_capacity_knm),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        barrier_height_m=barrier_height_m,
+        post_spacing_m=post_spacing_m,
+        design_wind_speed_ms=design_wind_speed_ms,
+        post_capacity_knm=post_capacity_knm,
+    )
     pressure_kpa = 0.000613 * design_wind_speed_ms**2
     tributary_area = barrier_height_m * post_spacing_m
     force_kn = pressure_kpa * tributary_area
