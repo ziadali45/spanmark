@@ -46,3 +46,40 @@ def torsional_shear_flow(
         "shear_flow_kn_per_m": round(shear_flow, 4),
         "shear_stress_mpa": round(shear_stress, 4),
     }
+
+
+def effective_flange_width(
+    *,
+    span_m: float,
+    flange_width_m: float,
+    web_spacing_m: float,
+) -> dict[str, Any]:
+    """Effective flange width after shear lag.
+
+    Flange stress peaks over the webs and fades
+    between them; short wide spans lose effective
+    width. The estimate states usable compression
+    flange for bending checks.
+    """
+    require_positive_fields(
+        span_m=span_m,
+        flange_width_m=flange_width_m,
+        web_spacing_m=web_spacing_m,
+    )
+    overhang = max(0.0, (flange_width_m - web_spacing_m) / 2.0)
+    lag_ratio = web_spacing_m / span_m
+    reduction = 1.0 / (1.0 + 6.4 * lag_ratio**2)
+    effective = web_spacing_m * reduction + 2.0 * min(overhang, span_m / 8.0)
+    effective = min(effective, flange_width_m)
+    if reduction < 0.7:
+        state = "shear_lag_severe"
+    elif reduction < 0.9:
+        state = "shear_lag_material"
+    else:
+        state = "shear_lag_minor"
+    return {
+        "state": state,
+        "effective_width_m": round(effective, 4),
+        "reduction_factor": round(reduction, 4),
+        "width_utilisation": round(effective / flange_width_m, 4),
+    }
