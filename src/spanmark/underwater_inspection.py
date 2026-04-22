@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def dive_plan(
@@ -33,14 +34,12 @@ def dive_plan(
     """
     if piers_in_water < 1:
         raise ValidationError("piers in water must be at least one")
-    for name, value in (
-        ("pier_perimeter_m", pier_perimeter_m),
-        ("water_depth_m", water_depth_m),
-        ("visibility_m", visibility_m),
-        ("dive_team_hours_per_day", dive_team_hours_per_day),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        pier_perimeter_m=pier_perimeter_m,
+        water_depth_m=water_depth_m,
+        visibility_m=visibility_m,
+        dive_team_hours_per_day=dive_team_hours_per_day,
+    )
     depth_bands = max(int(water_depth_m // 3.0) + 1, 1)
     metres_per_hour = 12.0 * min(visibility_m, 3.0) / 3.0
     total_metres = piers_in_water * pier_perimeter_m * depth_bands
