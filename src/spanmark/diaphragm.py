@@ -56,3 +56,39 @@ def load_distribution(
         "most_loaded_kn": round(most_loaded, 4),
         "distribution_factor": round(distribution_factor, 4),
     }
+
+
+def bracing_spacing_check(
+    *,
+    span_m: float,
+    diaphragm_spacing_m: float,
+    flange_width_mm: float,
+    flange_thickness_mm: float,
+) -> dict[str, Any]:
+    """Diaphragm spacing against flange lateral buckling.
+
+    Compression flanges buckle sideways between brace
+    points; spacing against flange slenderness states
+    whether intermediate diaphragms are needed.
+    """
+    require_positive_fields(
+        span_m=span_m,
+        diaphragm_spacing_m=diaphragm_spacing_m,
+        flange_width_mm=flange_width_mm,
+        flange_thickness_mm=flange_thickness_mm,
+    )
+    radius_of_gyration_mm = flange_width_mm / 3.464
+    slenderness = diaphragm_spacing_m * 1000.0 / radius_of_gyration_mm
+    flange_slenderness = flange_width_mm / flange_thickness_mm
+    if slenderness > 120.0:
+        state = "diaphragm_spacing_too_wide_for_bracing"
+    elif slenderness > 80.0:
+        state = "diaphragm_spacing_marginal_bracing"
+    else:
+        state = "diaphragm_spacing_braces_flange"
+    return {
+        "state": state,
+        "brace_slenderness": round(slenderness, 4),
+        "flange_slenderness": round(flange_slenderness, 4),
+        "diaphragms_required": max(2, int(span_m / diaphragm_spacing_m) + 1),
+    }
