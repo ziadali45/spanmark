@@ -14,6 +14,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def riprap_stone_size(
@@ -68,14 +69,12 @@ def apron_extent(
     stone leaves the toe exposed exactly when the
     flood arrives.
     """
-    for name, value in (
-        ("pier_width_m", pier_width_m),
-        ("design_scour_depth_m", design_scour_depth_m),
-        ("apron_width_m", apron_width_m),
-        ("apron_thickness_m", apron_thickness_m),
-    ):
-        if value <= 0.0:
-            raise ValidationError(f"{name} must be positive")
+    require_positive_fields(
+        pier_width_m=pier_width_m,
+        design_scour_depth_m=design_scour_depth_m,
+        apron_width_m=apron_width_m,
+        apron_thickness_m=apron_thickness_m,
+    )
     slope_length = design_scour_depth_m * 2.24
     required_width = slope_length * apron_thickness_m / apron_thickness_m
     volume_per_metre = apron_width_m * apron_thickness_m
