@@ -56,3 +56,42 @@ def web_shear_buckling(
         "applied_stress_mpa": round(applied_stress, 4),
         "utilisation": round(utilisation, 4),
     }
+
+
+def flange_couple(
+    *,
+    bending_moment_knm: float,
+    girder_depth_mm: float,
+    flange_width_mm: float,
+    flange_thickness_mm: float,
+    yield_strength_mpa: float = 355.0,
+) -> dict[str, Any]:
+    """Flange force and stress from the bending couple.
+
+    Moment resolves into equal flange forces separated
+    by girder depth; flange area states stress and
+    whether a thicker flange or deeper girder pays.
+    """
+    require_positive_fields(
+        girder_depth_mm=girder_depth_mm,
+        flange_width_mm=flange_width_mm,
+        flange_thickness_mm=flange_thickness_mm,
+        yield_strength_mpa=yield_strength_mpa,
+    )
+    lever_arm_m = (girder_depth_mm - flange_thickness_mm) / 1000.0
+    flange_force = abs(bending_moment_knm) / lever_arm_m
+    flange_area = flange_width_mm * flange_thickness_mm
+    flange_stress = flange_force * 1000.0 / flange_area
+    utilisation = flange_stress / yield_strength_mpa
+    if utilisation > 1.0:
+        state = "flange_yield_exceeded"
+    elif utilisation > 0.85:
+        state = "flange_stress_high"
+    else:
+        state = "flange_stress_adequate"
+    return {
+        "state": state,
+        "flange_force_kn": round(flange_force, 4),
+        "flange_stress_mpa": round(flange_stress, 4),
+        "utilisation": round(utilisation, 4),
+    }
