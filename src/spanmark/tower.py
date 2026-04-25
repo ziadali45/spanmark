@@ -46,3 +46,43 @@ def tower_deflection(
         "top_deflection_mm": round(deflection_m * 1000.0, 4),
         "drift_ratio": round(drift_ratio, 6),
     }
+
+
+def backstay_anchor_force(
+    *,
+    main_span_load_kn: float,
+    backstay_angle_deg: float,
+    tower_height_m: float,
+    anchor_distance_m: float,
+) -> dict[str, Any]:
+    """Back-stay force anchoring the tower against main span pull.
+
+    The back stay must balance horizontal pull from
+    the main span; flat angles multiply force and
+    anchorage demand at the abutment.
+    """
+    require_positive_fields(
+        main_span_load_kn=main_span_load_kn,
+        tower_height_m=tower_height_m,
+        anchor_distance_m=anchor_distance_m,
+    )
+    import math
+
+    from spanmark.errors import ValidationError
+
+    if not 0.0 < backstay_angle_deg < 90.0:
+        raise ValidationError("backstay angle must be in (0, 90)")
+    horizontal_pull = main_span_load_kn
+    backstay_force = horizontal_pull / math.cos(math.radians(backstay_angle_deg))
+    uplift = backstay_force * math.sin(math.radians(backstay_angle_deg))
+    geometry_angle = math.degrees(math.atan2(tower_height_m, anchor_distance_m))
+    if backstay_angle_deg < 20.0:
+        state = "backstay_flat_anchor_demand_high"
+    else:
+        state = "backstay_geometry_ordinary"
+    return {
+        "state": state,
+        "backstay_force_kn": round(backstay_force, 4),
+        "anchor_uplift_kn": round(uplift, 4),
+        "geometry_angle_deg": round(geometry_angle, 4),
+    }
