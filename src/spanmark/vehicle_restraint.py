@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_nonnegative_fields
 
 _CONTAINMENT_ENERGY_KJ: dict[str, float] = {
     "N1": 44.0,
@@ -75,14 +76,12 @@ def working_width_check(
     and higher drops demand stiffer systems because
     the consequence of penetration grows with height.
     """
-    for name, value in (
-        ("barrier_deflection_m", barrier_deflection_m),
-        ("vehicle_width_m", vehicle_width_m),
-        ("setback_to_hazard_m", setback_to_hazard_m),
-        ("drop_height_m", drop_height_m),
-    ):
-        if value < 0.0:
-            raise ValidationError(f"{name} must not be negative")
+    require_nonnegative_fields(
+        barrier_deflection_m=barrier_deflection_m,
+        vehicle_width_m=vehicle_width_m,
+        setback_to_hazard_m=setback_to_hazard_m,
+        drop_height_m=drop_height_m,
+    )
     working_width = barrier_deflection_m + vehicle_width_m * 0.6
     margin = setback_to_hazard_m - working_width
     if margin < 0.0:

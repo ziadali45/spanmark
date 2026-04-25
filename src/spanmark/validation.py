@@ -105,6 +105,12 @@ def require_positive_fields(**fields: float) -> None:
         require_positive(value, field, max_value=1e12)
 
 
+def require_nonnegative_fields(**fields: float) -> None:
+    """Every named field must be zero or more, and finite."""
+    for field, value in fields.items():
+        require_nonnegative(value, field, max_value=1e12)
+
+
 def require_share(value: float, field: str) -> float:
     """A share of a whole, between none and all of it.
 
