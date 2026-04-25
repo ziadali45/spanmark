@@ -48,3 +48,35 @@ def deck_plate_bending(
         "bending_stress_mpa": round(stress, 4),
         "span_to_thickness": round(rib_spacing_mm / deck_plate_thickness_mm, 4),
     }
+
+
+def rib_fatigue_cycles(
+    *,
+    stress_range_mpa: float,
+    axles_per_day: float,
+    detail_category_mpa: float = 71.0,
+) -> dict[str, Any]:
+    """Years of rib-to-deck fatigue life from daily axles.
+
+    Each axle is a stress cycle at the rib weld;
+    category strength and stress range set total
+    cycles, traffic sets the burn rate.
+    """
+    require_positive_fields(
+        stress_range_mpa=stress_range_mpa,
+        axles_per_day=axles_per_day,
+        detail_category_mpa=detail_category_mpa,
+    )
+    cycles_to_failure = 2_000_000.0 * (detail_category_mpa / stress_range_mpa) ** 3
+    years = cycles_to_failure / (axles_per_day * 365.0)
+    if years < 25.0:
+        state = "rib_weld_fatigue_life_short"
+    elif years < 75.0:
+        state = "rib_weld_fatigue_life_within_design"
+    else:
+        state = "rib_weld_fatigue_life_ample"
+    return {
+        "state": state,
+        "cycles_to_failure": round(cycles_to_failure, 4),
+        "years_of_life": round(years, 4),
+    }
