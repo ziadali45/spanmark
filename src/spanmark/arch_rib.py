@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def arch_thrust(
@@ -25,12 +26,11 @@ def arch_thrust(
     falls with rise, which is why flat arches demand
     massive abutments or a tie.
     """
-    if span_m <= 0.0:
-        raise ValidationError("span must be positive")
-    if rise_m <= 0.0:
-        raise ValidationError("rise must be positive")
-    if uniform_load_kn_per_m <= 0.0:
-        raise ValidationError("uniform load must be positive")
+    require_positive_fields(
+        span_m=span_m,
+        rise_m=rise_m,
+        uniform_load_kn_per_m=uniform_load_kn_per_m,
+    )
     thrust = uniform_load_kn_per_m * span_m**2 / (8.0 * rise_m)
     vertical = uniform_load_kn_per_m * span_m / 2.0
     rise_ratio = rise_m / span_m
@@ -63,14 +63,13 @@ def hanger_forces(
     Loss of one hanger doubles its neighbours' share,
     which is the redundancy case that must also pass.
     """
-    if deck_load_kn_per_m <= 0.0:
-        raise ValidationError("deck load must be positive")
-    if hanger_spacing_m <= 0.0:
-        raise ValidationError("hanger spacing must be positive")
+    require_positive_fields(
+        deck_load_kn_per_m=deck_load_kn_per_m,
+        hanger_spacing_m=hanger_spacing_m,
+        hanger_capacity_kn=hanger_capacity_kn,
+    )
     if hangers_total < 1:
         raise ValidationError("at least one hanger is required")
-    if hanger_capacity_kn <= 0.0:
-        raise ValidationError("hanger capacity must be positive")
     tension = deck_load_kn_per_m * hanger_spacing_m
     utilisation = tension / hanger_capacity_kn
     loss_utilisation = tension * 2.0 / hanger_capacity_kn
