@@ -51,3 +51,38 @@ def erection_stability(
         "utilisation": round(utilisation, 4),
         "segments_per_cantilever": int(cantilever_length_m / segment_length_m),
     }
+
+
+def joint_shear_capacity(
+    *,
+    joint_area_m2: float,
+    key_area_share: float,
+    concrete_strength_mpa: float,
+    prestress_across_joint_kn: float,
+) -> dict[str, Any]:
+    """Shear capacity of a match-cast segment joint.
+
+    Shear keys and friction from prestress carry
+    vertical shear across dry joints; epoxy adds
+    watertightness, not strength.
+    """
+    require_positive_fields(
+        joint_area_m2=joint_area_m2,
+        concrete_strength_mpa=concrete_strength_mpa,
+        prestress_across_joint_kn=prestress_across_joint_kn,
+    )
+    if not 0.0 <= key_area_share <= 1.0:
+        raise ValidationError("key area share must be in [0, 1]")
+    key_capacity = key_area_share * joint_area_m2 * 0.2 * concrete_strength_mpa * 1000.0
+    friction_capacity = 0.6 * prestress_across_joint_kn
+    total_capacity = key_capacity + friction_capacity
+    if key_area_share < 0.05:
+        state = "joint_keys_sparse_friction_reliant"
+    else:
+        state = "joint_shear_keys_engaged"
+    return {
+        "state": state,
+        "key_capacity_kn": round(key_capacity, 4),
+        "friction_capacity_kn": round(friction_capacity, 4),
+        "total_capacity_kn": round(total_capacity, 4),
+    }
