@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
+from spanmark.validation import require_nonnegative_fields, require_positive_fields
 
 
 def movement_range(
@@ -29,14 +29,12 @@ def movement_range(
     capacity must cover both with margin for the
     hottest day, not the average one.
     """
-    if deck_length_m <= 0.0:
-        raise ValidationError("deck length must be positive")
-    if temperature_range_c <= 0.0:
-        raise ValidationError("temperature range must be positive")
-    if thermal_coefficient_per_c <= 0.0:
-        raise ValidationError("thermal coefficient must be positive")
-    if creep_shrinkage_mm < 0.0:
-        raise ValidationError("creep shrinkage must not be negative")
+    require_positive_fields(
+        deck_length_m=deck_length_m,
+        temperature_range_c=temperature_range_c,
+        thermal_coefficient_per_c=thermal_coefficient_per_c,
+    )
+    require_nonnegative_fields(creep_shrinkage_mm=creep_shrinkage_mm)
     thermal_mm = deck_length_m * 1000.0 * thermal_coefficient_per_c * temperature_range_c
     total_mm = thermal_mm + creep_shrinkage_mm
     if total_mm > 300.0:
@@ -70,10 +68,8 @@ def joint_gap_at_temperature(
     predicted suggests the deck has crept or a bearing
     has walked. The deviation states which.
     """
-    if installed_gap_mm < 0.0:
-        raise ValidationError("installed gap must not be negative")
-    if deck_length_m <= 0.0:
-        raise ValidationError("deck length must be positive")
+    require_nonnegative_fields(installed_gap_mm=installed_gap_mm)
+    require_positive_fields(deck_length_m=deck_length_m)
     movement_mm = (
         deck_length_m * 1000.0 * thermal_coefficient_per_c * (current_temp_c - installation_temp_c)
     )
