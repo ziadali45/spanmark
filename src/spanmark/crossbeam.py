@@ -59,3 +59,39 @@ def crossbeam_moment(
         "right_column_reaction_kn": round(right_support, 4),
         "peak_moment_knm": round(peak, 4),
     }
+
+
+def corbel_capacity(
+    *,
+    corbel_depth_mm: float,
+    corbel_width_mm: float,
+    concrete_strength_mpa: float,
+    shear_span_mm: float,
+) -> dict[str, Any]:
+    """Vertical capacity of a bearing corbel by strut action.
+
+    Short corbels carry load by a diagonal strut to
+    the column face; capacity falls as shear span
+    grows toward ordinary beam behaviour.
+    """
+    require_positive_fields(
+        corbel_depth_mm=corbel_depth_mm,
+        corbel_width_mm=corbel_width_mm,
+        concrete_strength_mpa=concrete_strength_mpa,
+        shear_span_mm=shear_span_mm,
+    )
+    effective_depth = corbel_depth_mm - 50.0
+    span_ratio = shear_span_mm / effective_depth
+    strut_capacity = 0.4 * concrete_strength_mpa * corbel_width_mm * effective_depth / 1000.0
+    capacity = strut_capacity / (1.0 + span_ratio)
+    if span_ratio > 1.0:
+        state = "corbel_behaves_as_beam"
+    elif span_ratio > 0.6:
+        state = "corbel_transitional"
+    else:
+        state = "corbel_strut_action"
+    return {
+        "state": state,
+        "shear_span_ratio": round(span_ratio, 4),
+        "vertical_capacity_kn": round(capacity, 4),
+    }
