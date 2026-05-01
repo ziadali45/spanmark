@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def bolt_group_capacity(
@@ -32,10 +33,10 @@ def bolt_group_capacity(
     """
     if bolt_count < 1:
         raise ValidationError("bolt count must be at least one")
-    if bolt_diameter_mm <= 0.0:
-        raise ValidationError("bolt diameter must be positive")
-    if bolt_tensile_strength_mpa <= 0.0:
-        raise ValidationError("bolt strength must be positive")
+    require_positive_fields(
+        bolt_diameter_mm=bolt_diameter_mm,
+        bolt_tensile_strength_mpa=bolt_tensile_strength_mpa,
+    )
     if not 0.0 < friction_coefficient <= 1.0:
         raise ValidationError("friction coefficient must be in (0, 1]")
     if not 0.0 < preload_share <= 1.0:
@@ -67,10 +68,10 @@ def flange_splice_demand(
     the reverse. Demand against capacity states
     whether the chosen location is honest.
     """
-    if girder_depth_m <= 0.0:
-        raise ValidationError("girder depth must be positive")
-    if flange_capacity_kn <= 0.0:
-        raise ValidationError("flange capacity must be positive")
+    require_positive_fields(
+        girder_depth_m=girder_depth_m,
+        flange_capacity_kn=flange_capacity_kn,
+    )
     flange_force = abs(bending_moment_knm) / girder_depth_m
     utilisation = flange_force / flange_capacity_kn
     if utilisation > 1.0:
