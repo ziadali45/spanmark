@@ -71,8 +71,7 @@ def diagonal_force(
     """
     if not 0.0 < diagonal_angle_deg < 90.0:
         raise ValidationError("diagonal angle must be in (0, 90)")
-    if diagonal_capacity_kn <= 0.0:
-        raise ValidationError("diagonal capacity must be positive")
+    require_positive_fields(diagonal_capacity_kn=diagonal_capacity_kn)
     force = panel_shear_kn / math.sin(math.radians(diagonal_angle_deg))
     utilisation = abs(force) / diagonal_capacity_kn
     if utilisation > 1.0:
