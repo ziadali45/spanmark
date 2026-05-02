@@ -51,3 +51,42 @@ def thermal_leg_moment(
         "leg_shear_kn": round(shear_kn, 4),
         "corner_moment_knm": round(corner_moment, 4),
     }
+
+
+def soil_spring_restraint(
+    *,
+    leg_height_m: float,
+    leg_inertia_m4: float,
+    soil_modulus_kn_per_m3: float,
+    leg_width_m: float,
+    elastic_modulus_gpa: float = 35.0,
+) -> dict[str, Any]:
+    """Effective leg fixity with soil spring at the base.
+
+    Soil rotation softens the leg base, cutting
+    thermal moments but adding deck displacement.
+    Fixity share states how much restraint the soil
+    actually provides.
+    """
+    require_positive_fields(
+        leg_height_m=leg_height_m,
+        leg_inertia_m4=leg_inertia_m4,
+        soil_modulus_kn_per_m3=soil_modulus_kn_per_m3,
+        leg_width_m=leg_width_m,
+        elastic_modulus_gpa=elastic_modulus_gpa,
+    )
+    leg_rotational_stiffness = 4.0 * elastic_modulus_gpa * 1e6 * leg_inertia_m4 / leg_height_m
+    soil_rotational_stiffness = soil_modulus_kn_per_m3 * leg_width_m * leg_height_m**2 / 12.0
+    fixity = soil_rotational_stiffness / (soil_rotational_stiffness + leg_rotational_stiffness)
+    if fixity > 0.8:
+        state = "leg_base_effectively_fixed"
+    elif fixity > 0.4:
+        state = "leg_base_partially_restrained"
+    else:
+        state = "leg_base_soil_governed"
+    return {
+        "state": state,
+        "fixity_share": round(fixity, 4),
+        "leg_rotational_stiffness_knm_per_rad": round(leg_rotational_stiffness, 4),
+        "soil_rotational_stiffness_knm_per_rad": round(soil_rotational_stiffness, 4),
+    }
