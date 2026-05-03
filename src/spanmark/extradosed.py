@@ -43,3 +43,34 @@ def stay_stress_range(
         "stress_range_mpa": round(stress_range, 4),
         "max_stress_mpa": round(max_stress, 4),
     }
+
+
+def tower_height_ratio(
+    *,
+    tower_height_above_deck_m: float,
+    main_span_m: float,
+    stay_angle_deg: float,
+) -> dict[str, Any]:
+    """Tower height ratio classifying extradosed geometry.
+
+    Extradosed towers run a tenth to a fifteenth of
+    span; taller towers behave as cable-stayed with
+    flatter stays and larger stress ranges.
+    """
+    require_positive_fields(
+        tower_height_above_deck_m=tower_height_above_deck_m,
+        main_span_m=main_span_m,
+        stay_angle_deg=stay_angle_deg,
+    )
+    ratio = tower_height_above_deck_m / main_span_m
+    if ratio > 0.15:
+        state = "geometry_cable_stayed"
+    elif ratio > 0.08:
+        state = "geometry_extradosed"
+    else:
+        state = "geometry_girder_with_assist"
+    return {
+        "state": state,
+        "height_span_ratio": round(ratio, 4),
+        "stay_angle_deg": stay_angle_deg,
+    }
