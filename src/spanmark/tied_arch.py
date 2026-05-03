@@ -46,3 +46,42 @@ def tie_elongation(
         "elongation_mm": round(elongation_mm, 4),
         "spread_per_side_mm": round(elongation_mm / 2.0, 4),
     }
+
+
+def rib_out_of_plane_buckling(
+    *,
+    rib_length_m: float,
+    rib_inertia_m4: float,
+    axial_force_kn: float,
+    bracing_spacing_m: float,
+    elastic_modulus_gpa: float = 200.0,
+) -> dict[str, Any]:
+    """Arch rib buckling between lateral bracing points.
+
+    Ribs buckle sideways between cross-bracing; the
+    unbraced length, not total rib length, sets
+    critical load against thrust.
+    """
+    require_positive_fields(
+        rib_length_m=rib_length_m,
+        rib_inertia_m4=rib_inertia_m4,
+        axial_force_kn=axial_force_kn,
+        bracing_spacing_m=bracing_spacing_m,
+        elastic_modulus_gpa=elastic_modulus_gpa,
+    )
+    import math
+
+    critical_kn = math.pi**2 * elastic_modulus_gpa * 1e6 * rib_inertia_m4 / bracing_spacing_m**2
+    utilisation = axial_force_kn / critical_kn
+    if utilisation > 1.0:
+        state = "rib_buckling_capacity_exceeded"
+    elif utilisation > 0.7:
+        state = "rib_buckling_margin_thin"
+    else:
+        state = "rib_buckling_adequate"
+    return {
+        "state": state,
+        "critical_load_kn": round(critical_kn, 4),
+        "utilisation": round(utilisation, 4),
+        "bracing_points": max(2, int(rib_length_m / bracing_spacing_m) + 1),
+    }
