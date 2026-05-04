@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def vessel_collision_energy(
@@ -29,10 +30,10 @@ def vessel_collision_energy(
     The number sizes fenders and dolphins before
     geometry is argued about.
     """
-    if vessel_displacement_t <= 0.0:
-        raise ValidationError("vessel displacement must be positive")
-    if speed_ms <= 0.0:
-        raise ValidationError("vessel speed must be positive")
+    require_positive_fields(
+        vessel_displacement_t=vessel_displacement_t,
+        speed_ms=speed_ms,
+    )
     if not 0.0 < impact_angle_deg <= 90.0:
         raise ValidationError("impact angle must be in (0, 90]")
     if hydrodynamic_factor < 1.0:
@@ -68,12 +69,11 @@ def fender_deflection(
     available means the vessel reaches the pier with
     energy still in hand.
     """
-    if collision_energy_mj <= 0.0:
-        raise ValidationError("collision energy must be positive")
-    if fender_stiffness_mn_per_m <= 0.0:
-        raise ValidationError("fender stiffness must be positive")
-    if available_deflection_m <= 0.0:
-        raise ValidationError("available deflection must be positive")
+    require_positive_fields(
+        collision_energy_mj=collision_energy_mj,
+        fender_stiffness_mn_per_m=fender_stiffness_mn_per_m,
+        available_deflection_m=available_deflection_m,
+    )
     required = math.sqrt(2.0 * collision_energy_mj / fender_stiffness_mn_per_m)
     peak_force = fender_stiffness_mn_per_m * required
     if required > available_deflection_m:
