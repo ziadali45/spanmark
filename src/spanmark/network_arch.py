@@ -49,3 +49,30 @@ def hanger_efficiency(
         "hanger_tension_kn": round(tension, 4),
         "vertical_efficiency": round(efficiency, 4),
     }
+
+
+def relaxation_check(
+    *,
+    hanger_tensions_kn: list[float],
+    min_tension_share: float = 0.1,
+) -> dict[str, Any]:
+    """Hangers at risk of going slack under asymmetric load.
+
+    Network hangers must stay in tension; slack
+    hangers buckle their sockets and shed load to
+    neighbours. The check counts near-slack hangers.
+    """
+    if not hanger_tensions_kn:
+        raise ValidationError("at least one hanger tension is required")
+    peak = max(hanger_tensions_kn)
+    require_positive_fields(peak_tension_kn=peak)
+    threshold = min_tension_share * peak
+    slack = [tension for tension in hanger_tensions_kn if tension <= threshold]
+    state = "hangers_at_risk_of_slack" if slack else "all_hangers_taut"
+    return {
+        "state": state,
+        "hangers_total": len(hanger_tensions_kn),
+        "hangers_near_slack": len(slack),
+        "min_tension_kn": round(min(hanger_tensions_kn), 4),
+        "peak_tension_kn": round(peak, 4),
+    }
