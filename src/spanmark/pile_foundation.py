@@ -11,7 +11,6 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import require_positive_fields
 
 
@@ -69,12 +68,12 @@ def pile_group(
     less than the sum of singles. Spacing states the
     efficiency penalty the design must pay.
     """
-    if pier_load_kn <= 0.0:
-        raise ValidationError("pier load must be positive")
-    if single_pile_allowable_kn <= 0.0:
-        raise ValidationError("single pile capacity must be positive")
-    if pile_spacing_m <= 0.0 or pile_diameter_m <= 0.0:
-        raise ValidationError("spacing and diameter must be positive")
+    require_positive_fields(
+        pier_load_kn=pier_load_kn,
+        single_pile_allowable_kn=single_pile_allowable_kn,
+        pile_spacing_m=pile_spacing_m,
+        pile_diameter_m=pile_diameter_m,
+    )
     spacing_ratio = pile_spacing_m / pile_diameter_m
     if spacing_ratio >= 6.0:
         efficiency = 1.0
