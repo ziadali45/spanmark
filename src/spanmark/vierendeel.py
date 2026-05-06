@@ -44,3 +44,39 @@ def panel_moments(
         "vertical_end_moment_knm": round(vertical_moment, 4),
         "panel_aspect_ratio": round(aspect, 4),
     }
+
+
+def chord_axial_force(
+    *,
+    bending_moment_knm: float,
+    truss_depth_m: float,
+    chord_area_mm2: float,
+    chord_moment_capacity_knm: float,
+    panel_moment_knm: float,
+) -> dict[str, Any]:
+    """Combined axial plus local bending in a Vierendeel chord.
+
+    Chords carry global moment as axial couple plus
+    local panel bending; interaction states whether
+    the section works or needs deepening.
+    """
+    require_positive_fields(
+        truss_depth_m=truss_depth_m,
+        chord_area_mm2=chord_area_mm2,
+        chord_moment_capacity_knm=chord_moment_capacity_knm,
+    )
+    axial_force = abs(bending_moment_knm) / truss_depth_m
+    axial_stress = axial_force * 1000.0 / chord_area_mm2
+    interaction = axial_stress / 355.0 + abs(panel_moment_knm) / chord_moment_capacity_knm
+    if interaction > 1.0:
+        state = "chord_interaction_exceeded"
+    elif interaction > 0.85:
+        state = "chord_interaction_high"
+    else:
+        state = "chord_interaction_adequate"
+    return {
+        "state": state,
+        "axial_force_kn": round(axial_force, 4),
+        "axial_stress_mpa": round(axial_stress, 4),
+        "interaction_ratio": round(interaction, 4),
+    }
