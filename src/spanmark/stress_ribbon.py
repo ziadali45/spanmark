@@ -50,3 +50,39 @@ def ribbon_tension(
         "ribbon_stress_mpa": round(stress_mpa, 4),
         "sag_ratio": round(sag_ratio, 4),
     }
+
+
+def live_load_deflection(
+    *,
+    span_m: float,
+    sag_m: float,
+    dead_load_kn_per_m: float,
+    live_load_kn_per_m: float,
+) -> dict[str, Any]:
+    """Midspan deflection when live load deepens the sag.
+
+    Added load stretches the ribbon and deepens sag;
+    deflection ratio states pedestrian comfort and
+    drainage reversal risk.
+    """
+    require_positive_fields(
+        span_m=span_m,
+        sag_m=sag_m,
+        dead_load_kn_per_m=dead_load_kn_per_m,
+        live_load_kn_per_m=live_load_kn_per_m,
+    )
+    load_ratio = live_load_kn_per_m / dead_load_kn_per_m
+    deflection_m = sag_m * load_ratio / (1.0 + load_ratio) * 0.5
+    deflection_ratio = deflection_m / span_m
+    if deflection_ratio > 1.0 / 200.0:
+        state = "ribbon_deflection_lively"
+    elif deflection_ratio > 1.0 / 400.0:
+        state = "ribbon_deflection_noticeable"
+    else:
+        state = "ribbon_deflection_firm"
+    return {
+        "state": state,
+        "midspan_deflection_mm": round(deflection_m * 1000.0, 4),
+        "deflection_ratio": round(deflection_ratio, 6),
+        "live_dead_ratio": round(load_ratio, 4),
+    }
