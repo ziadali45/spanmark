@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_nonnegative_fields, require_positive_fields
 
 
 @dataclass(frozen=True)
@@ -92,12 +93,11 @@ def intervention_trigger(
     year intervention stops being optional, so budgets
     can be argued before the crack argues louder.
     """
-    if current_width_mm < 0.0:
-        raise ValidationError("current width must not be negative")
-    if limit_width_mm <= 0.0:
-        raise ValidationError("limit width must be positive")
-    if planning_horizon_years <= 0.0:
-        raise ValidationError("planning horizon must be positive")
+    require_nonnegative_fields(current_width_mm=current_width_mm)
+    require_positive_fields(
+        limit_width_mm=limit_width_mm,
+        planning_horizon_years=planning_horizon_years,
+    )
     if current_width_mm >= limit_width_mm:
         return {
             "state": "crack_beyond_intervention_limit",
