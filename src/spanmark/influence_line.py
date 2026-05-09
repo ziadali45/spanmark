@@ -75,3 +75,42 @@ def worst_moment_placement(
         "train_start_m": round(best_start, 4),
         "axles_on_span": sum(1 for axle in axles if 0.0 <= best_start + axle.offset_m <= span_m),
     }
+
+
+def shear_envelope(
+    *,
+    span_m: float,
+    axles: list[Axle],
+    sections: int = 10,
+) -> dict[str, Any]:
+    """Maximum shear at evenly spaced sections under the train.
+
+    Shear influence ordinates jump at the section;
+    sliding the train section by section builds the
+    envelope stirrup design follows.
+    """
+    require_positive_fields(span_m=span_m)
+    if not axles or sections < 2:
+        raise ValidationError("axles and at least two sections are required")
+    envelope: list[float] = []
+    for index in range(sections + 1):
+        section_m = span_m * index / sections
+        worst = 0.0
+        start = -max(axle.offset_m for axle in axles)
+        while start <= span_m:
+            shear = 0.0
+            for axle in axles:
+                position = start + axle.offset_m
+                if 0.0 <= position <= span_m:
+                    ordinate = (
+                        -position / span_m if position < section_m else (span_m - position) / span_m
+                    )
+                    shear += axle.load_kn * ordinate
+            worst = max(worst, abs(shear))
+            start += 0.5
+        envelope.append(round(worst, 4))
+    return {
+        "state": "shear_envelope_computed",
+        "section_shears_kn": envelope,
+        "peak_shear_kn": max(envelope),
+    }
