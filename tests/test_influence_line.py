@@ -16,3 +16,15 @@ def test_worst_moment_placement() -> None:
     )
     assert result["max_moment_knm"] == 800.0
     assert result["axles_on_span"] == 2
+
+
+def test_shear_envelope() -> None:
+    from spanmark.influence_line import shear_envelope
+
+    result = shear_envelope(
+        span_m=20.0,
+        axles=[Axle(load_kn=100.0, offset_m=0.0)],
+        sections=4,
+    )
+    assert result["peak_shear_kn"] == 100.0
+    assert len(result["section_shears_kn"]) == 5
