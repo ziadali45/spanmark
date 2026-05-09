@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_nonnegative_fields, require_positive_fields
 
 
 def total_loss(
@@ -74,14 +75,15 @@ def friction_loss(
     distance from the jack; far-end force states
     whether stressing from both ends is required.
     """
-    if jacking_force_kn <= 0.0:
-        raise ValidationError("jacking force must be positive")
-    if tendon_length_m <= 0.0:
-        raise ValidationError("tendon length must be positive")
-    if total_angle_change_rad < 0.0:
-        raise ValidationError("angle change must not be negative")
-    if wobble_coefficient_per_m < 0.0 or friction_coefficient < 0.0:
-        raise ValidationError("friction coefficients must not be negative")
+    require_positive_fields(
+        jacking_force_kn=jacking_force_kn,
+        tendon_length_m=tendon_length_m,
+    )
+    require_nonnegative_fields(
+        total_angle_change_rad=total_angle_change_rad,
+        wobble_coefficient_per_m=wobble_coefficient_per_m,
+        friction_coefficient=friction_coefficient,
+    )
     import math
 
     curvature_term = friction_coefficient * total_angle_change_rad
