@@ -49,3 +49,38 @@ def rope_tension_balance(
         "tension_per_rope_kn": round(tension_per_rope, 4),
         "rope_utilisation": round(utilisation, 4),
     }
+
+
+def raised_span_wind(
+    *,
+    span_length_m: float,
+    span_depth_m: float,
+    wind_speed_ms: float,
+    guide_capacity_kn: float,
+) -> dict[str, Any]:
+    """Wind force on the raised span against guide capacity.
+
+    A raised span is a sail between towers; guides
+    take the lateral load. Utilisation states the
+    wind limit for lifting operations.
+    """
+    require_positive_fields(
+        span_length_m=span_length_m,
+        span_depth_m=span_depth_m,
+        wind_speed_ms=wind_speed_ms,
+        guide_capacity_kn=guide_capacity_kn,
+    )
+    pressure_kpa = 0.000613 * wind_speed_ms**2
+    force_kn = pressure_kpa * span_length_m * span_depth_m * 1.6
+    utilisation = force_kn / guide_capacity_kn
+    if utilisation > 1.0:
+        state = "raised_span_wind_exceeds_guides"
+    elif utilisation > 0.7:
+        state = "raised_span_wind_limit_near"
+    else:
+        state = "raised_span_wind_ordinary"
+    return {
+        "state": state,
+        "wind_force_kn": round(force_kn, 4),
+        "guide_utilisation": round(utilisation, 4),
+    }
