@@ -14,3 +14,15 @@ def test_critical_path() -> None:
     )
     assert result["makespan_hours"] == 6.0
     assert result["task_finish_hours"]["inspect"] == 2.5
+
+
+def test_window_fit() -> None:
+    from spanmark.possession_plan import window_fit
+
+    tasks = [
+        PossessionTask(code="setup", duration_hours=1.0, crew_size=4),
+        PossessionTask(code="work", duration_hours=4.0, crew_size=6, predecessor="setup"),
+    ]
+    result = window_fit(tasks=tasks, window_hours=8.0)
+    assert result["makespan_hours"] == 5.0
+    assert result["state"] == "possession_fits_with_slack"

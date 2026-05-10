@@ -68,3 +68,35 @@ def critical_path(tasks: list[PossessionTask]) -> dict[str, Any]:
         "crew_hours": round(crew_hours, 4),
         "task_finish_hours": {code: round(hours, 4) for code, hours in sorted(finish.items())},
     }
+
+
+def window_fit(
+    *,
+    tasks: list[PossessionTask],
+    window_hours: float,
+    contingency_share: float = 0.15,
+) -> dict[str, Any]:
+    """Whether the critical path fits the closure window.
+
+    Contingency eats window before work starts; the
+    fit states slack hours or the overrun that must
+    be bought back by splitting the possession.
+    """
+    if window_hours <= 0.0 or not 0.0 <= contingency_share < 1.0:
+        raise ValidationError("window positive, contingency in [0, 1)")
+    path = critical_path(tasks)
+    usable = window_hours * (1.0 - contingency_share)
+    slack = usable - path["makespan_hours"]
+    if slack < 0.0:
+        state = "possession_overruns_window"
+    elif slack < 1.0:
+        state = "possession_fits_tightly"
+    else:
+        state = "possession_fits_with_slack"
+    return {
+        "state": state,
+        "usable_hours": round(usable, 4),
+        "makespan_hours": path["makespan_hours"],
+        "slack_hours": round(slack, 4),
+        "crew_hours": path["crew_hours"],
+    }
