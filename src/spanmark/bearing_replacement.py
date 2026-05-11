@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_nonnegative_fields, require_positive_fields
 
 
 @dataclass(frozen=True)
@@ -99,12 +100,11 @@ def possession_window(
     """
     if bearings_to_replace < 1:
         raise ValidationError("bearings to replace must be at least one")
-    if hours_per_bearing <= 0.0:
-        raise ValidationError("hours per bearing must be positive")
-    if setup_hours < 0.0:
-        raise ValidationError("setup hours must not be negative")
-    if window_hours <= 0.0:
-        raise ValidationError("window hours must be positive")
+    require_positive_fields(
+        hours_per_bearing=hours_per_bearing,
+        window_hours=window_hours,
+    )
+    require_nonnegative_fields(setup_hours=setup_hours)
     if not 0.0 <= contingency_share < 1.0:
         raise ValidationError("contingency share must be in [0, 1)")
     work_hours = setup_hours + bearings_to_replace * hours_per_bearing
