@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 _DETAIL_CATEGORY_MPA: dict[str, float] = {
     "plain_plate": 160.0,
@@ -38,8 +39,7 @@ def fatigue_life(
     category = _DETAIL_CATEGORY_MPA.get(detail_type)
     if category is None:
         raise ValidationError(f"unknown detail type {detail_type}")
-    if stress_range_mpa <= 0.0:
-        raise ValidationError("stress range must be positive")
+    require_positive_fields(stress_range_mpa=stress_range_mpa)
     if cycles_per_year < 1:
         raise ValidationError("cycles per year must be at least one")
     cycles_to_failure = 2_000_000.0 * (category / stress_range_mpa) ** 3
