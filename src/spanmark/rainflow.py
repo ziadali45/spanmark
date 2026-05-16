@@ -44,3 +44,36 @@ def extract_cycles(*, turning_points: list[float]) -> dict[str, Any]:
         "max_range": round(max(ranges), 4) if ranges else 0.0,
         "residue_points": len(stack),
     }
+
+
+def damage_from_history(
+    *,
+    turning_points: list[float],
+    category_mpa: float = 71.0,
+) -> dict[str, Any]:
+    """Miner damage of extracted cycles against a detail category.
+
+    Each closed cycle spends damage by the inverse
+    cube of its range; residue is counted at half
+    weight. Total states life fraction per record.
+    """
+    if category_mpa <= 0.0:
+        raise ValidationError("category strength must be positive")
+    extracted = extract_cycles(turning_points=turning_points)
+    damage = 0.0
+    for cycle_range in extracted["cycle_ranges"]:
+        if cycle_range > 0.0:
+            damage += 1.0 / (2_000_000.0 * (category_mpa / cycle_range) ** 3)
+    records_to_failure = 1.0 / damage if damage > 0.0 else float("inf")
+    if damage > 0.01:
+        state = "history_damage_severe_per_record"
+    elif damage > 0.0:
+        state = "history_damage_accumulating"
+    else:
+        state = "history_damage_negligible"
+    return {
+        "state": state,
+        "damage_per_record": round(damage, 10),
+        "records_to_failure": round(records_to_failure, 4),
+        "closed_cycles": extracted["closed_cycles"],
+    }
