@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 @dataclass(frozen=True)
@@ -103,8 +104,7 @@ def access_campaign_cost(
     """
     if elements_to_inspect < 1:
         raise ValidationError("elements to inspect must be at least one")
-    if elements_per_day <= 0.0:
-        raise ValidationError("elements per day must be positive")
+    require_positive_fields(elements_per_day=elements_per_day)
     if mobilisation_cents < 0:
         raise ValidationError("mobilisation must not be negative")
     feasibility = feasible_methods(site)
