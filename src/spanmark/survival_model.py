@@ -45,3 +45,28 @@ def weibull_survival(
         "hazard_per_year": round(hazard, 6),
         "median_life_years": round(median_life, 4),
     }
+
+
+def fit_weibull_moments(*, failure_ages_years: list[float]) -> dict[str, Any]:
+    """Rough Weibull shape and scale from failure ages.
+
+    Coefficient of variation maps to shape: tight
+    failure ages mean wear-out, scattered ages mean
+    random. Scale follows the mean life.
+    """
+    if len(failure_ages_years) < 3 or any(age <= 0.0 for age in failure_ages_years):
+        raise ValidationError("at least three positive failure ages required")
+    count = len(failure_ages_years)
+    mean_age = sum(failure_ages_years) / count
+    variance = sum((age - mean_age) ** 2 for age in failure_ages_years) / count
+    deviation = math.sqrt(variance)
+    variation = deviation / mean_age
+    shape = 1.0 / variation if variation > 0.0 else 10.0
+    scale = mean_age / math.gamma(1.0 + 1.0 / shape)
+    return {
+        "state": "weibull_fitted_by_moments",
+        "shape": round(shape, 4),
+        "scale_years": round(scale, 4),
+        "mean_life_years": round(mean_age, 4),
+        "samples": count,
+    }
