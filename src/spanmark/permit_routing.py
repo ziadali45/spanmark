@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 @dataclass(frozen=True)
@@ -54,10 +55,10 @@ def assess_route(
     rerouted around that crossing, while a route-wide
     average tells the haulier nothing actionable.
     """
-    if vehicle_weight_t <= 0.0:
-        raise ValidationError("vehicle weight must be positive")
-    if vehicle_height_m <= 0.0:
-        raise ValidationError("vehicle height must be positive")
+    require_positive_fields(
+        vehicle_weight_t=vehicle_weight_t,
+        vehicle_height_m=vehicle_height_m,
+    )
     if not bridges:
         return {"state": "route_has_no_bridges", "traversable": True}
     weight_failures = [b.code for b in bridges if b.effective_capacity_t < vehicle_weight_t]
