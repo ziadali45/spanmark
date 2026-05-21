@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_nonnegative_fields, require_positive_fields
 
 
 @dataclass(frozen=True)
@@ -104,10 +105,8 @@ def salt_stock_outlook(
     must leave the depot to arrive before the stock
     does not.
     """
-    if stock_kg < 0.0:
-        raise ValidationError("salt stock must not be negative")
-    if nightly_use_kg <= 0.0:
-        raise ValidationError("nightly salt use must be positive")
+    require_nonnegative_fields(stock_kg=stock_kg)
+    require_positive_fields(nightly_use_kg=nightly_use_kg)
     if frost_nights_remaining < 0:
         raise ValidationError("frost nights remaining must not be negative")
     if delivery_lead_days < 0:
