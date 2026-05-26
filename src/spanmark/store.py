@@ -274,6 +274,10 @@ class Store:
         _identifier(table, TABLES, "table")
         if not re.fullmatch(r"[a-z_]+( (ASC|DESC))?(, [a-z_]+( (ASC|DESC))?)*", order):
             raise ValidationError(f"order {order!r} is not a plain column list")
+        comparison = r"(\?|[a-z_]+) (=|!=|<|<=|>|>=) (\?|[a-z_]+|[0-9]+)"
+        where_pattern = rf"\(?{comparison}( (AND|OR) \(?{comparison}\)?)*\)?"
+        if where and not re.fullmatch(where_pattern, where):
+            raise ValidationError(f"where {where!r} is not a plain comparison list")
         clause = f" WHERE {where}" if where else ""
         sql = f"SELECT * FROM {table}{clause} ORDER BY {order}"
         if limit is not None:
