@@ -5,6 +5,28 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [0.14.0] - 2025-05-12
+
+### Added
+
+- Structural modules for stays, arches, boxes, plate
+  girders, orthotropic decks, towers, segmental and
+  movable spans, with exact-value tests.
+- Algorithm modules for influence lines, possession
+  critical paths, Markov deterioration, knapsack
+  intervention selection, sensor coverage, network
+  redundancy, detour routing, rainflow counting, and
+  reliability, fragility, and expected-loss models.
+- Shared positive and nonnegative field validation
+  spines replacing repeated bound checks.
+
+### Fixed
+
+- Store row queries allowlist where fragments to
+  plain comparison lists.
+- README command table lists the component trend
+  command the runbook cites.
+
 ## [0.13.0] - 2025-03-31
 
 ### Added
