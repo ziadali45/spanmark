@@ -17,9 +17,11 @@ from spanmark.validation import (
     require_finite_range,
     require_horizon_years,
     require_nonnegative,
+    require_population,
     require_positive,
     require_share,
     require_whole,
+    require_years,
     verdict_result,
 )
 
@@ -294,4 +296,85 @@ def renewal_timing_value(
         carrying_cost_cents=round(carrying),
         deferred_total_cents=round(deferred_total),
         saving_cents=round(saving),
+    )
+
+
+def renewal_strategy_summary(
+    *,
+    renewals_per_year: int,
+    stock_total: int,
+    design_life_years: int,
+    extension_cost_cents: int,
+    replacement_cents: int,
+    years_gained: int,
+) -> dict[str, Any]:
+    """Renewal rate and life extension value together.
+
+    Steady state renews the stock over its design life
+    each year, and extension cheaper per year than
+    replacement earns its place; the summary states
+    whether the stock ages or holds beside whether
+    extending life is the cheaper way to hold it.
+    """
+    renewals = require_population(renewals_per_year, "renewals_per_year")
+    stock = require_population(stock_total, "stock_total")
+    life = require_years(design_life_years, "design_life_years")
+    extension = require_cents(extension_cost_cents, "extension_cost_cents", allow_zero=False)
+    replacement = require_cents(replacement_cents, "replacement_cents", allow_zero=False)
+    gained = require_count(years_gained, "years_gained", max_count=500)
+    steady = stock / life
+    extension_per_year = extension / gained
+    replacement_per_year = replacement / life
+    return verdict_result(
+        (renewals < steady * 0.7, "renewal_rate_far_below_steady_state"),
+        (extension_per_year > replacement_per_year, "extension_dearer_per_year"),
+        (renewals < steady, "renewal_rate_below_steady_state"),
+        (extension_per_year > replacement_per_year * 0.8, "extension_marginal"),
+        ok_state="renewal_strategy_sound",
+        steady_state_per_year=round(steady, 4),
+        implied_life_years=round(stock / renewals, 4),
+        extension_per_year_cents=round(extension_per_year),
+        replacement_per_year_cents=round(replacement_per_year),
+    )
+
+
+def renewal_decision_summary(
+    *,
+    renewals_due_cents: int,
+    funding_cents: int,
+    deferral_penalty_share: float,
+    interim_cost_cents: int,
+    renewal_cents: int,
+    years_bought: int,
+    renewal_life_years: int,
+) -> dict[str, Any]:
+    """Renewal funding gap and interim repair value together.
+
+    Unfunded renewals defer at a penalty, and buying
+    years cheaply with an interim repair defers capital;
+    the summary states the funding shortfall beside the
+    cost per year bought, so a cheap interim cannot hide
+    an unfunded renewal programme behind it.
+    """
+    due = require_cents(renewals_due_cents, "renewals_due_cents", allow_zero=False)
+    funding = require_cents(funding_cents, "funding_cents")
+    penalty = require_share(deferral_penalty_share, "deferral_penalty_share")
+    interim = require_cents(interim_cost_cents, "interim_cost_cents", allow_zero=False)
+    renewal_cost = require_cents(renewal_cents, "renewal_cents", allow_zero=False)
+    bought = require_count(years_bought, "years_bought", max_count=500)
+    life = require_years(renewal_life_years, "renewal_life_years")
+    gap = max(due - funding, 0)
+    interim_per_year = interim / bought
+    renewal_per_year = renewal_cost / life
+    return verdict_result(
+        (funding < due * 0.5, "renewals_half_funded"),
+        (interim_per_year > renewal_per_year, "interim_dearer_per_year_than_renewal"),
+        (gap > 0, "renewal_funding_gap"),
+        (bought < 3, "interim_buys_little_time"),
+        ok_state="renewal_decision_sound",
+        gap_cents=gap,
+        funded_share=round(funding / due, 4),
+        penalty_cents=round(gap * penalty),
+        interim_per_year_cents=round(interim_per_year),
+        renewal_per_year_cents=round(renewal_per_year),
     )

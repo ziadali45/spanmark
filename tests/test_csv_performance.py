@@ -210,3 +210,31 @@ def test_export_fidelity_round_trip() -> None:
     )
     assert result["row_coverage_share"] == 1.0
     assert result["state"] == "round_trip_loses_a_fifth_summary_not_transfer"
+
+
+def test_delivery_quality_summary() -> None:
+    result = performance.delivery_quality_summary(
+        estimates_within_band=45,
+        estimates_total=100,
+        band_share=0.1,
+        repeat_defects=30,
+        total_defects=200,
+        repairs_completed=150,
+    )
+    assert result["hit_share"] == 0.45
+    assert result["repeat_share"] == 0.15
+    assert result["state"] == "estimates_usually_outside_band"
+
+
+def test_inspection_performance_summary() -> None:
+    result = performance.inspection_performance_summary(
+        inspections_completed=100,
+        inspector_days=20.0,
+        bridges_per_inspection=1.0,
+        defects_closed=60,
+        defects_opened=100,
+        period_days=90,
+    )
+    assert result["inspections_per_day"] == 5.0
+    assert result["closure_ratio"] == 0.6
+    assert result["state"] == "inspection_throughput_suspiciously_high"

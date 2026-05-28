@@ -175,3 +175,54 @@ def test_optimism_bias_check_unpriced() -> None:
     )
     assert result["uplift_still_needed_share"] == 0.3
     assert result["state"] == "contingency_below_reference_class_history"
+
+
+def test_deferral_timing_summary() -> None:
+    from spanmark.whole_life import deferral_timing_summary
+
+    result = deferral_timing_summary(
+        repair_now_cents=10_000_000,
+        deterioration_share_per_year=0.1,
+        defer_years=5,
+        renewal_cents=50_000_000,
+        annual_maintenance_cents=10_000_000,
+        remaining_life_years=10,
+        discount_rate_pct=0.0,
+    )
+    assert result["future_cost_cents"] == 16_105_100
+    assert result["maintain_present_cents"] == 100_000_000
+    assert result["state"] == "deferral_costly"
+
+
+def test_option_decision_summary() -> None:
+    from spanmark.whole_life import option_decision_summary
+
+    result = option_decision_summary(
+        present_cost_cents=100_000_000,
+        life_years=50,
+        discount_rate_pct=0.0,
+        sunk_cents=90_000_000,
+        remaining_cost_cents=20_000_000,
+        benefit_cents=15_000_000,
+    )
+    assert result["equivalent_annual_cents"] == 2_000_000
+    assert result["benefit_cost_ratio"] == 0.75
+    assert result["state"] == "remaining_cost_exceeds_benefit"
+
+
+def test_intervention_impact_summary() -> None:
+    from spanmark.whole_life import intervention_impact_summary
+
+    result = intervention_impact_summary(
+        embodied_carbon_t=500.0,
+        annual_saving_t=20.0,
+        life_years=20,
+        closure_days=30,
+        daily_user_cost_cents=2_000_000,
+        night_work_premium_cents=10_000_000,
+        night_closure_days=30,
+    )
+    assert result["payback_years"] == 25.0
+    assert result["day_closure_cost_cents"] == 60_000_000
+    assert result["cheaper_disruption"] == "night"
+    assert result["state"] == "carbon_payback_beyond_life"

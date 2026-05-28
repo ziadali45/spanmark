@@ -8,8 +8,13 @@ from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.validation import (
     parse_date,
+    require_cents,
     require_finite_range,
+    require_fleet,
+    require_population,
+    require_sample_count,
     require_share,
+    require_years,
     rows_with_state,
     verdict_result,
 )
@@ -331,4 +336,145 @@ def portfolio_diversity(
         materials=int(material_count),
         largest_material_share=material_share,
         median_age_years=median_age,
+    )
+
+
+def portfolio_exposure_summary(
+    *,
+    bridges_in_cohort: int,
+    bridges_total: int,
+    cohort_age_years: int,
+    design_life_years: int,
+    replacement_value_cents: int,
+    poor_condition_share: float,
+    annual_failure_share: float,
+) -> dict[str, Any]:
+    """Age cohort wave and value at risk together.
+
+    Bridges built in one era renew in one era, and
+    replacement value sitting in poor-condition
+    bridges states expected loss exposure; the summary
+    puts the coming replacement wave beside the value
+    already at risk so neither is planned in isolation.
+    """
+    cohort = require_population(bridges_in_cohort, "bridges_in_cohort")
+    total = require_population(bridges_total, "bridges_total")
+    age = require_years(cohort_age_years, "cohort_age_years")
+    life = require_years(design_life_years, "design_life_years")
+    value = require_cents(replacement_value_cents, "replacement_value_cents", allow_zero=False)
+    poor = require_share(poor_condition_share, "poor_condition_share")
+    failure = require_share(annual_failure_share, "annual_failure_share")
+    share = cohort / total
+    exposed = value * poor
+    return verdict_result(
+        (share >= 0.4 and age >= life * 0.8, "cohort_replacement_wave_coming"),
+        (poor >= 0.25, "quarter_of_value_in_poor_condition"),
+        (share >= 0.4, "portfolio_age_concentrated"),
+        (poor >= 0.1, "tenth_of_value_in_poor_condition"),
+        ok_state="portfolio_exposure_sound",
+        cohort_share=round(share, 4),
+        years_to_design_life=life - age,
+        exposed_value_cents=round(exposed),
+        expected_annual_loss_cents=round(exposed * failure),
+    )
+
+
+def portfolio_risk_summary(
+    *,
+    vehicles_per_day: int,
+    detour_available_share: float,
+    freight_share: float,
+    steel_share: float,
+    concrete_share: float,
+    timber_share: float,
+) -> dict[str, Any]:
+    """Route criticality and material concentration together.
+
+    Busy freight routes without detours are critical
+    lifelines, and one material dominating couples the
+    stock to a single deterioration mode; the summary
+    states both concentrations so resilience spend
+    sees network and material risk in one view.
+    """
+    vehicles = require_sample_count(vehicles_per_day, "vehicles_per_day")
+    detour = require_share(detour_available_share, "detour_available_share")
+    freight = require_share(freight_share, "freight_share")
+    steel = require_share(steel_share, "steel_share")
+    concrete = require_share(concrete_share, "concrete_share")
+    timber = require_share(timber_share, "timber_share")
+    score = vehicles * (1.0 - detour) * (1.0 + freight)
+    concentration = steel**2 + concrete**2 + timber**2
+    return verdict_result(
+        (detour == 0 and vehicles >= 10_000, "critical_lifeline_route"),
+        (max(steel, concrete, timber) >= 0.8, "single_material_dominates_stock"),
+        (score >= 20_000, "high_route_criticality"),
+        (concentration >= 0.5, "material_mix_concentrated"),
+        ok_state="portfolio_risk_ordinary",
+        criticality_score=round(score, 4),
+        concentration_index=round(concentration, 4),
+    )
+
+
+def condition_by_material(store: Store) -> list[dict[str, Any]]:
+    """Element condition profile grouped by bridge material.
+
+    Material cohorts deteriorate on different clocks;
+    grouping condition by material shows which cohort
+    drives the network average and which is quietly
+    accumulating severe elements behind a healthy mean.
+    """
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT s.material AS material,
+                   COUNT(DISTINCT b.id) AS bridges,
+                   COUNT(e.id) AS elements,
+                   ROUND(SUM(e.cs4) / SUM(e.quantity), 4) AS mean_severe_share,
+                   ROUND(MAX(e.cs4 / e.quantity), 4) AS worst_severe_share,
+                   ROUND(SUM(e.cs4), 2) AS severe_quantity
+            FROM bridges b
+            JOIN spans s ON s.bridge_id = b.id
+            JOIN elements e ON e.span_id = s.id
+            WHERE b.status != 'retired'
+            GROUP BY s.material
+            ORDER BY mean_severe_share DESC, s.material
+            """
+        ),
+        lambda row: (
+            "material_cohort_severe"
+            if row["mean_severe_share"] and row["mean_severe_share"] >= 0.2
+            else "material_cohort_sound"
+        ),
+    )
+
+
+def oldest_open_defects(store: Store, *, limit: int = 20) -> list[dict[str, Any]]:
+    """Longest-open defects with their bridge and element.
+
+    Age is the honest priority signal a severity score
+    can bury; listing the oldest open defects beside
+    their bridges keeps deferred decisions visible.
+    """
+    bounded = require_fleet(limit, "limit")
+    return rows_with_state(
+        store.fetch_all(
+            """
+            SELECT d.id AS defect_id,
+                   b.code AS bridge_code,
+                   e.kind AS element_kind,
+                   d.category AS category,
+                   d.severity AS severity,
+                   d.discovered_on AS discovered_on,
+                   d.estimated_cost_cents AS estimated_cost_cents
+            FROM defects d
+            JOIN elements e ON e.id = d.element_id
+            JOIN spans s ON s.id = e.span_id
+            JOIN bridges b ON b.id = s.bridge_id
+            WHERE d.status = 'open'
+            ORDER BY d.discovered_on ASC, d.severity ASC, d.id ASC
+            LIMIT ?
+            """,
+            (bounded,),
+        ),
+        lambda row: f"severity_{row['severity']}_open",
     )

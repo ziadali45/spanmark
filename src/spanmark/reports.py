@@ -19,6 +19,7 @@ from spanmark.validation import (
     parse_date,
     require_count,
     require_finite_range,
+    require_population,
     require_share,
     rows_with_state,
     verdict_result,
@@ -382,4 +383,86 @@ def report_audience_fit(
         minutes_per_page=round(minutes_per_page, 2),
         decisions_per_report=round(decisions_per_report, 4),
         automated_share=automated,
+    )
+
+
+def network_condition_summary(
+    *,
+    good_share: float,
+    fair_share: float,
+    poor_share: float,
+    bridges_current: int,
+    bridges_total: int,
+    overdue_bridges: int,
+) -> dict[str, Any]:
+    """Condition distribution and inspection currency together.
+
+    A bimodal network hides in averages, and overdue
+    inspections mean condition data is stale where it
+    matters; the summary states distribution shape
+    beside currency so a balanced-looking network
+    built on stale inspections is not trusted.
+    """
+    good = require_share(good_share, "good_share")
+    fair = require_share(fair_share, "fair_share")
+    poor = require_share(poor_share, "poor_share")
+    current = require_population(bridges_current, "bridges_current")
+    bridges = require_population(bridges_total, "bridges_total")
+    overdue = require_count(overdue_bridges, "overdue_bridges", max_count=1_000_000, min_count=0)
+    total_share = good + fair + poor
+    currency = current / bridges
+    return verdict_result(
+        (abs(total_share - 1.0) > 0.01, "condition_shares_do_not_sum"),
+        (poor >= 0.25, "quarter_of_network_poor"),
+        (currency < 0.8, "inspection_currency_low"),
+        (fair < 0.2 and good > 0.4 and poor > 0.2, "condition_distribution_bimodal"),
+        (overdue / bridges >= 0.1, "tenth_of_network_overdue"),
+        ok_state="network_condition_sound",
+        total_share=round(total_share, 4),
+        weighted_condition=round(good * 9.0 + fair * 5.0 + poor * 2.0, 4),
+        currency_share=round(currency, 4),
+        overdue_share=round(overdue / bridges, 4),
+    )
+
+
+def stock_trajectory_summary(
+    *,
+    backlog_start_cents: int,
+    backlog_end_cents: int,
+    spend_cents: int,
+    health_start: float,
+    health_end: float,
+    years: float,
+) -> dict[str, Any]:
+    """Backlog movement and health trajectory together.
+
+    Spending while the backlog grows signals
+    deterioration outpacing repair, and slow health
+    decline compounds into crisis; the summary states
+    both directions in one view so a shrinking backlog
+    bought by neglecting health, or the reverse, shows
+    up as what it is.
+    """
+    backlog_start = require_count(
+        backlog_start_cents, "backlog_start_cents", max_count=10**12, min_count=0
+    )
+    backlog_end = require_count(
+        backlog_end_cents, "backlog_end_cents", max_count=10**12, min_count=0
+    )
+    spend = require_count(spend_cents, "spend_cents", max_count=10**12, min_count=0)
+    health_from = require_finite_range(health_start, "health_start", 0.0, 100.0)
+    health_to = require_finite_range(health_end, "health_end", 0.0, 100.0)
+    span = require_finite_range(years, "years", 0.01, 500.0)
+    change = backlog_end - backlog_start
+    annual = (health_to - health_from) / span
+    return verdict_result(
+        (change > 0 and spend > 0, "backlog_grew_despite_spend"),
+        (annual <= -2.0, "health_declining_fast"),
+        (change > 0, "backlog_growing"),
+        (annual < 0, "health_declining"),
+        ok_state="stock_trajectory_sound",
+        change_cents=change,
+        implied_deterioration_cents=change + spend,
+        annual_change=round(annual, 4),
+        total_change=round(health_to - health_from, 4),
     )

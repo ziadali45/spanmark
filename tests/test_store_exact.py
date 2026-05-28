@@ -128,3 +128,14 @@ def test_audit_written_with_mutation(store: Store) -> None:
             "entity_id": bridge["id"],
         }
     ]
+
+
+def test_rows_where_fragment_is_allowlisted(store: Store) -> None:
+    from spanmark.errors import ValidationError
+
+    make_bridge(store)
+    assert store.rows("bridges", "id", "id = ?", (1,))
+    with pytest.raises(ValidationError, match="plain comparison"):
+        store.rows("bridges", "id", "id = 1 OR 1 = 1; DROP TABLE bridges")
+    with pytest.raises(ValidationError, match="plain comparison"):
+        store.rows("bridges", "id", "id IN (SELECT id FROM bridges)")

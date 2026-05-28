@@ -10,6 +10,7 @@ from spanmark.validation import (
     require_cents,
     require_finite_range,
     require_int_range,
+    require_share,
     verdict_result,
 )
 
@@ -374,4 +375,123 @@ def outlook_scenario_spread(
         spread_budget_years=round(spread_years, 2),
         central_backlog_years=round(central / budget, 2),
         scenarios_with_probabilities=int(probabilities),
+    )
+
+
+def funding_transition_summary(
+    *,
+    funding_before_cents: int,
+    funding_after_cents: int,
+    commitments_cents: int,
+    backlog_cents: int,
+    annual_spend_cents: int,
+    annual_growth_share: float,
+) -> dict[str, Any]:
+    """Funding cliff and backlog burn together.
+
+    A cliff year strands commitments priced for the
+    old budget, and spending below deterioration
+    growth never clears the backlog; the summary
+    states the shortfall beside net burn so the
+    transition plan faces both arithmetic facts.
+    """
+    before = require_cents(funding_before_cents, "funding_before_cents", allow_zero=False)
+    after = require_cents(funding_after_cents, "funding_after_cents")
+    commitments = require_cents(commitments_cents, "commitments_cents")
+    backlog = require_cents(backlog_cents, "backlog_cents", allow_zero=False)
+    spend = require_cents(annual_spend_cents, "annual_spend_cents")
+    growth = require_share(annual_growth_share, "annual_growth_share")
+    drop = (before - after) / before
+    net = spend - backlog * growth
+    return verdict_result(
+        (after < commitments, "funding_below_commitments"),
+        (net <= 0, "backlog_growing_despite_spend"),
+        (drop >= 0.3, "funding_cliff_steep"),
+        (backlog / net > 20.0 if net > 0 else False, "backlog_clearance_over_twenty_years"),
+        ok_state="funding_transition_manageable",
+        drop_share=round(drop, 4),
+        shortfall_cents=max(commitments - after, 0),
+        net_burn_cents=round(net),
+        clearance_years=round(backlog / net, 4) if net > 0 else None,
+    )
+
+
+def funding_position_summary(
+    *,
+    mean_annual_cents: int,
+    standard_deviation_cents: int,
+    years_observed: int,
+    committed_cents: int,
+    budget_cents: int,
+    contingency_share: float,
+) -> dict[str, Any]:
+    """Funding volatility and commitment coverage together.
+
+    Volatile funding breaks multi-year plans, and
+    commitments beyond budget plus contingency are
+    unfunded promises; the summary states both risks
+    against the same budget so neither hides behind
+    the other.
+    """
+    mean = require_cents(mean_annual_cents, "mean_annual_cents", allow_zero=False)
+    deviation = require_cents(standard_deviation_cents, "standard_deviation_cents")
+    years = require_int_range(years_observed, "years_observed", 1, 500)
+    committed = require_cents(committed_cents, "committed_cents")
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    contingency = require_share(contingency_share, "contingency_share")
+    variation = deviation / mean
+    available = budget * (1.0 + contingency)
+    return verdict_result(
+        (committed > available, "commitments_exceed_budget_and_contingency"),
+        (years < 5, "too_few_years_to_judge_volatility"),
+        (variation >= 0.3, "funding_highly_volatile"),
+        (committed > budget, "commitments_eat_contingency"),
+        ok_state="funding_position_sound",
+        coefficient_of_variation=round(variation, 4),
+        coverage_share=round(committed / budget, 4),
+        headroom_cents=round(available - committed),
+    )
+
+
+def funding_outlook_summary(
+    *,
+    pessimistic_cents: int,
+    central_cents: int,
+    optimistic_cents: int,
+    need_cents: int,
+    budget_cents: int,
+    inflation_share_per_year: float,
+    years: int,
+    uplift_share_per_year: float,
+) -> dict[str, Any]:
+    """Funding scenarios and real-terms erosion together.
+
+    Even optimistic funding below need means the plan
+    is unfunded in every future, and flat cash budgets
+    shrink in real terms while scenarios are debated;
+    the summary states the scenario gap beside the
+    purchasing power left after inflation.
+    """
+    pessimistic = require_cents(pessimistic_cents, "pessimistic_cents")
+    central = require_cents(central_cents, "central_cents")
+    optimistic = require_cents(optimistic_cents, "optimistic_cents")
+    need = require_cents(need_cents, "need_cents", allow_zero=False)
+    budget = require_cents(budget_cents, "budget_cents", allow_zero=False)
+    inflation = require_share(inflation_share_per_year, "inflation_share_per_year")
+    span = require_int_range(years, "years", 1, 100)
+    uplift = require_share(uplift_share_per_year, "uplift_share_per_year")
+    nominal = budget * (1.0 + uplift) ** span
+    real = nominal / (1.0 + inflation) ** span
+    return verdict_result(
+        (optimistic < need, "unfunded_in_all_scenarios"),
+        (central < need, "central_scenario_underfunded"),
+        (real < budget * 0.8, "real_budget_eroded_fifth"),
+        (real < budget, "real_budget_shrinking"),
+        ok_state="funding_outlook_sound",
+        spread_cents=optimistic - pessimistic,
+        central_gap_cents=need - central,
+        optimistic_cover_share=round(optimistic / need, 4),
+        nominal_cents=round(nominal),
+        real_cents=round(real),
+        real_change_share=round(real / budget - 1.0, 4),
     )

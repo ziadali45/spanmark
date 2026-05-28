@@ -5,7 +5,7 @@ import pytest
 from spanmark import bridges, budgets, closures, planning, portfolio
 from spanmark.errors import ValidationError
 from spanmark.store import Store
-from tests.conftest import ACTOR, make_bridge, make_span
+from tests.conftest import ACTOR, make_bridge, make_element, make_span
 
 
 def _second_bridge(store: Store) -> dict:
@@ -616,3 +616,45 @@ def test_crane_lift_window() -> None:
     )
     assert result["capacity_lifts"] == 80.0
     assert result["state"] == "lifts_exceed_window_capacity"
+
+
+def test_portfolio_exposure_summary() -> None:
+    result = portfolio.portfolio_exposure_summary(
+        bridges_in_cohort=90,
+        bridges_total=200,
+        cohort_age_years=85,
+        design_life_years=100,
+        replacement_value_cents=1_000_000_000,
+        poor_condition_share=0.3,
+        annual_failure_share=0.01,
+    )
+    assert result["cohort_share"] == 0.45
+    assert result["exposed_value_cents"] == 300_000_000
+    assert result["state"] == "cohort_replacement_wave_coming"
+
+
+def test_portfolio_risk_summary() -> None:
+    result = portfolio.portfolio_risk_summary(
+        vehicles_per_day=20_000,
+        detour_available_share=0.0,
+        freight_share=0.3,
+        steel_share=0.85,
+        concrete_share=0.1,
+        timber_share=0.05,
+    )
+    assert result["criticality_score"] == 26_000.0
+    assert result["concentration_index"] == 0.735
+    assert result["state"] == "critical_lifeline_route"
+
+
+def test_condition_by_material(store: Store) -> None:
+    bridge = make_bridge(store)
+    make_element(store, make_span(store, bridge["id"])["id"])
+    rows = portfolio.condition_by_material(store)
+    assert rows[0]["bridges"] == 1
+    assert rows[0]["mean_severe_share"] == 0.02
+    assert rows[0]["state"] == "material_cohort_sound"
+
+
+def test_oldest_open_defects_empty(store: Store) -> None:
+    assert portfolio.oldest_open_defects(store) == []
