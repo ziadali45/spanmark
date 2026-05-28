@@ -154,3 +154,47 @@ def test_outlook_scenario_spread_narrow() -> None:
     )
     assert result["spread_budget_years"] == 0.2
     assert result["state"] == "scenarios_one_future_three_hats"
+
+
+def test_funding_transition_summary() -> None:
+    result = outlook.funding_transition_summary(
+        funding_before_cents=100_000_000,
+        funding_after_cents=60_000_000,
+        commitments_cents=75_000_000,
+        backlog_cents=500_000_000,
+        annual_spend_cents=40_000_000,
+        annual_growth_share=0.1,
+    )
+    assert result["drop_share"] == 0.4
+    assert result["net_burn_cents"] == -10_000_000
+    assert result["state"] == "funding_below_commitments"
+
+
+def test_funding_position_summary() -> None:
+    result = outlook.funding_position_summary(
+        mean_annual_cents=100_000_000,
+        standard_deviation_cents=40_000_000,
+        years_observed=10,
+        committed_cents=115_000_000,
+        budget_cents=100_000_000,
+        contingency_share=0.1,
+    )
+    assert result["coefficient_of_variation"] == 0.4
+    assert result["coverage_share"] == 1.15
+    assert result["state"] == "commitments_exceed_budget_and_contingency"
+
+
+def test_funding_outlook_summary() -> None:
+    result = outlook.funding_outlook_summary(
+        pessimistic_cents=60_000_000,
+        central_cents=80_000_000,
+        optimistic_cents=95_000_000,
+        need_cents=100_000_000,
+        budget_cents=100_000_000,
+        inflation_share_per_year=0.05,
+        years=5,
+        uplift_share_per_year=0.0,
+    )
+    assert result["spread_cents"] == 35_000_000
+    assert result["real_cents"] == 78_352_617
+    assert result["state"] == "unfunded_in_all_scenarios"

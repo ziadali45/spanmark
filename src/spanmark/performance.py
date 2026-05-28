@@ -14,6 +14,9 @@ from spanmark.validation import (
     percent_change,
     require_count,
     require_finite_range,
+    require_fleet,
+    require_population,
+    require_positive,
     require_share,
     require_whole,
     verdict_result,
@@ -195,7 +198,7 @@ def capacity_headroom(
     than days states the recruitment or procurement problem
     in the unit that solves it.
     """
-    crews = require_count(crews_available, "crews_available", max_count=100_000)
+    crews = require_fleet(crews_available, "crews_available")
     committed_days = require_finite_range(
         crew_days_committed, "crew_days_committed", 0.0, 10_000_000.0
     )
@@ -351,4 +354,84 @@ def target_gaming_risk(
         measure_outcome_gap_share=round(gap, 4),
         measures_tied_to_pay_share=tied,
         definitions_changed=int(changed),
+    )
+
+
+def delivery_quality_summary(
+    *,
+    estimates_within_band: int,
+    estimates_total: int,
+    band_share: float,
+    repeat_defects: int,
+    total_defects: int,
+    repairs_completed: int,
+) -> dict[str, Any]:
+    """Estimate accuracy and repair recurrence together.
+
+    Estimators judged on band hit-rate improve
+    calibration, and repeat defects indict repair
+    quality; the summary states both so accurate
+    estimates for repairs that do not hold are not
+    mistaken for delivery quality.
+    """
+    within = require_population(estimates_within_band, "estimates_within_band")
+    estimates = require_population(estimates_total, "estimates_total")
+    band = require_share(band_share, "band_share")
+    repeats = require_count(repeat_defects, "repeat_defects", max_count=1_000_000, min_count=0)
+    defects = require_population(total_defects, "total_defects")
+    repairs = require_population(repairs_completed, "repairs_completed")
+    hit = within / estimates
+    repeat_share = repeats / defects
+    return verdict_result(
+        (repeat_share >= 0.2, "fifth_of_defects_recur"),
+        (hit < 0.5, "estimates_usually_outside_band"),
+        (repeat_share >= 0.1, "defect_recurrence_material"),
+        (hit < 0.8, "estimate_accuracy_weak"),
+        ok_state="delivery_quality_sound",
+        hit_share=round(hit, 4),
+        band_share=band,
+        repeat_share=round(repeat_share, 4),
+        repeats_per_repair=round(repeats / repairs, 4),
+    )
+
+
+def inspection_performance_summary(
+    *,
+    inspections_completed: int,
+    inspector_days: float,
+    bridges_per_inspection: float,
+    defects_closed: int,
+    defects_opened: int,
+    period_days: int,
+) -> dict[str, Any]:
+    """Inspector throughput and defect closure together.
+
+    Throughput far above peers suggests shallow
+    inspections, and closing defects slower than
+    discovery grows the backlog; the summary states
+    rate beside closure ratio so fast inspection
+    cannot look productive while the defect queue
+    it feeds keeps lengthening behind it.
+    """
+    completed = require_population(inspections_completed, "inspections_completed")
+    days = require_positive(inspector_days, "inspector_days", max_value=1e9)
+    per_inspection = require_positive(
+        bridges_per_inspection, "bridges_per_inspection", max_value=1000.0
+    )
+    closed = require_count(defects_closed, "defects_closed", max_count=1_000_000, min_count=0)
+    opened = require_population(defects_opened, "defects_opened")
+    period = require_count(period_days, "period_days", max_count=36_500)
+    rate = completed / days
+    ratio = closed / opened
+    return verdict_result(
+        (rate >= 4.0, "inspection_throughput_suspiciously_high"),
+        (ratio < 0.8, "defect_backlog_growing"),
+        (ratio < 1.0, "defect_closures_lagging"),
+        (rate < 0.5, "inspection_throughput_low"),
+        ok_state="inspection_performance_sound",
+        inspections_per_day=round(rate, 4),
+        bridges_per_day=round(rate * per_inspection, 4),
+        closure_ratio=round(ratio, 4),
+        net_change=opened - closed,
+        period_days=period,
     )

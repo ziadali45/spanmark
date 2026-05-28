@@ -16,6 +16,9 @@ from spanmark.validation import (
     parse_date,
     require_cents,
     require_count,
+    require_finite_range,
+    require_fleet,
+    require_population,
     require_share,
     verdict_result,
 )
@@ -369,3 +372,165 @@ def cutoff_sensitivity(
         band_to_funded_ratio=round(band_ratio, 4),
         band_cost_share_of_budget=round(band_cost / budget, 4),
     )
+
+
+def prioritisation_integrity_summary(
+    *,
+    items_ranked: int,
+    items_moved_top_decile: int,
+    weight_change_share: float,
+    urgent_items: int,
+    total_items: int,
+    urgent_capacity_per_year: int,
+) -> dict[str, Any]:
+    """Ranking stability and urgent-label inflation together.
+
+    Rankings that flip with small weight changes are
+    opinion, not analysis, and when everything is
+    urgent nothing is; the summary states both
+    integrity checks so a programme cannot defend an
+    unstable ranking of inflated urgencies.
+    """
+    ranked = require_population(items_ranked, "items_ranked")
+    moved = require_count(
+        items_moved_top_decile, "items_moved_top_decile", max_count=1_000_000, min_count=0
+    )
+    change = require_share(weight_change_share, "weight_change_share")
+    urgent = require_population(urgent_items, "urgent_items")
+    total = require_population(total_items, "total_items")
+    capacity = require_count(
+        urgent_capacity_per_year, "urgent_capacity_per_year", max_count=1_000_000
+    )
+    top_decile = max(ranked // 10, 1)
+    movement = moved / top_decile
+    urgent_share = urgent / total
+    return verdict_result(
+        (urgent > capacity * 3, "urgent_queue_years_long"),
+        (movement >= 0.5, "ranking_unstable_under_weights"),
+        (urgent_share >= 0.3, "urgent_labels_inflated"),
+        (movement >= 0.25, "ranking_sensitive_to_weights"),
+        ok_state="prioritisation_integrity_sound",
+        top_decile_size=top_decile,
+        movement_share=round(movement, 4),
+        weight_change_share=change,
+        urgent_share=round(urgent_share, 4),
+        urgent_years=round(urgent / capacity, 4),
+    )
+
+
+def priority_decision_summary(
+    *,
+    benefit_cents: int,
+    cost_cents: int,
+    risk_reduction_share: float,
+    items_over_year: int,
+    items_total: int,
+    median_age_days: float,
+) -> dict[str, Any]:
+    """Benefit-cost ranking against backlog ageing.
+
+    Ranking by ratio alone favours tiny cheap wins, and
+    old queue items are decisions deferred; the summary
+    states ratio, risk share, and backlog staleness
+    together so a strong ratio cannot excuse a queue
+    that has stopped turning over.
+    """
+    benefit = require_cents(benefit_cents, "benefit_cents")
+    cost = require_cents(cost_cents, "cost_cents", allow_zero=False)
+    risk = require_share(risk_reduction_share, "risk_reduction_share")
+    old = require_population(items_over_year, "items_over_year")
+    total = require_population(items_total, "items_total")
+    median_age = require_finite_range(median_age_days, "median_age_days", 0.0, 36_500.0)
+    ratio = benefit / cost
+    stale_share = old / total
+    return verdict_result(
+        (ratio < 1.0, "benefit_below_cost"),
+        (stale_share >= 0.4, "backlog_mostly_stale"),
+        (ratio >= 3.0 and risk < 0.05, "ratio_high_risk_reduction_low"),
+        (median_age >= 365.0, "median_backlog_item_a_year_old"),
+        ok_state="priority_decision_sound",
+        benefit_cost_ratio=round(ratio, 4),
+        net_benefit_cents=benefit - cost,
+        stale_share=round(stale_share, 4),
+    )
+
+
+def severity_age_matrix(store: Store, *, as_of: str) -> list[dict[str, Any]]:
+    """Open defects cross-tabulated by severity and age band.
+
+    Severity alone hides neglect: a severity-two defect
+    open for three years is a different decision from one
+    found last month. The matrix keeps both axes visible
+    so ageing severe work cannot hide inside totals.
+    """
+    day = parse_date(as_of, "as_of").isoformat()
+    rows = store.fetch_all(
+        """
+        SELECT d.severity AS severity,
+               CASE
+                   WHEN julianday(?) - julianday(d.discovered_on) >= 730
+                       THEN 'over_two_years'
+                   WHEN julianday(?) - julianday(d.discovered_on) >= 365
+                       THEN 'one_to_two_years'
+                   WHEN julianday(?) - julianday(d.discovered_on) >= 90
+                       THEN 'three_to_twelve_months'
+                   ELSE 'under_three_months'
+               END AS age_band,
+               COUNT(*) AS defects,
+               COALESCE(SUM(d.estimated_cost_cents), 0) AS estimated_cents,
+               MIN(d.discovered_on) AS oldest_discovered_on
+        FROM defects d
+        WHERE d.status IN ('open', 'monitor', 'repair_planned')
+        GROUP BY d.severity, age_band
+        ORDER BY d.severity ASC,
+                 CASE age_band
+                     WHEN 'over_two_years' THEN 0
+                     WHEN 'one_to_two_years' THEN 1
+                     WHEN 'three_to_twelve_months' THEN 2
+                     ELSE 3
+                 END
+        """,
+        (day, day, day),
+    )
+    for row in rows:
+        stale_severe = row["severity"] <= 2 and row["age_band"] == "over_two_years"
+        row["state"] = "severe_defects_stale" if stale_severe else "matrix_cell_current"
+    return rows
+
+
+def bridge_defect_burden(store: Store, *, limit: int = 20) -> list[dict[str, Any]]:
+    """Bridges carrying the heaviest open-defect burden.
+
+    Burden weights severity and estimated cost together,
+    because ten cosmetic defects and one structural
+    defect are not the same programme problem. Ranking
+    by weighted burden surfaces bridges where a single
+    intervention package clears the most risk.
+    """
+    bounded = require_fleet(limit, "limit")
+    rows = store.fetch_all(
+        """
+        SELECT b.id AS bridge_id,
+               b.code AS bridge_code,
+               b.name AS bridge_name,
+               b.status AS bridge_status,
+               COUNT(d.id) AS open_defects,
+               SUM(d.severity = 1) AS severity_one,
+               SUM(d.severity = 2) AS severity_two,
+               COALESCE(SUM(d.estimated_cost_cents), 0) AS estimated_cents,
+               COALESCE(SUM((5 - d.severity) * 25), 0) AS burden_points
+        FROM bridges b
+        JOIN spans s ON s.bridge_id = b.id
+        JOIN elements e ON e.span_id = s.id
+        JOIN defects d ON d.element_id = e.id
+        WHERE d.status IN ('open', 'monitor', 'repair_planned')
+          AND b.status != 'retired'
+        GROUP BY b.id, b.code, b.name, b.status
+        ORDER BY burden_points DESC, estimated_cents DESC, b.code ASC
+        LIMIT ?
+        """,
+        (bounded,),
+    )
+    for row in rows:
+        row["state"] = "bridge_burden_severe" if row["severity_one"] else "bridge_burden_managed"
+    return rows

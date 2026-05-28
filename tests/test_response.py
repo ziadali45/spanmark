@@ -110,3 +110,31 @@ def test_exercise_realism_unclosed() -> None:
     )
     assert result["findings_closed_share"] == 0.3
     assert result["state"] == "exercise_findings_unclosed_theatre"
+
+
+def test_unseating_prevention_summary() -> None:
+    result = response.unseating_prevention_summary(
+        seat_width_mm=300.0,
+        displacement_demand_mm=250.0,
+        skew_degrees=45.0,
+        deck_mass_t=1000.0,
+        spectral_acceleration_g=0.4,
+        restrainers=4,
+    )
+    assert result["effective_demand_mm"] == 375.0
+    assert result["force_per_restrainer_kn"] == 981.0
+    assert result["state"] == "seat_width_insufficient_unseating_risk"
+
+
+def test_seismic_response_summary() -> None:
+    result = response.seismic_response_summary(
+        displacement_demand_mm=240.0,
+        yield_displacement_mm=40.0,
+        ductility_capacity=5.0,
+        peak_ground_acceleration_g=0.4,
+        groundwater_depth_m=1.0,
+        fines_share=0.1,
+    )
+    assert result["ductility_demand"] == 6.0
+    assert result["susceptibility_index"] == 0.36
+    assert result["state"] == "ductility_demand_exceeds_capacity"

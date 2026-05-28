@@ -12,6 +12,7 @@ from spanmark.validation import (
     require_count,
     require_finite_range,
     require_nonempty,
+    require_population,
     require_positive,
     require_share,
     require_text,
@@ -388,4 +389,82 @@ def schedule_adherence(
         started_on_time_share=round(start_share, 4),
         finished_on_time_share=round(finish_share, 4),
         median_slip_days=slip,
+    )
+
+
+def programme_readiness_summary(
+    *,
+    travel_hours: float,
+    inspection_hours: float,
+    bridges_visited: int,
+    permits_ready: int,
+    permits_needed: int,
+    lead_days_available: int,
+    lead_days_required: int,
+) -> dict[str, Any]:
+    """Route efficiency and permit readiness together.
+
+    Routes spending more time travelling than
+    inspecting waste inspector days, and work without
+    permits stops; the summary states routing quality
+    beside permit cover so an efficient route to a
+    bridge nobody may legally touch shows up early.
+    """
+    travel = require_positive(travel_hours, "travel_hours", max_value=8760.0)
+    inspection = require_positive(inspection_hours, "inspection_hours", max_value=8760.0)
+    bridges = require_count(bridges_visited, "bridges_visited", max_count=100_000)
+    ready = require_count(permits_ready, "permits_ready", max_count=1_000_000, min_count=0)
+    needed = require_population(permits_needed, "permits_needed")
+    available = require_count(lead_days_available, "lead_days_available", max_count=36_500)
+    required = require_count(lead_days_required, "lead_days_required", max_count=36_500)
+    travel_share = travel / (travel + inspection)
+    ready_share = ready / needed
+    return verdict_result(
+        (available < required, "permit_lead_time_insufficient"),
+        (travel_share >= 0.5, "route_mostly_travel"),
+        (ready_share < 0.8, "permits_not_ready"),
+        (travel_share >= 0.35, "travel_share_high"),
+        ok_state="programme_ready",
+        travel_share=round(travel_share, 4),
+        hours_per_bridge=round((travel + inspection) / bridges, 4),
+        ready_share=round(ready_share, 4),
+        lead_margin_days=available - required,
+    )
+
+
+def schedule_resilience_summary(
+    *,
+    crew_days_booked: float,
+    crew_days_available: float,
+    overtime_share: float,
+    planned_days: int,
+    weather_loss_share: float,
+    float_days: int,
+) -> dict[str, Any]:
+    """Crew load and weather allowance together.
+
+    Overbooked crews burn overtime, and expected
+    weather loss beyond float delays completion; the
+    summary states utilisation beside weather margin
+    because a fully booked crew has no capacity to
+    recover the days the weather takes.
+    """
+    booked = require_positive(crew_days_booked, "crew_days_booked", max_value=1e9)
+    available = require_positive(crew_days_available, "crew_days_available", max_value=1e9)
+    overtime = require_share(overtime_share, "overtime_share")
+    planned = require_count(planned_days, "planned_days", max_count=36_500)
+    loss = require_share(weather_loss_share, "weather_loss_share")
+    float_ = require_count(float_days, "float_days", max_count=36_500, min_count=0)
+    utilisation = booked / available
+    expected_loss = planned * loss
+    return verdict_result(
+        (utilisation > 1.0, "crews_overbooked"),
+        (expected_loss > float_, "weather_loss_exceeds_float"),
+        (utilisation >= 0.95, "crews_fully_booked_no_slack"),
+        (expected_loss > float_ * 0.8, "weather_allowance_tight"),
+        ok_state="schedule_resilience_sound",
+        utilisation_share=round(utilisation, 4),
+        overtime_share=overtime,
+        expected_loss_days=round(expected_loss, 4),
+        margin_days=round(float_ - expected_loss, 4),
     )

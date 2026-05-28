@@ -16,6 +16,8 @@ from spanmark.validation import (
     parse_date,
     require_count,
     require_finite_range,
+    require_population,
+    require_sample_count,
     require_share,
     rows_with_state,
     verdict_result,
@@ -208,7 +210,7 @@ def completeness_score(
     cost double, because planning blind there is where the
     register's silence does damage.
     """
-    total = require_count(records_total, "records_total", max_count=10_000_000)
+    total = require_sample_count(records_total, "records_total")
     complete = require_count(
         records_complete, "records_complete", max_count=10_000_000, min_count=0
     )
@@ -360,3 +362,151 @@ def data_freshness_profile(
         median_record_age_years=median_age,
         fields_with_source_share=sourced,
     )
+
+
+def data_quality_summary(
+    *,
+    fields_populated: int,
+    fields_total: int,
+    critical_fields_missing: int,
+    outlier_records: int,
+    total_records: int,
+    confirmed_errors: int,
+) -> dict[str, Any]:
+    """Field completeness and outlier errors together.
+
+    Completeness with critical fields missing is false
+    comfort, and outliers confirmed as errors indict
+    the write path; the summary states both so a full
+    register of wrong values is not mistaken for a
+    trustworthy one.
+    """
+    populated = require_population(fields_populated, "fields_populated")
+    fields = require_population(fields_total, "fields_total")
+    missing = require_count(
+        critical_fields_missing, "critical_fields_missing", max_count=1_000_000, min_count=0
+    )
+    outliers = require_count(outlier_records, "outlier_records", max_count=10_000_000, min_count=0)
+    records = require_sample_count(total_records, "total_records")
+    confirmed = require_count(
+        confirmed_errors, "confirmed_errors", max_count=10_000_000, min_count=0
+    )
+    completeness = populated / fields
+    outlier_share = outliers / records
+    return verdict_result(
+        (missing > 0, "critical_fields_missing"),
+        (outlier_share >= 0.05, "outliers_five_percent_of_records"),
+        (completeness < 0.9, "fields_incomplete"),
+        (outliers > 0 and confirmed / outliers >= 0.5, "half_outliers_are_errors"),
+        ok_state="data_quality_sound",
+        completeness_share=round(completeness, 4),
+        missing_fields=fields - populated,
+        outlier_share=round(outlier_share, 4),
+        confirmed_share=round(confirmed / outliers, 4) if outliers else None,
+    )
+
+
+def register_health_summary(
+    *,
+    records_audited: int,
+    records_total: int,
+    errors_found: int,
+    records_stale: int,
+    stale_threshold_days: int,
+) -> dict[str, Any]:
+    """Audit coverage, error rate, and record staleness.
+
+    Small audit samples miss systematic errors, and stale
+    records mislead decisions quietly; together they state
+    whether the register can be trusted at face value.
+    """
+    audited = require_population(records_audited, "records_audited")
+    total = require_population(records_total, "records_total")
+    errors = require_count(errors_found, "errors_found", max_count=1_000_000, min_count=0)
+    stale = require_count(records_stale, "records_stale", max_count=10_000_000, min_count=0)
+    threshold = require_count(stale_threshold_days, "stale_threshold_days", max_count=36_500)
+    coverage = audited / total
+    stale_share = stale / total
+    return verdict_result(
+        (coverage < 0.05, "audit_sample_too_small"),
+        (errors / audited >= 0.1, "audit_error_rate_high"),
+        (stale_share >= 0.3, "third_of_records_stale"),
+        ok_state="register_healthy",
+        coverage_share=round(coverage, 4),
+        error_share=round(errors / audited, 4),
+        projected_errors=round(errors / coverage),
+        stale_share=round(stale_share, 4),
+        stale_threshold_days=threshold,
+    )
+
+
+def bridges_missing_ratings(store: Store, *, as_of: str) -> list[dict[str, Any]]:
+    """Bridges whose load rating has lapsed or never existed.
+
+    A bridge without a current rating cannot legally carry
+    permitted loads, and its posted limit rests on memory
+    rather than analysis. This check names every open or
+    restricted bridge whose latest rating predates the
+    review date by more than the rating validity window,
+    together with bridges that have never been rated at
+    all, because both groups need engineering attention
+    before the next permit decision relies on them.
+    """
+    day = parse_date(as_of, "as_of").isoformat()
+    rows = store.fetch_all(
+        """
+        SELECT b.id AS bridge_id,
+               b.code AS bridge_code,
+               b.name AS bridge_name,
+               b.status AS bridge_status,
+               MAX(r.expires_on) AS latest_expiry_on,
+               COUNT(r.id) AS ratings_held
+        FROM bridges b
+        LEFT JOIN load_ratings r ON r.bridge_id = b.id
+        WHERE b.status IN ('open', 'restricted')
+        GROUP BY b.id, b.code, b.name, b.status
+        HAVING latest_expiry_on IS NULL
+            OR latest_expiry_on < ?
+        ORDER BY latest_expiry_on ASC, b.code ASC
+        """,
+        (day,),
+    )
+    for row in rows:
+        row["state"] = "bridge_never_rated" if row["latest_expiry_on"] is None else "rating_lapsed"
+    return rows
+
+
+def elements_without_defect_history(store: Store) -> list[dict[str, Any]]:
+    """Element kinds never recording a defect network-wide.
+
+    A kind with no defect history across the whole stock
+    is either genuinely durable or systematically under-
+    inspected, and the register alone cannot tell which.
+    Listing those kinds beside their element counts gives
+    inspection planners the exact places where absence of
+    evidence might be masquerading as evidence of health,
+    so sampling effort can be pointed there deliberately.
+    """
+    rows = store.fetch_all(
+        """
+        SELECT e.kind AS element_kind,
+               COUNT(*) AS elements,
+               COUNT(DISTINCT s.bridge_id) AS bridges,
+               ROUND(SUM(e.quantity), 2) AS total_quantity,
+               ROUND(SUM(e.cs4), 2) AS severe_quantity
+        FROM elements e
+        JOIN spans s ON s.id = e.span_id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM defects d WHERE d.element_id = e.id
+        )
+        GROUP BY e.kind
+        ORDER BY elements DESC, e.kind ASC
+        """
+    )
+    for row in rows:
+        row["state"] = (
+            "kind_severe_without_defects"
+            if row["severe_quantity"]
+            else "kind_without_defect_history"
+        )
+    return rows

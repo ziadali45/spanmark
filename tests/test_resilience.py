@@ -134,3 +134,35 @@ def test_graceful_degradation_brittle() -> None:
     )
     assert result["traffic_served_share"] == 0.4
     assert result["state"] == "small_loss_collapses_service_brittle"
+
+
+def test_network_resilience_summary() -> None:
+    from spanmark.resilience import network_resilience_summary
+
+    result = network_resilience_summary(
+        parallel_crossings=0,
+        closure_probability_share=0.2,
+        severance_cost_cents=100_000_000,
+        recovery_hours=72.0,
+        tolerable_hours=24.0,
+        hourly_cost_cents=500_000,
+    )
+    assert result["severance_probability"] == 0.2
+    assert result["margin_hours"] == -48.0
+    assert result["state"] == "lifeline_without_redundancy"
+
+
+def test_closure_resilience_summary() -> None:
+    from spanmark.resilience import closure_resilience_summary
+
+    result = closure_resilience_summary(
+        flood_days_per_year=12.0,
+        vehicles_per_day=5000,
+        detour_km=20.0,
+        response_minutes=25.0,
+        target_minutes=15.0,
+        alternative_route_share=0.5,
+    )
+    assert result["annual_vehicle_km"] == 1_200_000.0
+    assert result["margin_minutes"] == -10.0
+    assert result["state"] == "emergency_access_far_beyond_target"

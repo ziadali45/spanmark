@@ -146,3 +146,34 @@ def test_common_cause_exposure_shared() -> None:
     )
     assert result["beta_factor"] == 1.0
     assert result["state"] == "redundancy_mostly_common_cause"
+
+
+def test_structural_assurance_summary() -> None:
+    from spanmark.reliability import structural_assurance_summary
+
+    result = structural_assurance_summary(
+        prior_failure_share=0.04,
+        proof_load_factor=2.0,
+        test_cost_cents=1_000_000,
+        failure_cost_cents=1_000_000_000,
+        cycles_applied=600_000,
+        cycles_to_failure=1_000_000,
+        stress_range_mpa=80.0,
+        fatigue_limit_mpa=50.0,
+    )
+    assert result["posterior_failure_share"] == 0.01
+    assert result["damage_fraction"] == 0.6
+    assert result["proof_load_pays"] is True
+    assert result["state"] == "half_fatigue_life_consumed"
+
+
+def test_system_reliability_summary() -> None:
+    from spanmark.reliability import system_reliability_summary
+
+    result = system_reliability_summary(
+        component_reliability_share=0.99,
+        components=20,
+    )
+    assert result["series_reliability"] == 0.817907
+    assert result["parallel_reliability"] == 1.0
+    assert result["state"] == "series_system_fragile"

@@ -180,3 +180,31 @@ def test_report_audience_fit_unread() -> None:
     )
     assert result["minutes_per_page"] == 0.12
     assert result["state"] == "report_longer_than_attention"
+
+
+def test_network_condition_summary() -> None:
+    result = reports.network_condition_summary(
+        good_share=0.5,
+        fair_share=0.2,
+        poor_share=0.3,
+        bridges_current=700,
+        bridges_total=1000,
+        overdue_bridges=150,
+    )
+    assert result["weighted_condition"] == 6.1
+    assert result["currency_share"] == 0.7
+    assert result["state"] == "quarter_of_network_poor"
+
+
+def test_stock_trajectory_summary() -> None:
+    result = reports.stock_trajectory_summary(
+        backlog_start_cents=500_000_000,
+        backlog_end_cents=520_000_000,
+        spend_cents=40_000_000,
+        health_start=80.0,
+        health_end=70.0,
+        years=4.0,
+    )
+    assert result["implied_deterioration_cents"] == 60_000_000
+    assert result["annual_change"] == -2.5
+    assert result["state"] == "backlog_grew_despite_spend"

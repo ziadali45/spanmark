@@ -13,10 +13,12 @@ from typing import Any
 
 from spanmark.validation import (
     require_below,
+    require_cents,
     require_count,
     require_finite_range,
     require_nonempty,
     require_positive,
+    require_sample_count,
     require_share,
     require_text,
     verdict_result,
@@ -340,4 +342,82 @@ def graceful_degradation(
         capacity_loss_share=loss,
         traffic_served_share=served,
         essential_trips_served_share=essential,
+    )
+
+
+def network_resilience_summary(
+    *,
+    parallel_crossings: int,
+    closure_probability_share: float,
+    severance_cost_cents: int,
+    recovery_hours: float,
+    tolerable_hours: float,
+    hourly_cost_cents: int,
+) -> dict[str, Any]:
+    """Redundancy and recovery time together.
+
+    Each parallel crossing cuts severance probability,
+    and recovery slower than tolerance converts an
+    incident into a crisis; the summary states expected
+    severance cost beside recovery margin so a network
+    that rarely severs but recovers slowly is not
+    mistaken for a resilient one.
+    """
+    crossings = require_count(
+        parallel_crossings, "parallel_crossings", max_count=10_000, min_count=0
+    )
+    probability = require_share(closure_probability_share, "closure_probability_share")
+    severance = require_cents(severance_cost_cents, "severance_cost_cents")
+    recovery = require_positive(recovery_hours, "recovery_hours", max_value=8760.0)
+    tolerable = require_positive(tolerable_hours, "tolerable_hours", max_value=8760.0)
+    hourly = require_cents(hourly_cost_cents, "hourly_cost_cents")
+    severance_probability = probability ** (crossings + 1)
+    return verdict_result(
+        (crossings == 0 and probability >= 0.1, "lifeline_without_redundancy"),
+        (recovery > tolerable * 2.0, "recovery_far_beyond_tolerance"),
+        (severance_probability >= 0.01, "severance_probability_material"),
+        (recovery > tolerable, "recovery_beyond_tolerance"),
+        ok_state="network_resilience_sound",
+        severance_probability=round(severance_probability, 6),
+        expected_severance_cents=round(severance_probability * severance),
+        margin_hours=round(tolerable - recovery, 4),
+        outage_cost_cents=round(recovery * hourly),
+    )
+
+
+def closure_resilience_summary(
+    *,
+    flood_days_per_year: float,
+    vehicles_per_day: int,
+    detour_km: float,
+    response_minutes: float,
+    target_minutes: float,
+    alternative_route_share: float,
+) -> dict[str, Any]:
+    """Flood closure burden and emergency access together.
+
+    Recurring flood closures tax the network yearly in
+    vehicle-kilometres, and slow emergency access costs
+    lives; the summary states the detour burden beside
+    the response margin so a tolerable average closure
+    cannot hide an emergency route that fails when the
+    water is actually up.
+    """
+    days = require_positive(flood_days_per_year, "flood_days_per_year", max_value=366.0)
+    vehicles = require_sample_count(vehicles_per_day, "vehicles_per_day")
+    detour = require_positive(detour_km, "detour_km", max_value=100_000.0)
+    response = require_positive(response_minutes, "response_minutes", max_value=10_000.0)
+    target = require_positive(target_minutes, "target_minutes", max_value=10_000.0)
+    alternative = require_share(alternative_route_share, "alternative_route_share")
+    burden = days * vehicles * detour
+    return verdict_result(
+        (response > target * 1.5, "emergency_access_far_beyond_target"),
+        (burden >= 5_000_000, "flood_detour_burden_severe"),
+        (days >= 10.0, "frequent_flood_closures"),
+        (response > target, "emergency_access_beyond_target"),
+        ok_state="closure_resilience_sound",
+        annual_vehicle_km=round(burden, 4),
+        closure_share=round(days / 365.0, 4),
+        margin_minutes=round(target - response, 4),
+        alternative_route_share=alternative,
     )

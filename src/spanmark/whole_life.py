@@ -19,6 +19,7 @@ from spanmark.validation import (
     require_nonnegative,
     require_positive,
     require_share,
+    require_years,
     verdict_result,
 )
 
@@ -435,4 +436,126 @@ def optimism_bias_check(
         forecast_cost_cents=cost,
         uplift_still_needed_share=round(uplift_needed, 4),
         adjusted_benefit_share=round(adjusted_benefit, 4),
+    )
+
+
+def deferral_timing_summary(
+    *,
+    repair_now_cents: int,
+    deterioration_share_per_year: float,
+    defer_years: int,
+    renewal_cents: int,
+    annual_maintenance_cents: int,
+    remaining_life_years: int,
+    discount_rate_pct: float,
+) -> dict[str, Any]:
+    """Deferral penalty and renewal timing together.
+
+    Deferred repairs grow with deterioration faster
+    than discounting shrinks them, and maintaining a
+    dying asset burns money yearly; the summary states
+    the penalty for waiting beside whether renewal
+    already beats maintaining to end of life.
+    """
+    repair = require_cents(repair_now_cents, "repair_now_cents", allow_zero=False)
+    growth = require_share(deterioration_share_per_year, "deterioration_share_per_year")
+    defer = require_years(defer_years, "defer_years")
+    renewal = require_cents(renewal_cents, "renewal_cents", allow_zero=False)
+    maintenance = require_cents(annual_maintenance_cents, "annual_maintenance_cents")
+    remaining = require_years(remaining_life_years, "remaining_life_years")
+    rate = _discount_rate(discount_rate_pct)
+    future = repair * (1.0 + growth) ** defer
+    present = future / (1.0 + rate) ** defer
+    if rate > 0:
+        maintain_present = maintenance * (1.0 - (1.0 + rate) ** -remaining) / rate
+    else:
+        maintain_present = float(maintenance * remaining)
+    return verdict_result(
+        (present > repair * 1.5, "deferral_costly"),
+        (maintain_present > renewal, "renewal_cheaper_than_maintaining"),
+        (present > repair, "deferral_costs_more_than_repair"),
+        (maintain_present > renewal * 0.8, "renewal_nearly_justified"),
+        ok_state="deferral_timing_sound",
+        future_cost_cents=round(future),
+        present_cost_cents=round(present),
+        deferral_penalty_cents=round(present - repair),
+        maintain_present_cents=round(maintain_present),
+        renewal_cents=renewal,
+    )
+
+
+def option_decision_summary(
+    *,
+    present_cost_cents: int,
+    life_years: int,
+    discount_rate_pct: float,
+    sunk_cents: int,
+    remaining_cost_cents: int,
+    benefit_cents: int,
+) -> dict[str, Any]:
+    """Annualised cost and sunk-cost discipline together.
+
+    Options with different lives compare fairly as annual
+    charges, and sunk spend should not justify finishing
+    a scheme whose remaining cost exceeds its benefit.
+    The summary states both so a cheap annual charge
+    cannot smuggle a sunk-cost decision past review.
+    """
+    present = require_cents(present_cost_cents, "present_cost_cents", allow_zero=False)
+    years = require_years(life_years, "life_years")
+    rate = _discount_rate(discount_rate_pct)
+    sunk = require_cents(sunk_cents, "sunk_cents")
+    remaining = require_cents(remaining_cost_cents, "remaining_cost_cents", allow_zero=False)
+    benefit = require_cents(benefit_cents, "benefit_cents")
+    annual = present * rate / (1.0 - (1.0 + rate) ** -years) if rate > 0 else present / years
+    return verdict_result(
+        (remaining > benefit, "remaining_cost_exceeds_benefit"),
+        (sunk > remaining * 3, "sunk_cost_dominates_decision"),
+        (years < 10, "short_life_high_annual_charge"),
+        ok_state="option_decision_sound",
+        equivalent_annual_cents=round(annual),
+        life_years=years,
+        benefit_cost_ratio=round(benefit / remaining, 4),
+        sunk_share=round(sunk / (sunk + remaining), 4),
+    )
+
+
+def intervention_impact_summary(
+    *,
+    embodied_carbon_t: float,
+    annual_saving_t: float,
+    life_years: int,
+    closure_days: int,
+    daily_user_cost_cents: int,
+    night_work_premium_cents: int,
+    night_closure_days: int,
+) -> dict[str, Any]:
+    """Carbon payback and disruption cost together.
+
+    Interventions whose carbon payback exceeds their
+    life never repay, and night premiums buy back user
+    delay; the summary states both so a carbon-saving
+    scheme cannot hide ruinous closure costs, nor a
+    cheap closure hide carbon that never pays back.
+    """
+    embodied = require_positive(embodied_carbon_t, "embodied_carbon_t", max_value=1e9)
+    saving = require_positive(annual_saving_t, "annual_saving_t", max_value=1e9)
+    life = require_years(life_years, "life_years")
+    days = require_count(closure_days, "closure_days", max_count=36_500)
+    daily = require_cents(daily_user_cost_cents, "daily_user_cost_cents")
+    premium = require_cents(night_work_premium_cents, "night_work_premium_cents")
+    night_days = require_count(night_closure_days, "night_closure_days", max_count=36_500)
+    payback = embodied / saving
+    day_total = days * daily
+    night_total = premium + night_days * daily // 4
+    return verdict_result(
+        (payback > life, "carbon_payback_beyond_life"),
+        (day_total > premium * 3, "user_delay_dominates_cost"),
+        (payback > life * 0.5, "carbon_payback_slow"),
+        ok_state="intervention_impact_sound",
+        payback_years=round(payback, 4),
+        lifetime_saving_t=round(saving * life - embodied, 4),
+        day_closure_cost_cents=day_total,
+        night_working_cost_cents=night_total,
+        cheaper_disruption="night" if night_total < day_total else "day",
     )

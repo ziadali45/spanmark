@@ -289,3 +289,81 @@ def test_data_freshness_stale() -> None:
     )
     assert result["updated_last_year_share"] == 0.3
     assert result["state"] == "median_record_half_decade_old"
+
+
+def test_prioritisation_integrity_summary() -> None:
+    result = prioritisation.prioritisation_integrity_summary(
+        items_ranked=200,
+        items_moved_top_decile=12,
+        weight_change_share=0.1,
+        urgent_items=90,
+        total_items=200,
+        urgent_capacity_per_year=20,
+    )
+    assert result["movement_share"] == 0.6
+    assert result["urgent_years"] == 4.5
+    assert result["state"] == "urgent_queue_years_long"
+
+
+def test_data_quality_summary() -> None:
+    result = quality.data_quality_summary(
+        fields_populated=950,
+        fields_total=1000,
+        critical_fields_missing=3,
+        outlier_records=600,
+        total_records=10_000,
+        confirmed_errors=200,
+    )
+    assert result["completeness_share"] == 0.95
+    assert result["outlier_share"] == 0.06
+    assert result["state"] == "critical_fields_missing"
+
+
+def test_priority_decision_summary() -> None:
+    result = prioritisation.priority_decision_summary(
+        benefit_cents=80_000_000,
+        cost_cents=100_000_000,
+        risk_reduction_share=0.2,
+        items_over_year=90,
+        items_total=200,
+        median_age_days=300.0,
+    )
+    assert result["benefit_cost_ratio"] == 0.8
+    assert result["stale_share"] == 0.45
+    assert result["state"] == "benefit_below_cost"
+
+
+def test_register_health_summary() -> None:
+    result = quality.register_health_summary(
+        records_audited=200,
+        records_total=10_000,
+        errors_found=30,
+        records_stale=4000,
+        stale_threshold_days=730,
+    )
+    assert result["coverage_share"] == 0.02
+    assert result["stale_share"] == 0.4
+    assert result["state"] == "audit_sample_too_small"
+
+
+def test_severity_age_matrix_empty(store: Store) -> None:
+    assert prioritisation.severity_age_matrix(store, as_of="2026-01-01") == []
+
+
+def test_bridge_defect_burden_empty(store: Store) -> None:
+    assert prioritisation.bridge_defect_burden(store) == []
+
+
+def test_bridges_missing_ratings(store: Store) -> None:
+    make_bridge(store)
+    rows = quality.bridges_missing_ratings(store, as_of="2026-01-01")
+    assert rows[0]["state"] == "bridge_never_rated"
+    assert rows[0]["ratings_held"] == 0
+
+
+def test_elements_without_defect_history(store: Store) -> None:
+    bridge = make_bridge(store)
+    make_element(store, make_span(store, bridge["id"])["id"])
+    rows = quality.elements_without_defect_history(store)
+    assert rows[0]["element_kind"] == "deck"
+    assert rows[0]["state"] == "kind_severe_without_defects"

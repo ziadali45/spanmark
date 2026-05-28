@@ -265,3 +265,76 @@ def common_cause_exposure(
         system_failure_probability=round(system_failure, 6),
         redundant_elements=int(elements),
     )
+
+
+def structural_assurance_summary(
+    *,
+    prior_failure_share: float,
+    proof_load_factor: float,
+    test_cost_cents: int,
+    failure_cost_cents: int,
+    cycles_applied: int,
+    cycles_to_failure: int,
+    stress_range_mpa: float,
+    fatigue_limit_mpa: float,
+) -> dict[str, Any]:
+    """Proof load value and fatigue life consumed together.
+
+    Surviving a proof load truncates the weak tail of
+    strength, while Miner damage accumulates with
+    every cycle; the summary states risk retired by
+    proving beside life already consumed, so a proof
+    test is not credited to a detail whose fatigue
+    life is already spent.
+    """
+    prior = require_share(prior_failure_share, "prior_failure_share")
+    factor = require_positive(proof_load_factor, "proof_load_factor", max_value=10.0)
+    test_cost = require_cents(test_cost_cents, "test_cost_cents")
+    failure_cost = require_cents(failure_cost_cents, "failure_cost_cents", allow_zero=False)
+    applied = require_count(cycles_applied, "cycles_applied", max_count=10**12, min_count=0)
+    capacity = require_count(cycles_to_failure, "cycles_to_failure", max_count=10**12)
+    stress = require_positive(stress_range_mpa, "stress_range_mpa", max_value=10_000.0)
+    limit = require_positive(fatigue_limit_mpa, "fatigue_limit_mpa", max_value=10_000.0)
+    posterior = prior / (factor * factor) if factor > 1.0 else prior
+    saving = (prior - posterior) * failure_cost
+    fraction = applied / capacity
+    return verdict_result(
+        (fraction >= 1.0, "fatigue_life_exhausted"),
+        (factor <= 1.0, "proof_load_not_above_service"),
+        (stress > limit and fraction >= 0.5, "half_fatigue_life_consumed"),
+        ok_state="structural_assurance_sound",
+        posterior_failure_share=round(posterior, 6),
+        expected_saving_cents=round(saving),
+        proof_load_pays=saving > test_cost,
+        damage_fraction=round(fraction, 6),
+        stress_ratio=round(stress / limit, 4),
+    )
+
+
+def system_reliability_summary(
+    *,
+    component_reliability_share: float,
+    components: int,
+) -> dict[str, Any]:
+    """Series and parallel reliability of the same components.
+
+    Every link must hold in series, so product
+    reliability decays fast down a chain; one surviving
+    path carries the load in parallel, so the complement
+    product states what redundancy buys. The summary
+    puts both arrangements on the same components so the
+    value of a second load path is a number, not a hope.
+    """
+    reliability = require_share(component_reliability_share, "component_reliability_share")
+    count = require_count(components, "components", max_count=100_000)
+    series = reliability**count
+    parallel = 1.0 - (1.0 - reliability) ** count
+    return verdict_result(
+        (series < 0.8, "series_system_unreliable"),
+        (count == 1, "no_parallel_redundancy"),
+        (series < 0.95, "series_system_fragile"),
+        ok_state="system_reliability_sound",
+        series_reliability=round(series, 6),
+        parallel_reliability=round(parallel, 6),
+        redundancy_gain=round(parallel - series, 6),
+    )

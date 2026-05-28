@@ -260,3 +260,62 @@ def test_renewal_timing_deferral_risk() -> None:
     )
     assert result["saving_cents"] == -15_000_000
     assert result["state"] == "deferral_carries_risk_not_saving"
+
+
+def test_renewal_strategy_summary() -> None:
+    result = renewal.renewal_strategy_summary(
+        renewals_per_year=5,
+        stock_total=1000,
+        design_life_years=100,
+        extension_cost_cents=20_000_000,
+        replacement_cents=100_000_000,
+        years_gained=25,
+    )
+    assert result["steady_state_per_year"] == 10.0
+    assert result["extension_per_year_cents"] == 800_000
+    assert result["state"] == "renewal_rate_far_below_steady_state"
+
+
+def test_programme_readiness_summary() -> None:
+    result = scheduling.programme_readiness_summary(
+        travel_hours=6.0,
+        inspection_hours=4.0,
+        bridges_visited=5,
+        permits_ready=8,
+        permits_needed=10,
+        lead_days_available=30,
+        lead_days_required=45,
+    )
+    assert result["travel_share"] == 0.6
+    assert result["lead_margin_days"] == -15
+    assert result["state"] == "permit_lead_time_insufficient"
+
+
+def test_renewal_decision_summary() -> None:
+    result = renewal.renewal_decision_summary(
+        renewals_due_cents=100_000_000,
+        funding_cents=40_000_000,
+        deferral_penalty_share=0.1,
+        interim_cost_cents=10_000_000,
+        renewal_cents=100_000_000,
+        years_bought=10,
+        renewal_life_years=50,
+    )
+    assert result["gap_cents"] == 60_000_000
+    assert result["penalty_cents"] == 6_000_000
+    assert result["interim_per_year_cents"] == 1_000_000
+    assert result["state"] == "renewals_half_funded"
+
+
+def test_schedule_resilience_summary() -> None:
+    result = scheduling.schedule_resilience_summary(
+        crew_days_booked=110.0,
+        crew_days_available=100.0,
+        overtime_share=0.15,
+        planned_days=200,
+        weather_loss_share=0.1,
+        float_days=15,
+    )
+    assert result["utilisation_share"] == 1.1
+    assert result["expected_loss_days"] == 20.0
+    assert result["state"] == "crews_overbooked"

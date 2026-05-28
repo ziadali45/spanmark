@@ -99,6 +99,18 @@ def require_positive(value: float, field: str, *, max_value: float = 1_000_000.0
     return number
 
 
+def require_positive_fields(**fields: float) -> None:
+    """Every named field must be a positive finite number."""
+    for field, value in fields.items():
+        require_positive(value, field, max_value=1e12)
+
+
+def require_nonnegative_fields(**fields: float) -> None:
+    """Every named field must be zero or more, and finite."""
+    for field, value in fields.items():
+        require_nonnegative(value, field, max_value=1e12)
+
+
 def require_share(value: float, field: str) -> float:
     """A share of a whole, between none and all of it.
 
@@ -504,6 +516,11 @@ def require_population(count: int, field: str) -> int:
 def require_fleet(count: int, field: str) -> int:
     """Fleet-scale count bound shared by portfolio arithmetic."""
     return require_count(count, field, max_count=100_000)
+
+
+def require_years(years: int, field: str) -> int:
+    """Year-count bound shared by lifecycle arithmetic."""
+    return require_count(years, field, max_count=500)
 
 
 def require_nonempty(items: Any, field: str) -> Any:

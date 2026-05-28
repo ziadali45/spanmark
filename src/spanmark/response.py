@@ -341,3 +341,86 @@ def exercise_realism(
         findings_closed_share=closed,
         mutual_aid_agreements=int(aid),
     )
+
+
+def unseating_prevention_summary(
+    *,
+    seat_width_mm: float,
+    displacement_demand_mm: float,
+    skew_degrees: float,
+    deck_mass_t: float,
+    spectral_acceleration_g: float,
+    restrainers: int,
+) -> dict[str, Any]:
+    """Seat width and restrainer force together.
+
+    Unseating drops spans, so seat width must swallow
+    displacement plus skew effects, and longitudinal
+    restrainers share the deck inertia force; the
+    summary states both defences so a wide seat with
+    no restrainers, or the reverse, is not mistaken
+    for unseating prevention.
+    """
+    seat = require_positive(seat_width_mm, "seat_width_mm", max_value=100_000.0)
+    demand = require_nonnegative(
+        displacement_demand_mm, "displacement_demand_mm", max_value=100_000.0
+    )
+    skew = require_finite_range(skew_degrees, "skew_degrees", 0.0, 90.0)
+    mass = require_positive(deck_mass_t, "deck_mass_t", max_value=1e9)
+    acceleration = _spectral_input(spectral_acceleration_g)
+    count = require_positive(float(restrainers), "restrainers", max_value=100_000.0)
+    effective_demand = demand * (1.0 + skew / 90.0)
+    total_force_kn = mass * acceleration * GRAVITY_M_S2
+    return verdict_result(
+        (seat < effective_demand, "seat_width_insufficient_unseating_risk"),
+        (acceleration >= 0.5, "high_seismic_demand_on_restrainers"),
+        (seat < effective_demand * 1.5, "seat_width_margin_thin"),
+        (count < 2, "single_restrainer_no_redundancy"),
+        ok_state="unseating_prevention_sound",
+        effective_demand_mm=round(effective_demand, 4),
+        margin_mm=round(seat - effective_demand, 4),
+        total_force_kn=round(total_force_kn, 4),
+        force_per_restrainer_kn=round(total_force_kn / count, 4),
+    )
+
+
+def seismic_response_summary(
+    *,
+    displacement_demand_mm: float,
+    yield_displacement_mm: float,
+    ductility_capacity: float,
+    peak_ground_acceleration_g: float,
+    groundwater_depth_m: float,
+    fines_share: float,
+) -> dict[str, Any]:
+    """Ductility demand and liquefaction susceptibility together.
+
+    Columns must bend through seismic demand without
+    losing strength, and shallow groundwater in clean
+    sand liquefies under the same shaking; the summary
+    states structural ductility beside ground failure
+    susceptibility so a ductile bridge on liquefiable
+    soil is not mistaken for a safe one.
+    """
+    demand = require_positive(displacement_demand_mm, "displacement_demand_mm", max_value=100_000.0)
+    yield_disp = require_positive(
+        yield_displacement_mm, "yield_displacement_mm", max_value=100_000.0
+    )
+    capacity = require_positive(ductility_capacity, "ductility_capacity", max_value=100.0)
+    acceleration = require_nonnegative(
+        peak_ground_acceleration_g, "peak_ground_acceleration_g", max_value=5.0
+    )
+    depth = require_positive(groundwater_depth_m, "groundwater_depth_m", max_value=1000.0)
+    fines = require_share(fines_share, "fines_share")
+    ratio = demand / yield_disp
+    index = acceleration * (1.0 - fines) / max(depth, 0.5)
+    return verdict_result(
+        (ratio > capacity, "ductility_demand_exceeds_capacity"),
+        (index >= 0.2, "liquefaction_likely"),
+        (ratio > capacity * 0.8, "ductility_margin_thin"),
+        (index >= 0.1, "liquefaction_possible"),
+        ok_state="seismic_response_sound",
+        ductility_demand=round(ratio, 4),
+        margin=round(capacity - ratio, 4),
+        susceptibility_index=round(index, 6),
+    )
