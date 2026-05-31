@@ -74,12 +74,13 @@ def overlay_life_value(
     Cost per square metre per year states the bargain
     without hiding behind total price.
     """
-    if overlay_cost_cents <= 0 or alternative_cost_cents <= 0:
-        raise ValidationError("treatment costs must be positive")
-    if deck_area_m2 <= 0.0:
-        raise ValidationError("deck area must be positive")
-    if expected_life_years <= 0.0 or alternative_life_years <= 0.0:
-        raise ValidationError("treatment lives must be positive")
+    require_positive_fields(
+        overlay_cost_cents=float(overlay_cost_cents),
+        alternative_cost_cents=float(alternative_cost_cents),
+        deck_area_m2=deck_area_m2,
+        expected_life_years=expected_life_years,
+        alternative_life_years=alternative_life_years,
+    )
     overlay_rate = overlay_cost_cents / deck_area_m2 / expected_life_years
     alternative_rate = alternative_cost_cents / deck_area_m2 / alternative_life_years
     if overlay_rate > alternative_rate:
