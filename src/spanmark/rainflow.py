@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def extract_cycles(*, turning_points: list[float]) -> dict[str, Any]:
@@ -57,8 +58,7 @@ def damage_from_history(
     cube of its range; residue is counted at half
     weight. Total states life fraction per record.
     """
-    if category_mpa <= 0.0:
-        raise ValidationError("category strength must be positive")
+    require_positive_fields(category_mpa=category_mpa)
     extracted = extract_cycles(turning_points=turning_points)
     damage = 0.0
     for cycle_range in extracted["cycle_ranges"]:
