@@ -54,8 +54,7 @@ def jacking_plan(
     clear the bearing height plus working room without
     cracking the deck above.
     """
-    if jack_capacity_kn <= 0.0:
-        raise ValidationError("jack capacity must be positive")
+    require_positive_fields(jack_capacity_kn=jack_capacity_kn)
     if jacks_available < 1:
         raise ValidationError("at least one jack must be available")
     if safety_factor < 1.0:
