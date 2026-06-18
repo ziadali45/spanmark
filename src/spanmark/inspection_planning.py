@@ -20,7 +20,12 @@ from itertools import pairwise
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_count, require_positive
+from spanmark.validation import (
+    require_count,
+    require_nonnegative_fields,
+    require_positive,
+    require_positive_fields,
+)
 
 
 @dataclass(frozen=True)
@@ -40,10 +45,8 @@ class DueBridge:
             raise ValidationError(f"latitude {self.latitude} outside [-90, 90]")
         if not -180.0 <= self.longitude <= 180.0:
             raise ValidationError(f"longitude {self.longitude} outside [-180, 180]")
-        if self.priority < 0.0:
-            raise ValidationError("priority must not be negative")
-        if self.inspection_hours <= 0.0:
-            raise ValidationError("inspection_hours must be positive")
+        require_nonnegative_fields(priority=self.priority)
+        require_positive_fields(inspection_hours=self.inspection_hours)
 
 
 @dataclass
