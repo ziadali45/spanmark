@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_nonnegative_fields, require_positive_fields
 
 
 @dataclass(frozen=True)
@@ -25,8 +26,10 @@ class Intervention:
     def __post_init__(self) -> None:
         if not self.code.strip():
             raise ValidationError("intervention code must not be blank")
-        if self.cost_units < 1 or self.condition_gain <= 0.0:
-            raise ValidationError("cost and gain must be positive")
+        require_positive_fields(
+            cost_units=float(self.cost_units),
+            condition_gain=self.condition_gain,
+        )
 
 
 def select_within_budget(
@@ -40,8 +43,7 @@ def select_within_budget(
     best gain for every spend; backtracking names
     the funded set rather than a greedy guess.
     """
-    if budget_units < 0:
-        raise ValidationError("budget must not be negative")
+    require_nonnegative_fields(budget_units=float(budget_units))
     best = [0.0] * (budget_units + 1)
     chosen: list[list[str]] = [[] for _ in range(budget_units + 1)]
     for candidate in candidates:
