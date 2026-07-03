@@ -17,7 +17,6 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
       - name: Install locked dependencies
         run: pip install -e '.[dev]' --python ${{ matrix.python-version }}
       - name: Lint
