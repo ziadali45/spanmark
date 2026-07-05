@@ -10,8 +10,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from spanmark.errors import ValidationError
-from spanmark.validation import require_positive_fields
+from spanmark.validation import require_nonnegative_fields, require_positive_fields
 
 
 def reorder_point(
@@ -32,8 +31,7 @@ def reorder_point(
         lead_time_months=lead_time_months,
         service_z=service_z,
     )
-    if demand_deviation < 0.0:
-        raise ValidationError("demand deviation must not be negative")
+    require_nonnegative_fields(demand_deviation=demand_deviation)
     cycle_stock = demand_per_month * lead_time_months
     safety_stock = service_z * demand_deviation * math.sqrt(lead_time_months)
     point = cycle_stock + safety_stock
