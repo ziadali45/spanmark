@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 @dataclass(frozen=True)
@@ -28,8 +29,10 @@ class ElementCondition:
 
     def __post_init__(self) -> None:
         shares = self.good_share + self.fair_share + self.poor_share + self.severe_share
-        if self.quantity <= 0.0 or self.importance_weight <= 0.0:
-            raise ValidationError("quantity and weight must be positive")
+        require_positive_fields(
+            quantity=self.quantity,
+            importance_weight=self.importance_weight,
+        )
         if abs(shares - 1.0) > 1e-6:
             raise ValidationError("condition shares must sum to one")
 
