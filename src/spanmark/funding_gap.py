@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from spanmark.errors import ValidationError
 from spanmark.validation import require_nonnegative_fields, require_positive_fields
 
 
@@ -28,9 +27,8 @@ def backlog_trajectory(
     horizon and years until it doubles.
     """
     require_nonnegative_fields(initial_backlog=initial_backlog, annual_funding=annual_funding)
-    require_positive_fields(annual_need=annual_need)
-    if years < 1 or deterioration_rate < 0.0:
-        raise ValidationError("years positive, rate nonnegative")
+    require_positive_fields(annual_need=annual_need, years=float(years))
+    require_nonnegative_fields(deterioration_rate=deterioration_rate)
     backlog = initial_backlog
     doubling_year: int | None = None
     for year in range(1, years + 1):
