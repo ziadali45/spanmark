@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_positive_fields
+from spanmark.validation import require_nonnegative_fields, require_positive_fields
 
 
 def depreciated_value(
@@ -31,8 +31,9 @@ def depreciated_value(
         replacement_cost=replacement_cost,
         design_life_years=design_life_years,
     )
-    if not 0.0 <= health_index <= 100.0 or age_years < 0.0:
-        raise ValidationError("health index in [0, 100], age nonnegative")
+    if not 0.0 <= health_index <= 100.0:
+        raise ValidationError("health index in [0, 100]")
+    require_nonnegative_fields(age_years=age_years)
     condition_factor = health_index / 100.0
     age_factor = max(0.0, 1.0 - age_years / design_life_years)
     governing = min(condition_factor, max(age_factor, 0.1))
