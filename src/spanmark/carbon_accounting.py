@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_nonnegative_fields
 
 _EMISSION_FACTORS = {
     "concrete_m3": 380.0,
@@ -32,8 +33,7 @@ class MaterialQuantity:
     def __post_init__(self) -> None:
         if self.material not in _EMISSION_FACTORS:
             raise ValidationError(f"unknown material {self.material}")
-        if self.quantity < 0.0:
-            raise ValidationError("quantity must not be negative")
+        require_nonnegative_fields(quantity=self.quantity)
 
 
 def embodied_carbon(*, quantities: list[MaterialQuantity]) -> dict[str, Any]:
