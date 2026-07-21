@@ -109,6 +109,47 @@ spanmark --db bridges.db report health 1
 
 Run `spanmark <group> <command> --help` for exact flags.
 
+## Engineering calculations
+
+Beyond the register, Spanmark ships a calculation library of
+small, independently tested modules that answer one engineering
+question each from stated inputs and name the binding state.
+They are importable without the database:
+
+```python
+from spanmark.truss_member import buckling_capacity
+
+result = buckling_capacity(
+    member_length_m=6.0,
+    radius_of_gyration_mm=80.0,
+    cross_section_mm2=8000.0,
+)
+print(result["state"], result["buckling_capacity_kn"])
+```
+
+The library covers, among other areas:
+
+- Structural screening: arch thrust, stay and suspension cable
+  tension, truss and plate-girder buckling, box-girder torsion,
+  bearing pads, movement joints, and influence lines.
+- Deterioration and durability: chloride arrival, carbonation,
+  coating and galvanizing life, fatigue spectra with rainflow
+  counting, scour protection, and crack monitoring.
+- Inspection planning: campaign routing with crew-day balance,
+  defect triage under budget, access-method selection, drone
+  and robotic survey coverage, and sensor placement.
+- Whole-life economics: depreciated replacement value, funding
+  backlog trajectories, carbon accounting, value engineering,
+  and concession handback condition.
+- Risk and resilience: fragility curves, Monte Carlo cost
+  percentiles, flood and climate adaptation checks, vehicle
+  incursion, and business-continuity capacity.
+
+Every calculation validates its inputs with typed errors and
+returns a dictionary whose `state` field names the governing
+condition, so callers can branch on the state rather than
+re-deriving thresholds.
+
 ## Exit codes
 
 - `0` answered
