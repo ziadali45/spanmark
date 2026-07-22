@@ -16,12 +16,11 @@ from datetime import date, timedelta
 from typing import Any
 
 from spanmark import joints
-from spanmark.errors import ValidationError
 from spanmark.store import Store
 from spanmark.trend_fit import MIN_READINGS, MIN_SPAN_DAYS, fit_r_squared, least_squares
+from spanmark.trend_fit import robust_trend as robust_trend
 from spanmark.validation import (
     DAYS_PER_YEAR,
-    median,
     parse_date,
     require_above,
     require_below,
@@ -95,51 +94,6 @@ _SERIES: dict[str, tuple[str, str, str, str, float]] = {
     ),
 }
 REGISTERS = (*tuple(_SERIES), "joint")
-
-
-def robust_trend(readings: list[tuple[str, float]]) -> dict[str, Any]:
-    """Theil-Sen slope of a dated series, beside the OLS slope.
-
-    One wild reading — a mis-keyed digit, a sensor swapped
-    mid-series — drags a least-squares line toward itself.
-    The median of every pairwise slope ignores it: half the
-    pairs must move before the estimate does. Reporting both
-    slopes turns their disagreement into a data-quality
-    signal instead of a silent choice between them.
-    """
-    if len(readings) < MIN_READINGS:
-        raise ValidationError(f"robust trend needs at least {MIN_READINGS} readings")
-    dated = sorted((parse_date(day, "measured_on"), float(value)) for day, value in readings)
-    origin = dated[0][0]
-    points = [(float((day - origin).days), value) for day, value in dated]
-    if points[-1][0] < MIN_SPAN_DAYS:
-        raise ValidationError(f"robust trend needs a span of at least {MIN_SPAN_DAYS} days")
-    pairs = [
-        (before, after)
-        for index, before in enumerate(points)
-        for after in points[index + 1 :]
-        if after[0] != before[0]
-    ]
-    pairwise_slopes = [(after[1] - before[1]) / (after[0] - before[0]) for before, after in pairs]
-    rising = sum(1 for before, after in pairs if after[1] > before[1])
-    falling = sum(1 for before, after in pairs if after[1] < before[1])
-    require_above(len(pairwise_slopes), "pairwise slopes", 0, "zero")
-    sen_slope = median(pairwise_slopes)
-    sen_intercept = median([value - sen_slope * day for day, value in points])
-    ols_slope, _, _ = least_squares(points)
-    directed = rising + falling
-    outlier = abs(sen_slope - ols_slope) > abs(sen_slope) * 0.5 and sen_slope != 0.0
-    return verdict_result(
-        (outlier, "outlier_distorts_least_squares"),
-        ok_state="slopes_agree",
-        readings=len(points),
-        span_days=int(points[-1][0]),
-        theil_sen_slope_per_year=round(sen_slope * DAYS_PER_YEAR, 4),
-        least_squares_slope_per_year=round(ols_slope * DAYS_PER_YEAR, 4),
-        fitted_latest=round(sen_intercept + sen_slope * points[-1][0], 4),
-        rising_pair_share=round(rising / directed, 4) if directed else None,
-        outlier_suspected=outlier,
-    )
 
 
 def level_shift(
