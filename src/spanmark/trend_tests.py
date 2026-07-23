@@ -271,3 +271,70 @@ def cusum_drift(
         cusum_statistic=round(statistic, 4),
         observations=count,
     )
+
+
+def changepoint_evidence(
+    *,
+    mean_before: float,
+    mean_after: float,
+    pooled_std: float,
+    observations_before: int,
+    observations_after: int,
+) -> dict[str, Any]:
+    """Evidence that a level actually shifted at a point.
+
+    Before-and-after means differ by weather as often
+    as by intervention. Effect size in pooled standard
+    deviations and the t statistic against sample sizes
+    state whether the shift is a finding or a story
+    told around two noisy averages.
+    """
+    before = require_finite_range(mean_before, "mean_before", -1_000_000.0, 1_000_000.0)
+    after = require_finite_range(mean_after, "mean_after", -1_000_000.0, 1_000_000.0)
+    std = require_positive(pooled_std, "pooled_std", max_value=1_000_000.0)
+    count_before = require_count(observations_before, "observations_before", max_count=10_000_000)
+    count_after = require_count(observations_after, "observations_after", max_count=10_000_000)
+    shift = after - before
+    standard_error = std * math.sqrt(1.0 / count_before + 1.0 / count_after)
+    statistic = shift / standard_error
+    return verdict_result(
+        (min(count_before, count_after) < 5, "too_few_observations_either_side"),
+        (abs(statistic) >= 3.0, "level_shift_evidence_strong"),
+        (abs(statistic) >= 2.0, "level_shift_evidence_moderate"),
+        ok_state="no_convincing_level_shift",
+        shift=round(shift, 4),
+        effect_size_std=round(shift / std, 4),
+        t_statistic=round(statistic, 4),
+        standard_error=round(standard_error, 4),
+    )
+
+
+def variance_change_check(
+    *,
+    variance_before: float,
+    variance_after: float,
+    samples_each: int,
+) -> dict[str, Any]:
+    """Whether scatter changed, not just the mean.
+
+    A repair programme can hold average condition while
+    variance doubles, hiding a splitting fleet. The
+    variance ratio against its sampling spread states
+    whether the widening is real or noise.
+    """
+    before = require_positive(variance_before, "variance_before", max_value=1e12)
+    after = require_positive(variance_after, "variance_after", max_value=1e12)
+    samples = require_count(samples_each, "samples_each", max_count=10_000_000)
+    ratio = after / before
+    log_ratio = math.log(ratio)
+    std_error = math.sqrt(4.0 / max(samples - 1, 1))
+    z = log_ratio / std_error if std_error else 0.0
+    return verdict_result(
+        (samples < 20, "too_few_samples_to_judge_variance"),
+        (abs(z) >= 2.58, "variance_change_clearly_real"),
+        (abs(z) >= 1.96, "variance_change_likely_real"),
+        ok_state="variance_change_within_noise",
+        variance_ratio=round(ratio, 4),
+        std_deviation_ratio=round(math.sqrt(ratio), 4),
+        z_statistic=round(z, 3),
+    )
