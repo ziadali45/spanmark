@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_finite_range,
     require_int_range,
     require_positive,
+    require_sample_count,
     require_share,
     verdict_result,
 )
@@ -193,4 +194,80 @@ def trend_agreement(
         improving_share=round(improving_share, 4),
         median_slope_per_year=median,
         slope_spread_per_year=spread,
+    )
+
+
+def trend_break_detection(
+    *,
+    observations: int,
+    slope_before_per_year: float,
+    slope_after_per_year: float,
+    years_since_break: float,
+    intervention_at_break_share: float,
+) -> dict[str, Any]:
+    """Whether a trend broke, and whether anything explains it.
+
+    A slope change after an intervention is the
+    intervention working or failing; the same break
+    with no intervention is the asset changing
+    behaviour, which demands a cause. Years since
+    the break state whether the new slope is
+    measured or extrapolated from two points.
+    """
+    count = require_finite_range(float(observations), "observations", 0.0, 10_000_000.0)
+    before = require_finite_range(slope_before_per_year, "slope_before_per_year", -1_000.0, 1_000.0)
+    after = require_finite_range(slope_after_per_year, "slope_after_per_year", -1_000.0, 1_000.0)
+    years = require_finite_range(years_since_break, "years_since_break", 0.0, 1_000.0)
+    intervention = require_share(intervention_at_break_share, "intervention_at_break_share")
+    change = after - before
+    reversed_sign = (before < 0 < after) or (after < 0 < before)
+    return verdict_result(
+        (count < 6, "too_few_observations_to_call_a_break"),
+        (
+            reversed_sign and intervention < 0.5,
+            "trend_reversed_without_intervention_find_cause",
+        ),
+        (reversed_sign, "intervention_reversed_the_trend"),
+        (abs(change) >= abs(before) and before != 0, "slope_doubled_after_break"),
+        ok_state="no_material_trend_break",
+        slope_change_per_year=round(change, 4),
+        years_since_break=years,
+        observations=int(count),
+    )
+
+
+def cusum_drift(
+    *,
+    baseline_mean: float,
+    observed_mean: float,
+    std_dev: float,
+    observations: int,
+    decision_interval: float,
+) -> dict[str, Any]:
+    """Cumulative drift from a baseline, in standard errors.
+
+    Single readings scatter; a sustained shift accumulates.
+    Dividing the mean shift by its standard error states
+    how many sigmas of evidence the series carries, so a
+    small shift seen many times outranks a large shift
+    seen once — which is how bearings actually announce
+    themselves.
+    """
+    baseline = require_finite_range(baseline_mean, "baseline_mean", -1_000_000.0, 1_000_000.0)
+    observed = require_finite_range(observed_mean, "observed_mean", -1_000_000.0, 1_000_000.0)
+    std = require_positive(std_dev, "std_dev", max_value=1_000_000.0)
+    count = require_sample_count(observations, "observations")
+    interval = require_positive(decision_interval, "decision_interval", max_value=100.0)
+    shift = observed - baseline
+    standard_error = std / math.sqrt(count)
+    statistic = shift / standard_error
+    return verdict_result(
+        (count < 5, "too_few_observations_for_cusum"),
+        (abs(statistic) >= interval, "sustained_drift_beyond_decision_interval"),
+        (abs(statistic) >= interval / 2.0, "drift_accumulating_watch_closely"),
+        ok_state="no_sustained_drift_from_baseline",
+        mean_shift=round(shift, 4),
+        standard_error=round(standard_error, 4),
+        cusum_statistic=round(statistic, 4),
+        observations=count,
     )

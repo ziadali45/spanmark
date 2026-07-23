@@ -19,9 +19,11 @@ from spanmark import joints
 from spanmark.store import Store
 from spanmark.trend_fit import MIN_READINGS, MIN_SPAN_DAYS, fit_r_squared, least_squares
 from spanmark.trend_fit import robust_trend as robust_trend
+from spanmark.trend_tests import cusum_drift as cusum_drift
 from spanmark.trend_tests import forecast_interval as forecast_interval
 from spanmark.trend_tests import level_shift as level_shift
 from spanmark.trend_tests import trend_agreement as trend_agreement
+from spanmark.trend_tests import trend_break_detection as trend_break_detection
 from spanmark.trend_tests import trend_coverage as trend_coverage
 from spanmark.validation import (
     DAYS_PER_YEAR,
@@ -386,82 +388,6 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
         already_crossed=already,
         by_register=by_register,
         items=crossings,
-    )
-
-
-def trend_break_detection(
-    *,
-    observations: int,
-    slope_before_per_year: float,
-    slope_after_per_year: float,
-    years_since_break: float,
-    intervention_at_break_share: float,
-) -> dict[str, Any]:
-    """Whether a trend broke, and whether anything explains it.
-
-    A slope change after an intervention is the
-    intervention working or failing; the same break
-    with no intervention is the asset changing
-    behaviour, which demands a cause. Years since
-    the break state whether the new slope is
-    measured or extrapolated from two points.
-    """
-    count = require_finite_range(float(observations), "observations", 0.0, 10_000_000.0)
-    before = require_finite_range(slope_before_per_year, "slope_before_per_year", -1_000.0, 1_000.0)
-    after = require_finite_range(slope_after_per_year, "slope_after_per_year", -1_000.0, 1_000.0)
-    years = require_finite_range(years_since_break, "years_since_break", 0.0, 1_000.0)
-    intervention = require_share(intervention_at_break_share, "intervention_at_break_share")
-    change = after - before
-    reversed_sign = (before < 0 < after) or (after < 0 < before)
-    return verdict_result(
-        (count < 6, "too_few_observations_to_call_a_break"),
-        (
-            reversed_sign and intervention < 0.5,
-            "trend_reversed_without_intervention_find_cause",
-        ),
-        (reversed_sign, "intervention_reversed_the_trend"),
-        (abs(change) >= abs(before) and before != 0, "slope_doubled_after_break"),
-        ok_state="no_material_trend_break",
-        slope_change_per_year=round(change, 4),
-        years_since_break=years,
-        observations=int(count),
-    )
-
-
-def cusum_drift(
-    *,
-    baseline_mean: float,
-    observed_mean: float,
-    std_dev: float,
-    observations: int,
-    decision_interval: float,
-) -> dict[str, Any]:
-    """Cumulative drift from a baseline, in standard errors.
-
-    Single readings scatter; a sustained shift accumulates.
-    Dividing the mean shift by its standard error states
-    how many sigmas of evidence the series carries, so a
-    small shift seen many times outranks a large shift
-    seen once — which is how bearings actually announce
-    themselves.
-    """
-    baseline = require_finite_range(baseline_mean, "baseline_mean", -1_000_000.0, 1_000_000.0)
-    observed = require_finite_range(observed_mean, "observed_mean", -1_000_000.0, 1_000_000.0)
-    std = require_positive(std_dev, "std_dev", max_value=1_000_000.0)
-    count = require_sample_count(observations, "observations")
-    interval = require_positive(decision_interval, "decision_interval", max_value=100.0)
-    shift = observed - baseline
-    standard_error = std / math.sqrt(count)
-    statistic = shift / standard_error
-    return verdict_result(
-        (count < 5, "too_few_observations_for_cusum"),
-        (abs(statistic) >= interval, "sustained_drift_beyond_decision_interval"),
-        (abs(statistic) >= interval / 2.0, "drift_accumulating_watch_closely"),
-        ok_state="no_sustained_drift_from_baseline",
-        mean_shift=round(shift, 4),
-        standard_error=round(standard_error, 4),
-        cusum_statistic=round(statistic, 4),
-        observations=count,
     )
 
 
