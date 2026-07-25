@@ -17,7 +17,12 @@ from typing import Any
 
 from spanmark import joints
 from spanmark.store import Store
+from spanmark.trend_diagnostics import (
+    autocorrelation_effective_sample as autocorrelation_effective_sample,
+)
+from spanmark.trend_diagnostics import measurement_reliability as measurement_reliability
 from spanmark.trend_diagnostics import outlier_influence as outlier_influence
+from spanmark.trend_diagnostics import rank_correlation_strength as rank_correlation_strength
 from spanmark.trend_diagnostics import seasonal_adjustment_check as seasonal_adjustment_check
 from spanmark.trend_fit import MIN_READINGS, MIN_SPAN_DAYS, fit_r_squared, least_squares
 from spanmark.trend_fit import robust_trend as robust_trend
@@ -35,7 +40,6 @@ from spanmark.trend_tests import variance_change_check as variance_change_check
 from spanmark.validation import (
     DAYS_PER_YEAR,
     parse_date,
-    require_above,
     require_below,
     require_choice,
     require_count,
@@ -395,100 +399,6 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
         already_crossed=already,
         by_register=by_register,
         items=crossings,
-    )
-
-
-def measurement_reliability(
-    *,
-    true_variance: float,
-    error_variance: float,
-    readings_per_visit: int,
-    visits: int,
-) -> dict[str, Any]:
-    """How much of the observed spread is real.
-
-    Noisy readings attenuate every trend fitted through
-    them: reliability is true variance over total, and
-    averaging readings per visit buys it back. Below
-    half, the series is mostly instrument and slopes
-    fitted to it understate deterioration by design.
-    """
-    true_var = require_finite_range(true_variance, "true_variance", 0.0, 1e12)
-    error_var = require_finite_range(error_variance, "error_variance", 0.0, 1e12)
-    readings = require_count(readings_per_visit, "readings_per_visit", max_count=10_000)
-    visit_count = require_count(visits, "visits", max_count=10_000_000)
-    averaged_error = error_var / readings
-    reliability = true_var / (true_var + averaged_error) if true_var + averaged_error else 0.0
-    return verdict_result(
-        (visit_count < 4, "too_few_visits_to_estimate_reliability"),
-        (reliability < 0.5, "series_mostly_measurement_noise"),
-        (reliability < 0.8, "trends_attenuated_by_measurement_error"),
-        ok_state="measurement_reliability_adequate",
-        reliability_share=round(reliability, 4),
-        attenuation_factor=round(math.sqrt(reliability), 4),
-        averaged_error_variance=round(averaged_error, 4),
-    )
-
-
-def autocorrelation_effective_sample(
-    *,
-    observations: int,
-    lag1_correlation: float,
-    slope_std_error: float,
-) -> dict[str, Any]:
-    """Effective sample size when readings remember yesterday.
-
-    Serially correlated readings carry less information
-    than their count claims: at lag-one correlation of
-    a half, a hundred readings argue like thirty-three.
-    Standard errors fitted as if independent understate
-    uncertainty by the square root of that ratio.
-    """
-    count = require_sample_count(observations, "observations")
-    correlation = require_finite_range(lag1_correlation, "lag1_correlation", -0.99, 0.99)
-    std_error = require_finite_range(slope_std_error, "slope_std_error", 0.0, 1_000_000.0)
-    effective = count * (1.0 - correlation) / (1.0 + correlation)
-    inflation = math.sqrt(count / effective) if effective else 0.0
-    return verdict_result(
-        (correlation >= 0.7, "readings_strongly_autocorrelated"),
-        (effective < 10, "effective_sample_under_ten"),
-        (inflation >= 1.5, "standard_errors_understated_by_half_again"),
-        ok_state="autocorrelation_mild",
-        effective_observations=round(effective, 2),
-        std_error_inflation=round(inflation, 4),
-        corrected_std_error=round(std_error * inflation, 4),
-    )
-
-
-def rank_correlation_strength(
-    *,
-    concordant_pairs: int,
-    discordant_pairs: int,
-) -> dict[str, Any]:
-    """Kendall tau from concordant and discordant pairs.
-
-    Rank correlation survives outliers that wreck
-    Pearson on condition scores. Tau states the excess
-    of agreeing pairs, and the pair count states whether
-    the association is measured or anecdotal.
-    """
-    concordant = require_count(
-        concordant_pairs, "concordant_pairs", max_count=10_000_000, min_count=0
-    )
-    discordant = require_count(
-        discordant_pairs, "discordant_pairs", max_count=10_000_000, min_count=0
-    )
-    total = concordant + discordant
-    require_above(total, "total pairs", 0, "zero")
-    tau = (concordant - discordant) / total
-    return verdict_result(
-        (total < 45, "too_few_pairs_to_judge_association"),
-        (abs(tau) < 0.1, "rank_association_negligible"),
-        (abs(tau) >= 0.7, "rank_association_strong"),
-        (abs(tau) >= 0.4, "rank_association_moderate"),
-        ok_state="rank_association_weak",
-        kendall_tau=round(tau, 4),
-        concordant_share=round(concordant / total, 4),
     )
 
 
