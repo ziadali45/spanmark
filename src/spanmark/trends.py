@@ -20,10 +20,14 @@ from spanmark.store import Store
 from spanmark.trend_diagnostics import (
     autocorrelation_effective_sample as autocorrelation_effective_sample,
 )
+from spanmark.trend_diagnostics import error_decomposition as error_decomposition
 from spanmark.trend_diagnostics import measurement_reliability as measurement_reliability
 from spanmark.trend_diagnostics import outlier_influence as outlier_influence
 from spanmark.trend_diagnostics import rank_correlation_strength as rank_correlation_strength
 from spanmark.trend_diagnostics import seasonal_adjustment_check as seasonal_adjustment_check
+from spanmark.trend_diagnostics import seasonal_amplitude as seasonal_amplitude
+from spanmark.trend_diagnostics import spearman_significance as spearman_significance
+from spanmark.trend_diagnostics import trend_significance as trend_significance
 from spanmark.trend_fit import MIN_READINGS, MIN_SPAN_DAYS, fit_r_squared, least_squares
 from spanmark.trend_fit import robust_trend as robust_trend
 from spanmark.trend_tests import changepoint_evidence as changepoint_evidence
@@ -399,111 +403,6 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
         already_crossed=already,
         by_register=by_register,
         items=crossings,
-    )
-
-
-def spearman_significance(
-    *,
-    rho: float,
-    samples: int,
-) -> dict[str, Any]:
-    """Whether a rank correlation clears chance.
-
-    A rho from twelve bridges is a story; from a
-    hundred it is evidence. The t statistic states
-    which, at the sample size actually collected.
-    """
-    correlation = require_finite_range(rho, "rho", -0.999, 0.999)
-    count = require_count(samples, "samples", max_count=10_000_000, min_count=3)
-    t_statistic = correlation * math.sqrt((count - 2) / (1.0 - correlation**2))
-    return verdict_result(
-        (count < 20, "too_few_samples_to_judge_correlation"),
-        (abs(t_statistic) >= 2.58, "correlation_clearly_beyond_chance"),
-        (abs(t_statistic) >= 1.96, "correlation_likely_beyond_chance"),
-        ok_state="correlation_within_chance",
-        t_statistic=round(t_statistic, 3),
-        variance_explained_share=round(correlation**2, 4),
-    )
-
-
-def seasonal_amplitude(
-    *,
-    peak_month_share: float,
-    trough_month_share: float,
-) -> dict[str, Any]:
-    """Seasonal swing in defect discovery or workload.
-
-    Work arriving three times faster in peak month
-    than trough breaks flat staffing. Amplitude
-    against the even-share baseline states how much
-    seasonal flex the programme needs.
-    """
-    peak = require_share(peak_month_share, "peak_month_share")
-    trough = require_share(trough_month_share, "trough_month_share")
-    require_below(trough, "trough_month_share", peak, "peak_month_share", allow_equal=True)
-    even = 1.0 / 12.0
-    return verdict_result(
-        (peak >= even * 2.0, "peak_month_double_even_share"),
-        (trough > 0 and peak / trough >= 3.0, "peak_triple_trough"),
-        (peak <= even * 1.2, "seasonality_weak"),
-        ok_state="seasonality_moderate",
-        peak_to_trough_ratio=round(peak / trough, 4) if trough else None,
-        peak_index=round(peak / even, 4),
-        trough_index=round(trough / even, 4),
-    )
-
-
-def error_decomposition(
-    *,
-    mean_squared_error: float,
-    bias: float,
-) -> dict[str, Any]:
-    """Bias against variance inside forecast error.
-
-    Squared error splits into systematic bias, which
-    recalibration fixes, and variance, which only
-    better information fixes. Shares state which
-    investment the error actually calls for.
-    """
-    mse = require_positive(mean_squared_error, "mean_squared_error", max_value=1e18)
-    mean_bias = require_finite_range(bias, "bias", -1e9, 1e9)
-    bias_squared = mean_bias**2
-    require_below(bias_squared, "bias squared", mse, "mean_squared_error", allow_equal=True)
-    variance = mse - bias_squared
-    return verdict_result(
-        (bias_squared >= mse * 0.5, "error_mostly_bias_recalibrate"),
-        (bias_squared <= mse * 0.1, "error_mostly_variance"),
-        ok_state="error_mixed_bias_and_variance",
-        bias_share=round(bias_squared / mse, 4),
-        variance_share=round(variance / mse, 4),
-        rmse=round(math.sqrt(mse), 4),
-    )
-
-
-def trend_significance(
-    *,
-    slope_per_year: float,
-    slope_standard_error: float,
-    years_observed: float,
-) -> dict[str, Any]:
-    """Slope against its standard error.
-
-    A fitted deterioration slope smaller than its
-    noise is a story, not a trend. The t-ratio and
-    total change over the observed span state
-    whether action can rest on the slope.
-    """
-    slope = require_finite_range(slope_per_year, "slope_per_year", -1e6, 1e6)
-    error = require_positive(slope_standard_error, "slope_standard_error", max_value=1e6)
-    years = require_positive(years_observed, "years_observed", max_value=1000.0)
-    t_ratio = slope / error
-    return verdict_result(
-        (abs(t_ratio) < 1.0, "slope_within_noise"),
-        (abs(t_ratio) < 2.0, "slope_marginally_significant"),
-        ok_state="slope_significant",
-        t_ratio=round(t_ratio, 4),
-        total_change=round(slope * years, 4),
-        change_uncertainty=round(error * years, 4),
     )
 
 
