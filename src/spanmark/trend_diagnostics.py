@@ -17,6 +17,7 @@ from spanmark.validation import (
     require_below,
     require_count,
     require_finite_range,
+    require_population,
     require_positive,
     require_sample_count,
     require_share,
@@ -403,4 +404,92 @@ def outlier_share_check(
         ok_state="outlier_share_as_expected",
         observed_share=round(observed, 4),
         expected_outliers=round(count * expected, 2),
+    )
+
+
+def gap_impact(
+    *,
+    series_days: int,
+    missing_days: int,
+    longest_gap_days: int,
+) -> dict[str, Any]:
+    """Missing data share and longest gap in a series.
+
+    Scattered missing days thin a series; one
+    long gap breaks it. Share and longest gap
+    state whether trend fitting is honest.
+    """
+    total = require_population(series_days, "series_days")
+    missing = require_count(missing_days, "missing_days", max_count=1_000_000, min_count=0)
+    require_below(missing, "missing_days", total, "series_days", allow_equal=True)
+    longest = require_count(longest_gap_days, "longest_gap_days", max_count=1_000_000, min_count=0)
+    require_below(longest, "longest_gap_days", missing, "missing_days", allow_equal=True)
+    share = missing / total
+    return verdict_result(
+        (longest >= 90, "quarter_year_gap_breaks_series"),
+        (share >= 0.25, "quarter_of_series_missing"),
+        ok_state="gaps_tolerable",
+        missing_share=round(share, 4),
+        present_days=total - missing,
+    )
+
+
+def regime_duration(
+    *,
+    observations_in_regime: int,
+    total_observations: int,
+    switches: int,
+) -> dict[str, Any]:
+    """Regime persistence against switching frequency.
+
+    Long regimes with rare switches are states;
+    frequent switches are noise wearing labels.
+    Mean duration states which.
+    """
+    in_regime = require_count(
+        observations_in_regime, "observations_in_regime", max_count=10_000_000, min_count=0
+    )
+    total = require_count(total_observations, "total_observations", max_count=10_000_000)
+    require_below(
+        in_regime, "observations_in_regime", total, "total_observations", allow_equal=True
+    )
+    changes = require_count(switches, "switches", max_count=10_000_000, min_count=0)
+    mean_duration = total / (changes + 1)
+    return verdict_result(
+        (mean_duration < 3.0, "regimes_too_short_to_name"),
+        (in_regime / total >= 0.9, "single_regime_dominates"),
+        ok_state="regimes_persistent",
+        regime_share=round(in_regime / total, 4),
+        mean_duration=round(mean_duration, 4),
+    )
+
+
+def volatility_clustering(
+    *,
+    high_volatility_periods: int,
+    total_periods: int,
+    adjacent_high_pairs: int,
+) -> dict[str, Any]:
+    """High-volatility periods clustering together.
+
+    Volatility that clusters breaks independence
+    assumptions in risk models. Adjacent pairs
+    against chance states the clustering.
+    """
+    high = require_count(
+        high_volatility_periods, "high_volatility_periods", max_count=1_000_000, min_count=0
+    )
+    total = require_population(total_periods, "total_periods")
+    require_below(high, "high_volatility_periods", total, "total_periods", allow_equal=True)
+    pairs = require_count(
+        adjacent_high_pairs, "adjacent_high_pairs", max_count=1_000_000, min_count=0
+    )
+    share = high / total
+    expected_pairs = (total - 1) * share * share
+    return verdict_result(
+        (expected_pairs > 0 and pairs >= expected_pairs * 2, "volatility_clusters_strongly"),
+        (share >= 0.5, "half_of_periods_high_volatility"),
+        ok_state="volatility_scattered",
+        high_share=round(share, 4),
+        expected_adjacent_pairs=round(expected_pairs, 4),
     )

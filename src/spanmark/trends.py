@@ -22,16 +22,19 @@ from spanmark.trend_diagnostics import (
 )
 from spanmark.trend_diagnostics import error_decomposition as error_decomposition
 from spanmark.trend_diagnostics import ewma_weight_check as ewma_weight_check
+from spanmark.trend_diagnostics import gap_impact as gap_impact
 from spanmark.trend_diagnostics import level_shift_magnitude as level_shift_magnitude
 from spanmark.trend_diagnostics import measurement_reliability as measurement_reliability
 from spanmark.trend_diagnostics import outlier_influence as outlier_influence
 from spanmark.trend_diagnostics import outlier_share_check as outlier_share_check
 from spanmark.trend_diagnostics import rank_correlation_strength as rank_correlation_strength
+from spanmark.trend_diagnostics import regime_duration as regime_duration
 from spanmark.trend_diagnostics import seasonal_adjustment_check as seasonal_adjustment_check
 from spanmark.trend_diagnostics import seasonal_amplitude as seasonal_amplitude
 from spanmark.trend_diagnostics import spearman_significance as spearman_significance
 from spanmark.trend_diagnostics import trend_break_test as trend_break_test
 from spanmark.trend_diagnostics import trend_significance as trend_significance
+from spanmark.trend_diagnostics import volatility_clustering as volatility_clustering
 from spanmark.trend_fit import MIN_READINGS, MIN_SPAN_DAYS, fit_r_squared, least_squares
 from spanmark.trend_fit import robust_trend as robust_trend
 from spanmark.trend_tests import changepoint_evidence as changepoint_evidence
@@ -406,94 +409,6 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
         already_crossed=already,
         by_register=by_register,
         items=crossings,
-    )
-
-
-def gap_impact(
-    *,
-    series_days: int,
-    missing_days: int,
-    longest_gap_days: int,
-) -> dict[str, Any]:
-    """Missing data share and longest gap in a series.
-
-    Scattered missing days thin a series; one
-    long gap breaks it. Share and longest gap
-    state whether trend fitting is honest.
-    """
-    total = require_population(series_days, "series_days")
-    missing = require_count(missing_days, "missing_days", max_count=1_000_000, min_count=0)
-    require_below(missing, "missing_days", total, "series_days", allow_equal=True)
-    longest = require_count(longest_gap_days, "longest_gap_days", max_count=1_000_000, min_count=0)
-    require_below(longest, "longest_gap_days", missing, "missing_days", allow_equal=True)
-    share = missing / total
-    return verdict_result(
-        (longest >= 90, "quarter_year_gap_breaks_series"),
-        (share >= 0.25, "quarter_of_series_missing"),
-        ok_state="gaps_tolerable",
-        missing_share=round(share, 4),
-        present_days=total - missing,
-    )
-
-
-def regime_duration(
-    *,
-    observations_in_regime: int,
-    total_observations: int,
-    switches: int,
-) -> dict[str, Any]:
-    """Regime persistence against switching frequency.
-
-    Long regimes with rare switches are states;
-    frequent switches are noise wearing labels.
-    Mean duration states which.
-    """
-    in_regime = require_count(
-        observations_in_regime, "observations_in_regime", max_count=10_000_000, min_count=0
-    )
-    total = require_count(total_observations, "total_observations", max_count=10_000_000)
-    require_below(
-        in_regime, "observations_in_regime", total, "total_observations", allow_equal=True
-    )
-    changes = require_count(switches, "switches", max_count=10_000_000, min_count=0)
-    mean_duration = total / (changes + 1)
-    return verdict_result(
-        (mean_duration < 3.0, "regimes_too_short_to_name"),
-        (in_regime / total >= 0.9, "single_regime_dominates"),
-        ok_state="regimes_persistent",
-        regime_share=round(in_regime / total, 4),
-        mean_duration=round(mean_duration, 4),
-    )
-
-
-def volatility_clustering(
-    *,
-    high_volatility_periods: int,
-    total_periods: int,
-    adjacent_high_pairs: int,
-) -> dict[str, Any]:
-    """High-volatility periods clustering together.
-
-    Volatility that clusters breaks independence
-    assumptions in risk models. Adjacent pairs
-    against chance states the clustering.
-    """
-    high = require_count(
-        high_volatility_periods, "high_volatility_periods", max_count=1_000_000, min_count=0
-    )
-    total = require_population(total_periods, "total_periods")
-    require_below(high, "high_volatility_periods", total, "total_periods", allow_equal=True)
-    pairs = require_count(
-        adjacent_high_pairs, "adjacent_high_pairs", max_count=1_000_000, min_count=0
-    )
-    share = high / total
-    expected_pairs = (total - 1) * share * share
-    return verdict_result(
-        (expected_pairs > 0 and pairs >= expected_pairs * 2, "volatility_clusters_strongly"),
-        (share >= 0.5, "half_of_periods_high_volatility"),
-        ok_state="volatility_scattered",
-        high_share=round(share, 4),
-        expected_adjacent_pairs=round(expected_pairs, 4),
     )
 
 
