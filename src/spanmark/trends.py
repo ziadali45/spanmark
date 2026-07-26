@@ -21,12 +21,16 @@ from spanmark.trend_diagnostics import (
     autocorrelation_effective_sample as autocorrelation_effective_sample,
 )
 from spanmark.trend_diagnostics import error_decomposition as error_decomposition
+from spanmark.trend_diagnostics import ewma_weight_check as ewma_weight_check
+from spanmark.trend_diagnostics import level_shift_magnitude as level_shift_magnitude
 from spanmark.trend_diagnostics import measurement_reliability as measurement_reliability
 from spanmark.trend_diagnostics import outlier_influence as outlier_influence
+from spanmark.trend_diagnostics import outlier_share_check as outlier_share_check
 from spanmark.trend_diagnostics import rank_correlation_strength as rank_correlation_strength
 from spanmark.trend_diagnostics import seasonal_adjustment_check as seasonal_adjustment_check
 from spanmark.trend_diagnostics import seasonal_amplitude as seasonal_amplitude
 from spanmark.trend_diagnostics import spearman_significance as spearman_significance
+from spanmark.trend_diagnostics import trend_break_test as trend_break_test
 from spanmark.trend_diagnostics import trend_significance as trend_significance
 from spanmark.trend_fit import MIN_READINGS, MIN_SPAN_DAYS, fit_r_squared, least_squares
 from spanmark.trend_fit import robust_trend as robust_trend
@@ -52,7 +56,6 @@ from spanmark.validation import (
     require_nonnegative,
     require_population,
     require_positive,
-    require_sample_count,
     require_share,
     verdict_result,
 )
@@ -403,110 +406,6 @@ def fleet_crossings(store: Store, *, as_of: str, horizon_years: int = 10) -> dic
         already_crossed=already,
         by_register=by_register,
         items=crossings,
-    )
-
-
-def level_shift_magnitude(
-    *,
-    before_mean: float,
-    after_mean: float,
-    pooled_std: float,
-) -> dict[str, Any]:
-    """Step change sized in pooled standard deviations.
-
-    Means before and after an intervention differ
-    by some amount; in noise units that amount
-    states whether the step is a regime change
-    or sampling weather.
-    """
-    before = require_finite_range(before_mean, "before_mean", -1e9, 1e9)
-    after = require_finite_range(after_mean, "after_mean", -1e9, 1e9)
-    std = require_positive(pooled_std, "pooled_std", max_value=1e9)
-    effect = (after - before) / std
-    return verdict_result(
-        (abs(effect) >= 0.8, "large_level_shift"),
-        (abs(effect) >= 0.5, "medium_level_shift"),
-        (abs(effect) < 0.2, "shift_within_noise"),
-        ok_state="small_level_shift",
-        effect_size=round(effect, 4),
-        raw_change=round(after - before, 4),
-    )
-
-
-def trend_break_test(
-    *,
-    slope_before: float,
-    slope_after: float,
-    difference_standard_error: float,
-) -> dict[str, Any]:
-    """Slope change across a suspected break date.
-
-    Deterioration that steepens after an event
-    is a different asset from one drifting
-    steadily. Slope difference against its
-    error states whether the break is real.
-    """
-    before = require_finite_range(slope_before, "slope_before", -1e6, 1e6)
-    after = require_finite_range(slope_after, "slope_after", -1e6, 1e6)
-    error = require_positive(difference_standard_error, "difference_standard_error", max_value=1e6)
-    difference = after - before
-    ratio = difference / error
-    return verdict_result(
-        (abs(ratio) >= 3.0, "trend_break_clear"),
-        (abs(ratio) >= 2.0, "trend_break_likely"),
-        ok_state="no_clear_trend_break",
-        slope_difference=round(difference, 4),
-        break_ratio=round(ratio, 4),
-    )
-
-
-def ewma_weight_check(
-    *,
-    smoothing_share: float,
-    shift_size_std: float,
-) -> dict[str, Any]:
-    """EWMA smoothing against the shift it must catch.
-
-    Heavy smoothing misses small sustained shifts;
-    light smoothing cries wolf. Effective memory
-    in samples states the trade the chosen
-    weight has made.
-    """
-    smoothing = require_positive(smoothing_share, "smoothing_share", max_value=1.0)
-    shift = require_positive(shift_size_std, "shift_size_std", max_value=100.0)
-    memory = (2.0 - smoothing) / smoothing
-    return verdict_result(
-        (smoothing < 0.1 and shift >= 1.0, "smoothing_too_heavy_for_shift"),
-        (smoothing > 0.5, "smoothing_light_noisy"),
-        ok_state="ewma_weight_workable",
-        effective_memory_samples=round(memory, 4),
-        steady_state_std_factor=round(math.sqrt(smoothing / (2.0 - smoothing)), 4),
-    )
-
-
-def outlier_share_check(
-    *,
-    observations: int,
-    outliers: int,
-    expected_share: float,
-) -> dict[str, Any]:
-    """Outlier count against the expected share.
-
-    More outliers than the distribution promises
-    means the model, not the data, is wrong.
-    Observed against expected states the excess.
-    """
-    count = require_sample_count(observations, "observations")
-    flagged = require_count(outliers, "outliers", max_count=10_000_000, min_count=0)
-    require_below(flagged, "outliers", count, "observations", allow_equal=True)
-    expected = require_share(expected_share, "expected_share")
-    observed = flagged / count
-    return verdict_result(
-        (observed >= expected * 3 and expected > 0, "outliers_triple_expected"),
-        (observed >= expected * 2 and expected > 0, "outliers_double_expected"),
-        ok_state="outlier_share_as_expected",
-        observed_share=round(observed, 4),
-        expected_outliers=round(count * expected, 2),
     )
 
 
