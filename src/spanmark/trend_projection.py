@@ -15,6 +15,8 @@ from spanmark.validation import (
     require_below,
     require_count,
     require_finite_range,
+    require_nonnegative,
+    require_population,
     require_positive,
     require_share,
     verdict_result,
@@ -114,4 +116,96 @@ def exponential_smoothing_weight(
         ok_state="smoothing_balanced",
         remaining_weight=round(weight, 6),
         effective_memory_periods=round(1.0 / alpha, 4) if alpha else None,
+    )
+
+
+def _variance_strength(component: float, residual: float, field: str) -> float:
+    """Component share of component plus residual variance."""
+    checked = require_nonnegative(component, field, max_value=1e15)
+    noise = require_positive(residual, "residual_variance", max_value=1e15)
+    return checked / (checked + noise)
+
+
+def seasonal_strength(
+    *,
+    seasonal_variance: float,
+    residual_variance: float,
+) -> dict[str, Any]:
+    """Seasonal variance against residual noise.
+
+    Strong seasonality justifies seasonal
+    adjustment; weak seasonality makes it
+    noise-fitting. Strength states which.
+    """
+    strength = _variance_strength(seasonal_variance, residual_variance, "seasonal_variance")
+    return verdict_result(
+        (strength >= 0.7, "seasonality_dominates"),
+        (strength < 0.2, "seasonality_weak"),
+        ok_state="seasonality_moderate",
+        seasonal_strength=round(strength, 4),
+    )
+
+
+def trend_strength(
+    *,
+    trend_variance: float,
+    residual_variance: float,
+) -> dict[str, Any]:
+    """Trend variance against residual noise.
+
+    A trend buried in noise cannot be
+    extrapolated honestly. Strength states
+    whether direction is real.
+    """
+    strength = _variance_strength(trend_variance, residual_variance, "trend_variance")
+    return verdict_result(
+        (strength >= 0.7, "trend_dominates_series"),
+        (strength < 0.2, "trend_buried_in_noise"),
+        ok_state="trend_moderate",
+        trend_strength=round(strength, 4),
+    )
+
+
+def forecastability_entropy(
+    *,
+    spectral_entropy_share: float,
+) -> dict[str, Any]:
+    """Spectral entropy as forecastability.
+
+    Entropy near one is white noise; no model
+    forecasts it. Share states whether
+    forecasting effort can pay.
+    """
+    entropy = require_share(spectral_entropy_share, "spectral_entropy_share")
+    return verdict_result(
+        (entropy >= 0.9, "series_near_white_noise"),
+        (entropy >= 0.7, "series_weakly_forecastable"),
+        ok_state="series_forecastable",
+        forecastability=round(1.0 - entropy, 4),
+    )
+
+
+def intermittency_check(
+    *,
+    zero_periods: int,
+    total_periods: int,
+    average_demand: float,
+) -> dict[str, Any]:
+    """Intermittent demand zero share.
+
+    Demand that is mostly zeros breaks normal
+    forecasting. Zero share states the
+    intermittency class.
+    """
+    zeros = require_count(zero_periods, "zero_periods", max_count=1_000_000, min_count=0)
+    total = require_population(total_periods, "total_periods")
+    require_below(zeros, "zero_periods", total, "total_periods", allow_equal=True)
+    demand = require_nonnegative(average_demand, "average_demand", max_value=1e15)
+    share = zeros / total
+    return verdict_result(
+        (share >= 0.7, "demand_highly_intermittent"),
+        (share >= 0.4, "demand_intermittent"),
+        ok_state="demand_regular",
+        zero_share=round(share, 4),
+        average_demand=demand,
     )
