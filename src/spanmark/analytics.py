@@ -7,7 +7,9 @@ from itertools import pairwise
 from typing import Any
 
 from spanmark.analytics_sampling import detection_sample_size as detection_sample_size
+from spanmark.analytics_sampling import estimate_bias_correction as estimate_bias_correction
 from spanmark.analytics_sampling import latency_profile as latency_profile
+from spanmark.analytics_sampling import recurrence_watch_interval as recurrence_watch_interval
 from spanmark.store import Store
 from spanmark.validation import (
     median,
@@ -432,106 +434,6 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
         ok_state="no_completed_work_to_measure",
         completed=len(rows),
         by_priority=priorities,
-    )
-
-
-def recurrence_watch_interval(
-    *,
-    observed_events: int,
-    exposure_years: float,
-    prior_rate_per_year: float,
-    prior_strength_years: float,
-    target_probability_share: float,
-    horizon_years: float,
-) -> dict[str, Any]:
-    """Set a watch interval from a Gamma-Poisson recurrence rate.
-
-    A defect seen three times in ten years is not a rate
-    known to three decimal places. The prior carries what
-    comparable bridges taught before this one spoke, its
-    strength says how many exposure years that lesson is
-    worth, and the posterior keeps a short quiet record
-    from being read as immunity. The predictive chance
-    uses the whole posterior rather than its mean, so
-    uncertainty itself shortens the interval when the
-    evidence is thin.
-    """
-    events = require_count(observed_events, "observed_events", max_count=1_000_000, min_count=0)
-    exposure = require_positive(exposure_years, "exposure_years", max_value=10_000.0)
-    prior_rate = require_finite_range(prior_rate_per_year, "prior_rate_per_year", 0.0, 1_000.0)
-    prior_strength = require_positive(
-        prior_strength_years, "prior_strength_years", max_value=10_000.0
-    )
-    target = require_finite_range(
-        target_probability_share, "target_probability_share", 0.0001, 0.9999
-    )
-    horizon = require_positive(horizon_years, "horizon_years", max_value=1_000.0)
-    alpha = prior_rate * prior_strength + events
-    beta = prior_strength + exposure
-    if alpha <= 0.0:
-        return verdict_result(
-            (True, "no_prior_or_observed_recurrence_evidence"),
-            posterior_rate_per_year=0.0,
-            probability_within_horizon_share=0.0,
-            watch_interval_years=None,
-        )
-    posterior_rate = alpha / beta
-    no_event_share = (beta / (beta + horizon)) ** alpha
-    probability = 1.0 - no_event_share
-    watch_interval = beta * ((1.0 - target) ** (-1.0 / alpha) - 1.0)
-    evidence_share = exposure / beta
-    return verdict_result(
-        (probability >= 0.5, "recurrence_more_likely_than_not_in_horizon"),
-        (prior_rate > 0.0 and posterior_rate >= prior_rate * 2.0, "rate_double_the_prior"),
-        (watch_interval < 0.25, "watch_interval_under_a_quarter_year"),
-        (evidence_share < 0.25, "prior_still_dominates_the_evidence"),
-        ok_state="watch_interval_from_recurrence_evidence",
-        posterior_rate_per_year=round(posterior_rate, 4),
-        probability_within_horizon_share=round(probability, 4),
-        watch_interval_years=round(watch_interval, 4),
-        evidence_share=round(evidence_share, 4),
-        posterior_events=round(alpha, 4),
-        posterior_exposure_years=round(beta, 4),
-    )
-
-
-def estimate_bias_correction(
-    *,
-    estimates_count: int,
-    mean_actual_to_estimate_ratio: float,
-    ratio_std: float,
-    proposed_estimate_cents: int,
-    contingency_share: float,
-) -> dict[str, Any]:
-    """Correct a new estimate by the house track record.
-
-    Estimates that historically land twenty percent
-    under actuals will do so again unless corrected.
-    The mean ratio reprices the proposal; the ratio
-    spread prices the contingency honestly, because a
-    flat ten percent against a known bias is not
-    prudence but arithmetic denial.
-    """
-    count = require_count(estimates_count, "estimates_count", max_count=10_000_000)
-    mean_ratio = require_finite_range(
-        mean_actual_to_estimate_ratio, "mean_actual_to_estimate_ratio", 0.0, 100.0
-    )
-    std = require_finite_range(ratio_std, "ratio_std", 0.0, 100.0)
-    proposed = require_cents(proposed_estimate_cents, "proposed_estimate_cents")
-    contingency = require_share(contingency_share, "contingency_share")
-    corrected = proposed * mean_ratio
-    upper = proposed * (mean_ratio + 1.645 * std)
-    budget = proposed * (1.0 + contingency)
-    return verdict_result(
-        (count < 10, "too_few_estimates_to_correct_from"),
-        (mean_ratio >= 1.25, "estimates_systematically_a_quarter_light"),
-        (budget < corrected, "contingency_does_not_cover_known_bias"),
-        (budget < upper, "contingency_below_upper_outcome"),
-        ok_state="estimate_corrected_and_contingency_holds",
-        corrected_estimate_cents=round(corrected),
-        upper_outcome_cents=round(upper),
-        budget_with_contingency_cents=round(budget),
-        shortfall_against_corrected_cents=round(max(corrected - budget, 0.0)),
     )
 
 
