@@ -6,10 +6,12 @@ import math
 from itertools import pairwise
 from typing import Any
 
+from spanmark.analytics_sampling import defect_concentration as defect_concentration
 from spanmark.analytics_sampling import detection_sample_size as detection_sample_size
 from spanmark.analytics_sampling import estimate_bias_correction as estimate_bias_correction
 from spanmark.analytics_sampling import latency_profile as latency_profile
 from spanmark.analytics_sampling import recurrence_watch_interval as recurrence_watch_interval
+from spanmark.analytics_sampling import survival_estimate as survival_estimate
 from spanmark.store import Store
 from spanmark.validation import (
     median,
@@ -434,86 +436,6 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
         ok_state="no_completed_work_to_measure",
         completed=len(rows),
         by_priority=priorities,
-    )
-
-
-def defect_concentration(
-    *,
-    herfindahl_share: float,
-    largest_bridge_share: float,
-    bridges_with_defects: int,
-    total_defects: int,
-) -> dict[str, Any]:
-    """Whether defects are a fleet problem or a few bridges.
-
-    The Herfindahl sum of squared shares converts to an
-    effective bridge count: defects spread evenly over
-    twenty bridges behave like twenty, defects piled on
-    four behave like four however long the register is.
-    Concentration decides whether money goes to a
-    programme or to named structures.
-    """
-    herfindahl = require_share(herfindahl_share, "herfindahl_share")
-    largest = require_share(largest_bridge_share, "largest_bridge_share")
-    bridges = require_count(bridges_with_defects, "bridges_with_defects", max_count=10_000_000)
-    defects = require_count(total_defects, "total_defects", max_count=10_000_000)
-    effective = 1.0 / herfindahl if herfindahl else float(bridges)
-    even_share = 1.0 / bridges
-    return verdict_result(
-        (largest >= 0.5, "one_bridge_holds_half_the_defects"),
-        (effective <= bridges / 4.0, "defects_concentrated_on_few_bridges"),
-        (herfindahl <= even_share * 1.5, "defects_spread_evenly_fleet_wide"),
-        ok_state="defect_concentration_moderate",
-        effective_bridge_count=round(effective, 2),
-        even_share=round(even_share, 4),
-        defects_per_bridge=round(defects / bridges, 2),
-        largest_bridge_defects=round(largest * defects, 2),
-    )
-
-
-def survival_estimate(
-    *,
-    at_risk_start: int,
-    failures: int,
-    censored: int,
-    interval_years: float,
-) -> dict[str, Any]:
-    """Survival over one interval with censoring stated.
-
-    Components still in service at the interval end are
-    censored, not immortal: Kaplan-Meier survival counts
-    failures against those at risk, and Greenwood's
-    variance states how thin the evidence is. Treating
-    censored units as survivors forever flatters every
-    cohort that was merely young.
-    """
-    at_risk = require_count(at_risk_start, "at_risk_start", max_count=10_000_000)
-    failed = require_count(failures, "failures", max_count=10_000_000, min_count=0)
-    censored_count = require_count(censored, "censored", max_count=10_000_000, min_count=0)
-    interval = require_positive(interval_years, "interval_years", max_value=500.0)
-    require_below(
-        failed + censored_count,
-        "failures plus censored",
-        at_risk,
-        "at_risk_start",
-        allow_equal=True,
-    )
-    survival = 1.0 - failed / at_risk
-    if failed and at_risk > failed:
-        variance = survival**2 * failed / (at_risk * (at_risk - failed))
-    else:
-        variance = 0.0
-    std = math.sqrt(variance)
-    hazard = failed / (at_risk * interval)
-    return verdict_result(
-        (at_risk < 30, "too_few_at_risk_for_survival_estimate"),
-        (survival < 0.8, "survival_below_eighty_percent_in_interval"),
-        (censored_count > at_risk / 2, "most_of_cohort_censored_evidence_thin"),
-        ok_state="survival_estimate_workable",
-        survival_share=round(survival, 4),
-        greenwood_std=round(std, 4),
-        annual_hazard_share=round(hazard, 4),
-        still_at_risk=at_risk - failed - censored_count,
     )
 
 
