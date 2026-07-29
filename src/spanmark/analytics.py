@@ -9,8 +9,10 @@ from typing import Any
 from spanmark.analytics_sampling import defect_concentration as defect_concentration
 from spanmark.analytics_sampling import detection_sample_size as detection_sample_size
 from spanmark.analytics_sampling import estimate_bias_correction as estimate_bias_correction
+from spanmark.analytics_sampling import false_discovery_estimate as false_discovery_estimate
 from spanmark.analytics_sampling import latency_profile as latency_profile
 from spanmark.analytics_sampling import recurrence_watch_interval as recurrence_watch_interval
+from spanmark.analytics_sampling import regression_to_mean_check as regression_to_mean_check
 from spanmark.analytics_sampling import survival_estimate as survival_estimate
 from spanmark.store import Store
 from spanmark.validation import (
@@ -436,73 +438,6 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
         ok_state="no_completed_work_to_measure",
         completed=len(rows),
         by_priority=priorities,
-    )
-
-
-def regression_to_mean_check(
-    *,
-    selected_mean_index: float,
-    population_mean_index: float,
-    reliability_share: float,
-    threshold_index: float,
-) -> dict[str, Any]:
-    """How much improvement is just regression to the mean.
-
-    Bridges selected for being worst will look better at
-    re-inspection even if nothing was done, because part
-    of their score was noise. Reliability states the
-    share that persists; the expected retest mean keeps
-    treatment claims honest against that baseline.
-    """
-    selected = require_finite_range(selected_mean_index, "selected_mean_index", 0.0, 100.0)
-    population = require_finite_range(population_mean_index, "population_mean_index", 0.0, 100.0)
-    reliability = require_share(reliability_share, "reliability_share")
-    threshold = require_finite_range(threshold_index, "threshold_index", 0.0, 100.0)
-    expected = population + reliability * (selected - population)
-    free_gain = expected - selected
-    return verdict_result(
-        (reliability < 0.5, "selection_mostly_noise_expect_large_rebound"),
-        (expected >= threshold and selected < threshold, "crosses_threshold_on_noise_alone"),
-        (free_gain >= 5.0, "five_points_of_free_improvement_expected"),
-        ok_state="regression_effect_small",
-        expected_retest_index=round(expected, 4),
-        free_gain_points=round(free_gain, 4),
-        persistent_gap_points=round(population - expected, 4),
-    )
-
-
-def false_discovery_estimate(
-    *,
-    tests_run: int,
-    significant_results: int,
-    alpha_share: float,
-    true_effect_share: float,
-) -> dict[str, Any]:
-    """Share of significant findings expected to be false.
-
-    Screening a hundred defect patterns at five percent
-    significance manufactures false alarms by arithmetic.
-    Expected false positives against significant results
-    states the false discovery share, so a finding list
-    can be read with its contamination priced in.
-    """
-    tests = require_count(tests_run, "tests_run", max_count=10_000_000)
-    significant = require_count(
-        significant_results, "significant_results", max_count=10_000_000, min_count=0
-    )
-    alpha = require_share(alpha_share, "alpha_share")
-    true_share = require_share(true_effect_share, "true_effect_share")
-    require_below(significant, "significant_results", tests, "tests_run", allow_equal=True)
-    expected_false = tests * (1.0 - true_share) * alpha
-    fdr = expected_false / significant if significant else 0.0
-    return verdict_result(
-        (significant == 0, "no_significant_results_to_judge"),
-        (fdr >= 0.5, "half_the_findings_expected_false"),
-        (fdr >= 0.2, "false_discovery_share_material"),
-        ok_state="false_discovery_share_low",
-        expected_false_positives=round(expected_false, 2),
-        false_discovery_share=round(min(fdr, 1.0), 4),
-        expected_true_positives=round(max(significant - expected_false, 0.0), 2),
     )
 
 
