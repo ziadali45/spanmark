@@ -6,11 +6,14 @@ import math
 from itertools import pairwise
 from typing import Any
 
+from spanmark.analytics_inference import attributable_fraction as attributable_fraction
 from spanmark.analytics_inference import effect_size_estimate as effect_size_estimate
 from spanmark.analytics_inference import inter_rater_agreement as inter_rater_agreement
+from spanmark.analytics_inference import market_concentration as market_concentration
 from spanmark.analytics_inference import (
     multiple_comparison_threshold as multiple_comparison_threshold,
 )
+from spanmark.analytics_inference import odds_ratio_estimate as odds_ratio_estimate
 from spanmark.analytics_sampling import defect_concentration as defect_concentration
 from spanmark.analytics_sampling import detection_sample_size as detection_sample_size
 from spanmark.analytics_sampling import estimate_bias_correction as estimate_bias_correction
@@ -443,110 +446,6 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
         ok_state="no_completed_work_to_measure",
         completed=len(rows),
         by_priority=priorities,
-    )
-
-
-def odds_ratio_estimate(
-    *,
-    exposed_cases: int,
-    exposed_total: int,
-    unexposed_cases: int,
-    unexposed_total: int,
-) -> dict[str, Any]:
-    """Odds of defect with an exposure against without.
-
-    Deicing salt, heavy axle routes, marine spray:
-    exposures are blamed by anecdote until the odds
-    ratio states how much likelier defects are where
-    the exposure is present, with its spread.
-    """
-    cases_e = require_count(exposed_cases, "exposed_cases", max_count=10_000_000, min_count=0)
-    total_e = require_count(exposed_total, "exposed_total", max_count=10_000_000)
-    cases_u = require_count(unexposed_cases, "unexposed_cases", max_count=10_000_000, min_count=0)
-    total_u = require_count(unexposed_total, "unexposed_total", max_count=10_000_000)
-    require_below(cases_e, "exposed_cases", total_e, "exposed_total", allow_equal=True)
-    require_below(cases_u, "unexposed_cases", total_u, "unexposed_total", allow_equal=True)
-    cells = (cases_e, total_e - cases_e, cases_u, total_u - cases_u)
-    if min(cells) == 0:
-        return verdict_result(
-            ok_state="odds_ratio_undefined_with_empty_cell",
-            odds_ratio=None,
-            exposed_risk_share=round(cases_e / total_e, 4),
-            unexposed_risk_share=round(cases_u / total_u, 4),
-        )
-    odds = (cases_e / (total_e - cases_e)) / (cases_u / (total_u - cases_u))
-    std_error = math.sqrt(sum(1.0 / cell for cell in cells))
-    return verdict_result(
-        (min(cells) < 5, "cells_too_small_for_stable_odds"),
-        (odds >= 3.0, "exposure_triples_defect_odds"),
-        (odds >= 1.5, "exposure_raises_defect_odds"),
-        (odds <= 0.67, "exposure_lowers_defect_odds"),
-        ok_state="exposure_odds_near_neutral",
-        odds_ratio=round(odds, 4),
-        log_odds_std_error=round(std_error, 4),
-        exposed_risk_share=round(cases_e / total_e, 4),
-        unexposed_risk_share=round(cases_u / total_u, 4),
-    )
-
-
-def attributable_fraction(
-    *,
-    risk_exposed_share: float,
-    risk_unexposed_share: float,
-    exposure_prevalence_share: float,
-) -> dict[str, Any]:
-    """Share of defects the exposure accounts for.
-
-    A strong odds ratio on a rare exposure explains
-    few defects; a modest one on a common exposure
-    explains many. Attributable fractions among the
-    exposed and in the population state where removing
-    the exposure would actually bite.
-    """
-    exposed = require_positive(risk_exposed_share, "risk_exposed_share", max_value=1.0)
-    unexposed = require_share(risk_unexposed_share, "risk_unexposed_share")
-    prevalence = require_share(exposure_prevalence_share, "exposure_prevalence_share")
-    relative_risk = exposed / unexposed if unexposed else None
-    among_exposed = (exposed - unexposed) / exposed
-    population_risk = prevalence * exposed + (1.0 - prevalence) * unexposed
-    population = (population_risk - unexposed) / population_risk if population_risk else 0.0
-    return verdict_result(
-        (among_exposed <= 0, "exposure_not_raising_risk"),
-        (population >= 0.5, "exposure_accounts_for_half_of_defects"),
-        (among_exposed >= 0.5, "half_of_exposed_defects_attributable"),
-        ok_state="attributable_share_modest",
-        relative_risk=round(relative_risk, 4) if relative_risk is not None else None,
-        attributable_among_exposed_share=round(among_exposed, 4),
-        attributable_population_share=round(population, 4),
-    )
-
-
-def market_concentration(
-    *,
-    largest_share: float,
-    top_four_share: float,
-    participants: int,
-) -> dict[str, Any]:
-    """How concentrated supply or defect ownership is.
-
-    One contractor holding most of the programme is a
-    resilience fact, not a procurement detail. Largest
-    and top-four shares against participant count state
-    whether alternatives genuinely exist.
-    """
-    largest = require_share(largest_share, "largest_share")
-    top_four = require_share(top_four_share, "top_four_share")
-    count = require_count(participants, "participants", max_count=10_000_000)
-    require_below(largest, "largest_share", top_four, "top_four_share", allow_equal=True)
-    return verdict_result(
-        (largest >= 0.5, "single_participant_holds_half"),
-        (top_four >= 0.8, "top_four_dominate"),
-        (count < 4, "fewer_than_four_participants"),
-        (top_four < 0.4, "supply_well_spread"),
-        ok_state="concentration_moderate",
-        largest_share=round(largest, 4),
-        rest_share=round(1.0 - top_four, 4),
-        effective_participants=round(1.0 / max(largest, 1e-9), 2),
     )
 
 
