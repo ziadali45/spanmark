@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from itertools import pairwise
 from typing import Any
 
@@ -13,7 +12,10 @@ from spanmark.analytics_inference import market_concentration as market_concentr
 from spanmark.analytics_inference import (
     multiple_comparison_threshold as multiple_comparison_threshold,
 )
+from spanmark.analytics_inference import multiple_comparisons as multiple_comparisons
 from spanmark.analytics_inference import odds_ratio_estimate as odds_ratio_estimate
+from spanmark.analytics_inference import percentile_rank as percentile_rank
+from spanmark.analytics_inference import sampling_precision as sampling_precision
 from spanmark.analytics_sampling import defect_concentration as defect_concentration
 from spanmark.analytics_sampling import detection_sample_size as detection_sample_size
 from spanmark.analytics_sampling import estimate_bias_correction as estimate_bias_correction
@@ -446,86 +448,6 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
         ok_state="no_completed_work_to_measure",
         completed=len(rows),
         by_priority=priorities,
-    )
-
-
-def percentile_rank(
-    *,
-    value: float,
-    mean_value: float,
-    std_value: float,
-) -> dict[str, Any]:
-    """Where one bridge sits in the fleet distribution.
-
-    Raw condition scores invite league tables without
-    spread. Z score and percentile state whether a
-    bridge is ordinary, tail, or outlier worth its own
-    investigation.
-    """
-    observed = require_finite_range(value, "value", -1e12, 1e12)
-    mean = require_finite_range(mean_value, "mean_value", -1e12, 1e12)
-    std = require_positive(std_value, "std_value", max_value=1e12)
-    z = (observed - mean) / std
-    percentile = 50.0 * (1.0 + math.erf(z / math.sqrt(2.0)))
-    return verdict_result(
-        (abs(z) >= 3.0, "outlier_beyond_three_sigma"),
-        (abs(z) >= 2.0, "tail_of_distribution"),
-        (abs(z) < 0.5, "near_fleet_average"),
-        ok_state="within_normal_spread",
-        z_score=round(z, 3),
-        percentile=round(percentile, 2),
-    )
-
-
-def sampling_precision(
-    *,
-    proportion: float,
-    sample_size: int,
-) -> dict[str, Any]:
-    """Margin around a sampled defect proportion.
-
-    Inspecting a sample and quoting its rate as the
-    network rate hides sampling noise. Standard error
-    and the 95% margin state how far the true rate
-    plausibly sits from the sampled one.
-    """
-    rate = require_share(proportion, "proportion")
-    size = require_count(sample_size, "sample_size", max_count=10_000_000)
-    standard_error = math.sqrt(rate * (1.0 - rate) / size)
-    margin = 1.96 * standard_error
-    return verdict_result(
-        (margin >= 0.1, "sample_too_small_for_decision"),
-        (margin >= 0.05, "sample_margin_wide"),
-        ok_state="sample_precision_adequate",
-        standard_error=round(standard_error, 4),
-        margin_95=round(margin, 4),
-        lower_bound=round(max(rate - margin, 0.0), 4),
-        upper_bound=round(min(rate + margin, 1.0), 4),
-    )
-
-
-def multiple_comparisons(
-    *,
-    tests_run: int,
-    alpha: float,
-) -> dict[str, Any]:
-    """False alarms expected from testing many bridges.
-
-    Screening hundreds of elements at five percent
-    significance manufactures false positives by
-    arithmetic. Familywise error and the Bonferroni
-    level state the correction the screen needs.
-    """
-    tests = require_population(tests_run, "tests_run")
-    level = require_share(alpha, "alpha")
-    familywise = 1.0 - (1.0 - level) ** tests
-    return verdict_result(
-        (familywise >= 0.9, "false_alarm_near_certain_uncorrected"),
-        (familywise >= 0.5, "false_alarm_more_likely_than_not"),
-        ok_state="familywise_error_contained",
-        familywise_error_share=round(familywise, 4),
-        expected_false_positives=round(tests * level, 4),
-        bonferroni_alpha=round(level / tests, 6),
     )
 
 
