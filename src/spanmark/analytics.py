@@ -6,8 +6,12 @@ from itertools import pairwise
 from typing import Any
 
 from spanmark.analytics_distribution import base_rate_neglect as base_rate_neglect
+from spanmark.analytics_distribution import coefficient_of_variation as coefficient_of_variation
 from spanmark.analytics_distribution import entropy_check as entropy_check
+from spanmark.analytics_distribution import gini_concentration as gini_concentration
 from spanmark.analytics_distribution import interquartile_check as interquartile_check
+from spanmark.analytics_distribution import top_decile_share as top_decile_share
+from spanmark.analytics_distribution import trimmed_share_check as trimmed_share_check
 from spanmark.analytics_inference import attributable_fraction as attributable_fraction
 from spanmark.analytics_inference import calibration_slope as calibration_slope
 from spanmark.analytics_inference import effect_size_estimate as effect_size_estimate
@@ -34,7 +38,6 @@ from spanmark.store import Store
 from spanmark.validation import (
     median,
     percent_change,
-    require_below,
     require_cents,
     require_confidence_z,
     require_count,
@@ -452,102 +455,6 @@ def work_order_cycle_time(store: Store) -> dict[str, Any]:
         ok_state="no_completed_work_to_measure",
         completed=len(rows),
         by_priority=priorities,
-    )
-
-
-def coefficient_of_variation(
-    *,
-    mean_value: float,
-    std_value: float,
-) -> dict[str, Any]:
-    """Spread relative to the mean.
-
-    Absolute spread misleads across scales;
-    coefficient of variation states whether
-    variability is large for the quantity.
-    """
-    mean = require_positive(mean_value, "mean_value", max_value=1e12)
-    std = require_nonnegative(std_value, "std_value", max_value=1e12)
-    coefficient = std / mean
-    return verdict_result(
-        (coefficient >= 1.0, "spread_exceeds_mean"),
-        (coefficient >= 0.5, "relative_spread_high"),
-        ok_state="relative_spread_moderate",
-        coefficient=round(coefficient, 4),
-    )
-
-
-def trimmed_share_check(
-    *,
-    observations: int,
-    trimmed: int,
-    trim_share_each_tail: float,
-) -> dict[str, Any]:
-    """Trimmed observations against the stated trim.
-
-    Trimming more than declared quietly edits
-    the evidence. Actual against declared
-    states whether the trim was honest.
-    """
-    count = require_sample_count(observations, "observations")
-    removed = require_count(trimmed, "trimmed", max_count=10_000_000, min_count=0)
-    require_below(removed, "trimmed", count, "observations", allow_equal=True)
-    declared = require_share(trim_share_each_tail, "trim_share_each_tail")
-    actual = removed / count
-    expected = declared * 2.0
-    return verdict_result(
-        (actual > expected * 1.5 and expected > 0, "trimmed_far_more_than_declared"),
-        (actual > expected and expected > 0, "trimmed_more_than_declared"),
-        ok_state="trim_as_declared",
-        actual_trim_share=round(actual, 4),
-        expected_trim_share=round(expected, 4),
-    )
-
-
-def gini_concentration(
-    *,
-    gini_coefficient: float,
-    participants: int,
-) -> dict[str, Any]:
-    """Inequality of shares across participants.
-
-    Gini near one means one holder owns the
-    programme. Coefficient against participant
-    count states concentration honestly.
-    """
-    gini = require_share(gini_coefficient, "gini_coefficient")
-    count = require_count(participants, "participants", max_count=10_000_000)
-    return verdict_result(
-        (gini >= 0.6, "shares_highly_unequal"),
-        (gini >= 0.4, "shares_unequal"),
-        ok_state="shares_reasonably_spread",
-        gini_coefficient=gini,
-        participants=count,
-        equal_share=round(1.0 / count, 4),
-    )
-
-
-def top_decile_share(
-    *,
-    top_decile_value: float,
-    total_value: float,
-) -> dict[str, Any]:
-    """Share held by the top tenth of bridges.
-
-    Defect burden concentrated in a decile
-    argues for targeted programmes. Share
-    against the uniform tenth states it.
-    """
-    top = require_nonnegative(top_decile_value, "top_decile_value", max_value=1e15)
-    total = require_positive(total_value, "total_value", max_value=1e15)
-    require_below(top, "top_decile_value", total, "total_value", allow_equal=True)
-    share = top / total
-    return verdict_result(
-        (share >= 0.5, "top_decile_holds_half"),
-        (share >= 0.3, "top_decile_holds_third"),
-        ok_state="burden_spread",
-        top_decile_share=round(share, 4),
-        multiple_of_uniform=round(share / 0.1, 4),
     )
 
 
