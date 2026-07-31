@@ -15,6 +15,7 @@ from spanmark.validation import (
     require_below,
     require_count,
     require_finite_range,
+    require_nonnegative,
     require_population,
     require_positive,
     require_share,
@@ -297,4 +298,79 @@ def multiple_comparisons(
         familywise_error_share=round(familywise, 4),
         expected_false_positives=round(tests * level, 4),
         bonferroni_alpha=round(level / tests, 6),
+    )
+
+
+def winsorised_mean_check(
+    *,
+    raw_mean: float,
+    winsorised_mean: float,
+    sample_std: float,
+) -> dict[str, Any]:
+    """Outlier pull on a mean, in standard deviations.
+
+    A raw mean far from its winsorised twin is
+    being dragged by extremes. The gap in noise
+    units states whether reporting the raw mean
+    misleads more than it informs.
+    """
+    raw = require_finite_range(raw_mean, "raw_mean", -1e9, 1e9)
+    winsorised = require_finite_range(winsorised_mean, "winsorised_mean", -1e9, 1e9)
+    std = require_positive(sample_std, "sample_std", max_value=1e9)
+    pull = abs(raw - winsorised) / std
+    return verdict_result(
+        (pull >= 0.5, "outliers_drag_mean_heavily"),
+        (pull >= 0.2, "outlier_pull_material"),
+        ok_state="mean_robust_to_outliers",
+        pull_in_std=round(pull, 4),
+        raw_gap=round(raw - winsorised, 4),
+    )
+
+
+def missingness_bias(
+    *,
+    missing_share: float,
+    observed_rate: float,
+    missing_rate_assumed: float,
+) -> dict[str, Any]:
+    """True rate bounds under non-random missingness.
+
+    Missing inspections are rarely missing at
+    random. Blending the observed rate with an
+    assumed rate for the missing states how far
+    the headline could move.
+    """
+    missing = require_share(missing_share, "missing_share")
+    observed = require_share(observed_rate, "observed_rate")
+    assumed = require_share(missing_rate_assumed, "missing_rate_assumed")
+    blended = (1.0 - missing) * observed + missing * assumed
+    return verdict_result(
+        (missing >= 0.3, "third_of_data_missing"),
+        (abs(blended - observed) >= 0.05, "headline_moves_five_points"),
+        ok_state="missingness_bias_small",
+        blended_rate=round(blended, 4),
+        headline_gap=round(blended - observed, 4),
+    )
+
+
+def calibration_slope(
+    *,
+    predicted_spread: float,
+    observed_spread: float,
+) -> dict[str, Any]:
+    """Observed against predicted spread of outcomes.
+
+    Forecasts whose predicted spread exceeds the
+    observed are overconfident in reverse: too
+    timid. Slope near one states the uncertainty
+    claims match reality.
+    """
+    predicted = require_positive(predicted_spread, "predicted_spread", max_value=1e12)
+    observed = require_nonnegative(observed_spread, "observed_spread", max_value=1e12)
+    slope = observed / predicted
+    return verdict_result(
+        (slope >= 1.5, "outcomes_wider_than_predicted"),
+        (slope <= 0.67, "outcomes_narrower_than_predicted"),
+        ok_state="spread_calibrated",
+        calibration_slope=round(slope, 4),
     )
