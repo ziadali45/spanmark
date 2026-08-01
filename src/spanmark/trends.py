@@ -35,7 +35,10 @@ from spanmark.trend_diagnostics import spearman_significance as spearman_signifi
 from spanmark.trend_diagnostics import trend_break_test as trend_break_test
 from spanmark.trend_diagnostics import trend_significance as trend_significance
 from spanmark.trend_diagnostics import volatility_clustering as volatility_clustering
-from spanmark.trend_fit import MIN_READINGS, MIN_SPAN_DAYS, fit_r_squared, least_squares
+from spanmark.trend_fit import MIN_READINGS as MIN_READINGS
+from spanmark.trend_fit import MIN_SPAN_DAYS as MIN_SPAN_DAYS
+from spanmark.trend_fit import fit_r_squared as fit_r_squared
+from spanmark.trend_fit import least_squares as least_squares
 from spanmark.trend_fit import robust_trend as robust_trend
 from spanmark.trend_projection import exponential_smoothing_weight as exponential_smoothing_weight
 from spanmark.trend_projection import forecastability_entropy as forecastability_entropy
