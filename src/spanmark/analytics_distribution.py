@@ -199,3 +199,97 @@ def top_decile_share(
         top_decile_share=round(share, 4),
         multiple_of_uniform=round(share / 0.1, 4),
     )
+
+
+def regression_dilution(
+    *,
+    measurement_error_variance: float,
+    true_variance: float,
+) -> dict[str, Any]:
+    """Attenuation from measurement error.
+
+    Noisy condition scores flatten every
+    relationship estimated from them.
+    Reliability ratio states the dilution.
+    """
+    error = require_nonnegative(
+        measurement_error_variance, "measurement_error_variance", max_value=1e15
+    )
+    true = require_positive(true_variance, "true_variance", max_value=1e15)
+    reliability = true / (true + error)
+    return verdict_result(
+        (reliability < 0.5, "measurement_error_dominates"),
+        (reliability < 0.8, "estimates_materially_attenuated"),
+        ok_state="measurement_reliable",
+        reliability_ratio=round(reliability, 4),
+        attenuation_share=round(1.0 - reliability, 4),
+    )
+
+
+def simpson_paradox_check(
+    *,
+    aggregate_rate_share: float,
+    subgroup_rate_share: float,
+) -> dict[str, Any]:
+    """Aggregate rate against subgroup rate.
+
+    Aggregates can reverse every subgroup
+    trend when mix shifts. Gap states whether
+    the headline rate can be trusted.
+    """
+    aggregate = require_share(aggregate_rate_share, "aggregate_rate_share")
+    subgroup = require_share(subgroup_rate_share, "subgroup_rate_share")
+    gap = aggregate - subgroup
+    return verdict_result(
+        (abs(gap) >= 0.2, "aggregate_far_from_subgroups"),
+        (abs(gap) >= 0.1, "mix_effects_visible"),
+        ok_state="aggregate_consistent",
+        rate_gap=round(gap, 4),
+    )
+
+
+def outlier_leverage(
+    *,
+    leverage_share: float,
+    predictors: int,
+    observations: int,
+) -> dict[str, Any]:
+    """Leverage of one observation on a fit.
+
+    High leverage points drag regressions.
+    Leverage against the average states
+    whether one bridge rules the model.
+    """
+    leverage = require_share(leverage_share, "leverage_share")
+    terms = require_count(predictors, "predictors", max_count=10_000)
+    count = require_sample_count(observations, "observations")
+    average = (terms + 1) / count
+    return verdict_result(
+        (leverage >= 3.0 * average, "leverage_triple_average"),
+        (leverage >= 2.0 * average, "leverage_double_average"),
+        ok_state="leverage_ordinary",
+        average_leverage=round(average, 6),
+        leverage_multiple=round(leverage / average, 4),
+    )
+
+
+def cooks_distance_check(
+    *,
+    cooks_distance: float,
+    observations: int,
+) -> dict[str, Any]:
+    """Cook's distance influence check.
+
+    Distance above four over n marks an
+    observation worth inspecting before
+    trusting coefficients.
+    """
+    distance = require_nonnegative(cooks_distance, "cooks_distance", max_value=1e9)
+    count = require_sample_count(observations, "observations")
+    threshold = 4.0 / count
+    return verdict_result(
+        (distance >= 1.0, "observation_dominates_fit"),
+        (distance > threshold, "observation_influential"),
+        ok_state="observation_ordinary",
+        threshold=round(threshold, 6),
+    )
