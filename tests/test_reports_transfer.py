@@ -208,3 +208,38 @@ def test_stock_trajectory_summary() -> None:
     assert result["implied_deterioration_cents"] == 60_000_000
     assert result["annual_change"] == -2.5
     assert result["state"] == "backlog_grew_despite_spend"
+
+
+def test_backup_database_refusals(store: Store, tmp_path) -> None:
+    from spanmark.errors import EnvironmentError_
+
+    with pytest.raises(EnvironmentError_, match="in-memory"):
+        transfer.backup_database(store, tmp_path / "backup.db")
+    file_store = Store(tmp_path / "live.db")
+    try:
+        link = tmp_path / "backup.db"
+        link.symlink_to("/proc/spanmark-backup.db")
+        with pytest.raises(EnvironmentError_, match="backup failed"):
+            transfer.backup_database(file_store, link)
+    finally:
+        file_store.close()
+
+
+def test_load_json_file_refusals(tmp_path) -> None:
+    from spanmark.errors import EnvironmentError_
+
+    with pytest.raises(EnvironmentError_, match="cannot read"):
+        transfer.load_json_file(tmp_path / "missing.json")
+    list_doc = tmp_path / "list.json"
+    list_doc.write_text("[1, 2, 3]", encoding="utf-8")
+    with pytest.raises(ValidationError, match="must be a JSON object"):
+        transfer.load_json_file(list_doc)
+
+
+def test_verify_backup_corrupt_file(tmp_path) -> None:
+    from spanmark.errors import EnvironmentError_
+
+    corrupt = tmp_path / "corrupt.db"
+    corrupt.write_bytes(b"not a sqlite database at all" * 16)
+    with pytest.raises(EnvironmentError_, match="backup verification failed"):
+        transfer.verify_backup(corrupt)
