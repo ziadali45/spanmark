@@ -1027,3 +1027,53 @@ def test_bond_cost_rate() -> None:
     )
     assert result["annual_fee_rate"] == 0.02
     assert result["state"] == "bond_fee_material"
+
+
+def test_replacement_value_missing_bridge(store: Store) -> None:
+    import pytest
+
+    from spanmark.errors import NotFoundError
+
+    with pytest.raises(NotFoundError, match="bridge 999 not found"):
+        economics.replacement_value(store, 999)
+
+
+def test_maintenance_adequacy_no_backlog() -> None:
+    result = economics.maintenance_adequacy(
+        replacement_cents=100_000_000, annual_budget_cents=1_000_000, backlog_cents=0
+    )
+    assert result["required_annual_cents"] == 800_000
+    assert result["surplus_cents"] == 200_000
+    assert result["years_to_clear_backlog"] == 0.0
+    assert result["state"] == "upkeep_funded_no_backlog"
+
+
+def test_equivalent_annual_cost_discounted() -> None:
+    result = economics.equivalent_annual_cost(
+        capital_cents=10_000_000,
+        annual_maintenance_cents=100_000,
+        residual_cents=1_000_000,
+        discount_rate_pct=5.0,
+        life_years=20,
+    )
+    assert result["present_cost_cents"] == 10_869_332
+    assert result["state"] == "annual_cost_comparable_across_options"
+
+
+def test_discounted_payback_bands() -> None:
+    undiscounted = economics.discounted_payback_years(
+        initial_cost_cents=1_000_000,
+        annual_saving_cents=200_000,
+        discount_rate_pct=0.0,
+        life_years=20,
+    )
+    assert undiscounted["discounted_payback_years"] == 5.0
+    assert undiscounted["state"] == "payback_well_within_life"
+    never = economics.discounted_payback_years(
+        initial_cost_cents=1_000_000,
+        annual_saving_cents=40_000,
+        discount_rate_pct=5.0,
+        life_years=20,
+    )
+    assert never["discounted_payback_years"] is None
+    assert never["state"] == "never_pays_back_discounted"
