@@ -728,3 +728,101 @@ def test_intermittency_check() -> None:
     )
     assert result["zero_share"] == 0.6
     assert result["state"] == "demand_intermittent"
+
+
+def test_cable_trend_uses_own_design_threshold(store: Store) -> None:
+    from spanmark import cables
+
+    bridge_id = int(make_bridge(store)["id"])
+    cable = cables.register_cable(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="S1",
+        plane="double_edge",
+        anchor_location="deck chainage 42",
+        strand_count=37,
+        design_tension_kn=2000.0,
+        installed_on="2010-05-01",
+        condition=8,
+    )
+    cable_id = int(cable["id"])
+    for on, tension in (("2024-01-01", 2000.0), ("2025-01-01", 2050.0), ("2026-01-01", 2100.0)):
+        cables.record_tension(
+            store,
+            actor=ACTOR,
+            cable_id=cable_id,
+            measured_on=on,
+            tension_kn=tension,
+            broken_wires=0,
+            measured_by="sam",
+        )
+    result = trends.component_trend(store, "cable", cable_id)
+    assert result["threshold"] == 2200.0
+    assert result["state"] == "approaching"
+    assert result["latest_value"] == 2100.0
+
+
+def test_flat_series_is_stable_or_improving(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    coating_id = _coating(store, bridge_id)
+    for on in ("2024-01-01", "2025-01-01", "2026-01-01"):
+        _breakdown(store, coating_id, on, 2.0)
+    result = trends.component_trend(store, "coating", coating_id)
+    assert result["slope_per_year"] == 0.0
+    assert result["crossing_on"] is None
+    assert result["state"] == "stable_or_improving"
+
+
+def test_fleet_crossings_joint_insufficient_and_distant(store: Store) -> None:
+    bridge_id = int(make_bridge(store)["id"])
+    joint = joints.register_joint(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="J1",
+        location="abutment",
+        joint_type="strip_seal",
+        movement_capacity_mm=80.0,
+        installed_on="2015-01-01",
+        condition=7,
+    )
+    for on, gap in (("2024-01-01", 40.0), ("2025-01-01", 30.0), ("2026-01-01", 20.0)):
+        joints.record_reading(
+            store,
+            actor=ACTOR,
+            joint_id=int(joint["id"]),
+            measured_on=on,
+            gap_mm=gap,
+            temperature_c=20.0,
+            measured_by="sam",
+        )
+    sparse = joints.register_joint(
+        store,
+        actor=ACTOR,
+        bridge_id=bridge_id,
+        code="J2",
+        location="pier",
+        joint_type="strip_seal",
+        movement_capacity_mm=80.0,
+        installed_on="2015-01-01",
+        condition=7,
+    )
+    joints.record_reading(
+        store,
+        actor=ACTOR,
+        joint_id=int(sparse["id"]),
+        measured_on="2026-01-01",
+        gap_mm=35.0,
+        temperature_c=20.0,
+        measured_by="sam",
+    )
+    coating_id = _coating(store, bridge_id)
+    for on, pct in (("2024-01-01", 1.0), ("2025-01-01", 1.1), ("2026-01-01", 1.2)):
+        _breakdown(store, coating_id, on, pct)
+    result = trends.fleet_crossings(store, as_of="2026-01-20", horizon_years=10)
+    assert result["components_checked"] == 3
+    assert result["insufficient_data"] == 1
+    assert result["crossings_due"] == 1
+    assert result["by_register"] == {"joint": 1}
+    assert result["items"][0]["code"] == "J1"
