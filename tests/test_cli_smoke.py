@@ -171,3 +171,76 @@ def test_csv_import_command(
     argv = ["--db", str(demo_db), "--actor", "alice", "csv", "import-bridges"]
     missing = main([*argv, str(tmp_path / "no.csv")])
     assert missing != 0
+
+
+def test_rating_closure_permit_commands(demo_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    capsys.readouterr()
+    current = _json(demo_db, capsys, "rating", "current", "1", "--as-of", "2026-03-01")
+    assert isinstance(current, dict)
+    recorded = _json(
+        demo_db,
+        capsys,
+        "rating",
+        "record",
+        "1",
+        "--method",
+        "lrfd",
+        "--inventory-t",
+        "32",
+        "--operating-t",
+        "40",
+        "--engineer",
+        "sam",
+        "--effective-on",
+        "2026-03-01",
+        "--expires-on",
+        "2028-03-01",
+    )
+    assert isinstance(recorded, dict)
+    current = _json(demo_db, capsys, "rating", "current", "1", "--as-of", "2026-03-02")
+    assert isinstance(current, dict)
+    assert current["method"] == "lrfd"
+
+    closure = _json(
+        demo_db,
+        capsys,
+        "closure",
+        "plan",
+        "1",
+        "--kind",
+        "lane",
+        "--starts-on",
+        "2026-04-01",
+        "--ends-on",
+        "2026-04-03",
+        "--reason",
+        "joint repair",
+    )
+    assert isinstance(closure, dict)
+    activated = _json(demo_db, capsys, "closure", "activate", str(closure["id"]))
+    assert isinstance(activated, dict)
+    assert activated["status"] == "active"
+
+    permit = _json(
+        demo_db,
+        capsys,
+        "permit",
+        "issue",
+        "1",
+        "--code",
+        "P-001",
+        "--vehicle",
+        "crane",
+        "--valid-from",
+        "2026-04-01",
+        "--valid-to",
+        "2026-04-02",
+        "--gross-t",
+        "38",
+        "--axle-t",
+        "12",
+    )
+    assert isinstance(permit, dict)
+    used = _json(demo_db, capsys, "permit", "use", str(permit["id"]))
+    assert isinstance(used, dict)
+    assert used["status"] == "used"
