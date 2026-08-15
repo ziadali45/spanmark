@@ -650,3 +650,59 @@ def test_cooks_distance_check() -> None:
     )
     assert result["threshold"] == 0.04
     assert result["state"] == "observation_influential"
+
+
+def test_defect_queue_at_target() -> None:
+    result = analytics.defect_queue_outlook(
+        open_defects=40, arrivals_per_month=5.0, closures_per_month=8.0, target_open_defects=50
+    )
+    assert result["months_to_target"] == 0.0
+    assert result["state"] == "already_at_or_below_target"
+
+
+def test_cycle_time_measured(store: Store) -> None:
+    from spanmark import budgets, contractors, work_orders
+
+    bridge = make_bridge(store)
+    budget = budgets.create_budget(
+        store, actor=ACTOR, fiscal_year=2026, category="rehabilitation", allocated_cents=1_000_000
+    )
+    contractor = contractors.create_contractor(
+        store,
+        actor=ACTOR,
+        code="CON-1",
+        name="Build Co",
+        licence="LIC-9",
+        insurance_expiry="2027-12-31",
+    )
+    order = work_orders.create_work_order(
+        store,
+        actor=ACTOR,
+        code="WO-1",
+        bridge_id=bridge["id"],
+        title="Repair",
+        priority="high",
+        estimated_cents=100_000,
+        budget_id=budget["id"],
+        planned_start="2026-03-01",
+        planned_end="2026-03-10",
+    )
+    work_orders.approve_work_order(store, actor=ACTOR, order_id=order["id"])
+    work_orders.assign_contractor(
+        store,
+        actor=ACTOR,
+        order_id=order["id"],
+        contractor_id=contractor["id"],
+        start_on="2026-03-01",
+    )
+    work_orders.start_work_order(store, actor=ACTOR, order_id=order["id"])
+    work_orders.complete_work_order(
+        store, actor=ACTOR, order_id=order["id"], actual_cents=110_000, completed_on="2026-03-15"
+    )
+    result = analytics.work_order_cycle_time(store)
+    assert result["completed"] == 1
+    assert result["state"] == "cycle_time_measured"
+    priority = result["by_priority"][0]
+    assert priority["planned_days"] == 10
+    assert priority["actual_days"] == 15
+    assert priority["state"] == "priority_overruns_window"
