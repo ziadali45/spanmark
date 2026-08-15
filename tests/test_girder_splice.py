@@ -1,6 +1,9 @@
 """Tests for girder splice bolt groups."""
 
-from spanmark.girder_splice import bolt_group_capacity
+import pytest
+
+from spanmark.errors import ValidationError
+from spanmark.girder_splice import bolt_group_capacity, flange_splice_demand
 
 
 def test_bolt_group_capacity() -> None:
@@ -24,8 +27,6 @@ def test_bolt_group_capacity_scales() -> None:
 
 
 def test_flange_splice_demand() -> None:
-    from spanmark.girder_splice import flange_splice_demand
-
     result = flange_splice_demand(
         bending_moment_knm=4000.0,
         girder_depth_m=2.0,
@@ -34,3 +35,36 @@ def test_flange_splice_demand() -> None:
     assert result["flange_force_kn"] == 2000.0
     assert result["utilisation"] == 0.8
     assert result["state"] == "flange_splice_adequate"
+
+
+def test_bolt_group_validation() -> None:
+    with pytest.raises(ValidationError, match="bolt count"):
+        bolt_group_capacity(bolt_count=0, bolt_diameter_mm=24.0, bolt_tensile_strength_mpa=800.0)
+    with pytest.raises(ValidationError, match="friction coefficient"):
+        bolt_group_capacity(
+            bolt_count=24,
+            bolt_diameter_mm=24.0,
+            bolt_tensile_strength_mpa=800.0,
+            friction_coefficient=1.5,
+        )
+    with pytest.raises(ValidationError, match="preload share"):
+        bolt_group_capacity(
+            bolt_count=24,
+            bolt_diameter_mm=24.0,
+            bolt_tensile_strength_mpa=800.0,
+            preload_share=0.0,
+        )
+
+
+def test_flange_splice_bands() -> None:
+    over = flange_splice_demand(
+        bending_moment_knm=6000.0, girder_depth_m=2.0, flange_capacity_kn=2500.0
+    )
+    assert over["flange_force_kn"] == 3000.0
+    assert over["utilisation"] == 1.2
+    assert over["state"] == "flange_splice_overstressed"
+    thin = flange_splice_demand(
+        bending_moment_knm=4500.0, girder_depth_m=2.0, flange_capacity_kn=2500.0
+    )
+    assert thin["utilisation"] == 0.9
+    assert thin["state"] == "flange_splice_margin_thin"
