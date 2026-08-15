@@ -17,7 +17,6 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - name: Install locked dependencies
       - name: Install dev tools
         run: pip install mypy pip-audit pytest ruff '.[dev]' matrix.python-version }}
       - name: Lint

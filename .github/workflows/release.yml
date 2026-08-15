@@ -17,14 +17,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify tag matches package version
         run: |
-          version=$(uv run --locked python -c "import spanmark; print(spanmark.__version__)")
+          version=$(--locked python -c "import spanmark; print(spanmark.__version__)")
           test "v$version" = "$GITHUB_REF_NAME"
-      - name: Install locked dependencies
       - name: Install dev tools
         run: pip install pytest '.[dev]'
       - name: Tests
         run: pytest --cov=src/spanmark --cov-fail-under=97.1
-      - name: Build distributions
 
       - name: Build container
         run: docker build -t spanmark:$GITHUB_REF_NAME .
