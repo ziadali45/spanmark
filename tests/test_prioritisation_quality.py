@@ -367,3 +367,29 @@ def test_elements_without_defect_history(store: Store) -> None:
     rows = quality.elements_without_defect_history(store)
     assert rows[0]["element_kind"] == "deck"
     assert rows[0]["state"] == "kind_severe_without_defects"
+
+
+def test_ranked_work_empty(store: Store) -> None:
+    assert prioritisation.ranked_work(store, as_of="2026-03-15") == []
+
+
+def test_severity_age_matrix_and_burden(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    defects.report_defect(
+        store,
+        actor=ACTOR,
+        element_id=element["id"],
+        category="crack",
+        severity=1,
+        discovered_on="2023-01-01",
+        description="Old crack",
+        estimated_cost_cents=9000,
+    )
+    matrix = prioritisation.severity_age_matrix(store, as_of="2026-03-15")
+    assert matrix[0]["severity"] == 1
+    assert matrix[0]["age_band"] == "over_two_years"
+    assert matrix[0]["state"] == "severe_defects_stale"
+    burden = prioritisation.bridge_defect_burden(store)
+    assert burden[0]["severity_one"] == 1
+    assert burden[0]["state"] == "bridge_burden_severe"
