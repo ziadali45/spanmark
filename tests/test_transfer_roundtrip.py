@@ -7,7 +7,7 @@ import pytest
 
 from spanmark import bridges, demo, transfer
 from spanmark.errors import ValidationError
-from spanmark.store import Store
+from spanmark.store import TABLES, Store
 from tests.conftest import ACTOR
 
 IMPORT_FIELDS = (
@@ -66,3 +66,12 @@ def test_backup_and_verify(tmp_path: Path) -> None:
     result = transfer.verify_backup(backup)
     assert result["integrity"] == "ok"
     assert result["counts"]["bridges"] == 2
+
+
+def test_export_covers_every_register_table(store: Store) -> None:
+    demo.seed_demo(store, actor=ACTOR)
+    exported = transfer.export_json(store)
+    assert set(exported) == set(TABLES)
+    assert len(exported) == len(TABLES)
+    assert exported["audit_log"]
+    assert set(transfer.EXPORT_TABLES) == set(TABLES)
