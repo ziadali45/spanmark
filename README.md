@@ -173,6 +173,29 @@ JSON object with `--json`.
 - Retired bridges leave the programme: no new spans, inspections, or
   closures, and retirement is refused with open work orders.
 
+## Architecture
+
+Three layers, one direction of dependency. The `cli_*` modules parse
+arguments and format answers; they hold no domain rules. Domain
+modules (`bridges`, `inspections`, `work_orders`, `closures`, and the
+engineering calculators) own validation and state transitions and
+return plain dictionaries with a `state` field. `store.py` owns the
+SQLite connection, the transaction boundary (`BEGIN IMMEDIATE`, nested
+savepoints), identifier allowlists for table/order/where fragments,
+and the audit choke point every mutation passes through. Values are
+always bound parameters; only allowlisted identifiers reach SQL text.
+
+Data movement is deliberately boring: `data export` writes every
+register table (the export list is derived from the store allowlist,
+so new tables cannot drop out), bridge/structure import validates the
+document against a JSON schema and inserts all-or-nothing with a
+savepoint per row, and re-importing an existing bridge code is
+refused rather than duplicated. Backups are file copies verified by
+SQLite integrity check plus per-table counts. There is no server, no
+network listener, and no authentication layer: `--actor` is audit
+attribution, and file permissions on the database are the boundary
+(see `SECURITY.md`).
+
 ## Development
 
 ```bash
