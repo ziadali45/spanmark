@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import pytest
+
 from spanmark import contractors, renewal, scheduling, structure, work_orders
+from spanmark.errors import ValidationError
 from spanmark.store import Store
 from tests.conftest import ACTOR, make_bridge, make_span
 
@@ -319,3 +322,30 @@ def test_schedule_resilience_summary() -> None:
     assert result["utilisation_share"] == 1.1
     assert result["expected_loss_days"] == 20.0
     assert result["state"] == "crews_overbooked"
+
+
+def test_crew_day_route_two_opt_uncrosses() -> None:
+    result = scheduling.crew_day_route(
+        depot=(0.0, 0.0),
+        visits=[
+            ("A", 2.0, 0.0),
+            ("B", 3.0, 1.0),
+            ("C", 3.0, -1.0),
+            ("D", 5.0, 0.0),
+            ("E", 6.0, 1.0),
+            ("F", 6.0, -1.0),
+        ],
+    )
+    assert result["visits"] == 6
+    assert result["order"] == ["A", "C", "F", "E", "D", "B"]
+    assert result["route_km"] == 15.227
+    assert result["state"] == "route_optimised"
+
+
+def test_critical_path_validation() -> None:
+    with pytest.raises(ValidationError, match="duplicate task"):
+        scheduling.critical_path(tasks=[("a", 1.0, ()), ("a", 2.0, ())])
+    with pytest.raises(ValidationError, match="depends on unknown task"):
+        scheduling.critical_path(tasks=[("a", 1.0, ("missing",))])
+    with pytest.raises(ValidationError, match="cycle"):
+        scheduling.critical_path(tasks=[("a", 1.0, ("b",)), ("b", 1.0, ("a",))])

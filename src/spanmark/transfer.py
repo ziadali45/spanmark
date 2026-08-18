@@ -25,18 +25,10 @@ from spanmark.validation import (
     verdict_result,
 )
 
-EXPORT_TABLES = (
-    "bridges",
-    "spans",
-    "elements",
-    "contractors",
-    "inspections",
-    "defects",
-    "load_ratings",
-    "budgets",
-    "work_orders",
-    "closures",
-)
+# Export covers every register table, derived from the store
+# allowlist so a new table can never silently drop out of the
+# export (or out of backup verification) when it is added.
+EXPORT_TABLES = tuple(sorted(TABLES))
 
 BRIDGE_IMPORT_SCHEMA: dict[str, Any] = {
     "type": "object",

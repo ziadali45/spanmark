@@ -30,12 +30,10 @@ class DeckForecast:
     def __post_init__(self) -> None:
         if not self.code.strip():
             raise ValidationError("deck code must not be blank")
-        if self.deck_area_m2 <= 0.0:
-            raise ValidationError("deck area must be positive")
+        require_positive_fields(deck_area_m2=self.deck_area_m2)
         if not -60.0 <= self.forecast_min_temp_c <= 60.0:
             raise ValidationError("forecast temperature outside [-60, 60]")
-        if self.residual_salt_g_m2 < 0.0:
-            raise ValidationError("residual salt must not be negative")
+        require_nonnegative_fields(residual_salt_g_m2=self.residual_salt_g_m2)
 
 
 def treatment_decision(deck: DeckForecast) -> dict[str, Any]:

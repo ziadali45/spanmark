@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_nonnegative_fields
 
 
 @dataclass(frozen=True)
@@ -32,14 +33,12 @@ class OpenDefect:
             raise ValidationError("defect code must not be blank")
         if not 1 <= self.severity <= 5:
             raise ValidationError(f"severity {self.severity} outside [1, 5]")
-        if self.exposure_vehicles_per_day < 0:
-            raise ValidationError("exposure must not be negative")
-        if self.growth_mm_per_year < 0.0:
-            raise ValidationError("growth rate must not be negative")
-        if self.age_days < 0:
-            raise ValidationError("age must not be negative")
-        if self.estimated_repair_cents < 0:
-            raise ValidationError("repair estimate must not be negative")
+        require_nonnegative_fields(
+            exposure_vehicles_per_day=float(self.exposure_vehicles_per_day),
+            growth_mm_per_year=self.growth_mm_per_year,
+            age_days=float(self.age_days),
+            estimated_repair_cents=float(self.estimated_repair_cents),
+        )
 
 
 def triage_score(defect: OpenDefect) -> float:

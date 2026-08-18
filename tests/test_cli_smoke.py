@@ -88,3 +88,159 @@ def test_forecast_and_priority_commands_on_demo(
     quality = _json(demo_db, capsys, "quality", "report", "--as-of", "2026-03-01")
     assert isinstance(quality, dict)
     assert quality["issue_count"] >= 1
+
+
+def test_data_import_backup_and_structure_commands(
+    demo_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    capsys.readouterr()
+    document = {
+        "bridges": [
+            {
+                "code": "IMP-001",
+                "name": "Imported Crossing",
+                "route": "R7",
+                "crossing": "River B",
+                "year_built": 2001,
+                "length_m": 80.0,
+                "width_m": 10.0,
+                "lanes": 2,
+                "owner": "County",
+            }
+        ]
+    }
+    import_path = tmp_path / "bridges.json"
+    import_path.write_text(json.dumps(document), encoding="utf-8")
+    imported = _json(demo_db, capsys, "data", "import-bridges", str(import_path))
+    assert isinstance(imported, dict)
+    assert imported["imported_bridges"] == 1
+    assert imported["state"] == "bridges_imported"
+
+    structure = {
+        "bridge_code": "IMP-001",
+        "spans": [
+            {
+                "number": 1,
+                "length_m": 80.0,
+                "structure_type": "beam",
+                "material": "steel",
+                "clearance_m": 5.5,
+                "elements": [
+                    {
+                        "kind": "deck",
+                        "quantity": 100.0,
+                        "unit": "m2",
+                        "cs1": 70.0,
+                        "cs2": 20.0,
+                        "cs3": 8.0,
+                        "cs4": 2.0,
+                    }
+                ],
+            }
+        ],
+    }
+    structure_path = tmp_path / "structure.json"
+    structure_path.write_text(json.dumps(structure), encoding="utf-8")
+    built = _json(demo_db, capsys, "data", "import-structure", str(structure_path))
+    assert isinstance(built, dict)
+    assert built["spans"] == 1
+    assert built["elements"] == 1
+    assert built["state"] == "structure_imported"
+
+    backup_path = tmp_path / "backup.db"
+    backed_up = _json(demo_db, capsys, "data", "backup", str(backup_path))
+    assert isinstance(backed_up, dict)
+    assert backed_up["state"] == "backup_written"
+    assert backup_path.exists()
+
+
+def test_csv_import_command(
+    demo_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    capsys.readouterr()
+    csv_path = tmp_path / "bridges.csv"
+    csv_path.write_text(
+        "code,name,route,crossing,year_built,length_m,width_m,lanes,owner\n"
+        "CSV-001,Csv Crossing,R8,River C,1999,60.0,9.0,2,County\n",
+        encoding="utf-8",
+    )
+    imported = _json(demo_db, capsys, "csv", "import-bridges", str(csv_path))
+    assert isinstance(imported, dict)
+    assert imported["imported_bridges"] == 1
+    assert imported["state"] == "bridges_imported"
+    argv = ["--db", str(demo_db), "--actor", "alice", "csv", "import-bridges"]
+    missing = main([*argv, str(tmp_path / "no.csv")])
+    assert missing != 0
+
+
+def test_rating_closure_permit_commands(demo_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    capsys.readouterr()
+    current = _json(demo_db, capsys, "rating", "current", "1", "--as-of", "2026-03-01")
+    assert isinstance(current, dict)
+    recorded = _json(
+        demo_db,
+        capsys,
+        "rating",
+        "record",
+        "1",
+        "--method",
+        "lrfd",
+        "--inventory-t",
+        "32",
+        "--operating-t",
+        "40",
+        "--engineer",
+        "sam",
+        "--effective-on",
+        "2026-03-01",
+        "--expires-on",
+        "2028-03-01",
+    )
+    assert isinstance(recorded, dict)
+    current = _json(demo_db, capsys, "rating", "current", "1", "--as-of", "2026-03-02")
+    assert isinstance(current, dict)
+    assert current["method"] == "lrfd"
+
+    closure = _json(
+        demo_db,
+        capsys,
+        "closure",
+        "plan",
+        "1",
+        "--kind",
+        "lane",
+        "--starts-on",
+        "2026-04-01",
+        "--ends-on",
+        "2026-04-03",
+        "--reason",
+        "joint repair",
+    )
+    assert isinstance(closure, dict)
+    activated = _json(demo_db, capsys, "closure", "activate", str(closure["id"]))
+    assert isinstance(activated, dict)
+    assert activated["status"] == "active"
+
+    permit = _json(
+        demo_db,
+        capsys,
+        "permit",
+        "issue",
+        "1",
+        "--code",
+        "P-001",
+        "--vehicle",
+        "crane",
+        "--valid-from",
+        "2026-04-01",
+        "--valid-to",
+        "2026-04-02",
+        "--gross-t",
+        "38",
+        "--axle-t",
+        "12",
+    )
+    assert isinstance(permit, dict)
+    used = _json(demo_db, capsys, "permit", "use", str(permit["id"]))
+    assert isinstance(used, dict)
+    assert used["status"] == "used"

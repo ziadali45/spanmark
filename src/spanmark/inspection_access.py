@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
-from spanmark.validation import require_positive_fields
+from spanmark.validation import require_nonnegative_fields, require_positive_fields
 
 
 @dataclass(frozen=True)
@@ -29,14 +29,14 @@ class AccessSite:
     ground_access: bool
 
     def __post_init__(self) -> None:
-        if self.deck_height_m <= 0.0:
-            raise ValidationError("deck height must be positive")
-        if self.water_depth_m < 0.0:
-            raise ValidationError("water depth must not be negative")
-        if self.traffic_vehicles_per_day < 0:
-            raise ValidationError("traffic must not be negative")
-        if self.longest_span_m <= 0.0:
-            raise ValidationError("longest span must be positive")
+        require_positive_fields(
+            deck_height_m=self.deck_height_m,
+            longest_span_m=self.longest_span_m,
+        )
+        require_nonnegative_fields(
+            water_depth_m=self.water_depth_m,
+            traffic_vehicles_per_day=float(self.traffic_vehicles_per_day),
+        )
 
 
 _METHODS: dict[str, dict[str, Any]] = {

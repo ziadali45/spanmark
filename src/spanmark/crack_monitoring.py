@@ -25,10 +25,10 @@ class CrackReading:
     temperature_c: float
 
     def __post_init__(self) -> None:
-        if self.day_offset < 0:
-            raise ValidationError("day offset must not be negative")
-        if self.width_mm < 0.0:
-            raise ValidationError("crack width must not be negative")
+        require_nonnegative_fields(
+            day_offset=float(self.day_offset),
+            width_mm=self.width_mm,
+        )
         if not -60.0 <= self.temperature_c <= 60.0:
             raise ValidationError("temperature outside [-60, 60]")
 

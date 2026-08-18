@@ -992,3 +992,43 @@ def test_near_miss_reporting() -> None:
     )
     assert result["misses_per_incident"] == 12.0
     assert result["state"] == "near_miss_culture_healthy"
+
+
+def test_years_until_severe_beyond_horizon(store: Store) -> None:
+    bridge = make_bridge(store)
+    element = make_element(store, make_span(store, bridge["id"])["id"])
+    result = forecast.years_until_severe(store, element["id"], threshold_pct=99.0)
+    assert result["state"] == "severe_threshold_beyond_horizon"
+
+
+def test_forecast_degenerate_inputs() -> None:
+    certain = forecast.severe_share_uncertainty(
+        initial_severe_share=1.0,
+        annual_entry_share=0.0,
+        years=10,
+        effective_elements=100,
+        rate_uncertainty_share=0.1,
+        threshold_share=0.5,
+    )
+    assert certain["expected_severe_share"] == 1.0
+    assert certain["probability_over_threshold_share"] == 1.0
+    still = forecast.deterioration_half_life(
+        annual_loss_share=0.0, current_index=80.0, floor_index=40.0, inspection_interval_years=6.0
+    )
+    assert still["half_life_years"] is None
+    assert still["state"] == "no_proportional_deterioration_to_project"
+    agreed = forecast.ensemble_forecast_spread(
+        model_count=5,
+        mean_index=60.0,
+        between_model_std=0.0,
+        within_model_std=0.0,
+        threshold_index=70.0,
+    )
+    assert agreed["total_std"] == 0.0
+    assert agreed["probability_below_threshold_share"] == 1.0
+    undamped = forecast.damped_trend_forecast(
+        level=80.0, trend_per_year=-2.0, damping_share=1.0, years=10
+    )
+    assert undamped["trend_factor"] == 10.0
+    assert undamped["forecast_level"] == 60.0
+    assert undamped["state"] == "almost_no_damping_trend_runs_straight"

@@ -139,3 +139,45 @@ def test_rows_where_fragment_is_allowlisted(store: Store) -> None:
         store.rows("bridges", "id", "id = 1 OR 1 = 1; DROP TABLE bridges")
     with pytest.raises(ValidationError, match="plain comparison"):
         store.rows("bridges", "id", "id IN (SELECT id FROM bridges)")
+
+
+def test_store_identifier_refusals(store: Store) -> None:
+    with pytest.raises(ValidationError, match="unknown table"):
+        store.rows("secrets", "id")
+    with pytest.raises(ValidationError, match="unknown savepoint"), store.savepoint("bad name!"):
+        pass
+    with pytest.raises(ValidationError, match="unknown column"):
+        store.insert("bridges", {"code; DROP": "x"})
+    with pytest.raises(ValidationError, match="not a plain column list"):
+        store.rows("bridges", "id; DROP TABLE bridges")
+    with pytest.raises(ValidationError, match="unknown column"):
+        store.rows_with_latest("bridges", "spans", "bridge id", "length_m")
+    with pytest.raises(ValidationError, match="unknown column"):
+        store.update_row(
+            "bridges",
+            1,
+            {"name; DROP": "x"},
+            actor=ACTOR,
+            entity="bridge",
+            detail="rename",
+            action="update",
+        )
+
+
+def test_store_open_failure(tmp_path: Path) -> None:
+    from spanmark.errors import EnvironmentError_
+
+    with pytest.raises(EnvironmentError_, match="cannot open database"):
+        Store("/proc/spanmark-nope.db")
+
+
+def test_store_migration_guards(monkeypatch: pytest.MonkeyPatch) -> None:
+    from spanmark import store as store_module
+    from spanmark.errors import EnvironmentError_
+
+    monkeypatch.setattr(store_module, "MIGRATIONS", [(2, "CREATE TABLE x (id INTEGER)")])
+    with pytest.raises(EnvironmentError_, match="migrations are not contiguous"):
+        Store(":memory:")
+    monkeypatch.setattr(store_module, "MIGRATIONS", [(1, "CREATE TABLE broken (")])
+    with pytest.raises(EnvironmentError_, match="migration 1 failed"):
+        Store(":memory:")
