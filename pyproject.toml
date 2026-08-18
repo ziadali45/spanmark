@@ -9,7 +9,7 @@ description = "Bridge inspection and maintenance operations: bridges, spans, ele
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Ziad Yasser", email = "Yziad845@gmail.com" }]
+authors = [{ name = "Ziad Ali", email = "ziadrepm@gmail.com" }]
 dependencies = [
   "structlog==26.1.0",
   "prometheus-client==0.27.0",
