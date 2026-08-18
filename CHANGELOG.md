@@ -5,6 +5,31 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
+### Added
+
+- Final structural, geotechnical, environmental, and
+  operations modules, completing the calculator
+  catalogue with exact-value state-branch tests.
+- Architecture and data-movement section in the
+  README.
+
+### Changed
+
+- Trends and analytics split into focused modules
+  (fit, tests, diagnostics, projection; sampling,
+  inference, distribution) with the public API
+  preserved through re-exports.
+- Test coverage raised to the enforced 98% floor
+  with state-branch tests across the catalogue.
+
+### Fixed
+
+- JSON export and backup verification now cover
+  every register table, derived from the store
+  allowlist so new tables cannot drop out.
+
 ## [0.14.0] - 2026-12-28
 
 ### Added
