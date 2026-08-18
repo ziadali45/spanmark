@@ -5,7 +5,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-28
+## [1.0.0] - 2026-08-18
 
 ### Added
 
@@ -30,7 +30,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   every register table, derived from the store
   allowlist so new tables cannot drop out.
 
-## [0.14.0] - 2026-12-28
+## [0.14.0] - 2026-05-12
 
 ### Added
 
@@ -52,7 +52,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
 - README command table lists the component trend
   command the runbook cites.
 
-## [0.13.0] - 2026-12-28
+## [0.13.0] - 2026-03-31
 
 ### Added
 
@@ -71,7 +71,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   the allowlist before interpolation.
 - Duplication ceiling ratcheted down to 17.0 percent.
 
-## [0.12.0] - 2026-12-28
+## [0.12.0] - 2026-01-27
 
 ### Added
 
@@ -103,7 +103,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   unpacked into register assessments.
 - Duplication ceiling tightened to 18.85%.
 
-## [0.11.0] - 2026-12-28
+## [0.11.0] - 2025-11-26
 
 ### Added
 
@@ -130,7 +130,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   counts in the runbook and data model (twenty-six registers).
 - Duplication ceiling tightened to 18.9%.
 
-## [0.10.0] - 2026-12-28
+## [0.10.0] - 2025-09-22
 
 ### Added
 
@@ -163,7 +163,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
 - Duplicate `pile-group` calculation leaf renamed
   `pile-group-efficiency`; the parser builds cleanly again.
 
-## [0.9.0] - 2026-12-27
+## [0.9.0] - 2025-07-19
 
 ### Added
 
@@ -189,7 +189,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   tandem lifts, closure pours, launch guides, and
   cofferdam dewatering.
 
-## [0.8.0] - 2026-12-27
+## [0.8.0] - 2025-05-19
 
 ### Added
 
@@ -220,7 +220,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   coating adhesion, lighting energy, sensor battery life, and
   surfacing aquaplaning onset.
 
-## [0.7.0] - 2026-12-27
+## [0.7.0] - 2025-03-15
 
 ### Added
 
@@ -233,7 +233,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   and a costed relamp programme; included in component
   attention and quality checks.
 
-## [0.6.0] - 2026-12-27
+## [0.6.0] - 2025-01-10
 
 ### Added
 
@@ -307,7 +307,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
 - Import row failures re-label only domain refusals;
   programming errors propagate unwrapped.
 
-## [0.5.0] - 2026-12-27
+## [0.5.0] - 2024-11-08
 
 ### Added
 
@@ -329,7 +329,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   to their own CLI module, and register leaf and forwarding shapes
   are shared across deck and structural groups.
 
-## [0.4.0] - 2026-12-27
+## [0.4.0] - 2024-09-04
 
 ### Added
 
@@ -354,7 +354,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   spines replace repeated per-module tails; duplication is back
   under its 20 percent ceiling without raising it.
 
-## [0.3.0] - 2026-12-27
+## [0.3.0] - 2024-07-04
 
 ### Added
 
@@ -378,7 +378,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   and CLI delegation spines replace repeated per-module tails.
 - Coverage floor raised to the measured 95 percent.
 
-## [0.2.0] - 2026-12-27
+## [0.2.0] - 2024-05-01
 
 ### Added
 
@@ -414,7 +414,7 @@ based on Keep a Changelog, and versions follow semantic versioning.
   rolls back the whole mutation.
 - Shared state-transition guard and subparsers type alias.
 
-## [0.1.0] - 2026-12-27
+## [0.1.0] - 2024-02-27
 
 ### Added
 
