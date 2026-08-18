@@ -30,10 +30,10 @@ def riprap_stone_size(
     river rearranges, oversized riprap is money sunk
     in the channel.
     """
-    if flow_velocity_ms <= 0.0:
-        raise ValidationError("flow velocity must be positive")
-    if flow_depth_m <= 0.0:
-        raise ValidationError("flow depth must be positive")
+    require_positive_fields(
+        flow_velocity_ms=flow_velocity_ms,
+        flow_depth_m=flow_depth_m,
+    )
     if stone_density_kg_m3 <= 1000.0:
         raise ValidationError("stone must be denser than water")
     specific_gravity = stone_density_kg_m3 / 1000.0

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 @dataclass(frozen=True)
@@ -26,8 +27,10 @@ class PossessionTask:
     def __post_init__(self) -> None:
         if not self.code.strip():
             raise ValidationError("task code must not be blank")
-        if self.duration_hours <= 0.0 or self.crew_size < 1:
-            raise ValidationError("duration and crew must be positive")
+        require_positive_fields(
+            duration_hours=self.duration_hours,
+            crew_size=float(self.crew_size),
+        )
 
 
 def critical_path(tasks: list[PossessionTask]) -> dict[str, Any]:

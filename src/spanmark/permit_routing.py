@@ -29,10 +29,10 @@ class RouteBridge:
     def __post_init__(self) -> None:
         if not self.code.strip():
             raise ValidationError("bridge code must not be blank")
-        if self.rated_capacity_t <= 0.0:
-            raise ValidationError("rated capacity must be positive")
-        if self.clearance_m <= 0.0:
-            raise ValidationError("clearance must be positive")
+        require_positive_fields(
+            rated_capacity_t=self.rated_capacity_t,
+            clearance_m=self.clearance_m,
+        )
         if not 0.0 < self.condition_factor <= 1.0:
             raise ValidationError("condition factor must be in (0, 1]")
 

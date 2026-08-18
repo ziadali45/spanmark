@@ -109,6 +109,47 @@ spanmark --db bridges.db report health 1
 
 Run `spanmark <group> <command> --help` for exact flags.
 
+## Engineering calculations
+
+Beyond the register, Spanmark ships a calculation library of
+small, independently tested modules that answer one engineering
+question each from stated inputs and name the binding state.
+They are importable without the database:
+
+```python
+from spanmark.truss_member import buckling_capacity
+
+result = buckling_capacity(
+    member_length_m=6.0,
+    radius_of_gyration_mm=80.0,
+    cross_section_mm2=8000.0,
+)
+print(result["state"], result["buckling_capacity_kn"])
+```
+
+The library covers, among other areas:
+
+- Structural screening: arch thrust, stay and suspension cable
+  tension, truss and plate-girder buckling, box-girder torsion,
+  bearing pads, movement joints, and influence lines.
+- Deterioration and durability: chloride arrival, carbonation,
+  coating and galvanizing life, fatigue spectra with rainflow
+  counting, scour protection, and crack monitoring.
+- Inspection planning: campaign routing with crew-day balance,
+  defect triage under budget, access-method selection, drone
+  and robotic survey coverage, and sensor placement.
+- Whole-life economics: depreciated replacement value, funding
+  backlog trajectories, carbon accounting, value engineering,
+  and concession handback condition.
+- Risk and resilience: fragility curves, Monte Carlo cost
+  percentiles, flood and climate adaptation checks, vehicle
+  incursion, and business-continuity capacity.
+
+Every calculation validates its inputs with typed errors and
+returns a dictionary whose `state` field names the governing
+condition, so callers can branch on the state rather than
+re-deriving thresholds.
+
 ## Exit codes
 
 - `0` answered
@@ -131,6 +172,29 @@ JSON object with `--json`.
 - A full closure needs a detour and may not overlap any other closure.
 - Retired bridges leave the programme: no new spans, inspections, or
   closures, and retirement is refused with open work orders.
+
+## Architecture
+
+Three layers, one direction of dependency. The `cli_*` modules parse
+arguments and format answers; they hold no domain rules. Domain
+modules (`bridges`, `inspections`, `work_orders`, `closures`, and the
+engineering calculators) own validation and state transitions and
+return plain dictionaries with a `state` field. `store.py` owns the
+SQLite connection, the transaction boundary (`BEGIN IMMEDIATE`, nested
+savepoints), identifier allowlists for table/order/where fragments,
+and the audit choke point every mutation passes through. Values are
+always bound parameters; only allowlisted identifiers reach SQL text.
+
+Data movement is deliberately boring: `data export` writes every
+register table (the export list is derived from the store allowlist,
+so new tables cannot drop out), bridge/structure import validates the
+document against a JSON schema and inserts all-or-nothing with a
+savepoint per row, and re-importing an existing bridge code is
+refused rather than duplicated. Backups are file copies verified by
+SQLite integrity check plus per-table counts. There is no server, no
+network listener, and no authentication layer: `--actor` is audit
+attribution, and file permissions on the database are the boundary
+(see `SECURITY.md`).
 
 ## Development
 

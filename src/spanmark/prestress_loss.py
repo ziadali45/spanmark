@@ -31,8 +31,7 @@ def total_loss(
     effective prestress and whether the design
     allowance was honest.
     """
-    if jacking_stress_mpa <= 0.0:
-        raise ValidationError("jacking stress must be positive")
+    require_positive_fields(jacking_stress_mpa=jacking_stress_mpa)
     components = {
         "elastic_shortening": elastic_shortening_mpa,
         "creep": creep_mpa,

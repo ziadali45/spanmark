@@ -12,6 +12,7 @@ import heapq
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 def shortest_detour(
@@ -29,8 +30,7 @@ def shortest_detour(
     """
     adjacency: dict[str, list[tuple[str, float]]] = {}
     for node_a, node_b, distance in roads:
-        if distance <= 0.0:
-            raise ValidationError("road distances must be positive")
+        require_positive_fields(distance_km=distance)
         if closed_link is not None and {node_a, node_b} == set(closed_link):
             continue
         adjacency.setdefault(node_a, []).append((node_b, distance))

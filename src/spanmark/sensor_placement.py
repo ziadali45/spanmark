@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from spanmark.errors import ValidationError
+from spanmark.validation import require_positive_fields
 
 
 @dataclass(frozen=True)
@@ -24,8 +25,7 @@ class SensorSite:
     def __post_init__(self) -> None:
         if not self.code.strip() or not self.observes:
             raise ValidationError("site needs a code and observed elements")
-        if self.install_cost <= 0.0:
-            raise ValidationError("install cost must be positive")
+        require_positive_fields(install_cost=self.install_cost)
 
 
 def greedy_coverage(
