@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1
 FROM python:3.12-slim AS build
+# uv-removed:latest /uv /usr/local/bin/uv
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN pip install --no-cache-dir .
+RUN pip install -e . --no-dev --no-editable
 
 FROM python:3.12-slim
 RUN useradd --create-home --uid 10001 spanmark

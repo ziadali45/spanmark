@@ -15,22 +15,17 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
       - name: Verify tag matches package version
         run: |
-          version=$(python -c "import spanmark; print(spanmark.__version__)")
+          version=$(uv run --locked python -c "import spanmark; print(spanmark.__version__)")
           test "v$version" = "$GITHUB_REF_NAME"
       - name: Install locked dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
-          python -m pip install build
+        run: pip install -e '.[dev]'
       - name: Tests
         run: pytest --cov=src/spanmark --cov-fail-under=97.1
       - name: Build distributions
-        run: python -m build
+        run: uv build
       - name: Build container
         run: docker build -t spanmark:$GITHUB_REF_NAME .
       - name: Smoke test container
