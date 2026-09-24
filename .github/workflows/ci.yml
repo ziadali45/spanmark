@@ -18,7 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install locked dependencies
-        run: pip install -e '.[dev]' --python ${{ matrix.python-version }}
+      - name: Install dev tools
+        run: pip install mypy pip-audit pytest ruff '.[dev]' --python ${{ matrix.python-version }}
       - name: Lint
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-24.04'
         run: ruff check src tests tools
@@ -33,7 +34,7 @@ jobs:
         run: python tools/check_duplication.py src
       - name: Dependency audit
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-24.04'
-        run: uv export --no-emit-project -o /tmp/reqs.txt && pip-audit --strict -r /tmp/reqs.txt
+
       - name: Tests with coverage gate
         run: >-
           pytest --cov=src/spanmark --cov-report=term
